@@ -190,6 +190,8 @@ export const IPC_CHANNELS = {
   mcpKey: 'mcp:key',
   mcpWriteRequest: 'mcp:write-request',
   mcpWriteDecision: 'mcp:write-decision',
+  mcpWriteWithdrawn: 'mcp:write-withdrawn',
+  mcpWriteShown: 'mcp:write-shown',
   // The assistant's external tools (milestone 63, ADR-0063).
   toolsStatus: 'tools:status',
   toolsReconnect: 'tools:reconnect',
@@ -199,6 +201,7 @@ export const IPC_CHANNELS = {
   toolsApprovalRequest: 'tools:approval-request',
   toolsApprovalDecision: 'tools:approval-decision',
   toolsApprovalWithdrawn: 'tools:approval-withdrawn',
+  toolsApprovalShown: 'tools:approval-shown',
   // The editor's open tabs, asked by the vault tools (milestone 78, ADR-0071).
   openDocsRequest: 'open-docs:request',
   openDocsReply: 'open-docs:reply',

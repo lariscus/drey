@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { partialOf, runToolLoop, type ChatMessage, type ModelReply, type RequestRound, type ToolLoopOptions, type ToolSpec } from './index';
+import { LoopRoom } from './loop-room';
 
 const READ: ToolSpec = { name: 'read', description: '', parameters: { type: 'object', properties: {} } };
 const call = (id: string): { id: string; type: 'function'; function: { name: string; arguments: string } } => ({ id, type: 'function', function: { name: 'read', arguments: '{}' } });
@@ -62,5 +63,14 @@ describe('a tool loop in a known context window', () => {
     let round = 0;
     const request: RequestRound = async () => (++round < 9 ? asks(`c${round}`) : { text: 'All read.', toolCalls: [], truncated: false });
     expect((await loop(request, { onToolCall: async () => 'x'.repeat(20_000) })).toolBudgetExhausted).toBeUndefined();
+  });
+});
+
+describe('the pictures a call carries', () => {
+  it('count before the endpoint has counted', () => {
+    const room = (pictures: number): LoopRoom => new LoopRoom({ contextTokens: 100_000, replyTokens: 1000, pictures }, [{ role: 'user', content: 'What is on them?' }], {});
+    const answer = 'x'.repeat(30_000);
+    expect(room(0).take(call('a'), answer)).toBe(answer);
+    expect(room(39).take(call('a'), answer)).not.toBe(answer);
   });
 });

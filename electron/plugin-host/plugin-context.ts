@@ -146,10 +146,10 @@ export function buildVaultContext(
       return deps.dailyNotePlace(date);
     },
     // SDK 1.191: `mode: 'create'` and `vaultId` name a new file and its vault in the dialog.
-    confirmWrite: ({ mode, vaultId, ...request }) => {
+    confirmWrite: ({ mode, vaultId, ...request }, signal) => {
       const vault = vaultId === undefined ? undefined : vaultManager.listVaults().find((entry) => entry.id === vaultId);
       const where = vaultId === undefined ? {} : { vaultId, vaultName: vault?.name ?? vaultId };
-      return deps.confirmWrite?.({ ...request, mode: mode ?? 'overwrite', origin: 'assistant', ...where }) ?? Promise.resolve(false);
+      return deps.confirmWrite?.({ ...request, mode: mode ?? 'overwrite', origin: 'assistant', ...where }, signal) ?? Promise.resolve(false);
     },
     // A plugin rewrote the working tree itself (a git checkout / pull):
     // the same round the watcher would run, scoped when paths are known.
@@ -229,7 +229,7 @@ export function buildVaultContext(
 /** The model's context window for the call's tool loop, where it is known. */
 function loopRoom(llm: LlmConfig, options: MainChatOptions | undefined): { readonly room?: ContextRoom } {
   const contextTokens = knownContextWindow(llm, options?.model?.trim() || llm.model);
-  return contextTokens === null ? {} : { room: { contextTokens, replyTokens: options?.maxOutputTokens ?? llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS } };
+  return contextTokens === null ? {} : { room: { contextTokens, replyTokens: options?.maxOutputTokens ?? llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS, pictures: options?.attachments?.length ?? 0 } };
 }
 
 /** What `make` makes for `model`; null when it sees no pictures. */

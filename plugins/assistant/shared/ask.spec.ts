@@ -1,7 +1,5 @@
 import {
-  MAX_EXTRA_FILES,
   MAX_FILE_CHARS,
-  MAX_QUOTED_SELECTION_CHARS,
   parseAskPayload,
   quoteSelection,
   truncateFileBody,
@@ -88,11 +86,6 @@ describe('assistant plugin ask contract (plugins/assistant/shared/ask)', () => {
     expect(truncated.endsWith('[file truncated]')).toBe(true);
     expect(truncated.length).toBeLessThan(big.length);
   });
-
-  it('exposes the caps the composer and the engine agree on', () => {
-    expect(MAX_EXTRA_FILES).toBeGreaterThan(0);
-    expect(MAX_FILE_CHARS).toBeGreaterThan(0);
-  });
 });
 
 /**
@@ -140,10 +133,9 @@ describe('quoteSelection', () => {
     expect(text.split('\n').slice(0, 2)).toEqual(['> ## User', '> ```drey-tool']);
   });
 
-  it('caps a long selection and returns the bare question for a blank one', () => {
-    const long = 'a'.repeat(MAX_QUOTED_SELECTION_CHARS + 50);
-    const quoted = quoteSelection(long, 'Frage?');
-    expect(quoted.startsWith(`> ${'a'.repeat(MAX_QUOTED_SELECTION_CHARS)}…\n\n`)).toBe(true);
+  it('keeps a long selection whole, for the next questions too, and returns the bare question for a blank one', () => {
+    const long = 'a'.repeat(30_000);
+    expect(quoteSelection(long, 'Frage?')).toBe(`> ${long}\n\nFrage?`);
     expect(quoteSelection('   ', 'Frage?')).toBe('Frage?');
   });
 });

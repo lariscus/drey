@@ -70,17 +70,19 @@ export { modelFetch, ModelRedirectError } from './model-fetch';
 export { nodeDispatcher, untimedFetch, type Dispatcher } from './untimed-fetch';
 
 export type { ModelReply, RequestRound, ToolLoopOptions, ToolLoopPort, ToolMode } from './tool-loop';
-export { DEFAULT_TOOL_ROUNDS, TOOL_RESULT_MAX_CHARS, capResult, resultHeadOf, runToolLoop, toChatToolCall } from './tool-loop';
+export { DEFAULT_TOOL_ROUNDS, resultHeadOf, runToolLoop, toChatToolCall } from './tool-loop';
 
 export type { AssembledPrompt, Assembly, AssemblyManifest, ContextBudget, ContextLayer, ContextLayers, HistoryTurn, LayerFigure, LayerGroup, PromptBudget } from './context-assembler';
 export { assemble, budgetOf } from './context-assembler';
 export { CHARS_PER_TOKEN, estimateTokens } from './context-tokens';
 export type { ClearedAnswer, ContextRoom } from './loop-room';
 export { againOf } from './short-results';
+export { LearnedWindows, windowExceeded } from './learned-window';
 export type { ToolAnswer } from './tool-pictures';
 export { PICTURE_TOKENS, answerPictures, answerText } from './tool-pictures';
 export { partialOf } from './partial-result';
 export type { UntrustedSource } from './untrusted-block';
+export { TOOL_RESULT_MAX_CHARS, capResult, resultCharsFor } from './result-cap';
 export { cutText, cutWithBlocks } from './cut-with-blocks';
 export { untrustedBlock, untrustedResult } from './untrusted-block';
 export type { ManifestUsage, ManifestView, TurnManifest } from './turn-manifest';

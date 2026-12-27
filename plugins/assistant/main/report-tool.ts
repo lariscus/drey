@@ -10,9 +10,6 @@ import type { ChatReportEntry, ChatToolEntry } from '../shared/chat-note.js';
 
 export const FILE_REPORT_TOOL = 'file_report';
 
-/** How many reports one answer may hand over. */
-export const REPORTS_MAX = 3;
-
 export const FILE_REPORT_SPEC: ToolSpec = {
   name: FILE_REPORT_TOOL,
   description:
@@ -100,9 +97,6 @@ export class ReportDesk {
   /** Handed over; a second report for the same place is the better version of the first. */
   private take({ place, text }: Asked): string {
     const at = this.reports.findIndex((one) => one.vault === place.vaultId && one.path.toLowerCase() === place.path.toLowerCase());
-    if (at < 0 && this.reports.length >= REPORTS_MAX) {
-      return `Error: this answer has handed over ${REPORTS_MAX} reports already. Nothing was handed over.`;
-    }
     const id = at < 0 ? `${this.deps.turn}-${this.reports.length + 1}` : this.reports[at]!.id;
     const entry: ChatReportEntry = { kind: 'report', id, vault: place.vaultId, path: place.path, text, state: 'open' };
     this.reports.splice(at < 0 ? this.reports.length : at, 1, entry);

@@ -12,7 +12,7 @@ import { GIT_LOG, REPO_GREP, REPO_LIST, REPO_READ, REPO_TOOL_NAMES, repoToolSpec
 import { gitLog, repoGrep, repoList, repoRead, type RepoAnswer } from './repo-ops';
 import { RepoRefusal, realPlace, repoOf } from './repo-paths';
 import { foreignFoldersIn, foreignLabel, foreignWithin } from '../vault-tools';
-import type { RepoHost, RepoRef } from './types';
+import type { RepoCall, RepoHost, RepoRef } from './types';
 
 function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true || (error instanceof Error && error.name === 'AbortError');
@@ -60,22 +60,23 @@ export class RepoTools {
   }
 
   /** Runs one call; the text is the tool result. A cancelled call rejects so the loop lets it through. */
-  async run(name: string, argsJson: string, repos: readonly RepoRef[], signal?: AbortSignal): Promise<string> {
-    return (await this.runResult(name, argsJson, repos, signal)).text;
+  async run(name: string, argsJson: string, repos: readonly RepoRef[], call?: AbortSignal | RepoCall): Promise<string> {
+    return (await this.runResult(name, argsJson, repos, call)).text;
   }
 
   /** {@link run}'s text, whether the call was let through on a repository that holds a *Private* folder, the folders with text from others it read, the vault the repository is, and the folders the text speaks of without naming a file. */
-  async runResult(name: string, argsJson: string, repos: readonly RepoRef[], signal?: AbortSignal): Promise<{ readonly text: string; readonly private?: true; readonly foreign?: readonly string[]; readonly vault?: string; readonly folders?: readonly string[] }> {
+  async runResult(name: string, argsJson: string, repos: readonly RepoRef[], call?: AbortSignal | RepoCall): Promise<{ readonly text: string; readonly private?: true; readonly foreign?: readonly string[]; readonly vault?: string; readonly folders?: readonly string[] }> {
+    const { signal, resultChars }: RepoCall = call instanceof AbortSignal ? { signal: call } : (call ?? {});
     const args = argsOf(argsJson);
     if (args === null) {
       return { text: `Error: the arguments of ${name} are not a JSON object.` };
     }
     try {
       const repo = repoOf(repos, args['repo']);
-      const answer = await this.dispatch(name, repo, args, signal);
+      const answer = await this.dispatch(name, repo, args, { signal, resultChars });
       const where = typeof args['path'] === 'string' && args['path'].trim() !== '' ? `${repo.name}/${args['path'].trim()}` : repo.name;
       const foreign = await foreignOf(this.host, repo, name, answer);
-      return { text: untrustedResult('repo', where, answer.text), ...(repo.private === true ? { private: true as const } : {}), ...(foreign.length > 0 ? { foreign } : {}), ...(repo.vaultId === undefined ? {} : { vault: repo.vaultId }), ...(answer.folders === undefined ? {} : { folders: answer.folders }) };
+      return { text: untrustedResult('repo', where, answer.text, resultChars), ...(repo.private === true ? { private: true as const } : {}), ...(foreign.length > 0 ? { foreign } : {}), ...(repo.vaultId === undefined ? {} : { vault: repo.vaultId }), ...(answer.folders === undefined ? {} : { folders: answer.folders }) };
     } catch (error) {
       if (isAbort(error, signal)) {
         throw error;
@@ -87,14 +88,14 @@ export class RepoTools {
     }
   }
 
-  private dispatch(name: string, repo: RepoRef, args: Readonly<Record<string, unknown>>, signal: AbortSignal | undefined): Promise<RepoAnswer> {
+  private dispatch(name: string, repo: RepoRef, args: Readonly<Record<string, unknown>>, { signal, resultChars }: RepoCall): Promise<RepoAnswer> {
     switch (name) {
       case REPO_LIST:
         return repoList(this.host, repo, args, signal);
       case REPO_GREP:
         return repoGrep(this.host, repo, args, signal);
       case REPO_READ:
-        return repoRead(this.host, repo, args);
+        return repoRead(this.host, repo, args, resultChars);
       case GIT_LOG:
         return gitLog(this.host, repo, args, signal);
       default:

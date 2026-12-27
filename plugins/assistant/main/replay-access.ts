@@ -194,13 +194,19 @@ type AskJudge = (file: JudgedPlace) => Promise<ReadVerdict>;
 /**
  * Judges each file once for the turn's reader. One that is closed to a reader without the flag is judged a second time
  * as for one that has it: only that answer says whether it lies in a *Private* folder now, and its text already stands
- * in the conversation.
+ * in the conversation. A file that is gone has no place to judge, but its text went along: then the lists alone say it, by
+ * its name.
  */
 function forReader(judge: ReadJudge, mayReadPrivate: boolean): AskJudge {
   const known = new Map<string, Promise<ReadVerdict>>();
   const judged = async (file: Parameters<AskJudge>[0]): Promise<ReadVerdict> => {
     const verdict = await judgeOne(judge, file, mayReadPrivate);
-    return verdict.closed === null || verdict.private || mayReadPrivate ? verdict : { ...verdict, private: (await judgeOne(judge, file, true)).private };
+    if (verdict.closed === null || verdict.private || mayReadPrivate) {
+      return verdict;
+    }
+    const trusted = await judgeOne(judge, file, true);
+    const byName = trusted.closed === null || trusted.private || file.of !== undefined ? trusted : await judgeOne(judge, { ...file, of: 'name' }, true);
+    return { ...verdict, private: byName.private };
   };
   return (file) => {
     const place = `${file.of ?? ''}\u0000${placeKey(file.vaultId ?? '', file.path)}`;

@@ -209,7 +209,7 @@ export interface PluginHostDeps {
     foreign?: readonly string[];
     vaultId?: string;
     vaultName?: string;
-  }) => Promise<boolean>;
+  }, signal?: AbortSignal) => Promise<boolean>;
   /** An open tab's buffer, asked of the editor (`ctx.vault.openTab`, SDK 1.93); absent = no editor to ask. */
   /** `ctx.vault.newWorkspacesIn` (SDK 1.103, req-526): this device's *New workspaces in*, null before the first workspace. */
   readonly newWorkspacesIn?: () => string | null;

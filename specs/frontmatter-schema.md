@@ -252,8 +252,8 @@ next line begins with it: `<!-- drey: {"by":"Juno",…} -->`. What is written is
 a turn is appended, earlier turns stay byte for byte. Each heading is optionally
 followed by ` — <local ISO time>` (a plain dash or `--` is read too),
 with tool calls persisted in
-```drey-tool fenced blocks. A user turn asked about a selection starts with that selection as a Markdown blockquote
-(capped at 2,000 characters), a blank line, then the question. An assistant
+```drey-tool fenced blocks. A user turn asked about a selection starts with that selection as a Markdown blockquote,
+a blank line, then the question. An assistant
 turn whose tool calls changed the note holds, in its `drey-tool` fence,
 `{"written":{"path":…,"sections":[…]}}` (the rows *✓ section · written*;
 sections are heading texts, `""` for the text before the first heading). Where the

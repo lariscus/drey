@@ -111,7 +111,7 @@ The policy keeps answers for one address together with one number. If either is 
 
 ### Who can answer
 
-A question waits without a limit as long as you can see it. If nobody can see it any more, it counts as a no at once: the window was closed, reloaded or crashed, or the plugin was stopped. Otherwise a turn would wait forever for an answer that cannot come. `Escape` and a click beside the dialog are a no as well. An answer that was not offered, such as *Always allow* for a script, is a no too; `BlenderBridge` checks this.
+A question waits without a limit as long as you can see it. If nobody can see it any more, it counts as a no at once: the window was closed, reloaded or crashed, or the plugin was stopped. When you press Stop, the turn that asked ends and the dialog closes. Otherwise a turn would wait forever for an answer that cannot come. `Escape` and a click beside the dialog are a no as well. An answer that was not offered, such as *Always allow* for a script, is a no too; `BlenderBridge` checks this.
 
 ## What your yes does not cover
 

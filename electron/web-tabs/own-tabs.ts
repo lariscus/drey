@@ -94,7 +94,7 @@ export class OwnTabs {
     return typeof name === 'string' ? this.names.get(chat?.chat ?? '')?.get(name) : undefined;
   }
 
-  async read(args: Record<string, unknown>, chat: WebTabChat | undefined): Promise<OwnTabsAnswer> {
+  async read(args: Record<string, unknown>, chat: WebTabChat | undefined, most?: number): Promise<OwnTabsAnswer> {
     const { reader } = this.deps.tabs;
     const id = this.idOf(args['tab'], chat);
     if (chat === undefined || reader === null || id === undefined) {
@@ -113,7 +113,7 @@ export class OwnTabs {
       }
       if (page !== null && page.url === before.pass.url) {
         this.deps.reads.read(chat.chat, page.url);
-        return { text: this.textOf(page, args['maxChars'], chat), sent: true };
+        return { text: this.textOf(page, { maxChars: args['maxChars'], most }, chat), sent: true };
       }
     }
     chat.page({ ...EMPTY, state: 'failed' });
@@ -140,13 +140,13 @@ export class OwnTabs {
     return refused(`Error: ${ruling.refused}`);
   }
 
-  private textOf(page: OwnTabText, maxChars: unknown, chat: WebTabChat): string {
+  private textOf(page: OwnTabText, { maxChars, most }: { readonly maxChars: unknown; readonly most: number | undefined }, chat: WebTabChat): string {
     const title = titleOf(page);
     const body = htmlToMarkdown(page.html);
     const { site, address } = shownAddress(page.url);
     const lines = body.split('\n').filter((line) => line.trim() !== '').length;
     chat.page({ ...EMPTY, site, title, state: 'read', at: (this.deps.now?.() ?? new Date()).toISOString(), lines });
-    return `The owner's tab ${address}\n\n${title === '' || body.startsWith('# ') ? '' : `# ${title}\n\n`}${capText(body === '' ? '(no text)' : body, maxChars)}`;
+    return `The owner's tab ${address}\n\n${title === '' || body.startsWith('# ') ? '' : `# ${title}\n\n`}${capText(body === '' ? '(no text)' : body, maxChars, most)}`;
   }
 
   private keep(chat: string, names: ReadonlyMap<string, string>): void {

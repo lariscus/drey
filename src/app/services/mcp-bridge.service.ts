@@ -28,6 +28,8 @@ export class McpBridgeService {
   private readonly i18n = inject(I18nService);
 
   private started = false;
+  /** The questions main still waits for, each with what takes it back. */
+  private readonly open = new Map<number, AbortController>();
 
   start(): void {
     if (this.started || typeof window === 'undefined' || !window.dreyApi) {
@@ -36,10 +38,13 @@ export class McpBridgeService {
     this.started = true;
 
     window.dreyApi.onMcpWriteRequest?.((request) => void this.confirm(request));
+    window.dreyApi.onMcpWriteWithdrawn?.((id) => this.open.get(id)?.abort());
   }
 
   private async confirm(request: McpWriteRequest): Promise<void> {
     let approved = false;
+    const withdrawn = new AbortController();
+    this.open.set(request.id, withdrawn);
     try {
       // A cross-vault write names its vault in the summary; the default
       // active-vault case keeps the bare path (old payloads too).
@@ -70,8 +75,9 @@ export class McpBridgeService {
         previewStyle: pickPreviewStyle(request.before, request.after),
         before: request.before,
         after: request.after,
-      });
+      }, withdrawn.signal, () => void window.dreyApi?.mcpWriteShown?.(request.id));
     } finally {
+      this.open.delete(request.id);
       await window.dreyApi?.resolveMcpWrite?.(request.id, approved);
     }
   }

@@ -139,6 +139,18 @@ describe('chat-replay — full-history builder (bug-10b)', () => {
     expect(replayed).toContain('300 more characters — call the tool again');
   });
 
+  it('gives it back whole where the window is known, and the same in every later turn', async () => {
+    const long = 'x'.repeat(30_000);
+    const turns = [
+      turn({ role: 'user', text: 'read it' }),
+      turn({ role: 'assistant', text: 'done', tool: [{ kind: 'call', id: 't1', name: 'vault_read', arguments: { path: 'a.md' } }, { kind: 'result', id: 't1', content: long }] }),
+    ];
+    const first = await buildReplayMessages(turns, async () => null, { wholeResults: true });
+    expect(first.messages[2]?.content).toBe(long);
+    const later = await buildReplayMessages([...turns, turn({ role: 'user', text: 'and?' }), turn({ role: 'assistant', text: 'So.' })], async () => null, { wholeResults: true });
+    expect(later.messages.slice(0, first.messages.length)).toEqual(first.messages);
+  });
+
   it('replays an applied edit with its document and a discarded one without', async () => {
     const { messages } = await buildReplayMessages(
       [

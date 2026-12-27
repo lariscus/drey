@@ -6,7 +6,6 @@
  * the role text (environment, tools, rules — ADR-0071).
  */
 import type { AskFile, AskRequest } from '../shared/ask';
-import { MAX_EXTRA_FILES } from '../shared/ask.js';
 import { documentLine } from '../shared/replay-user-turn.js';
 import { namedOnly } from '../../../shared/conversation';
 import { drawingFormat } from '../../../shared/drawing/drawing-file';
@@ -187,9 +186,7 @@ export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts
     }
     parts.push(documentPart(request.note, naming.document, extras.documentInline !== false));
   }
-  // The renderer already caps the count (`MAX_EXTRA_FILES`); the slice is
-  // defence in depth against an over-long payload.
-  for (const [index, file] of request.extraFiles.slice(0, MAX_EXTRA_FILES).entries()) {
+  for (const [index, file] of request.extraFiles.entries()) {
     const name = naming.files[index] ?? null;
     parts.push(name === null ? `FILE (${file.path}):\n${file.body}` : `FILE (${name}): ${namedOnly(file.path, file.body, file.edited)}`);
   }

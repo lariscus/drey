@@ -13,7 +13,7 @@
  * round of the tool loop alike (a refused streamed round falls back to
  * non-streamed). No generation timeout (ADR-0014).
  */
-import { LlmEndpoint } from '../../../shared/app-config';
+import { DEFAULT_MAX_OUTPUT_TOKENS, LlmEndpoint } from '../../../shared/app-config';
 import {
   CONTEXT_FULL,
   ModelRedirectError,
@@ -39,9 +39,6 @@ import { RequestRound, runToolLoop } from '../tool-loop';
 
 /** GET /models is a cheap reachability probe -- fail fast if nothing is listening. */
 const LIST_TIMEOUT_MS = 8_000;
-
-/** Anthropic requires an explicit output cap on every call. */
-const DEFAULT_MAX_TOKENS = 4096;
 
 /** The protocol version header the API expects. */
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -224,7 +221,7 @@ export class AnthropicMessagesProvider implements LlmClient {
         : { system: cached.system, messages: cached.messages };
     const body: Record<string, unknown> = {
       model: options.model,
-      max_tokens: options.maxOutputTokens ?? DEFAULT_MAX_TOKENS,
+      max_tokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
       messages: anthropicMessages,
       stream,
     };

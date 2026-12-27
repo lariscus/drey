@@ -1,61 +1,32 @@
-import { BrowserWindow } from 'electron';
-import { IPC_CHANNELS } from '../../shared/ipc-api';
+import type { BrowserWindow } from 'electron';
+import { IPC_CHANNELS, type McpWriteRequest } from '../../shared/ipc-api';
+import { OwnerQuestions } from './owner-questions';
+
+const CHANNELS = { ask: IPC_CHANNELS.mcpWriteRequest, withdraw: IPC_CHANNELS.mcpWriteWithdrawn };
 
 /**
- * The main<->renderer bridge for confirming an MCP `vault_write`
- * (ADR-0021). `VaultTools` calls `requestConfirmation`, which
- * pushes an `mcp:write-request` to the renderer and parks a promise; the
- * renderer's `mcp:write-decision` IPC reply resolves it via
- * `resolveDecision`. A missing renderer or a timeout defaults to a reject
- * -- an MCP client (local model or a remote one) must never overwrite
- * vault files unattended.
+ * Shows the owner a change of a note and asks for his yes (ADR-0021), for a connected program and for the Assistant.
+ * How long it waits, and what ends it: {@link OwnerQuestions}. No model ever overwrites a file unattended.
  */
 export class McpWriteBridge {
-  private readonly pending = new Map<number, (approved: boolean) => void>();
-  private seq = 0;
-  private static readonly CONFIRM_TIMEOUT_MS = 120_000;
+  private readonly questions: OwnerQuestions;
 
-  constructor(private readonly getMainWindow: () => BrowserWindow | null) {}
-
-  requestConfirmation(request: {
-    path: string;
-    before: string;
-    after: string;
-    mode: 'overwrite' | 'append' | 'create' | 'reply';
-    origin?: 'assistant';
-    program?: string | null;
-    reason?: 'private-read';
-    foreign?: readonly string[];
-    vaultId?: string;
-    vaultName?: string;
-  }): Promise<boolean> {
-    const wc = this.getMainWindow()?.webContents;
-    if (!wc) {
-      return Promise.resolve(false);
-    }
-    const id = ++this.seq;
-    return new Promise<boolean>((resolve) => {
-      const done = (approved: boolean): void => {
-        if (this.pending.delete(id)) {
-          clearTimeout(timer);
-          resolve(approved);
-        }
-      };
-      // The assistant's own question waits for the user as long as the
-      // ask runs (ADR-0014: they cancel instead) — its diff may be the
-      // open note, read at leisure. A connected program gets a reject
-      // after the timeout.
-      const timer =
-        request.origin === 'assistant'
-          ? undefined
-          : setTimeout(() => done(false), McpWriteBridge.CONFIRM_TIMEOUT_MS);
-      this.pending.set(id, done);
-      wc.send(IPC_CHANNELS.mcpWriteRequest, { id, ...request });
-    });
+  constructor(getMainWindow: () => BrowserWindow | null) {
+    this.questions = new OwnerQuestions(() => getMainWindow()?.webContents ?? null);
   }
 
-  /** Resolve of an in-flight confirmation, from the `mcp:write-decision` IPC. */
+  /** `origin: 'assistant'` stands on every change of a plugin, also when a connected program called the plugin's tool. */
+  requestConfirmation(request: Omit<McpWriteRequest, 'id'>, signal?: AbortSignal): Promise<boolean> {
+    return this.questions.ask({ channels: CHANNELS, payload: request, ofProgram: request.origin !== 'assistant' || request.program !== undefined, signal });
+  }
+
+  /** The owner's answer, from the `mcp:write-decision` IPC. */
   resolveDecision(id: number, approved: boolean): void {
-    this.pending.get(id)?.(approved);
+    this.questions.answer(id, approved);
+  }
+
+  /** The window put the question on the screen. */
+  shown(id: number): void {
+    this.questions.shown(id);
   }
 }

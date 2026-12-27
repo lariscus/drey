@@ -73,10 +73,9 @@ describe('formatSearchHits', () => {
     expect(formatSearchHits('nothing', [])).toBe('No results for "nothing".');
   });
 
-  it('cuts a long excerpt', () => {
+  it('gives an excerpt whole', () => {
     const text = formatSearchHits('q', [{ title: 'T', url: 'https://a.example', snippet: 'x'.repeat(400) }]);
-    expect(text).toContain(`${'x'.repeat(300)}…`);
-    expect(text).not.toContain('x'.repeat(301));
+    expect(text).toContain('x'.repeat(400));
   });
 });
 
@@ -122,7 +121,7 @@ describe('runWebSearch', () => {
     expect(http.sent[0]!.url.href).toBe('https://api.tavily.com/search');
     expect(http.sent[0]!.init.method).toBe('POST');
     expect(header(http.sent[0]!, 'Authorization')).toBe('Bearer tvly-1');
-    expect(JSON.parse(String(http.sent[0]!.init.body))).toEqual({ query: 'harbour fee', max_results: 5 });
+    expect(JSON.parse(String(http.sent[0]!.init.body))).toEqual({ query: 'harbour fee', max_results: 10 });
     expect(text).toContain('Twelve euros.');
   });
 

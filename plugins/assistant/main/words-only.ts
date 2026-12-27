@@ -5,6 +5,7 @@
  * from others (ADR-0152) an answer goes into a thread only when he agrees; a rewrite waits for his click as a
  * suggestion, so it is not asked twice.
  */
+import { isAbortError } from '../../../shared/abort';
 import { writeAsks, type VaultAccess } from '../../../shared/vault-tools';
 import type { AssistantOutcome } from '../shared/ask';
 import type { PromptAction } from './system-prompt';
@@ -26,8 +27,8 @@ export interface OutsideChange {
 export interface WordsOnlyPorts {
   /** Where a change at `path` really lands, links followed; rejects when it cannot be told. */
   landingOf?(path: string, vaultId: string | null): Promise<string>;
-  /** Asks the owner; absent = declined. */
-  confirmOutside?(change: OutsideChange): Promise<boolean>;
+  /** Asks the owner; absent = declined. `signal`: Stop, which ends the question as a cancelled turn. */
+  confirmOutside?(change: OutsideChange, signal?: AbortSignal): Promise<boolean>;
 }
 
 export interface WordsOnlyTurn {
@@ -44,6 +45,7 @@ export interface WordsOnlyTurn {
   readonly activeVaultId: string | null;
   /** The answer without its fences: what is left of a declined rewrite. */
   readonly prose: string;
+  readonly signal?: AbortSignal;
 }
 
 export interface WordsOnlyResult {
@@ -63,7 +65,15 @@ async function landsOutside(ports: WordsOnlyPorts, turn: WordsOnlyTurn & { note:
   return landing === null || writeAsks(right, vaultId, landing, true);
 }
 
-/** The outcome after the owner's answer, where one was needed. */
+/** Nobody could be asked: not written. A stopped turn is no answer of his and ends the turn. */
+function unlessStopped(error: unknown): false {
+  if (isAbortError(error)) {
+    throw error;
+  }
+  return false;
+}
+
+/** The outcome after the owner's answer, where one was needed. Rejects when the turn was stopped meanwhile. */
 export async function confirmWords(ports: WordsOnlyPorts, turn: WordsOnlyTurn, outcome: AssistantOutcome): Promise<WordsOnlyResult> {
   const { note } = turn;
   const writes = outcome.kind === 'edit' || turn.action === 'reply';
@@ -80,7 +90,7 @@ export async function confirmWords(ports: WordsOnlyPorts, turn: WordsOnlyTurn, o
   const change = outcome.kind === 'edit' ? { before: outcome.before, after: outcome.after } : { before: '', after: outcome.text, mode: 'reply' as const };
   const vaultId = typeof note.vaultId === 'string' ? { vaultId: note.vaultId } : {};
   const because = { ...(outside ? { reason: 'private-read' as const } : {}), ...(turn.foreign.length > 0 ? { foreign: turn.foreign } : {}) };
-  const agreed = (await ports.confirmOutside?.({ path: note.path, ...vaultId, ...change, ...because }).catch(() => false)) === true;
+  const agreed = (await ports.confirmOutside?.({ path: note.path, ...vaultId, ...change, ...because }, turn.signal).catch(unlessStopped)) === true;
   if (agreed) {
     return { outcome, held: false };
   }

@@ -56,3 +56,39 @@ describe('a long thread with Blender', () => {
     expect(last.some(({ content }) => content === 'Question 1?')).toBe(false);
   });
 });
+
+it('a model whose window is smaller than assumed is asked once more with less of the thread, and only once', async () => {
+  let refuse = true;
+  const sent: number[] = [];
+  const ports = {
+    chat: async (messages: readonly ChatMessage[]) => {
+      sent.push(messages.length);
+      if (sent.length > 6 && refuse) {
+        refuse = false;
+        throw Object.assign(new Error('HTTP 400'), { detail: 'context_length_exceeded' });
+      }
+      return { text: 'word '.repeat(400) } as LlmChatResult;
+    },
+    cancel: () => undefined,
+    scenePrivate: async () => false,
+    capabilities: () => ({ tools: true, streaming: true, sessions: false, modelListing: false, imageAttachments: true }),
+    companion: () => null,
+    project: async () => ({ project: DEFAULT_PROJECT, closed: false, private: false }),
+    vaultId: () => 'v1',
+    readsPrivate: () => false,
+    contextWindow: () => Promise.resolve(400_000),
+    runBlenderTool: () => Promise.resolve(''),
+    changed: () => undefined,
+    text: (key: string) => key,
+    connection: () => ({ provider: 'openrouter', model: 'm', local: false }),
+    offered: () => [],
+    keep: async () => undefined,
+  } as unknown as TurnPorts;
+  const host = new PiaTurnHost(ports, new ImageStore());
+  for (let n = 1; n <= 7; n++) {
+    await host.send(`Question ${n}?`);
+  }
+  expect(sent).toHaveLength(8);
+  expect(sent[7]).toBeLessThan(sent[6]!);
+  expect(host.state().entries.some(({ error }) => error !== undefined)).toBe(false);
+});

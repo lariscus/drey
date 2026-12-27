@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../../../shared/app-config';
 import { DEFAULT_APP_CONFIG } from '../../../shared/config/defaults';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
+import { cancelledError, isAbortError } from '../../../shared/abort';
 import type { LlmChatResult } from '../../../shared/llm';
 import type { AccessWorkspace } from '../../../shared/vault-tools';
 import type { AskRequest } from '../shared/ask';
@@ -20,7 +21,7 @@ const PRIVATE_FILE = { path: 'private/health.md', body: 'PRIVATE BODY', vaultId:
 const OPEN_NOTE = { path: 'notes/plan.md', body: '# Plan\n', vaultId: 'v1' };
 const REWRITE = 'Done.\n\n```document\n# Plan\n\nPRIVATE BODY\n```';
 
-function harness(reply: LlmChatResult, options: { readonly tools?: boolean; readonly approve?: boolean; readonly landing?: string } = {}) {
+function harness(reply: LlmChatResult, options: { readonly tools?: boolean; readonly approve?: boolean; readonly landing?: string; readonly waits?: boolean } = {}) {
   const files = new Map<string, string>();
   const asked: { path: string; vaultId?: string; before: string; after: string }[] = [];
   const store = new VaultChatNoteStore({
@@ -43,12 +44,15 @@ function harness(reply: LlmChatResult, options: { readonly tools?: boolean; read
     templateTools: () => null,
     sentence: (key) => `catalog: ${key}`,
     landingOf: async (path) => options.landing ?? path,
-    confirmOutside: async (change) => (asked.push(change), options.approve === true),
+    confirmOutside: async (change, signal) => {
+      asked.push(change);
+      return options.waits === true ? new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(cancelledError()), { once: true })) : options.approve === true;
+    },
   };
   const caps = { tools: options.tools === true, streaming: false, sessions: false, modelListing: false, imageAttachments: false };
   const engine = new ChatEngine(store, () => CONFIG, async () => reply, () => caps, ports);
-  const ask = (over: Partial<AskRequest>) => engine.ask({ question: 'q', note: OPEN_NOTE, extraFiles: [PRIVATE_FILE], images: [], chatPath: null, noteKey: null, vaultIds: [], web: false, ...over });
-  return { ask, asked };
+  const ask = (over: Partial<AskRequest>, signal?: AbortSignal) => engine.ask({ question: 'q', note: OPEN_NOTE, extraFiles: [PRIVATE_FILE], images: [], chatPath: null, noteKey: null, vaultIds: [], web: false, ...over }, undefined, signal);
+  return { ask, asked, files };
 }
 
 describe('an answer of a model without tools that lands in a note', () => {
@@ -85,6 +89,16 @@ describe('an answer of a model without tools that lands in a note', () => {
     expect(declined.held).toBe(true);
     const agreed = await harness({ text: 'It says PRIVATE BODY.' }, { approve: true }).ask({ reply: 'THREAD c1' });
     expect(agreed.held).toBeUndefined();
+  });
+
+  it('Stop ends the question as a stopped turn: nothing is declined and the question is not kept', async () => {
+    const h = harness({ text: REWRITE }, { waits: true });
+    const stop = new AbortController();
+    const turn = h.ask({}, stop.signal).catch((error: unknown) => error);
+    await vi.waitFor(() => expect(h.asked).toHaveLength(1));
+    stop.abort();
+    expect(isAbortError(await turn)).toBe(true);
+    expect([...h.files.values()].join('')).not.toContain('The change was not made');
   });
 
   it('holds the words of a model that answered with its tools: they are for the chat', async () => {

@@ -863,7 +863,8 @@ off the list.
 ![The chat picker](img/assistant-chat-picker.png)
 
 A long chat does not fit into the model's memory forever: when it gets too long,
-the oldest messages are no longer sent. They stay in the note.
+the oldest messages are no longer sent. They stay in the note. A line in the chat
+shows from where on it still reads.
 
 ### Having answers read aloud {#voice}
 

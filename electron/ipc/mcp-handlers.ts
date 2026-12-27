@@ -52,6 +52,8 @@ export function registerMcpHandlers({
   ipcMain.handle(IPC_CHANNELS.mcpWriteDecision, (_event, id: number, approved: boolean): void => {
     mcpWriteBridge.resolveDecision(id, approved);
   });
+  ipcMain.handle(IPC_CHANNELS.mcpWriteShown, (_event, id: number): void => mcpWriteBridge.shown(id));
+  ipcMain.handle(IPC_CHANNELS.toolsApprovalShown, (_event, id: number): void => toolApprovalBridge.shown(id));
   // The assistant's external MCP servers (ADR-0063).
   ipcMain.handle(IPC_CHANNELS.toolsStatus, (): McpClientServerStatus[] => mcpClients.status());
   ipcMain.handle(IPC_CHANNELS.webTabsClear, (): Promise<boolean> => webTabs.clear());

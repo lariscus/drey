@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FilingState } from '../../../shared/plugin-api';
-import { FILE_REPORT_TOOL, REPORTS_MAX, ReportDesk } from './report-tool';
+import { FILE_REPORT_TOOL, ReportDesk } from './report-tool';
 
 const desk = (state: (path: string) => FilingState = () => 'free', looked: string[] = []) =>
   new ReportDesk({
@@ -42,16 +42,15 @@ describe('file_report', () => {
     expect(await one.run(call('Research/'))).toMatch(/^Error: `path`/);
   });
 
-  it('the same place again is the better version; more than the limit is refused', async () => {
+  it('the same place again is the better version, and he gets as many as he asked for', async () => {
     const one = desk();
     await one.run(call('a.md'));
     await one.run(call('A.md', { text: 'Better.' }));
     expect(one.entries().map(({ id, text }) => [id, text])).toEqual([['r-1', 'Better.']]);
-    for (let n = 1; n < REPORTS_MAX; n++) {
+    for (let n = 1; n < 6; n++) {
       await one.run(call(`b${n}.md`));
     }
-    expect(await one.run(call('c.md'))).toMatch(/^Error/);
-    expect(one.entries()).toHaveLength(REPORTS_MAX);
+    expect(one.entries()).toHaveLength(6);
   });
 
   it('the record of the call does not hold the text a second time, but while none was taken it does', async () => {

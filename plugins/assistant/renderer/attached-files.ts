@@ -3,7 +3,7 @@
  * files, unsaved tabs and images, under the note that was open when they were attached ('' when none was). Session
  * state, capped per question.
  */
-import { MAX_EXTRA_FILES, MAX_IMAGES } from '../shared/ask.js';
+import { MAX_IMAGES } from '../shared/ask.js';
 
 /**
  * An attached unsaved scratch tab (e.g. the search summary). The live buffer rides at send time; each send also
@@ -53,19 +53,12 @@ export class AttachedFiles {
     if (this.files().includes(path)) {
       return TWICE;
     }
-    if (this.files().length >= MAX_EXTRA_FILES) {
-      return tooMany(MAX_EXTRA_FILES, 'files');
-    }
     return this.keep(this.filesOf, [...this.files(), path]);
   }
 
   addScratch(docPath: string): Attached {
     if (this.scratch().some((chip) => chip.docPath === docPath)) {
       return TWICE;
-    }
-    // Files and scratch tabs share the per-question cap.
-    if (this.files().length + this.scratch().length >= MAX_EXTRA_FILES) {
-      return tooMany(MAX_EXTRA_FILES, 'files');
     }
     return this.keep(this.scratchOf, [...this.scratch(), { docPath, snapshotPath: null }]);
   }

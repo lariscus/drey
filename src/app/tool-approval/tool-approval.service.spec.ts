@@ -11,6 +11,7 @@ describe('ToolApprovalService', () => {
   let settings: SettingsService;
   let decisions: Array<{ id: number; approved: boolean }>;
   let stored: AppConfig;
+  let shown: number[];
 
   const request = (id: number, source: string): ToolApprovalRequest => ({
     id,
@@ -22,6 +23,7 @@ describe('ToolApprovalService', () => {
 
   beforeEach(async () => {
     decisions = [];
+    shown = [];
     stored = structuredClone(DEFAULT_APP_CONFIG);
     stored.tools.servers = [
       {
@@ -38,6 +40,7 @@ describe('ToolApprovalService', () => {
         stored = withConfigChange(stored, change);
         return Promise.resolve(structuredClone(stored));
       },
+      toolApprovalShown: (id: number) => Promise.resolve(void shown.push(id)),
       resolveToolApproval: (id: number, approved: boolean) => {
         decisions.push({ id, approved });
         return Promise.resolve();
@@ -67,6 +70,14 @@ describe('ToolApprovalService', () => {
       { id: 1, approved: true },
       { id: 2, approved: false },
     ]);
+  });
+
+  it('says of each question when he sees it', async () => {
+    service.enqueue(request(1, 'brave'));
+    service.enqueue(request(2, 'web'));
+    expect(shown).toEqual([1]);
+    await service.answer('allow');
+    expect(shown).toEqual([1, 2]);
   });
 
   it('a question main takes back goes, the one asked now or one behind it, and is not answered', () => {

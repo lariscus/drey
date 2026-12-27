@@ -339,6 +339,7 @@ describe('a conversation over the base\'s chat notes (req-962)', () => {
     await tick();
     expect(c.view()?.manifests).toEqual(manifests);
     await c.open(A);
+    expect(c.view()?.manifests).toEqual(manifests); // what is drawn from them does not blink while they are read again
     const late = answer;
     await c.open(B);
     late({ manifests: manifests! });

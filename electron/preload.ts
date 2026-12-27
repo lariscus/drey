@@ -452,8 +452,14 @@ const dreyApi: DreyApi = {
     ipcRenderer.on(IPC_CHANNELS.mcpWriteRequest, wrapped);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.mcpWriteRequest, wrapped);
   },
+  onMcpWriteWithdrawn: (listener: (id: number) => void): (() => void) => {
+    const wrapped = (_event: IpcRendererEvent, id: number): void => listener(id);
+    ipcRenderer.on(IPC_CHANNELS.mcpWriteWithdrawn, wrapped);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.mcpWriteWithdrawn, wrapped);
+  },
   resolveMcpWrite: (id: number, approved: boolean): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.mcpWriteDecision, id, approved),
+  mcpWriteShown: (id: number): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.mcpWriteShown, id),
   getToolsStatus: (): Promise<McpClientServerStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.toolsStatus),
   clearWebTabs: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.webTabsClear),
   getBlockedSites: (): Promise<BlockedSitesState> => ipcRenderer.invoke(IPC_CHANNELS.blockedSitesState),
@@ -472,6 +478,7 @@ const dreyApi: DreyApi = {
   },
   resolveToolApproval: (id: number, approved: boolean): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.toolsApprovalDecision, id, approved),
+  toolApprovalShown: (id: number): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.toolsApprovalShown, id),
   onOpenDocsRequest: (listener: (request: OpenDocsRequest) => void): (() => void) => {
     const wrapped = (_event: IpcRendererEvent, request: OpenDocsRequest): void => listener(request);
     ipcRenderer.on(IPC_CHANNELS.openDocsRequest, wrapped);

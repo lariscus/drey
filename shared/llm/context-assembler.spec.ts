@@ -63,16 +63,16 @@ describe('assemble (req-540)', () => {
     const full = assemble(layers(6), roomy).manifest.totalTokens;
     const perTurn = estimateTokens(`turn 0 ${words(50)}`) + 4;
     const { prompt, manifest } = assemble(layers(6), { contextTokens: full - perTurn * 2, reserveTokens: 0 });
-    expect(manifest.conversation.droppedTurns).toBe(2);
-    expect(manifest.conversation.turns).toBe(4);
-    expect(prompt.messages[1]?.content).toMatch(/^turn 2 /);
+    expect(manifest.conversation.droppedTurns).toBe(4);
+    expect(manifest.conversation.turns).toBe(2);
+    expect(prompt.messages[1]?.content).toMatch(/^turn 4 /);
     expect(manifest.layers.every((l) => !l.dropped)).toBe(true);
   });
 
   it('never opens the history with a reply: the reply after a dropped turn goes with it', () => {
     const full = assemble(layers(6), roomy).manifest.totalTokens;
     const { prompt, manifest } = assemble(layers(6), { contextTokens: full - 10, reserveTokens: 0 });
-    expect(manifest.conversation.droppedTurns).toBe(2);
+    expect(manifest.conversation.droppedTurns).toBe(4);
     expect(prompt.messages[1]?.role).toBe('user');
   });
 

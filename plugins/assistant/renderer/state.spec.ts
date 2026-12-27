@@ -188,7 +188,7 @@ function setup(options: { llm?: boolean; chatAnnotations?: FakeMain['chatAnnotat
     attachExternal: async () => ({ staged: [], skipped: [] }),
     readVaultFile: async (path) => vaultFiles.get(path) ?? null,
     scratchBody: (docPath) => scratchDocs.get(docPath) ?? null,
-    words: { tooManySkills: 'three at most', tryEnded: (name) => `${name} is tried no more` },
+    words: { tryEnded: (name) => `${name} is tried no more` },
     describeRefused: (refused) => refused.map((one) => `left out ${one.path} (${one.reason})`).join(' '),
     writeScratchSnapshot: async (docPath, body) => {
       if (h.failSnapshot) {
@@ -242,13 +242,13 @@ describe('assistant plugin state — chat-first asks (ADR-0048)', () => {
     expect(h.asks.map((ask) => ask.effort)).toEqual(['low', undefined]);
   });
 
-  it('sends no message with more skills than an answer takes, a tried draft counted, and says so', async () => {
+  it('sends every skill he put on a message, a tried draft too', async () => {
     const h = setup();
     const chip = (name: string) => ({ vaultId: 'v', path: `${name}/SKILL.md`, name });
     ['a', 'b', 'c'].forEach((name) => h.state.parts.skills.pick(chip(name)));
     h.state.parts.skills.tryHere({ ...chip('d'), draft: true });
-    expect(await h.state.ask('Eins?')).toBe(false);
-    expect([h.asks.length, h.state.error()]).toEqual([0, 'three at most']);
+    expect(await h.state.ask('Eins?')).toBe(true);
+    expect(h.asks[0]!.skills?.map(({ path }) => path)).toHaveLength(4);
   });
 
   it('a message from elsewhere takes no skill that waits in the composer, only the draft tried in its chat', async () => {

@@ -174,8 +174,14 @@ export interface McpIpc {
    */
   onMcpWriteRequest(listener: (request: McpWriteRequest) => void): () => void;
 
+  /** A question nobody waits for any more (Stop, or a program that waited long enough): its dialog goes. */
+  onMcpWriteWithdrawn(listener: (id: number) => void): () => void;
+
   /** Answers an `onMcpWriteRequest` (approve / reject the write). */
   resolveMcpWrite(id: number, approved: boolean): Promise<void>;
+
+  /** The question stands on the screen, no longer behind another one: a program's two minutes begin. */
+  mcpWriteShown(id: number): Promise<void>;
 
   /** Connection state of the configured external MCP servers (ADR-0063). */
   getToolsStatus(): Promise<McpClientServerStatus[]>;
@@ -195,10 +201,13 @@ export interface McpIpc {
    */
   onToolApprovalRequest(listener: (request: ToolApprovalRequest) => void): () => void;
 
-  /** A question nobody waits for any more (Stop, or no answer in time): its dialog goes. */
+  /** A question nobody waits for any more (Stop, or a program that waited long enough): its dialog goes. */
   onToolApprovalWithdrawn(listener: (id: number) => void): () => void;
 
   resolveToolApproval(id: number, approved: boolean): Promise<void>;
+
+  /** As `mcpWriteShown`. */
+  toolApprovalShown(id: number): Promise<void>;
 
   /**
    * Subscribes to what the vault tools ask about open tabs (ADR-0071).

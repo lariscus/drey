@@ -146,7 +146,7 @@ describe('AnthropicMessagesProvider.chat', () => {
     expect(requests[0].url).toBe('https://api.example.test/v1/messages');
     const body = requests[0].body ?? {};
     expect(body['system']).toBe('Be brief.');
-    expect(body['max_tokens']).toBe(4096);
+    expect(body['max_tokens']).toBe(16_384);
     expect(body['stream']).toBe(false);
     expect((body['messages'] as Array<{ role: string }>).map((m) => m.role)).toEqual(['user']);
     expect(body).not.toHaveProperty('tools');

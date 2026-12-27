@@ -141,9 +141,9 @@ export interface TemplateToolsPort {
   /** D-274: why a change at `path` would land outside the vault (a folder link); null or absent: it lands inside. */
   landingRefusal?(path: string): Promise<string | null>;
   /** Asks the user about one change before it is applied; `null` or absent means the group's write rule is `auto`. */
-  confirm?: ((request: TemplateChange) => Promise<boolean>) | null;
+  confirm?: ((request: TemplateChange, signal?: AbortSignal) => Promise<boolean>) | null;
   /** ADR-0071: the confirm a delete always waits for, whatever the write rule — and rule 3's ask (absent: `confirm`). */
-  confirmDelete?: (request: TemplateChange) => Promise<boolean>;
+  confirmDelete?: (request: TemplateChange, signal?: AbortSignal) => Promise<boolean>;
   /** ADR-0141 rule 3: whether a change at `path` is asked because the conversation read *Private*; absent: never. */
   asks?(path: string): Promise<boolean>;
   /** ADR-0152: the sources of text from others the conversation read; while there is one, every change is asked. */
@@ -328,7 +328,7 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
       return null;
     }
     const before = await textNow(change.path);
-    const agreed = await raceSignal(ask({ path: change.path, before: before ?? '', after: change.after, ...reasons }), signal);
+    const agreed = await raceSignal(ask({ path: change.path, before: before ?? '', after: change.after, ...reasons }, signal), signal);
     return agreed ? changedSince(change.path, before) : 'The user declined the change.';
   };
 
@@ -431,7 +431,7 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
     const askDelete = port.confirmDelete ?? port.confirm;
     if (askDelete) {
       const before = await textNow(resolved.path);
-      if (!(await raceSignal(askDelete({ path: resolved.path, before: before ?? '', after: '', ...because(false) }), signal))) {
+      if (!(await raceSignal(askDelete({ path: resolved.path, before: before ?? '', after: '', ...because(false) }, signal), signal))) {
         return 'The user declined the deletion.';
       }
       const changed = await changedSince(resolved.path, before);

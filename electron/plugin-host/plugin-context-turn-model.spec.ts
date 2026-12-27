@@ -17,7 +17,7 @@ import { NO_LINKS } from '../../shared/no-links.fixture';
  */
 const CANARY = 'CANARY-TURN-MODEL-91be';
 const DENIED = 'CANARY-DENY-5c0a';
-const NOTES: Record<string, string> = { 'private/p.md': `# Private\n${CANARY}`, 'open/a.md': '# Open\nan ordinary note', 'closed/c.md': `# Closed\n${DENIED}` };
+const NOTES: Record<string, string> = { 'private/p.md': `# Private\n${CANARY}`, 'open/a.md': '# Open\nan ordinary note', 'closed/c.md': `# Closed\n${DENIED}`, 'open/long.md': 'a line of a long note\n'.repeat(3000) };
 const WORKSPACE: FolderWorkspace = {
   id: 'n',
   name: 'Notes', active: true, pia: { default: 'open', folders: { 'main/private': 'local', 'main/closed': 'none' } }, sources: [{ name: 'Notes', kind: 'main', vaultId: 'notes' }] };
@@ -55,7 +55,7 @@ function vaultTools(asked: string[] = []): VaultTools {
   return new VaultTools(deps);
 }
 
-function harness(settingsModel: string, connection: { readonly provider?: string; readonly baseUrl?: string; readonly mayReadPrivate?: boolean } = { mayReadPrivate: true }) {
+function harness(settingsModel: string, connection: { readonly provider?: string; readonly baseUrl?: string; readonly mayReadPrivate?: boolean; readonly contextWindows?: Record<string, number> } = { mayReadPrivate: true }) {
   const answers: string[] = [];
   const asked: string[] = [];
   const tools = { ...defaultToolsConfig(), vault: { write: 'auto' as const } };
@@ -101,6 +101,15 @@ it('hands the effort level of a call on, and names none for a call without one',
   await h.llm.chat([], { effort: 'high' });
   await h.llm.chat([]);
   expect(h.efforts).toEqual(['high', undefined]);
+});
+
+it('the window of the turn’s own model decides how much one answer of a tool holds', async () => {
+  const h = harness(LOCAL_MODEL, { contextWindows: { [CLOUD_MODEL]: 200_000 } });
+  h.script.push(['vault_read', { path: 'open/long.md' }]);
+  await h.llm.chat([], { vaultTools: true, vaultToolsScope: ['notes'], model: CLOUD_MODEL });
+  await h.llm.chat([], { vaultTools: true, vaultToolsScope: ['notes'] });
+  expect(h.answers[0]).toContain('all 3000 lines]');
+  expect(h.answers[1]).toContain('Continue with start_line=');
 });
 
 describe('H3: the turn’s own model decides the host’s half of the gate', () => {

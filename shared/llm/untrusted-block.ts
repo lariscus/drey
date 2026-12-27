@@ -9,7 +9,7 @@
  */
 
 import { UNTRUSTED_CLOSE as CLOSE, UNTRUSTED_OPEN as OPEN } from './cut-with-blocks';
-import { capResult } from './tool-loop';
+import { capResult } from './result-cap';
 
 /** Where untrusted text came from. */
 export type UntrustedSource = 'web' | 'repo' | 'errand' | 'vault';
@@ -33,7 +33,7 @@ export function untrustedBlock(source: UntrustedSource, origin: string, text: st
  * A tool result as such a block, held to the limit of every tool result: the text is shortened, never the block. A
  * block cut from outside would lose its closing tag, and whatever follows in the prompt would count as inside it.
  */
-export function untrustedResult(source: UntrustedSource, origin: string, text: string): string {
+export function untrustedResult(source: UntrustedSource, origin: string, text: string, most?: number): string {
   const block = untrustedBlock(source, origin, text);
-  return capResult(block) === block ? block : untrustedBlock(source, origin, capResult(text, block.length - text.length));
+  return capResult(block, 0, most) === block ? block : untrustedBlock(source, origin, capResult(text, block.length - text.length, most));
 }

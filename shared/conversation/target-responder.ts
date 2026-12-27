@@ -9,7 +9,8 @@
 import { turnAttachments, type RefusedAttachment, type TurnAttachment } from './attachments';
 import { scopedTurn } from './remote-turn';
 import { BASE_SELECTION_CONTEXT, flattenContext } from './context';
-import { namedOnly, readableByName, readablePath, ridesAlong } from './named-file';
+import { namedOnly, readableByName, ridesAlong } from './named-file';
+import { readablePath } from './readable-path';
 import type { ConversationModels, ConversationRef, ConversationResponder, ModelChoice, TurnRequest, TurnResult } from './responder';
 
 /**
@@ -83,12 +84,12 @@ export function attachedText(attachments: readonly TurnAttachment[], readable: r
         return 'ATTACHED IMAGE — the owner sent an image this conversation cannot show you.';
       }
       if (attachment.kind === 'image') {
-        return `ATTACHED IMAGE ${attachment.path} — an image in the vault.`;
+        return `ATTACHED IMAGE ${readablePath(attachment.path, attachment.vaultId)} — an image in the vault.`;
       }
       if (attachment.kind === 'file' && attachment.text !== undefined && rides[index] === false) {
         return `ATTACHED FILE ${readablePath(attachment.path, attachment.vaultId)} ${namedOnly(attachment.path, attachment.text)}. Read what you need of it with vault_read.`;
       }
-      const path = attachment.kind === 'scratch' ? (attachment.snapshot ?? attachment.path) : attachment.path;
+      const path = attachment.kind === 'scratch' ? (attachment.snapshot ?? attachment.path) : readablePath(attachment.path, attachment.vaultId);
       return attachment.text === undefined ? '' : `ATTACHED FILE ${path} — read-only reference.\n${attachment.text}`;
     })
     .filter((part) => part !== '')

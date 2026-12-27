@@ -18,7 +18,7 @@ function tool(more: Partial<SkillDraftPorts> = {}) {
     ...more,
   };
   const made: string[] = [];
-  return { ports, files, made, run: (json = args()) => createSkillDraftTool(ports).run(json, ({ path }) => made.push(path)) };
+  return { ports, files, made, run: (json = args()) => createSkillDraftTool(ports).run(json, undefined, ({ path }) => made.push(path)) };
 }
 
 describe('the draft of a new skill', () => {
@@ -40,7 +40,7 @@ describe('the draft of a new skill', () => {
   it('is asked for after text from others, with the sources, and these stay with the draft', async () => {
     const { ports, run } = tool({ foreign: () => ['example.org'] });
     await run();
-    expect(ports.confirm).toHaveBeenCalledWith(expect.objectContaining({ path: PATH, mode: 'create', foreign: ['example.org'] }));
+    expect(ports.confirm).toHaveBeenCalledWith(expect.objectContaining({ path: PATH, mode: 'create', foreign: ['example.org'] }), undefined);
     expect(ports.made).toHaveBeenCalledWith({ vaultId: 'notes', path: PATH }, ['example.org']);
   });
 
@@ -53,7 +53,7 @@ describe('the draft of a new skill', () => {
     ['the folder is a link to somewhere else', { landingRefusal: async () => 'Error: outside' }],
   ])('is not written when %s', async (_case, more) => {
     const { files, made, run } = tool(more);
-    await run();
+    await run().catch(() => undefined);
     expect([files.size, made.length]).toEqual([0, 0]);
   });
 

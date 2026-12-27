@@ -11,6 +11,7 @@ import { isReadablePath } from './deny';
 import { LOG_FORMAT, openCommits, type OpenCommits } from './repo-log';
 import { RepoRefusal, assertReadable, realPlace, relativePathOf, resolvedFile } from './repo-paths';
 import { holdsClosed, isRepoReleased, repoDecision, repoGatedLines, repoRefusal } from './repo-gate';
+import { TOOL_RESULT_MAX_CHARS } from '../llm';
 import { REPO_LIMITS, type GitResult, type RepoHost, type RepoRef } from './types';
 
 type Args = Readonly<Record<string, unknown>>;
@@ -192,7 +193,18 @@ export async function repoGrep(host: RepoHost, repo: RepoRef, args: Args, signal
   return { text: withGated(`${hits.length} matching lines in ${repo.name}:\n${shown.join('\n')}${more}${note}`, repo, held), shown: first.map((m) => m[1]!) };
 }
 
-export async function repoRead(host: RepoHost, repo: RepoRef, args: Args): Promise<RepoAnswer> {
+/** What the lines around the text of a file take in one answer, the marks of its block included. */
+const AROUND_ROOM = 2_000;
+
+/** The first lines that fit into `room` characters, one at least. */
+function fitting(lines: readonly string[], room: number): readonly string[] {
+  let chars = 0;
+  const end = lines.findIndex((line, at) => (chars += line.length + 10) > room && at > 0);
+  return end === -1 ? lines : lines.slice(0, end);
+}
+
+/** `resultChars`: what one answer may have where the model's window is known; then a file comes whole up to it. */
+export async function repoRead(host: RepoHost, repo: RepoRef, args: Args, resultChars?: number): Promise<RepoAnswer> {
   const path = relativePathOf(args['path']);
   const file = await resolvedFile(host, repo, path);
   const info = await host.stat(file);
@@ -211,8 +223,9 @@ export async function repoRead(host: RepoHost, repo: RepoRef, args: Args): Promi
     lines.pop(); // the last line may be cut in the middle
   }
   const offset = countArg(args, 'offset', 1, Math.max(1, lines.length));
-  const limit = countArg(args, 'limit', REPO_LIMITS.readLines, REPO_LIMITS.readLines);
-  const part = lines.slice(offset - 1, offset - 1 + limit);
+  const most = resultChars === undefined ? REPO_LIMITS.readLines : lines.length;
+  const limit = countArg(args, 'limit', most, most);
+  const part = fitting(lines.slice(offset - 1, offset - 1 + limit), (resultChars ?? TOOL_RESULT_MAX_CHARS) - AROUND_ROOM);
   const last = offset - 1 + part.length;
   const width = String(last).length;
   const body = part.map((line, i) => `${String(offset + i).padStart(width)}  ${line}`).join('\n');

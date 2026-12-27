@@ -5,7 +5,7 @@
  */
 import { cancelledError } from '../../../shared/abort';
 import type { ConversationRef, ModelAsk, ModelTurnParts, TurnResult } from '../../../shared/plugin-api/renderer';
-import { SKILLS_MAX, type AskRequest } from '../shared/ask';
+import type { AskRequest } from '../shared/ask';
 import { gatherFiles, partsOfTurn, type AskParts } from './ask-parts.js';
 import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
@@ -38,9 +38,6 @@ export class AskPreparer {
     const { ports, parts } = this.deps;
     const own = (ask.data ?? {}) as OwnData;
     const carried = this.carried(ask, own);
-    if (own.errand === undefined && own.apart !== true && parts.skills.all().length > SKILLS_MAX) {
-      throw new Error(ports.words.tooManySkills);
-    }
     const { extraFiles, skipped } = await gatherFiles(ports, carried);
     if (skipped.length > 0 && carried.note === null && extraFiles.length === 0 && carried.images.length === 0) {
       throw new Error('The attached files are no longer in the workspace.');

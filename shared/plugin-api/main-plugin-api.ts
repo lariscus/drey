@@ -939,7 +939,9 @@ export interface MainPluginContext {
      * Shows the user a change in the shared confirmation diff
      * and resolves whether they approved it. Nothing is written -- the
      * caller writes after a `true`. (SDK 1.15: a tool group whose write
-     * rule is `confirm`.)
+     * rule is `confirm`.) The question waits until the user answers, without a time limit. SDK 1.265: `signal` ends it
+     * and takes it out of the window. It rejects when the user could not be asked, or when the window went before he
+     * answered: that is not a no.
      */
     confirmWrite(request: {
       path: string;
@@ -952,7 +954,7 @@ export interface MainPluginContext {
       readonly mode?: 'overwrite' | 'create' | 'reply';
       /** SDK 1.191: the vault the file lies in, named in the dialog; default the active vault, unnamed. */
       readonly vaultId?: string;
-    }): Promise<boolean>;
+    }, signal?: AbortSignal): Promise<boolean>;
     /**
      * The open tab of a note (SDK 1.93, req-550): its buffer and whether it
      * holds unsaved changes, or null when the note is not open (or no editor

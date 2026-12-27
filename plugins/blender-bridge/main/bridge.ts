@@ -27,9 +27,9 @@ export interface BridgePorts {
   createFile(vaultId: string, path: string, content: string): Promise<void>;
   /** ADR-0141 rule 3 for a render of a bound conversation (`ToolRunnerPorts.privateAsks` / `.confirmPrivate`). */
   privateAsks(file: VaultFile): Promise<boolean>;
-  confirmPrivate(file: VaultFile): Promise<boolean>;
+  confirmPrivate(file: VaultFile, signal?: AbortSignal): Promise<boolean>;
   /** `ToolRunnerPorts.confirmCall`. */
-  confirmCall(call: { readonly tool: string; readonly args: Readonly<Record<string, unknown>>; readonly foreign: readonly string[] }): Promise<string | null>;
+  confirmCall(call: { readonly tool: string; readonly args: Readonly<Record<string, unknown>>; readonly foreign: readonly string[]; readonly signal?: AbortSignal }): Promise<string | null>;
   /** {@link WindowQuestions}: calls `gone` when the window goes; null when there is none. */
   watchWindow(gone: () => void): (() => void) | null;
   /** Whether the connection Settings hold now may read *Private*: files the owner sends from the Files menu are judged for it. */
@@ -96,12 +96,12 @@ export class BlenderBridge {
       noPicture: (address) => ports.text('blender_bridge.error.no_picture', { address }),
     });
     this.runner = new ToolRunner(this.blender, project, this.images, this.approvals, {
-      ask: (question) => this.ask(question),
-      makeTicket: async (title, description, imageBase64) => (await this.questions.ask<boolean>('ticket', { title, description, imageBase64 }, [true, false])) === true,
+      ask: (question, signal) => this.ask(question, signal),
+      makeTicket: async (ticket, signal) => (await this.questions.ask<boolean>('ticket', ticket, [true, false], signal)) === true,
       confirmCall: (call) => ports.confirmCall(call),
       announce: (vaultId, file) => ports.announce(vaultId, [file]),
       privateAsks: (file) => ports.privateAsks(file),
-      confirmPrivate: (file) => ports.confirmPrivate(file),
+      confirmPrivate: (file, signal) => ports.confirmPrivate(file, signal),
     });
     this.images.onChange(() => ports.emit('picture', pictureView(this.images)));
   }
@@ -212,9 +212,9 @@ export class BlenderBridge {
     return { bound: false, mayReadPrivate: this.ports.readsPrivate(), project: this.project.project, readPrivate: () => this.ports.readPrivate(), current: () => true };
   }
 
-  private async ask({ kind, path: file, code, privateRead, foreign, blender }: ApprovalQuestion): Promise<ApprovalAnswer> {
+  private async ask({ kind, path: file, code, privateRead, foreign, blender }: ApprovalQuestion, signal?: AbortSignal): Promise<ApprovalAnswer> {
     const request = { kind, subject: file, code, address: this.blender.address, blender, ...(privateRead ? { privateRead: true } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
     const known: readonly ApprovalAnswer[] = kind === 'execute' && !privateRead && foreign.length === 0 ? ['once', 'always', 'deny'] : ['once', 'deny'];
-    return (await this.questions.ask('approval', request, known)) ?? 'deny';
+    return (await this.questions.ask('approval', request, known, signal)) ?? 'deny';
   }
 }

@@ -106,7 +106,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - No composer Vault chip, no automatic pre-turn retrieval: the model searches with its tools; a turn reaches every vault of the workspace.
 - No separate Lead persona beside Pia.
 - Pia is the only companion: no worker 1:1 back door, no one endless conversation, no relaying every turn through her, no journal note, no free-text journal, no live/comment switch, no skill per work type, no phone note chats at first.
-- Pia's context: one `propose` tool with a kind, journal behind a tool not in the always layer, no LLM summary that rewrites the chat file, per-layer budgets, errands only read-only where enforced.
+- Pia's context: one `propose` tool with a kind, journal behind a tool not in the always layer, no summary of a chat by a model (owner, 2026-12-27: it costs money and loses what it leaves out; the whole chat goes along as far as the window reaches), per-layer budgets, errands only read-only where enforced.
 - No free sessions (a persona in a folder without a ticket).
 - No separate run view or composer to talk on a ticket: all talking happens in the chat panel.
 - Talking to a worker resumes its own ended session: no transcript copy, no Pia-only log review, no second log, no resume of older or Done tickets, no takeover of a running worker.

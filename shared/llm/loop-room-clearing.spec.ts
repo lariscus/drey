@@ -91,6 +91,22 @@ describe('the rounds of one answer in a known window (req-608)', () => {
     expect(contents(sent.at(-1)!).map((content) => content.length === 2000)).toEqual([true, true, true, false]);
   });
 
+  it('cut an answer longer than all the room to what fits, and say so, instead of ending', async () => {
+    const onCleared = vi.fn();
+    const onToolCall = async (_name: string, args: string): Promise<string> => 'x'.repeat(args.includes('n3') ? 60_000 : 3000);
+    const history: ChatMessage[] = [{ role: 'user', content: 'h'.repeat(80_000) }];
+    const { sent, result } = await run(3, { room: { contextTokens: 40_000, replyTokens: 1000 }, onToolCall, onCleared }, { history });
+    expect(result.toolBudgetExhausted).toBeUndefined();
+    const last = contents(sent.at(-1)!);
+    expect(last[0]).toMatch(/^\[Left out/);
+    expect(last[2]!.length).toBeGreaterThan(20_000);
+    expect(last[2]!.length).toBeLessThan(39_000);
+    expect(last[2]).toMatch(/cut/);
+    expect(JSON.stringify(sent.at(-1)).length / 3).toBeLessThan(39_000);
+    // What came in part never counts as read whole.
+    expect(onCleared).toHaveBeenCalledWith({ call: expect.objectContaining({ id: 'id-n3.md' }), pictures: 0 });
+  });
+
   it.each([[12_000, 'both stand there in the end'], [17_000, 'the window ends the answer as before']])('stop clearing once a cleared answer is asked for again: two notes of %i characters, %s', async (size) => {
     const sent: ChatMessage[][] = [];
     const onToolCall = vi.fn(async (_name: string, args: string) => `${args}${'x'.repeat(size)}`);

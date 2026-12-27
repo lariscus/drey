@@ -24,7 +24,7 @@ import type {
   LlmUsage,
   TurnManifest,
 } from '../../../shared/llm';
-import { againOf, calledToolsOf, manifestFor, manifestUsageOf, partialOf } from '../../../shared/llm';
+import { LearnedWindows, PICTURE_TOKENS, againOf, calledToolsOf, manifestFor, manifestUsageOf, partialOf, windowExceeded } from '../../../shared/llm';
 import { accessReach, nobodyToAsk, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
 import { connectionKey } from '../../../shared/config/connection-key';
 import { isLocalEndpoint } from '../../../shared/config/local-endpoint';
@@ -65,7 +65,7 @@ import {
 } from '../../../shared/app-config';
 import { isEffortLevel, type EffortLevel, type EffortUse, type LlmCapabilities } from '../../../shared/llm';
 import type { AskRequest, AssistantOutcome } from '../shared/ask';
-import { MAX_IMAGES, quoteSelection } from '../shared/ask.js';
+import { MAX_WITH_SCANS, quoteSelection } from '../shared/ask.js';
 import { extractDocumentFence } from '../shared/document-fence';
 import {
   ChatBuildMeta,
@@ -541,6 +541,18 @@ export class ChatEngine {
   /** What the engine remembers of a chat between turns (req-349): the messages as sent, the note as last seen. */
   private readonly sessions = new ChatSessions();
 
+  /** The windows smaller than assumed, as their providers' refusals showed them. */
+  private readonly windows = new LearnedWindows();
+
+  private windowOf(config: MainAppSettings): number {
+    return this.windows.of(ChatEngine.windowKey(config), contextWindowOf(config));
+  }
+
+  /** An entry he makes in Settings counts at once, so what was learned beside another one does not. */
+  private static windowKey(config: MainAppSettings): string {
+    return `${ChatEngine.toolsKey(config)} | ${contextWindowOf(config)}`;
+  }
+
   /** req-842: the owner's prompt layers for a turn; a failed read leaves the defaults. */
   private async promptLayers(): Promise<readonly ComposedPrompt[]> {
     return (await this.ports.promptLayers?.().catch(() => null)) ?? [];
@@ -565,15 +577,16 @@ export class ChatEngine {
    */
   private readonly turns = new Map<string, Promise<unknown>>();
 
-  ask(request: AskRequest, taskId?: string): Promise<ChatAskResult> {
+  /** `signal`: Stop. The generation under `taskId` is cancelled by its host; this ends what waits for the owner after it. */
+  ask(request: AskRequest, taskId?: string, signal?: AbortSignal): Promise<ChatAskResult> {
     const chatPath = request.chatPath;
     if (chatPath === null) {
       // A new chat is held from the moment its note is there: a comment's answer finds it in the list at once.
-      const opening: Promise<ChatAskResult> = this.askNow(request, taskId, (created) => this.holdTurn(created, opening));
+      const opening: Promise<ChatAskResult> = this.askNow(request, { taskId, signal }, (created) => this.holdTurn(created, opening));
       return opening;
     }
     const before = this.turns.get(chatPath) ?? Promise.resolve();
-    const turn = before.catch(() => undefined).then(() => this.askNow(request, taskId));
+    const turn = before.catch(() => undefined).then(() => this.askNow(request, { taskId, signal }));
     this.holdTurn(chatPath, turn);
     return turn;
   }
@@ -588,7 +601,7 @@ export class ChatEngine {
     this.turns.set(chatPath, settled);
   }
 
-  private async askNow(asked: AskRequest, taskId?: string, onCreated?: (chatPath: string) => void): Promise<ChatAskResult> {
+  private async askNow(asked: AskRequest, { taskId, signal: stop }: { readonly taskId?: string; readonly signal?: AbortSignal }, onCreated?: (chatPath: string) => void): Promise<ChatAskResult> {
     const config = this.getConfig();
     if (!config.llm.enabled) {
       throw new Error('Language models are off.');
@@ -1063,7 +1076,7 @@ export class ChatEngine {
                     return skills.read(argsJson);
                   }
                   if (skillDraft !== null && name === SKILL_DRAFT_TOOL) {
-                    return skillDraft.run(argsJson, ({ vaultId, path, after }) => {
+                    return skillDraft.run(argsJson, signal, ({ vaultId, path, after }) => {
                       callVaults.workedIn(vaultId);
                       changed.add({ vaultId, path, before: '', after, created: true });
                     });
@@ -1120,6 +1133,8 @@ export class ChatEngine {
     // req-581: the messages of one call, built by the one context assembler (`buildNotePrompt`) —
     // The companion's layers first, the assistant's parts, the replayed conversation, the owner's turn. A
     // provider-side session continues with the system message and the new turn alone.
+    /** The window beside the pictures, which ride the call and not the messages. */
+    const windowTaken = (): number => Math.max(0, this.windowOf(config) - (images.attachments.length + scans.attachments.length) * PICTURE_TOKENS);
     const buildMessages = async (useSession: boolean, withTools: boolean): Promise<ChatMessage[]> => {
       const callOptions = options(useSession, withTools);
       // The tools as the host merges them for this call: the budget is taken against their definitions.
@@ -1139,6 +1154,7 @@ export class ChatEngine {
               (path, turn) => (isPdfPath(path) ? Promise.resolve(PDF_NAMED) : this.ports.readVaultText(path, held.vaultOf(turn, path))),
               {
                 sent: this.sessions.sentMessages(chatPath, withTools),
+                wholeResults: knownContextWindow(config.llm, config.llm.model) !== null,
                 skillsClosed: held.skillsClosed,
                 stepsClosed: held.stepsClosed,
                 ...(note !== null ? { documentPath: note.path } : {}),
@@ -1165,7 +1181,7 @@ export class ChatEngine {
 ${openCommentsBlock(noteFile.path, openComments)}`
             : userBody,
         budget: {
-          contextTokens: contextWindowOf(config),
+          contextTokens: windowTaken(),
           maxOutputTokens: (config.llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS) + toolRoomOf(config, withTools),
           tools: offered,
         },
@@ -1192,7 +1208,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         imagesMade = true;
       }
       if (!withTools && caps.imageAttachments && scans === NO_SCANS) {
-        scans = await turnScans(this.ports, outgoing.extraFiles, MAX_IMAGES - images.attachments.length, taskId);
+        scans = await turnScans(this.ports, outgoing.extraFiles, Math.max(0, MAX_WITH_SCANS - images.attachments.length), taskId);
       }
       const messages = await buildMessages(useSession, withTools);
       if (connectionKey(this.getConfig().llm) !== judged) {
@@ -1200,14 +1216,29 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       }
       return this.chat(messages, options(useSession, withTools));
     };
+    /** Sent once more with about half the chat where the model's window turned out smaller than assumed; an answer that began is kept as it is. */
+    const sendWhole = async (withTools: boolean): Promise<LlmChatResult> => {
+      try {
+        return await send(false, withTools);
+      } catch (err) {
+        if (isAbort(err) || built === undefined || !windowExceeded(err)) {
+          throw err;
+        }
+        this.windows.learn(ChatEngine.windowKey(config), this.windowOf(config), built.assembly, err);
+        if (partialOf(err) !== null) {
+          throw err;
+        }
+        return send(false, withTools);
+      }
+    };
     const callOnce = async (withTools: boolean): Promise<LlmChatResult> => {
       try {
         resumed = resume;
-        return await send(resume, withTools);
+        return await (resume ? send(true, withTools) : sendWhole(withTools));
       } catch (err) {
         if (resume && !isAbort(err) && partialOf(err) === null) {
           resumed = false;
-          return send(false, withTools);
+          return sendWhole(withTools);
         }
         throw err;
       }
@@ -1329,9 +1360,13 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // ADR-0141 rule 3: what Drey would write into the note's comments itself is asked first, as the tools ask.
     const words = await confirmWords(
       this.ports,
-      { note: request.note, action, tools: canCall && result.toolsDropped !== true && !this.toolsRefused(config), bound: boundNow(), foreign: foreign.sources(), access: turnAccess, activeVaultId, prose: proseOutsideFences(result.text) },
+      { note: request.note, action, tools: canCall && result.toolsDropped !== true && !this.toolsRefused(config), bound: boundNow(), foreign: foreign.sources(), access: turnAccess, activeVaultId, prose: proseOutsideFences(result.text), ...(stop === undefined ? {} : { signal: stop }) },
       outcome,
-    );
+    ).catch(async (error: unknown) => {
+      await dropAsked();
+      await writeManifest(new Date(), calledToolsOf(result.toolTrace), result.usage);
+      throw error;
+    });
     outcome = words.outcome;
     // What the user reads — the task matching below anchors to it, never
     // to a rejected fence's document text.
@@ -1647,7 +1682,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         provider: config.llm.provider,
         model: config.llm.model ?? '',
         local: isLocalEndpoint(config.llm.provider, config.llm.baseUrl, config.llm.model),
-        contextWindow: contextWindowOf(config),
+        contextWindow: this.windowOf(config),
         assembly: built.assembly,
         tools: { offered: built.offered, called },
         usage: manifestUsageOf(usage),

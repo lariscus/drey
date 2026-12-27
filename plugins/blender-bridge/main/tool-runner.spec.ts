@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cancelledError, isAbortError } from '../../../shared/abort';
 import { HAND_OVER_BOUND } from '../../../shared/vault-tools';
 import { ApprovalPolicy, type ApprovalAnswer } from '../shared/approvals';
 import { DEFAULT_PROJECT } from '../shared/project-file';
@@ -257,5 +258,39 @@ describe('ToolRunner: a call of a conversation that ended', () => {
     world.current = true;
     expect(await script()).toBe(CONVERSATION_ENDED);
     expect(world.ran).toEqual([]);
+  });
+});
+
+describe('ToolRunner: Stop ends the question of a call', () => {
+  /** Every question waits until its turn is stopped. */
+  function waiting(privateAsks: boolean) {
+    const until = (signal?: AbortSignal): Promise<never> => new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(cancelledError()), { once: true }));
+    const done: string[] = [];
+    const blender = { address: 'a', instance: async () => ({ id: 'i', version: '5' }), holdsPrivate: async () => false, props: async () => ({ scene: 'Room', props: [{ name: 'height', type: 'float' }] }), setProp: async () => void done.push('set'), runApproved: async () => void done.push('ran'), render: async () => void done.push('rendered') } as unknown as BlenderService;
+    const project = { proofTarget: () => ({ vaultId: 'v1', path: 'r.png', absolute: 'C:/r.png' }) } as unknown as ProjectContext;
+    const runner = new ToolRunner(blender, project, new ImageStore(), new ApprovalPolicy(), {
+      ask: (_question, signal) => until(signal),
+      makeTicket: async () => (done.push('ticket'), true),
+      announce: () => undefined,
+      privateAsks: async () => privateAsks,
+      confirmPrivate: (_file, signal) => until(signal),
+      confirmCall: ({ signal }) => until(signal),
+    });
+    return { runner, done };
+  }
+
+  it.each([
+    ['blender_execute', { code: 'x = 1' }, {}],
+    ['blender_set_prop', { name: 'height', value: 2 }, { foreign: ['example.org'] }],
+    ['blender_render_proof', {}, { bound: true }],
+  ])('%s is cancelled, not declined, and nothing ran', async (name, args, over) => {
+    const { runner, done } = waiting(true);
+    const stop = new AbortController();
+    const caller: ToolCaller = { bound: false, mayReadPrivate: true, project: DEFAULT_PROJECT, readPrivate: () => undefined, current: () => true, signal: stop.signal, ...over };
+    const answer = runner.run(name, args, caller).catch((error: unknown) => error);
+    await new Promise((resolve) => setImmediate(resolve));
+    stop.abort();
+    expect(isAbortError(await answer)).toBe(true);
+    expect(done).toEqual([]);
   });
 });

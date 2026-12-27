@@ -44,11 +44,6 @@ export function readableByName(path: string): boolean {
   return !isAbsoluteNotePath(path) && !isDraftPath(path) && (isReadAsText(path) || isPdfPath(path));
 }
 
-/** The path as `vault_read` finds it among several vaults: with the vault's id in front. */
-export function readablePath(path: string, vaultId?: string | null): string {
-  return vaultId === undefined || vaultId === null || vaultId === '' ? path : `${vaultId}:${path}`;
-}
-
 /** What stands behind a file's name in place of its text; `edited`: the text is a tab's, not saved yet. */
 export function namedOnly(path: string, text: string, edited = false): string {
   if (isPdfLine(path, text)) {

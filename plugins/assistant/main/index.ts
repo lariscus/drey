@@ -202,7 +202,7 @@ const plugin: MainPluginModule = {
     });
     // req-878 (ADR-0133): the model is the first responder — the base starts its turn and owns its Stop.
     const responder = new AssistantResponder({
-      ask: (request, taskId) => chatEngine.ask(request, taskId),
+      ask: (request, taskId, signal) => chatEngine.ask(request, taskId, signal),
       cancel: (taskId) => void ctx.llm.cancelTask(taskId),
       // req-581, req-945: a note turn's manifests, keyed by the reply's stamp — added to the base's read of the note.
       annotations: async (chatPath) => {
@@ -274,7 +274,7 @@ const plugin: MainPluginModule = {
         judgeRead: hostReadJudge(ctx.vault),
         // ADR-0141 rule 3 for the words of a model without tools (`words-only.ts`).
         landingOf: (path, vaultId) => ctx.vault.landingOf(path, vaultId === null ? undefined : { vaultId }),
-        confirmOutside: (change) => ctx.vault.confirmWrite(change),
+        confirmOutside: (change, signal) => ctx.vault.confirmWrite(change, signal),
         listVaults: turnVaults,
         // req-654a: the attached note's open comments ride every turn (SDK 1.105).
         openCommentCount: (path, vaultId) => ctx.vault.openCommentCount(path, { vaultId }),
@@ -373,10 +373,10 @@ const plugin: MainPluginModule = {
             // change in the shared diff first.
             confirm:
               ctx.appConfig.get().tools.templates.write === 'confirm'
-                ? (request) => ctx.vault.confirmWrite(request)
+                ? (request, signal) => ctx.vault.confirmWrite(request, signal)
                 : null,
             // ADR-0071: a model's deletion is always asked.
-            confirmDelete: (request) => ctx.vault.confirmWrite(request),
+            confirmDelete: (request, signal) => ctx.vault.confirmWrite(request, signal),
             // ADR-0152: and every change after text from others.
             foreign: foreign.sources,
             // ADR-0141: the template library is judged by the one read point, under the turn's reader.

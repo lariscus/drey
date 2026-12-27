@@ -58,6 +58,8 @@ interface ToolCall {
   readonly foreign?: readonly string[];
   /** The model may be shown pictures. */
   readonly look?: LookSession;
+  /** How many characters one answer may have, where the model's window is known. */
+  readonly resultChars?: number;
 }
 
 /** Asks the user about one external call; resolves `true` to run it. `signal` takes the question back. */
@@ -103,7 +105,7 @@ export class AssistantToolbox {
 
   /** The owner's answer; Stop ends the wait and takes the question back. */
   private asked(request: Omit<ToolApprovalRequest, 'id'>, signal: AbortSignal | undefined): Promise<boolean> {
-    return raceSignal(signal?.aborted === true ? Promise.resolve(false) : this.approve(request, signal), signal);
+    return raceSignal(this.approve(request, signal), signal);
   }
 
   /**
@@ -111,9 +113,9 @@ export class AssistantToolbox {
    * failure too, was written by others (ADR-0152). A refusal of Drey's own names none. `chat`: the conversation a page
    * may open a tab for. `foreign`: what the conversation read from others before.
    */
-  async runResult(name: string, argsJson: string, { signal, chat, foreign, look }: ToolCall = {}): Promise<Exclude<ToolAnswer, string> & { readonly source?: string }> {
+  async runResult(name: string, argsJson: string, call: ToolCall = {}): Promise<Exclude<ToolAnswer, string> & { readonly source?: string }> {
     let source: string | undefined;
-    const answer = await this.answer(name, argsJson, { signal, chat, foreign, look, sent: (to) => (source = to) });
+    const answer = await this.answer(name, argsJson, { ...call, sent: (to) => (source = to) });
     return { ...(typeof answer === 'string' ? { text: answer } : answer), ...(source === undefined ? {} : { source }) };
   }
 
@@ -126,7 +128,7 @@ export class AssistantToolbox {
     this.web.reads.bring(chat);
   }
 
-  private async answer(name: string, argsJson: string, { signal, chat, foreign = [], look, sent }: ToolCall & { sent(source: string): void }): Promise<ToolAnswer> {
+  private async answer(name: string, argsJson: string, { signal, chat, foreign = [], look, resultChars, sent }: ToolCall & { sent(source: string): void }): Promise<ToolAnswer> {
     const readTabs = foreign.includes(OWN_TABS_SOURCE);
     let args: Record<string, unknown> = {};
     try {
@@ -164,7 +166,7 @@ export class AssistantToolbox {
       if (chat !== undefined) {
         this.web.reads.begin(chat.chat, { marked: readTabs, brought: chat.broughtTabs?.() === true });
       }
-      const answer = name === WEB_TABS_LIST_TOOL_NAME ? this.web.own.list(chat) : name === WEB_TAB_USE_TOOL_NAME ? this.web.use.use(args, chat, signal) : this.web.own.read(args, chat);
+      const answer = name === WEB_TABS_LIST_TOOL_NAME ? this.web.own.list(chat) : name === WEB_TAB_USE_TOOL_NAME ? this.web.use.use(args, chat, signal, resultChars) : this.web.own.read(args, chat, resultChars);
       const { text, sent: hasOwn } = await answer;
       if (hasOwn) {
         this.web.reads.answered(chat?.chat ?? '');
@@ -180,12 +182,12 @@ export class AssistantToolbox {
       if (name === WEB_NEEDS_YOU_TOOL_NAME) {
         // It asks the owner itself, and about a page he let through before.
         sent('web');
-        return this.web.pages.askOwner(chat, signal);
+        return this.web.pages.askOwner(chat, signal, resultChars);
       }
       if (name === WEB_PAGE_USE_TOOL_NAME) {
         // The question stands beside the page. Once the conversation read a tab of his, there is always one.
         sent('web');
-        return this.web.pages.use(args, { chat, signal, searches: tools.webFetch.searchForms && !readTabs });
+        return this.web.pages.use(args, { chat, signal, searches: tools.webFetch.searchForms && !readTabs, most: resultChars });
       }
       const url = parseFetchUrl(args['url']);
       const standing = !readTabs || !(url instanceof URL) ? 'open' : chat === undefined ? 'unknown' : this.web.known.standing(chat.chat, url.href, chat.typed());
@@ -200,7 +202,7 @@ export class AssistantToolbox {
       }
       sent(siteOf(args['url']));
       const opened = standing === 'linked' ? { ...args, url: String(url) } : args;
-      return name === WEB_PAGE_OPEN_TOOL_NAME ? this.web.pages.open(opened, signal, chat) : this.web.pages.fetch(opened, signal, chat);
+      return name === WEB_PAGE_OPEN_TOOL_NAME ? this.web.pages.open(opened, signal, chat, resultChars) : this.web.pages.fetch(opened, signal, chat, resultChars);
     }
 
     if (name === WEB_PICTURE_TOOL_NAME) {
@@ -219,7 +221,7 @@ export class AssistantToolbox {
       return 'The user declined this call.';
     }
     sent(server.name);
-    return this.clients.call(name, args, signal);
+    return this.clients.call(name, args, signal, resultChars);
   }
 
   /** A picture of an opened page. The rules are those of a page: after one of the owner's own tabs was read, a picture that only a page names is asked for. */

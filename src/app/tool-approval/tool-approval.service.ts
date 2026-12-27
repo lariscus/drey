@@ -19,6 +19,8 @@ export class ToolApprovalService {
   private readonly settings = inject(SettingsService);
   private readonly queue = signal<ToolApprovalRequest[]>([]);
   private started = false;
+  /** The question main was told he sees. */
+  private told: number | undefined;
 
   /** The call being asked about. */
   readonly pending = () => this.queue()[0] ?? null;
@@ -35,12 +37,12 @@ export class ToolApprovalService {
   }
 
   enqueue(request: ToolApprovalRequest): void {
-    this.queue.update((queue) => [...queue, request]);
+    this.change((queue) => [...queue, request]);
   }
 
-  /** Main waits for this answer no longer (the turn was stopped, or it took too long). */
+  /** Main waits for this answer no longer (the turn was stopped, or a program waited long enough). */
   withdraw(id: number): void {
-    this.queue.update((queue) => queue.filter((request) => request.id !== id));
+    this.change((queue) => queue.filter((request) => request.id !== id));
   }
 
   async answer(answer: ToolApprovalAnswer): Promise<void> {
@@ -56,9 +58,18 @@ export class ToolApprovalService {
     const covered = (other: ToolApprovalRequest): boolean =>
       other.id === request.id || (answer === 'always' && other.source === request.source);
     const answered = this.queue().filter(covered);
-    this.queue.update((queue) => queue.filter((other) => !covered(other)));
+    this.change((queue) => queue.filter((other) => !covered(other)));
     await Promise.all(
       answered.map((other) => window.dreyApi?.resolveToolApproval?.(other.id, answer !== 'deny')),
     );
+  }
+
+  private change(to: (queue: ToolApprovalRequest[]) => ToolApprovalRequest[]): void {
+    this.queue.update(to);
+    const id = this.pending()?.id;
+    if (id !== undefined && id !== this.told) {
+      void window.dreyApi?.toolApprovalShown?.(id);
+    }
+    this.told = id;
   }
 }

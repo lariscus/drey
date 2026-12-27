@@ -60,7 +60,7 @@ export function repoToolSpecs(repos: readonly RepoRef[]): ToolSpec[] {
     {
       name: REPO_READ,
       description:
-        'Read a text file of a code repository of the open workspace, with line numbers. Read-only. A long file comes back in parts: pass `offset` (the first line, 1-based) and `limit` (at most 400 lines) for the next one. Keys, credentials, git internals, installed dependencies and binaries are never read.',
+        'Read a text file of a code repository of the open workspace, with line numbers. Read-only. A long file comes back in parts: pass `offset` (the first line, 1-based) and `limit` (how many lines) for the next one. Keys, credentials, git internals, installed dependencies and binaries are never read.',
       again: true,
       parameters: {
         type: 'object',
@@ -68,7 +68,7 @@ export function repoToolSpecs(repos: readonly RepoRef[]): ToolSpec[] {
           repo,
           path: { type: 'string', description: 'The file, relative to the repository root.' },
           offset: { type: 'number', description: 'The first line to read, 1-based. Default 1.' },
-          limit: { type: 'number', description: 'How many lines, at most 400. Default 400.' },
+          limit: { type: 'number', description: 'How many lines. Default as many as fit into one answer.' },
         },
         required: [...required, 'path'],
       },

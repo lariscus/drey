@@ -8,7 +8,7 @@ const REQUEST = { id: 'q1', kind: 'execute', subject: '', code: 'x = 1', address
 
 function rig() {
   const calls: [string, unknown][] = [];
-  let ask: (request: unknown) => void = () => undefined;
+  const heard = new Map<string, (data: unknown) => void>();
   const api = {
     ui: {
       highlightCode: async () => null,
@@ -28,10 +28,10 @@ function rig() {
   } as unknown as DreyPluginApi;
   const bridge = {
     call: async (method: string, payload: unknown) => void calls.push([method, payload]),
-    on: (_event: string, listener: typeof ask) => ((ask = listener), () => (ask = () => undefined)),
+    on: (event: string, listener: (data: unknown) => void) => (heard.set(event, listener), () => heard.delete(event)),
   } as unknown as Bridge;
   const stop = registerApprovals(api, ((key: string) => key) as never, bridge);
-  return { calls, stop, ask: (id: string, more: object = {}) => ask({ ...REQUEST, id, ...more }) };
+  return { calls, stop, ask: (id: string, more: object = {}) => heard.get('approval')?.({ ...REQUEST, id, ...more }), withdraw: (id: string) => heard.get('withdrawn')?.({ id }) };
 }
 
 afterEach(() => document.body.replaceChildren());
@@ -50,6 +50,15 @@ describe('the approval dialog', () => {
     ]);
     ask('q3');
     expect(document.querySelectorAll('.bb-approval')).toHaveLength(0);
+  });
+
+  it('goes when its turn was stopped, and answers nothing', () => {
+    const { calls, ask, withdraw } = rig();
+    ask('q1');
+    ask('q2');
+    withdraw('q1');
+    expect(document.querySelectorAll('.bb-approval')).toHaveLength(1);
+    expect(calls).toEqual([]);
   });
 
   it('is denied by a press beside it, once', () => {

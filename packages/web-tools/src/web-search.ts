@@ -21,7 +21,7 @@ export const WEB_SEARCH_SPEC: ToolSpec = {
       query: { type: 'string', description: 'The search words.' },
       max_results: {
         type: 'number',
-        description: 'How many results to return (default 5, at most 10).',
+        description: 'How many results to return (default 10, at most 20).',
       },
     },
     required: ['query'],
@@ -29,9 +29,9 @@ export const WEB_SEARCH_SPEC: ToolSpec = {
 };
 
 const SEARCH_TIMEOUT_MS = 20_000;
-const DEFAULT_RESULTS = 5;
-const MAX_RESULTS = 10;
-const MAX_SNIPPET_CHARS = 300;
+const DEFAULT_RESULTS = 10;
+/** What Brave and Tavily give at most for one question. */
+const MAX_RESULTS = 20;
 const MAX_QUERY_CHARS = 400;
 
 const PROVIDERS: Record<WebSearchProvider, SearchProvider> = {
@@ -54,11 +54,7 @@ export function formatSearchHits(query: string, hits: readonly SearchHit[]): str
     return `No results for "${query}".`;
   }
   const lines = usable.map((hit, index) => {
-    const snippet =
-      hit.snippet.length > MAX_SNIPPET_CHARS ? `${hit.snippet.slice(0, MAX_SNIPPET_CHARS)}…` : hit.snippet;
-    return [`${index + 1}. ${hit.title === '' ? hit.url : hit.title}`, `   ${hit.url}`, ...(snippet === '' ? [] : [`   ${snippet}`])].join(
-      '\n',
-    );
+    return [`${index + 1}. ${hit.title === '' ? hit.url : hit.title}`, `   ${hit.url}`, ...(hit.snippet === '' ? [] : [`   ${hit.snippet}`])].join('\n');
   });
   return `Results for "${query}":\n\n${lines.join('\n\n')}`;
 }

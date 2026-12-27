@@ -89,7 +89,7 @@ The dialect adapters are pure functions between the common message form, which i
 
 ### `runToolLoop`: the tool calls of an answer
 
-`runToolLoop` asks for one reply at a time through a small port that the provider implements (`ToolLoopPort`). It runs only tools that were offered, and turns wrong names, wrong arguments and failing tools into an error text the model can react to. It cuts a tool result at 20,000 characters and tells the model so. Web fetch, tool servers and Pia's own tools use the same limit, and a block of text from outside keeps its closing mark when it is cut. It does not run calls of a reply that the output limit cut off, and after the round budget asks once for an answer without tools. The budget is set in Settings, 50 by default.
+`runToolLoop` asks for one reply at a time through a small port that the provider implements (`ToolLoopPort`). It runs only tools that were offered, and turns wrong names, wrong arguments and failing tools into an error text the model can react to. It cuts a tool result at about a quarter of the model's window, or at 20,000 characters where the window is not known, and tells the model so (`result-cap.ts`). Reading a file, web fetch and tool servers use the same limit, and a block of text from outside keeps its closing mark when it is cut. It does not run calls of a reply that the output limit cut off, and after the round budget asks once for an answer without tools. The budget is set in Settings, 50 by default.
 
 ### `AssistantToolbox` and `McpClientManager`: tools outside the machine
 
@@ -155,9 +155,12 @@ sequenceDiagram
     L->>X: run web_fetch or a server tool
     X->>X: source switched on and set to ask?
     X->>O: source, tool, exact arguments
-    alt denied, no window or no answer
+    alt denied
         O-->>X: no
         X-->>L: "The user declined this call."
+    else no window, or it was closed
+        O-->>X: error
+        X-->>L: why the owner was not asked or did not answer
     else allowed
         O-->>X: yes
         X->>W: call
@@ -166,7 +169,7 @@ sequenceDiagram
     end
 ```
 
-The dialog exists because a search query or an address can carry note text out of the machine. A refusal is a normal result, so the model can go on. A server that is not connected gets one new attempt, then an error text. Unlike generation, fetches and tool-server calls have time limits.
+The dialog exists because a search query or an address can carry note text out of the machine. It waits until the owner answers or stops the turn. A refusal is a normal result, so the model can go on. A server that is not connected gets one new attempt, then an error text. Unlike generation, fetches and tool-server calls have time limits.
 
 ## Crosscutting concepts
 

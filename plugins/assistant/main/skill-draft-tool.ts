@@ -7,7 +7,6 @@
 import type { ToolSpec } from '../../../shared/llm';
 import { linkedPictures } from '../../../shared/drawn-pictures';
 import { LINE_MAX, newSkillText, onOneLine, SKILL_FILE, skillSlug } from '../../../shared/skills';
-import { nobodyToAsk } from '../../../shared/vault-tools';
 import type { TemplateJudging } from './template-judge.js';
 
 export const SKILL_DRAFT_TOOL = 'skill_draft';
@@ -48,7 +47,7 @@ export interface SkillDraftPorts {
   readonly judging: TemplateJudging;
   readonly landingRefusal: (path: string) => Promise<string | null>;
   readonly foreign: () => readonly string[];
-  readonly confirm: (ask: SkillDraftAsk) => Promise<boolean>;
+  readonly confirm: (ask: SkillDraftAsk, signal?: AbortSignal) => Promise<boolean>;
   readonly write: (path: string, content: string) => Promise<unknown>;
   /** The draft is there: whose text went into it is kept, and the window opens it. */
   readonly made: (at: { readonly vaultId: string; readonly path: string }, foreign: readonly string[]) => Promise<void>;
@@ -63,7 +62,7 @@ export interface MadeDraft {
 export interface SkillDraftTool {
   readonly spec: ToolSpec;
   /** Answers one call; `made` hears of a file that was written. */
-  run(argsJson: string, made: (draft: MadeDraft) => void): Promise<string>;
+  run(argsJson: string, signal: AbortSignal | undefined, made: (draft: MadeDraft) => void): Promise<string>;
 }
 
 interface Draft {
@@ -95,14 +94,14 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
   const { home, judging } = ports;
 
   /** Asks where what the conversation read asks for it; null: the draft may be written. */
-  const refusedBy = async (path: string, after: string): Promise<string | null> => {
+  const refusedBy = async (path: string, after: string, signal: AbortSignal | undefined): Promise<string | null> => {
     const foreign = ports.foreign();
     const privateRead = await judging.asks(path);
     if (foreign.length === 0 && !privateRead) {
       return null;
     }
-    const agreed = await ports.confirm({ path, before: '', after, mode: 'create', vaultId: home.vaultId, ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }).catch(() => null);
-    return agreed === null ? nobodyToAsk(foreign) : agreed ? null : 'The owner declined the new skill, and nothing was written. Do not try again unless he asks.';
+    const agreed = await ports.confirm({ path, before: '', after, mode: 'create', vaultId: home.vaultId, ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }, signal);
+    return agreed ? null : 'The owner declined the new skill, and nothing was written. Do not try again unless he asks.';
   };
 
   /** The refusal while something lies in the folder of the new skill, or nobody can say so; null: it is free. */
@@ -116,7 +115,7 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
 
   return {
     spec: SPEC,
-    run: async (argsJson, made) => {
+    run: async (argsJson, signal, made) => {
       const draft = draftOf(argsJson);
       if (typeof draft === 'string') {
         return draft;
@@ -136,7 +135,7 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
         return `Error: nothing was written: ${allowed.refused}`;
       }
       const after = allowed.text;
-      const refused = await refusedBy(path, after);
+      const refused = await refusedBy(path, after, signal);
       if (refused !== null) {
         return refused;
       }

@@ -1704,6 +1704,7 @@
   "conversation.turn.applied": "Applied change",
   "conversation.turn.cut": "Cut off at the model’s output limit.",
   "conversation.turn.context_full": "Cut off: the model’s context window is full.",
+  "conversation.turn.unread_above": "{pia} no longer reads what is above.",
   "conversation.turn.discarded": "Discarded proposal",
   "conversation.turn.discarded_detail": "The proposal was discarded without changes.",
   "conversation.turn.result": "Result",

@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type { BrowserWindow } from 'electron';
 import { describe, expect, it } from 'vitest';
+import { isAbortError } from '../../../shared/abort';
 import { WindowQuestions, watchWindow } from './window-questions';
 
 function rig() {
@@ -51,6 +52,18 @@ describe('WindowQuestions', () => {
     const next = questions.ask('ticket', {}, [true, false]);
     questions.answer(shown.at(-1)!.id, true);
     expect(await next).toBe(true);
+  });
+
+  it('goes out of the window with a stopped turn, as cancelled and not as refused', async () => {
+    const { questions, contents, shown } = rig();
+    const stop = new AbortController();
+    const answer = questions.ask('approval', {}, ['once', 'deny'], stop.signal).catch((error: unknown) => error);
+    stop.abort();
+    expect(isAbortError(await answer)).toBe(true);
+    expect(shown.at(-1)).toEqual({ event: 'withdrawn', id: shown[0]!.id });
+    expect(contents.eventNames()).toEqual([]);
+    expect(isAbortError(await questions.ask('approval', {}, ['once'], stop.signal).catch((error: unknown) => error))).toBe(true);
+    expect(shown).toHaveLength(2);
   });
 
   it('a window that starts refuses the questions of the one before', async () => {

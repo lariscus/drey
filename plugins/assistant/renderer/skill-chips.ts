@@ -3,7 +3,7 @@
  * one message; a draft he tries stands in the chat that was opened for it, for as long as the chat is.
  */
 import type { ConversationRef } from '../../../shared/plugin-api/renderer';
-import { SKILLS_MAX, type AskSkill } from '../shared/ask.js';
+import type { AskSkill } from '../shared/ask.js';
 
 export interface SkillChip extends AskSkill {
   readonly name: string;
@@ -28,17 +28,11 @@ export class SkillChips {
     return [...this.tried(), ...this.picked];
   }
 
-  /** False: the message carries as many as an answer takes. */
-  pick(chip: SkillChip): boolean {
-    if (this.all().some((one) => sameSkill(one, chip))) {
-      return true;
+  pick(chip: SkillChip): void {
+    if (!this.all().some((one) => sameSkill(one, chip))) {
+      this.picked = [...this.picked, chip];
+      this.changed();
     }
-    if (this.all().length >= SKILLS_MAX) {
-      return false;
-    }
-    this.picked = [...this.picked, chip];
-    this.changed();
-    return true;
   }
 
   /** Puts a draft on every message of the chat on screen. */

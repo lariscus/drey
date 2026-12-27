@@ -57,8 +57,8 @@ export function serverIdOfTool(name: string): string | null {
   return cut > 0 ? rest.slice(0, cut) : null;
 }
 
-/** Flattens a `tools/call` result to the text the model reads, held to the limit every tool result has. */
-export function flattenToolResult(result: unknown): string {
+/** Flattens a `tools/call` result to the text the model reads, held to the limit every tool result has (`most`: where the model's window is known). */
+export function flattenToolResult(result: unknown, most?: number): string {
   const shape = (result ?? {}) as { content?: unknown; isError?: unknown; structuredContent?: unknown };
   const parts: string[] = [];
   for (const block of Array.isArray(shape.content) ? shape.content : []) {
@@ -78,7 +78,7 @@ export function flattenToolResult(result: unknown): string {
   if (text === '') {
     text = shape.isError === true ? 'The tool reported an error without a message.' : '(empty result)';
   }
-  return capResult(shape.isError === true ? `Error: ${text}` : text);
+  return capResult(shape.isError === true ? `Error: ${text}` : text, 0, most);
 }
 
 function errorText(err: unknown): string {
@@ -153,7 +153,7 @@ export class McpClientManager {
   }
 
   /** Runs one tool; failures come back as text the model can react to. */
-  async call(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<string> {
+  async call(name: string, args: Record<string, unknown>, signal?: AbortSignal, most?: number): Promise<string> {
     const id = serverIdOfTool(name);
     let connection = id === null ? undefined : this.connections.get(id);
     if (connection === undefined) {
@@ -178,7 +178,7 @@ export class McpClientManager {
         undefined,
         { timeout: CALL_TIMEOUT_MS, ...(signal !== undefined ? { signal } : {}) },
       );
-      return flattenToolResult(result);
+      return flattenToolResult(result, most);
     } catch (err) {
       if (signal?.aborted) {
         throw err;

@@ -45,7 +45,7 @@ function toolsOf(options: ChatOptions, readsPrivate = false) {
   } as unknown as VaultToolDeps;
   return callTools(
     {
-      appConfig: { get: () => ({ assistant: { name: '' }, tools: defaultToolsConfig() }) },
+      appConfig: { get: () => ({ llm: { provider: 'lm-studio', model: '', contextWindows: {} }, assistant: { name: '' }, tools: defaultToolsConfig() }) },
       vaultManager: vault,
       vaultTools: new VaultTools(deps),
       readPoint: { access: (mayRead: boolean) => vaultAccessOf(WORKSPACES, mayRead) },

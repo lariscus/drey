@@ -102,6 +102,7 @@ function harness(
   const approvals: Array<Parameters<VaultToolDeps['approve']>[0]> = [];
   let confirmAnswer = true;
   let approveAnswer = true;
+  let whileAsked: () => unknown = () => undefined;
 
   const filesOf = (vaultId?: string): Record<string, string> => store[vaultId ?? over.active ?? 'vtest'] ?? {};
   const tree = (paths: string[]): VaultFileEntry[] => {
@@ -172,6 +173,7 @@ function harness(
     },
     approve: async (request) => {
       approvals.push(request);
+      whileAsked();
       return approveAnswer;
     },
     rename: async (request) => {
@@ -208,6 +210,7 @@ function harness(
     renames,
     confirms,
     approvals,
+    onApprove: (work: () => unknown) => void (whileAsked = work),
     decline: () => {
       confirmAnswer = false;
       approveAnswer = false;
@@ -755,6 +758,25 @@ describe('vault_move and vault_delete', () => {
     const h = harness(files(), { openDocs: openTabs({ 'vtest:a.md': { content: 'a, and more', dirty: true } }).openDocs });
     await h.run('vault_delete', { path: 'a.md' }, { scope: ['vtest'], write: 'auto' });
     expect(h.approvals[0]?.args).toMatchObject({ path: 'a.md', unsaved_changes: expect.stringContaining('not saved') });
+  });
+
+  it('asks anew when the file changed while he was asked, and bins only the text he agreed to', async () => {
+    const texts = files();
+    const h = harness(texts);
+    h.onApprove(() => (h.approvals.length === 1 ? (texts['vtest']!['a.md'] = 'a, written meanwhile') : undefined));
+    const result = await h.run('vault_delete', { path: 'a.md' }, { scope: ['vtest'], write: 'auto' });
+    expect(h.approvals).toHaveLength(2);
+    expect(h.approvals[1]?.args).toMatchObject({ path: 'a.md', changed: expect.stringContaining('while you were asked') });
+    expect(result.text).toBe('Moved a.md to the recycle bin.');
+  });
+
+  it('deletes nothing when the file went away while he was asked', async () => {
+    const texts = files();
+    const h = harness(texts);
+    h.onApprove(() => delete texts['vtest']!['a.md']);
+    const result = await h.run('vault_delete', { path: 'a.md' }, { scope: ['vtest'], write: 'auto' });
+    expect(result.text).toContain('there is no file "a.md"');
+    expect(h.deleted).toEqual([]);
   });
 
   it('deletes nothing when declined, when the file is missing, or in the app folders', async () => {

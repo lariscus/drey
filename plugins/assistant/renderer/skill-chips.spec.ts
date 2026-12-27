@@ -14,9 +14,10 @@ describe('the skills on the next message', () => {
     expect(chips.all()).toEqual([chip('Reports')]);
   });
 
-  it('takes no more than an answer uses', () => {
+  it('takes as many as he puts there', () => {
     const chips = new SkillChips(() => ({ id: 'a' }), () => undefined);
-    expect(['A', 'B', 'C', 'D'].map((name) => chips.pick(chip(name)))).toEqual([true, true, true, false]);
+    ['A', 'B', 'C', 'D', 'E'].forEach((name) => chips.pick(chip(name)));
+    expect(chips.all()).toHaveLength(5);
   });
 
   it('a tried draft stays on every message of its chat, through the first one, and on no other chat', () => {

@@ -7,6 +7,7 @@
 import { EXTERNAL_KEY_PREFIX } from '../external-open';
 import type { ConversationRef } from './responder';
 import type { ContextChipId } from './context-chips';
+import { readablePath } from './readable-path';
 
 /** The base's provider of the document a conversation is about: named, never pasted (req-813). */
 export const BASE_DOCUMENT_CONTEXT = 'base.document';
@@ -136,7 +137,7 @@ export function documentBlock(key: string, edited = false): ContextBlock {
 
 /** The base's selection block: the passage the owner selected (in `path`), read-only reference. */
 export function selectionBlock(text: string, path: string | null, vaultId?: string | null, unsaved?: boolean): ContextBlock {
-  const where = path === null ? '' : ` in ${path}`;
+  const where = path === null ? '' : ` in ${readablePath(path, vaultId)}`;
   // M1: the vault rides with the path, so main judges the selection's file where it lies.
   const vault = vaultId === undefined || vaultId === null || path === null ? {} : { vaultId };
   // M3 (review round 4): a tab that was never saved says so; a file of a vault never does.

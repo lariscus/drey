@@ -69,13 +69,16 @@ export class OpenNote {
     if (turn !== this.reads) {
       return;
     }
-    this.note = read;
+    // What was kept apart from the note stands until it is read anew, or what is drawn from it would blink.
+    const known = this.from === chat ? this.note?.manifests : undefined;
+    const shown = known === undefined ? read : { ...read, manifests: known };
+    this.note = shown;
     this.from = chat;
     this.of = before === this.writes ? chat : null;
     // req-945: drawn at once; what the responder keeps apart from the note joins when it comes.
     void this.ports.annotations(chat).then(
       (added) => {
-        if (added?.manifests !== undefined && this.note === read) {
+        if (added?.manifests !== undefined && this.note === shown) {
           this.note = { ...read, manifests: added.manifests };
           this.ports.changed();
         }

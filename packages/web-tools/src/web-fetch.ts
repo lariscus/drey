@@ -15,6 +15,8 @@ export const WEB_FETCH_TOOL_NAME = 'web_fetch';
 const DEFAULT_MAX_CHARS = 12_000;
 /** Below the limit of every tool result by the room {@link capText}'s own line needs. */
 const HARD_MAX_CHARS = TOOL_RESULT_MAX_CHARS - 100;
+/** What an answer says around the text of a page. */
+const AROUND_ROOM = 2_000;
 
 export const WEB_FETCH_SPEC: ToolSpec = {
   name: WEB_FETCH_TOOL_NAME,
@@ -29,7 +31,7 @@ export const WEB_FETCH_SPEC: ToolSpec = {
       url: { type: 'string', description: 'Absolute http(s) URL.' },
       maxChars: {
         type: 'number',
-        description: `Cap on returned characters (default ${DEFAULT_MAX_CHARS}, max ${HARD_MAX_CHARS}).`,
+        description: 'Cap on returned characters. Default as many as fit into one answer.',
       },
     },
     required: ['url'],
@@ -85,10 +87,17 @@ export function renderFetched(contentType: string, body: string): string | null 
   return null;
 }
 
-const limitOf = (maxChars: unknown): number => (typeof maxChars === 'number' && maxChars > 0 ? Math.min(HARD_MAX_CHARS, Math.floor(maxChars)) : DEFAULT_MAX_CHARS);
+/** `most`: what one answer may have where the model's window is known; then a page comes whole up to it. */
+function limitOf(maxChars: unknown, most: number | undefined): number {
+  const hard = most === undefined ? HARD_MAX_CHARS : Math.max(HARD_MAX_CHARS, most - AROUND_ROOM);
+  return typeof maxChars === 'number' && maxChars > 0 ? Math.min(hard, Math.floor(maxChars)) : most === undefined ? DEFAULT_MAX_CHARS : hard;
+}
 
-export function capText(text: string, maxChars: unknown): string {
-  const limit = limitOf(maxChars);
+/** A page's marks and the last line of a PDF come on top of its text. */
+const pdfChars = (maxChars: unknown, most: number | undefined): number => Math.min(limitOf(maxChars, most), (most ?? HARD_MAX_CHARS) - 1_000);
+
+export function capText(text: string, maxChars: unknown, most?: number): string {
+  const limit = limitOf(maxChars, most);
   return text.length > limit
     ? `${text.slice(0, limit)}\n[truncated, ${text.length - limit} more characters]`
     : text;
@@ -133,7 +142,7 @@ export const LITTLE_TEXT = 200;
 const GONE = new Set([404, 410]);
 
 /** The final response as the text the model reads. */
-async function pageText(response: Response, current: URL, maxChars: unknown): Promise<FetchedPage> {
+async function pageText(response: Response, current: URL, { maxChars, most }: Pick<FetchRun, 'maxChars' | 'most'>): Promise<FetchedPage> {
   if (!response.ok) {
     return { text: `Error: ${current.href} answered ${response.status} ${response.statusText}`.trim(), lacking: GONE.has(response.status) ? null : 'refused' };
   }
@@ -145,7 +154,7 @@ async function pageText(response: Response, current: URL, maxChars: unknown): Pr
   }
   const isPage = /html/i.test(type);
   const little = isPage && text.replace(/^# .*/, '').trim().length < LITTLE_TEXT;
-  return { text: capText(text === '' ? '(empty page)' : text, maxChars), lacking: little ? 'no-text' : null, links: [current.href, ...(/<a\s/i.test(body) ? linksOf(body, current.href) : []), ...addressesIn(text)], ...(isPage ? { page: { address: current.href, html: body } } : {}) };
+  return { text: capText(text === '' ? '(empty page)' : text, maxChars, most), lacking: little ? 'no-text' : null, links: [current.href, ...(/<a\s/i.test(body) ? linksOf(body, current.href) : []), ...addressesIn(text)], ...(isPage ? { page: { address: current.href, html: body } } : {}) };
 }
 
 /** What one fetch runs with. */
@@ -154,6 +163,7 @@ interface FetchRun {
   readonly fetchFn: typeof fetch;
   readonly sites: SiteGate;
   readonly maxChars: unknown;
+  readonly most?: number | undefined;
   /** Absent: the host reads no PDFs. */
   readonly pdf?: PdfPageRun;
 }
@@ -166,7 +176,7 @@ async function fetchFollowing(url: URL, run: FetchRun): Promise<FetchedPage> {
   }
   const { response, at } = followed;
   const pdf = response.ok && run.pdf !== undefined ? await pdfPage(response, at, run.pdf) : null;
-  return pdf === null ? pageText(response, at, run.maxChars) : { ...enough(pdf), links: [at.href, ...addressesIn(pdf)] };
+  return pdf === null ? pageText(response, at, run) : { ...enough(pdf), links: [at.href, ...addressesIn(pdf)] };
 }
 
 export interface FetchWith {
@@ -174,6 +184,8 @@ export interface FetchWith {
   readonly sites?: SiteGate;
   /** Absent: the host reads no PDFs. */
   readonly pdfs?: PdfReader;
+  /** What one answer may have, where the model's window is known. */
+  readonly most?: number;
 }
 
 /**
@@ -185,7 +197,7 @@ export interface FetchWith {
 export async function fetchWebPage(
   args: Record<string, unknown>,
   signal?: AbortSignal,
-  { fetchFn = fetch, sites = new SiteGate(), pdfs }: FetchWith = {},
+  { fetchFn = fetch, sites = new SiteGate(), pdfs, most }: FetchWith = {},
 ): Promise<FetchedPage> {
   const url = parseFetchUrl(args['url']);
   if (!(url instanceof URL)) {
@@ -193,10 +205,9 @@ export async function fetchWebPage(
   }
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
   const deadline = signal !== undefined ? AbortSignal.any([signal, timeout]) : timeout;
-  // A page's marks and the last line come on top of the text.
-  const pdf = pdfs === undefined ? {} : { pdf: { reader: pdfs, args, chars: Math.min(limitOf(args['maxChars']), HARD_MAX_CHARS - 1_000), signal } };
+  const pdf = pdfs === undefined ? {} : { pdf: { reader: pdfs, args, chars: pdfChars(args['maxChars'], most), signal } };
   try {
-    return await fetchFollowing(url, { deadline, fetchFn, sites, maxChars: args['maxChars'], ...pdf });
+    return await fetchFollowing(url, { deadline, fetchFn, sites, maxChars: args['maxChars'], most, ...pdf });
   } catch (err) {
     if (signal?.aborted) {
       throw err;
