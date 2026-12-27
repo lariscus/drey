@@ -23,12 +23,15 @@ export function clockText(since: number, now = Date.now()): string {
   return `· ${elapsedClock(now - since)}`;
 }
 
-/** The settled line: `Thought for 9s · 4 steps`, `Thought`, `2 steps`. */
+/** The settled line: `Thought for 9s · skill Reports · 4 steps`, `Thought`, `2 steps`. */
 export function settledLabel(t: TranscriptDeps['t'], group: ActivityGroup): string {
   const parts: string[] = [];
   if (group.thoughts.length > 0) {
     const duration = thoughtDuration(group);
     parts.push(duration === undefined ? t('transcript.turn.thought') : t('transcript.turn.thought_for', { time: duration }));
+  }
+  if (group.skills.length > 0) {
+    parts.push(t('transcript.turn.skills', { count: group.skills.length, names: group.skills.join(', ') }));
   }
   const count = stepCount(group);
   if (count > 0) {

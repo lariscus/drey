@@ -8,8 +8,8 @@ import { foreignFolderOf, foreignLabel, vaultAccessOf, type AccessWorkspace } fr
 
 export interface PromptSourcePorts {
   readonly workspaces: () => Promise<readonly (AccessWorkspace & { readonly sources: readonly { readonly name: string; readonly path: string; readonly vaultId: string }[] })[]>;
-  /** The prompts folder of the vault in front; null without one. */
-  readonly folder: () => Promise<{ readonly vaultId: string; readonly dir: string } | null>;
+  /** The prompts folders the `/` menu lists: of the vault in front and of the notes folder. */
+  readonly folders: () => Promise<readonly { readonly vaultId: string; readonly dir: string }[]>;
   /** The Markdown files of the vault, and the text of one. */
   readonly list: (vaultId: string) => Promise<readonly string[]>;
   readonly read: (vaultId: string, path: string) => Promise<string>;
@@ -44,12 +44,13 @@ export async function promptSources(ports: PromptSourcePorts, message: string, l
       return file.toLowerCase().startsWith(root.toLowerCase()) ? labelOf(source.vaultId, file.slice(root.length)) : [];
     });
   });
-  const at = await ports.folder();
-  const marked = at === null ? [] : (await ports.list(at.vaultId)).filter((path) => path.startsWith(`${at.dir}/`) && labelOf(at.vaultId, path).length > 0);
   const sent: string[] = [];
-  for (const path of marked) {
-    if (holdsPrompt(message, await ports.read(at!.vaultId, path))) {
-      sent.push(...labelOf(at!.vaultId, path));
+  for (const { vaultId, dir } of await ports.folders()) {
+    const marked = (await ports.list(vaultId)).filter((path) => path.startsWith(`${dir}/`) && labelOf(vaultId, path).length > 0);
+    for (const path of marked) {
+      if (holdsPrompt(message, await ports.read(vaultId, path))) {
+        sent.push(...labelOf(vaultId, path));
+      }
     }
   }
   return [...new Set([...ofLayers, ...sent])];

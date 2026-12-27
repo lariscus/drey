@@ -162,14 +162,16 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
   if (message.thought !== undefined && message.thought !== '') {
     out.push({ kind: 'thinking', key: `${key}.think`, text: message.thought, ...(live ? { live: true } : {}), ...span(api, message.thinkingMs), ...stamp });
   }
-  if (message.steps !== undefined && turnSteps(message.steps).length > 0) {
+  const skills = message.skills ?? [];
+  if ((message.steps !== undefined && turnSteps(message.steps).length > 0) || skills.length > 0) {
     // SDK 1.166 (req-941): the turn's own steps, as the target words them, folded into the turn's one quiet line.
-    const steps = message.steps;
+    const steps = message.steps ?? { label: '', tools: [] };
     out.push({
       kind: 'fold',
       key: `${key}.tools`,
       label: steps.label,
       steps: true,
+      ...(skills.length > 0 ? { skills } : {}),
       ...(steps.alert !== undefined ? { alert: steps.alert } : {}),
       ...span(api, steps.ms),
       ...stamp,
@@ -218,7 +220,7 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
     }
   });
   // An answer without words has no action row; what it reported still has its button.
-  if (message.text === '' && message.usage !== undefined && details !== null) {
+  if (message.text === '' && (message.usage !== undefined || message.skillFiles !== undefined) && details !== null) {
     out.push({
       kind: 'custom',
       key: `${key}.details`,

@@ -3,6 +3,7 @@
  */
 import { parsePages } from './page-meta';
 import { parseLessons } from './chat-lesson.js';
+import { parseSkills } from './chat-skill.js';
 import { parseAnswers, parseQuestions } from './chat-question.js';
 import { normalizeEol, readChatNoteFrontmatter } from './frontmatter.js';
 import { isAttachmentLine, parseContextLine, parseToolLine, parseUsage, parseView } from './lines.js';
@@ -177,6 +178,10 @@ export function parseChatNote(noteText: string): ChatNoteView {
           const lessons = parseLessons(meta['lessons']);
           if (lessons !== undefined) {
             turn.meta.lessons = lessons;
+          }
+          const skills = parseSkills(meta['skills']);
+          if (skills !== undefined) {
+            turn.meta.skills = skills;
           }
           attachmentVaults = parseAttachmentVaults(meta['attachmentVaults']);
           const selection = parseSelection(meta['selection']);

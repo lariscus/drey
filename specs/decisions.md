@@ -34,7 +34,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - No build that ships the diagrams plugin without draw.io, warns only, or fetches it in `dev.ps1`.
 - No in-memory copy of all note texts to speed the rename link preview.
 - No Bookmarks panel, no backlink count at the foot of a note, no Open windows panel.
-- No Actions engine (saved prompts with triggers): ask the Assistant.
+- No Actions engine: nothing runs a saved text at a time or on an event. The model may take a skill the owner put into use for a request that fits it (ADR-0181).
 - No Meeting import plugin and no meeting-log appointment picker.
 - No hand-kept shortcut table: the keybinding registry is the one source.
 - No "Ask the Assistant about this" context item or `Ctrl+Shift+A`: the selection rides the next prompt.

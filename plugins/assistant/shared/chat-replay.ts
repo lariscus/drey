@@ -29,14 +29,19 @@
 import type { ChatMessage, ChatToolCall } from '../../../shared/llm';
 import {
   ChatNoteTurn,
+  ChatSkillMeta,
   EDIT_PROPOSAL_MARKER,
   ChatToolEntry,
 } from './chat-note.js';
+import { nameKey } from '../../../shared/skills';
 import { compactContextLine } from './vault-context.js';
-import { appendLine, replayUserTurn, type AttachmentReader, type UserTurnOptions } from './replay-user-turn.js';
+import { appendLine, FILE_LEFT_OUT, replayUserTurn, SKILL_LEFT_OUT, type AttachmentReader, type UserTurnOptions } from './replay-user-turn.js';
 
 /** The assistant's task lookup tool (`TASKS_LIST_TOOL_NAME` in `main/tasks-tool.ts`). */
 const TASKS_LIST_NAME = 'tasks_list';
+
+/** The tool that gives the text of a skill (`SKILL_READ_TOOL` in `main/turn-skills.ts`). */
+const SKILL_READ_NAME = 'owner_skill_read';
 
 /** The id prefix the engine gives a synthetic post-hoc pair (`main/chat-engine.ts`). */
 const POSTHOC_ID_PREFIX = 'tasks-posthoc-';
@@ -123,14 +128,40 @@ export async function buildReplayMessages(
       messages.push(await replayUserTurn(turn, index, readAttachment, { ...options, warnings }));
       continue;
     }
-    replayAssistantTurn(turn, messages, options);
+    const closedAt = options.stepsClosed?.(index) ?? new Set<number>();
+    replayAssistantTurn(turn, messages, { ...options, closedAt, leftOut: leftOutCalls(turn, options.skillsClosed?.(index) ?? [], closedAt) });
   }
 
   return { messages, warnings };
 }
 
+/**
+ * The calls of a turn that asked for a skill closed to this turn's reader (ADR-0181), by their ids: their name and text
+ * are not sent again. While one of the turn's skills is closed, only a call that names an open one is taken for that.
+ */
+function closedSkillCalls(turn: ChatNoteTurn, closed: readonly ChatSkillMeta[]): ReadonlySet<string> {
+  const open = new Set((turn.meta.skills ?? []).filter((skill) => !closed.some(({ vaultId, path }) => vaultId === skill.vaultId && path === skill.path)).map(({ name }) => nameKey(name)));
+  const asked = (args: unknown): string => {
+    const name = ((typeof args === 'string' ? safelyParseJson(args) : args) as { name?: unknown } | null)?.name;
+    return typeof name === 'string' ? nameKey(name) : '';
+  };
+  return new Set(closed.length === 0 ? [] : turn.tool.flatMap((entry) => (entry.kind === 'call' && entry.name === SKILL_READ_NAME && !open.has(asked(entry.arguments)) ? [entry.id] : [])));
+}
+
+/** What stands in place of the answers that are left out of a turn, by the ids of their calls. */
+function leftOutCalls(turn: ChatNoteTurn, skills: readonly ChatSkillMeta[], closedAt: ReadonlySet<number>): ReadonlyMap<string, string> {
+  const files = turn.tool.flatMap((entry, at): [string, string][] => (entry.kind === 'call' && closedAt.has(at) ? [[entry.id, FILE_LEFT_OUT]] : []));
+  return new Map([...files, ...[...closedSkillCalls(turn, skills)].map((id): [string, string] => [id, SKILL_LEFT_OUT])]);
+}
+
+interface AssistantTurnOptions extends ReplayOptions {
+  /** The entries of the turn that hold text of a closed file. */
+  readonly closedAt: ReadonlySet<number>;
+  readonly leftOut: ReadonlyMap<string, string>;
+}
+
 /** Maps one persisted assistant turn onto messages, in the provider loop's order. */
-function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen }: ReplayOptions): void {
+function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen, closedAt, leftOut }: AssistantTurnOptions): void {
   if (turn.tool.length === 0) {
     if (turn.text !== '') {
       out.push({ role: 'assistant', content: withContextLine(turn.text, turn) });
@@ -158,7 +189,7 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
   const posthocResults: string[] = [];
   let pendingPosthocId: string | null = null;
 
-  for (const entry of turn.tool) {
+  for (const [at, entry] of turn.tool.entries()) {
     switch (entry.kind) {
       case 'call':
         if (isPosthocTasksCall(entry)) {
@@ -168,21 +199,21 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
         pendingCalls.push({
           id: entry.id,
           type: 'function',
-          function: { name: entry.name, arguments: stringifyArguments(entry.arguments) },
+          function: { name: entry.name, arguments: leftOut.has(entry.id) ? '{}' : stringifyArguments(entry.arguments) },
         });
         break;
       case 'result':
         if (pendingPosthocId !== null && entry.id === pendingPosthocId) {
-          posthocResults.push(entry.content);
+          posthocResults.push(leftOut.get(entry.id) ?? entry.content);
           pendingPosthocId = null;
           continue;
         }
         flushCalls();
-        out.push({ role: 'tool', tool_call_id: entry.id, content: replayedResult(entry.content) });
+        out.push({ role: 'tool', tool_call_id: entry.id, content: leftOut.get(entry.id) ?? replayedResult(entry.content) });
         break;
       case 'edit':
         flushCalls();
-        out.push({ role: 'assistant', content: editText(entry, madeToolCalls || entry.path === documentPath) });
+        out.push({ role: 'assistant', content: closedAt.has(at) ? FILE_LEFT_OUT : editText(entry, madeToolCalls || entry.path === documentPath) });
         break;
     }
   }

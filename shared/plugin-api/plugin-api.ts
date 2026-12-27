@@ -60,6 +60,7 @@ import type { ViewProposalsApi } from './view-proposal';
 import type { WorkspaceStateReports } from './workspace-states';
 import type { BranchTitleSource, FilesRootItem, RepositoryRef } from './files-root';
 import type { PluginManifest } from './manifest';
+import type { SkillView } from './skills';
 import type { PluginI18nApi, Unsubscribe } from './main-plugin-api';
 
 // The Files-seam shapes live in main-plugin-api.ts (DOM-free, so a
@@ -1018,6 +1019,10 @@ export interface ConversationMessage {
    * by the target — drawn as the transcript's folded steps, with the thinking in the turn's one quiet line.
    */
   readonly steps?: ConversationSteps;
+  /** SDK 1.250 (ADR-0181): the names of the skills whose text the model had for this answer, told in the turn's quiet line. */
+  readonly skills?: readonly string[];
+  /** SDK 1.250: the same skills with their files, on the message that has the answer's Details: a row there opens each. */
+  readonly skillFiles?: readonly { readonly name: string; readonly vaultId: string; readonly path: string; readonly draft?: true }[];
   /** SDK 1.166 (req-941): how long the thinking took, ms — drawn after its label. */
   readonly thinkingMs?: number;
   /** SDK 1.166 (req-941): how long the answer took, ms — drawn in the reply's hover tail, after the model. */
@@ -1768,6 +1773,8 @@ export interface ConversationComposer {
   /** SDK 1.174: the vault of `note()`, for a turn taken whole; absent or null = an unsaved tab or a file of no vault. */
   noteVault?(): string | null;
   dropSelection(): void;
+  /** SDK 1.250: chips of the conversation's own before the note's, each with the words of its × and what that does. */
+  leads?(): readonly { readonly label: string; readonly dropTitle: string; drop(): void }[];
   /** What the owner attached here (files, unsaved tabs, images), as the chips draw it and the send carries it. */
   attachments(): readonly TurnAttachment[];
   attach(attachment: TurnAttachment): void;
@@ -2821,6 +2828,11 @@ export interface DreyPluginApi {
    * and the way there.
    */
   readonly elementNotes: ElementNotesApi;
+  /**
+   * The owner's skills and prompt files as he sees them (SDK 1.250, ADR-0181), for a menu to pick from. Read only:
+   * putting one into use is his press in the window.
+   */
+  readonly skills: { list(): Promise<readonly SkillView[]> };
 
   /**
    * Who the Assistant can talk to (SDK 1.41). A plugin offers targets, the

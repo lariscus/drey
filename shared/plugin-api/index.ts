@@ -36,6 +36,7 @@ export type { ConversationToolProvider } from './conversation-tools';
 export type { ClosedReason, MainWebTabsApi, OwnTab, OwnTabText, PlainResult, SitePass, SiteRefusal, SiteRuling, SitesCheck, TabPass, TabRuling, TabsCheck, WebTabAnswer, WebTabChat, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabPage, WebTabRead, WebTabReader } from './web-tabs';
 export type { GuideEntry, GuideRequest, PluginGuide } from './guides';
 export type { FilingFolder, FilingPlace, FilingReads, FilingResult, FilingState, FilingStep, NoteFilingApi } from './note-filing';
+export type { GivenSkill, PluginSkills, SkillReader } from './skills';
 
 // SDK 1.228 (ADR-0158): what the owner says about an element of a web page.
 export type { ElementNote, ElementNoteOutcome, ElementNoteReceiver, ElementNotesApi, ElementSourceHint, PageElement } from './element-note';

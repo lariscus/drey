@@ -130,6 +130,8 @@ export interface AskMessageParts {
    * her last turn asked none. Rides this call's message only.
    */
   readonly questions?: string | null;
+  /** ADR-0181: the texts of the skills he put on the message (`skillsBlock`); the history keeps them. */
+  readonly skills?: string;
 }
 
 /**
@@ -153,6 +155,9 @@ export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts
   }
   if (request.again === true) {
     parts.push(ASKED_AGAIN);
+  }
+  if (extras.skills !== undefined && extras.skills !== '') {
+    parts.push(extras.skills);
   }
   if (request.goOn === true) {
     parts.push(GO_ON);

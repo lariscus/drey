@@ -93,6 +93,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0177](09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md) | The Assistant reads a page that needs a browser in a tab of its own, and that tab reaches the web only through a gate in Drey | Proposed |
 | [0178](09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) | Drey fetches the speech program and its voices from a list it ships, when the user presses Install | Proposed |
 | [0180](09_architecture_decisions/0180-a-pdf-is-read-by-a-locked-down-program.md) | The text of a PDF is read by a locked-down program of its own | Proposed |
+| [0181](09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md) | A skill in use is a copy that only the owner's press makes | Proposed |
 | [0182](09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md) | Drey listens with a recognition program in a process of its own, and the window gets the microphone only while somebody dictates | Proposed |
 | [0183](09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md) | The Assistant reads the web tabs the owner has open without asking, and a list in a file of his closes sites | Proposed |
 

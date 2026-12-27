@@ -1,7 +1,7 @@
 /**
  * The two prompt files that replaced the removed Action templates (req-481):
  * *Structure note (lossless)* and *Autotag*. They are ordinary prompt files
- * (`prompts.ts`'s format: `# Title`, `> description`, the body), written into
+ * (`parsePrompt` of `shared/skills`: `# Title`, `> description`, the body), written into
  * a vault's prompts folder only when that folder does not exist yet (the
  * owner's choice A, 2026-11-27), so they are one pick away in the composer's
  * `/` menu. This file is their text of record.

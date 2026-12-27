@@ -40,6 +40,8 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
 | `build` | hands a note or an order to Crew | in the chat panel, while somebody takes orders. Crew says whether it does (`editor.takesOrders`); another conversation in the panel, such as Blender's, does not count |
 | `crew_request` | tells you in a fixed sentence where tickets are made | in the chat panel, while Crew is there. The sentence is Crew's (`editor.workAnswer`); without Crew the model hears nothing of tickets |
+| `owner_skill_read` | reads the text of one of your [skills](#skills) in use, three at most for one answer | in the chat panel and in an errand, while a skill is in use |
+| `skill_draft` | makes the draft of a new skill and opens it | in the chat panel, unless writing is switched off |
 | `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
 | Pia's own: her journal, a proposal for her memory | see Crew's own document | Crew offers her |
 
@@ -49,7 +51,7 @@ Other plugins can add groups of tools (`ConversationTools`). None of the plugins
 
 Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
 
-**An errand gets less too.** It reads notes and code, searches the web if the **Web** button is on, and writes at its one place. A change anywhere else waits as a suggestion, a new note is asked. It gets nothing that moves, deletes or comments, no templates, no cards, no connected servers and nothing of Crew.
+**An errand gets less too.** It reads notes, code and your skills in use, searches the web if the **Web** button is on, and writes at its one place. A change anywhere else waits as a suggestion, a new note is asked. It gets nothing that moves, deletes or comments, no templates, no cards, no connected servers and nothing of Crew.
 
 **A model that cannot use tools gets none.** That is Claude Code, and a server that has just refused them. It can still [change the note you attached](providers.md#how-a-model-without-tools-changes-a-note).
 
@@ -140,6 +142,21 @@ A guide reaches every model, so it names nothing from a folder that is private, 
 
 A review, an answer to a comment and Pia's turns get no tab, because nobody there would see it.
 
+### Skills
+
+You want every report with a list of sources, and you do not want to say so each time. A **skill** is a text of yours that says it once. It lies in the prompts folder as an ordinary note, and it has no effect until you press *Use this version* above it. That press copies the text into Drey's own data, and only this copy ever reaches a model as a skill. No tool can press ([ADR-0181](../../../../../09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md)).
+
+The instructions hold the name and one line of each skill in use (`skillLayer`): 200 characters a line, 2,400 in all (`offerOf`). The model compares them with your message and reads a text that fits. `TurnSkills` counts, so a fourth is refused whatever the model wants. A skill you put on the message with `/` counts too, and its text stands in the message, so a model without tools has it as well. A text of more than 20,000 characters, the length of one tool result, cannot be put into use, so a model never reads half a skill.
+
+| The skill | What follows from reading it |
+|---|---|
+| lies in a private folder | Only a trusted model sees its name, and the chat becomes private |
+| holds text from others, or lies in a folder marked so | The chat counts as one that read text from others. The version in use keeps its sources |
+| lies in a folder that became private or closed since | Private: a model that is not trusted gets no further message of the chat. Closed: neither its text nor its name is sent again (`judgeReplay`) |
+| names tools or permissions | Nothing. The code that runs a tool never reads a skill |
+
+While a skill is the open note, `SKILL_OPEN_ROLE` tells the model that it is worked on here and not followed.
+
 ## The flow of a call
 
 ```mermaid
@@ -189,6 +206,7 @@ The rounds are limited: 50, unless you set another number in Settings. After the
 | A comment | Written at once |
 | A new note, another kind of file, a move | It goes by the setting for writing: not at all, ask first (this is how Drey comes), or write at once |
 | A deletion | You are always asked. The file goes to the recycle bin where there is one. |
+| The draft of a new skill | Written at once: it has no effect before you put it into use. After private notes or text from others you are asked |
 | A template | Written at once, unless you have set it to ask. A deletion is always asked |
 | A search, a page, a tool of a server | You are asked, unless you have allowed this source for good. If you say no, the model is told so and goes on without it. The question goes away by itself if you press Stop or do not answer within two minutes, and the call does not run |
 | The attached note, when writing is switched off | A suggestion is still possible. A direct change is asked |

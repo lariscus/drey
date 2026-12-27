@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { askOfTurn } from '../../shared/ask-turn';
+import { SKILLS_SLASH_SOURCE } from '../prompt-slash';
 import { assistantWorld, chatNote, doc, settle, type WorldOptions } from '../base-host-fixtures';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the spec stands in for the host
 import { withResizeObserver } from '../../../../src/app/conversation/host/composer-fixtures';
@@ -43,6 +44,23 @@ describe('an errand he pressed', () => {
     expect([turn.text, turn.conversation.id]).toEqual(['Errand in Inselreise.md: trag die Abfahrten ein', null]);
     expect(w.sent(0).errand).toEqual({ vaultId: 'v1', path: 'Inselreise.md', line: '- Fähre: !assistant trag die Abfahrten ein', at: 9, nth: 0, of: 1 });
     expect(JSON.stringify(turn)).not.toContain('half a thought');
+  });
+
+  it('takes no skill that waits on his next message, and leaves it there', async () => {
+    const w = await start({ skills: [{ kind: 'skill', state: 'in-use', vaultId: 'v1', path: 'p/reports/SKILL.md', name: 'Reports', line: 'x', body: 'y', byItself: true, foreign: [], private: false }] });
+    const source = w.slashSources.find(({ id }) => id === SKILLS_SLASH_SOURCE)!;
+    const pick = async (): Promise<void> => ((await source.items('rep', { responderId: 'assistant' } as never))[0] as { run(): void }).run();
+    await w.press(1, 0);
+    await w.started[0]!.answer();
+    await pick();
+    w.started.length = 0;
+    await w.retry();
+    expect(w.sent(0)).toMatchObject({ errand: { path: 'Inselreise.md' } });
+    expect(w.sent(0).skills).toBeUndefined();
+    await w.started[0]!.answer();
+    await w.ask('And the hotel?');
+    expect(w.sent(1).skills).toEqual([{ vaultId: 'v1', path: 'p/reports/SKILL.md' }]);
+    await w.started[1]!.answer();
   });
 
   it('is followed by the next one in the same chat after Start all', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePromptFile } from '../renderer/prompts';
+import { parsePrompt } from '../../../shared/skills';
 import { SEED_PROMPTS, folderExists, promptsToSeed, type SeedTreeEntry } from './seed-prompts';
 
 const tree = (...entries: SeedTreeEntry[]): SeedTreeEntry[] => entries;
@@ -31,11 +31,11 @@ describe('the seed prompts (req-481, the owner\'s choice A)', () => {
 
   it('are prompt files the picker reads: a title, a description and a body without placeholders', () => {
     for (const prompt of SEED_PROMPTS) {
-      const entry = parsePromptFile(`templates/prompts/${prompt.file}`, prompt.text);
-      expect(entry.description).not.toBe('');
+      const entry = parsePrompt(`templates/prompts/${prompt.file}`, prompt.text);
+      expect(entry.line).not.toBe('');
       expect(entry.body).not.toContain('{{');
     }
-    expect(parsePromptFile('p/structure-note.md', SEED_PROMPTS[0]!.text).title).toBe('Structure note (lossless)');
-    expect(parsePromptFile('p/autotag.md', SEED_PROMPTS[1]!.text).title).toBe('Autotag');
+    expect(parsePrompt('p/structure-note.md', SEED_PROMPTS[0]!.text).name).toBe('Structure note (lossless)');
+    expect(parsePrompt('p/autotag.md', SEED_PROMPTS[1]!.text).name).toBe('Autotag');
   });
 });
