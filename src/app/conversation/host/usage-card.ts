@@ -4,7 +4,7 @@
  * rounds, the cache's share, the turn's manifest) shows on hover; there is nothing to click. A card renderer of the
  * host's own, so the transcript holds it like every drawn card.
  */
-import { type ChatTurnUsage, DEFAULT_RESPONDER_ID } from '../../../../shared/conversation';
+import { type ChatSkillMeta, type ChatTurnUsage, DEFAULT_RESPONDER_ID } from '../../../../shared/conversation';
 import type { ManifestView } from '../../../../shared/llm';
 import type { ConversationCard, ConversationCardDrawn, ConversationCardRenderer } from '../../../../shared/plugin-api/renderer';
 import type { ConversationPanelApi } from '../panel-api';
@@ -16,6 +16,8 @@ export interface UsageData {
   readonly usage: ChatTurnUsage;
   readonly model: string | undefined;
   readonly manifest: ManifestView | undefined;
+  /** The skills whose text the model had. */
+  readonly skills: readonly ChatSkillMeta[] | undefined;
 }
 
 /** In the host's own namespace (`builtin-conversation-host.ts`): no plugin can register it. */
@@ -43,6 +45,24 @@ function recordRows(api: ConversationPanelApi, { usage, model }: UsageData): [st
   ];
 }
 
+/** ADR-0181: the record's first row, each skill a link that opens its file; the chat stays beside it. */
+function skillRow(api: ConversationPanelApi, skills: readonly ChatSkillMeta[]): HTMLElement | null {
+  if (skills.length === 0) {
+    return null;
+  }
+  const value = el('span', 'usage-value');
+  for (const { name, vaultId, path } of skills) {
+    const link = el('button', 'usage-skill') as HTMLButtonElement;
+    link.type = 'button';
+    link.append(el('span', '', name), api.ui.icon('arrow-right'));
+    link.addEventListener('click', () => void api.documents.open(path, undefined, { vaultId }));
+    value.append(link);
+  }
+  const row = el('div', 'usage-row');
+  row.append(el('span', 'usage-key', api.i18n.t('conversation.usage.skill', { count: skills.length })), value);
+  return row;
+}
+
 function cacheReported(usage: ChatTurnUsage): boolean {
   return usage.cacheReadTokens !== undefined || usage.cacheCreationTokens !== undefined;
 }
@@ -57,10 +77,12 @@ function usageLine(api: ConversationPanelApi, data: UsageData): UsageLine {
   node.tabIndex = 0;
   const rows = recordRows(api, data);
   const extra = manifest === undefined ? [] : manifestRows(api, manifest);
-  if (rows.length === 0 && extra.length === 0) {
+  const skills = skillRow(api, data.skills ?? []);
+  if (rows.length === 0 && extra.length === 0 && skills === null) {
     return { node, record: null };
   }
   const record = el('div', extra.length > 0 ? 'usage-record turn-record' : 'usage-record');
+  record.append(...(skills === null ? [] : [skills]));
   for (const [label, value] of rows) {
     const row = el('div', 'usage-row');
     row.append(el('span', 'usage-key', label), el('span', 'usage-value', value));

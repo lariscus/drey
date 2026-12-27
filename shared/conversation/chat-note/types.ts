@@ -6,6 +6,7 @@ import type { ManifestView } from '../../llm';
 import type { ViewPlan } from '../../plugin-api';
 import type { TurnUsage } from '../conversation';
 import type { ChatLessonMeta } from './chat-lesson.js';
+import type { ChatSkillMeta } from './chat-skill.js';
 import type { ChatAnswerMeta, ChatQuestionMeta } from './chat-question.js';
 
 /** The fence tag around persisted tool calls/results/edit outcomes. */
@@ -51,6 +52,8 @@ export interface ChatTurnMeta {
   answers?: ChatAnswerMeta[];
   /** ADR-0166: what earlier work learned, as this turn was given it; written where it differs from the turn before, `[]` when it ended. */
   lessons?: ChatLessonMeta[];
+  /** ADR-0181: the skills he put on his message; on an answer, every one whose text the model was given. */
+  skills?: ChatSkillMeta[];
   /**
    * Milestone 896: a model on this computer answered this turn from a *Local only* folder
    * (an attachment, a retrieved section, a tool read) or from an earlier turn that did. Such a turn is never replayed

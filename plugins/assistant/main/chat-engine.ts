@@ -35,7 +35,8 @@ import type {
   ConversationTitles,
 } from '../../../shared/conversation';
 import { seedIdentity } from '../../../packages/companion/src';
-import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
+import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, SKILL_AWAY_KEY, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
+import { SKILL_READ_TOOL, TurnSkills, pickedSkills, skillsBlock, skillsOfLastQuestion, turnsWithoutTheirSkill } from './turn-skills.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { nameJudge, type ReadJudge } from './replay-access.js';
@@ -48,7 +49,7 @@ import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } 
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
-import type { CompanionLayer, CompanionLayersProvider, GuideEntry, MainAppSettings, SdkTaskRecord } from '../../../shared/plugin-api';
+import type { CompanionLayer, CompanionLayersProvider, GuideEntry, MainAppSettings, PluginSkills, SdkTaskRecord } from '../../../shared/plugin-api';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow,
@@ -259,6 +260,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
   toolSpecs?(options: ChatCallOptions): readonly ToolSpec[];
   /** ADR-0175: the guides there are now (`ctx.guides.list`). Absent: none is named. */
   guides?(): readonly GuideEntry[];
+  /** ADR-0181: the owner's skills (`ctx.skills`). Absent: there are none. */
+  skills?: PluginSkills;
   /**
    * req-581: where a note turn's manifest is kept, one line per turn beside its chat note's
    * record. Absent: no manifest is written.
@@ -578,11 +581,17 @@ export class ChatEngine {
       throw new Error(this.sentence(binding.refusal));
     }
     const { request, held } = binding;
+    // ADR-0181: read before anything is written, so a skill that is gone refuses the message instead of leaving it out.
+    const picked = await pickedSkills(this.ports.skills, request.skills ?? (request.again === true ? skillsOfLastQuestion(earlier?.turns ?? []) : []), local);
+    if (picked === null) {
+      throw new Error(this.sentence(SKILL_AWAY_KEY));
+    }
+    const pickedPrivate = picked.some((skill) => skill.private);
     // Whether this turn read a *Private* folder: what it carries and what the replay sends again, then every tool
     // result the host, the task list or the companion's journal reports so.
     let chatPath: string | null = null;
     // D-293: recorded in the chat's note before the model hears what was read, whatever becomes of the turn.
-    const read = new TurnRead(binding.readPrivate, () => this.privateReads.record(chatPath!));
+    const read = new TurnRead(binding.readPrivate || pickedPrivate, () => this.privateReads.record(chatPath!));
     const notePrivate = read.note;
     // Kept for a bound conversation: nothing of it leaves to a reader without the flag (build, memory, web, MCP).
     const boundNow = (): boolean => bound || read.private;
@@ -601,7 +610,7 @@ export class ChatEngine {
       created = true;
       onCreated?.(chatPath);
     }
-    if (binding.readPrivate) {
+    if (binding.readPrivate || pickedPrivate) {
       await read.note().catch(() => Promise.reject(new Error(this.sentence(UNRECORDED_KEY))));
     }
     const view = earlier ?? (await this.store.read(chatPath));
@@ -613,7 +622,16 @@ export class ChatEngine {
       return [];
     })) ?? [];
     const lessons = await this.lessonsFor(request);
-    await foreign.note([...binding.foreign, ...prompts, ...(lessons?.foreign ?? [])]).catch(() => Promise.reject(new Error(this.sentence(FOREIGN_UNRECORDED_KEY))));
+    await foreign.note([...binding.foreign, ...prompts, ...(lessons?.foreign ?? []), ...picked.flatMap((skill) => skill.foreign)]).catch(() => Promise.reject(new Error(this.sentence(FOREIGN_UNRECORDED_KEY))));
+
+    // req-675: what the owner did decides the tools and the rules of this call: a question or an instruction from the
+    // composer, his reply in a comment thread (req-699; the thread rides the message), or a review pass he started with
+    // *Review* (req-698; its hand-over rides the message).
+    const reviewing = request.review !== undefined && request.review.trim() !== '';
+    const action: 'ask' | 'reply' | 'review' = reviewing ? 'review' : request.reply !== undefined && request.reply.trim() !== '' ? 'reply' : 'ask';
+    const caps = this.capabilities();
+    const lines = action === 'ask' && caps.tools && !this.toolsRefused(config) ? await this.skillLines(local) : [];
+    const skills = new TurnSkills({ skills: this.ports.skills, mayReadPrivate: local, reads: { private: notePrivate, foreign: foreign.note } }, picked, lines);
 
     // 2 · The user turn (question + attachment PATHS; bodies ride the
     // message only) is persisted BEFORE the call — a crash leaves a
@@ -631,7 +649,7 @@ export class ChatEngine {
       role: 'user',
       at: formatDateTime(new Date()),
       // req-810: what he answered from Pia's cards, so the cards show it; nothing when he typed freely.
-      meta: { ...(request.answers !== undefined && request.answers.length > 0 ? { answers: request.answers } : {}), selection, ...lessonsToRecord(view.turns, lessons?.given ?? []) },
+      meta: { ...(request.answers !== undefined && request.answers.length > 0 ? { answers: request.answers } : {}), ...skills.meta(), selection, ...lessonsToRecord(view.turns, lessons?.given ?? []) },
       text: question,
       attachments,
       tool: [],
@@ -653,7 +671,7 @@ export class ChatEngine {
 
     // 3 · Session-vs-replay: a provider-side session continues with just
     // the new turn; everything else full-replays from the note.
-    const caps = this.capabilities();
+    const withoutSkill = await turnsWithoutTheirSkill(this.ports.skills, view.turns, local);
     const vaults = await this.ports.listVaults();
     // Only one that holds every turn so far and no file that is closed to this turn's reader now.
     const session = caps.sessions && !created && view.frontmatter.provider === config.llm.provider && ownLastAnswer(view.turns) ? view.frontmatter.session : null;
@@ -667,11 +685,6 @@ export class ChatEngine {
     // them was removed, owner 2026-12-20), resolved against the REGISTRY. They bound what the vault tools may read AND
     // change (ADR-0071; the host enforces it where a tool runs). A model reads notes through these tools only.
     const activeVault = vaults.find((vault) => vault.active) ?? null;
-    // req-675: what the owner did decides the tools and the rules of this call: a question or an instruction from the
-    // composer, his reply in a comment thread (req-699; the thread rides the message), or a review pass he started with
-    // *Review* (req-698; its hand-over rides the message).
-    const reviewing = request.review !== undefined && request.review.trim() !== '';
-    const action: 'ask' | 'reply' | 'review' = reviewing ? 'review' : request.reply !== undefined && request.reply.trim() !== '' ? 'reply' : 'ask';
     // A reply and a review pass answer for the attached note: their tools reach it and nothing beside it, whatever
     // vaults the rights name. Its own right is judged by the host as in every call.
     const oneNote = action !== 'ask';
@@ -804,6 +817,7 @@ export class ChatEngine {
       scopeVaultIds: targets.length > 0 ? targets : null,
       web: { ready: external, closed: webClosed(withTools) },
       guides: withTools ? guidesOffered(offered, this.ports.guides) : [],
+      skills: withTools ? skills.lines : [],
       ...(reach !== undefined ? { reach } : {}),
       now: new Date(),
     });
@@ -879,7 +893,7 @@ export class ChatEngine {
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || webMissing() || companionTools.length > 0
+        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || webMissing() || skills.lines.length > 0 || companionTools.length > 0
             ? {
                 tools: [
                   ...(templateTools !== null ? templateTools.specs : []),
@@ -889,6 +903,7 @@ export class ChatEngine {
                   ...(viewSpec !== null ? [viewSpec] : []),
                   ...(questionTool !== null ? [QUESTION_SPEC] : []),
                   ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
+                  ...(skills.lines.length > 0 ? [skills.spec] : []),
                   ...companionTools,
                 ],
                 onToolCall: async (name: string, argsJson: string, signal?: AbortSignal) => {
@@ -941,6 +956,9 @@ export class ChatEngine {
                     }
                     questionsAsked.push(asked);
                     return Promise.resolve(questionResultText(questionsAsked.length));
+                  }
+                  if (name === SKILL_READ_TOOL && skills.lines.length > 0) {
+                    return skills.read(argsJson);
                   }
                   if (name === NEEDS_WEB_TOOL_NAME && webMissing()) {
                     needsWeb = true;
@@ -997,7 +1015,7 @@ export class ChatEngine {
       const prompt = systemInput(withTools, merged);
       naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
       const { label } = naming;
-      const userBody = buildAskUserMessage(outgoing, { changes, questions: questionsLine, naming });
+      const userBody = buildAskUserMessage(outgoing, { changes, questions: questionsLine, naming, skills: skillsBlock(picked) });
       const replay = useSession
         ? []
         : (
@@ -1005,7 +1023,7 @@ export class ChatEngine {
               view.turns,
               (path, turn) => this.ports.readVaultText(path, held.vaultOf(turn, path)),
               {
-                sent: this.sessions.sentMessages(chatPath, withTools),
+                sent: new Map([...this.sessions.sentMessages(chatPath, withTools)].filter(([index]) => !withoutSkill.has(index))),
                 ...(note !== null ? { documentPath: note.path } : {}),
                 closed: held.closed,
                 quoteClosed: held.quoteClosed,
@@ -1240,6 +1258,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(viewProposed !== undefined ? { view: viewProposed } : {}),
         ...(questionsAsked.length > 0 ? { questions: questionsAsked } : {}),
         ...(needsWeb && webMissing() ? { needsWeb: true as const } : {}),
+        ...skills.meta(),
       },
       text:
         outcome.kind === 'answer'
@@ -1281,7 +1300,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // 6b · What the next turn needs of this one (req-349): the message as it was sent, but for the document's text
     // (req-674), which a past turn names in one line: one call carries the document once, in its newest message.
     this.sessions.record(chatPath, userTurnIndex, {
-      message: buildAskUserMessage(outgoing, { changes, documentInline: false, naming }),
+      message: buildAskUserMessage(outgoing, { changes, documentInline: false, naming, skills: skillsBlock(picked) }),
       naming: naming.files.some((name) => name !== null),
     });
     // The document's text reached the model: it rode the message, it was read, or the model's own changes made it.
@@ -1320,6 +1339,14 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       ...(failedAfter !== undefined ? { afterWrite: failedAfter } : {}),
       ...(words.held ? { held: true as const } : {}),
     };
+  }
+
+  /** The lines of the skills in use; a list that cannot be read leaves the message without them, never unanswered. */
+  private async skillLines(mayReadPrivate: boolean): Promise<readonly string[]> {
+    return (await this.ports.skills?.offered({ mayReadPrivate }).catch((error: unknown) => {
+      this.ports.log?.(`the skills were not read: ${String(error)}`, 'warn');
+      return [];
+    })) ?? [];
   }
 
   /** Null: the build may start; else the refusal the model reads. */

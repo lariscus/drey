@@ -9,11 +9,10 @@ import { createChatComposer, createGuestParts } from './chat-composer.js';
 import { createChatTarget } from './chat-target.js';
 import { doorStrip } from './door.js';
 import { elementNoteReceiver } from './element-note.js';
-import { promptsSlashSource } from './prompt-slash.js';
-import { promptEntriesFrom } from './prompts.js';
+import { skillsSlashSource } from './prompt-slash.js';
 import { createVaultFileCache } from './vault-files.js';
 import { askTurnParts, createAssistantTurns } from './assistant-turns.js';
-import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
+import { SKILLS_MAX, ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import { createThreadAnswers } from './thread-answer.js';
 import { registerReview } from './review.js';
 import { latestDocChat } from './doc-chat.js';
@@ -144,23 +143,26 @@ const plugin: PluginRendererModule = {
     for (const renderer of assistantCardRenderers(api, shared)) {
       api.conversations.registerCardRenderer(renderer);
     }
-    // req-881 (SDK 1.164): the prompts folder in the `/` menu, the active vault's; a chat's commands are the base host's.
-    const promptFiles = createVaultFileCache(api, '.md');
+    const noteFiles = createVaultFileCache(api, '.md');
+    // req-944 (SDK 1.169): the Web chip and the vault's notes for `@`, on the base's composer seams.
+    const offComposerSeams = registerComposerSeams(api, shared, noteFiles);
+    const state = new AssistantState(ports, shared);
+    // req-881 (SDK 1.164): the skills and prompt files in the `/` menu; a chat's commands are the base host's.
     api.conversations.registerSlashSource(
-      promptsSlashSource(api.i18n.t('assistant.prompt.section_prompts'), {
-        load: async () => {
-          const dir = (await api.appConfig.get()).templates.promptsDir;
-          const read = (path: string): Promise<string> => api.vault.readFile(path).then((file) => file.content);
-          return { dir, prompts: await promptEntriesFrom(await promptFiles.ensureLoaded(), read, dir) };
+      skillsSlashSource(api.i18n.t('assistant.skill.section'), {
+        load: () => api.skills.list(),
+        empty: api.i18n.t('assistant.skill.none'),
+        draft: api.i18n.t('assistant.skill.draft'),
+        responder: ASSISTANT_RESPONDER_ID,
+        pick: (chip) => {
+          if (!state.parts.skills.pick(chip)) {
+            state.say(api.i18n.t('assistant.skill.full', { count: SKILLS_MAX }));
+          }
         },
-        emptyLabel: (dir) => api.i18n.t('assistant.prompt.empty', { dir }),
       }),
     );
-    // req-944 (SDK 1.169): the Web chip and the vault's notes for `@`, on the base's composer seams.
-    const offComposerSeams = registerComposerSeams(api, shared, promptFiles);
-    const state = new AssistantState(ports, shared);
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
-    const lists = { files: promptFiles, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
+    const lists = { files: noteFiles, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
     const chat = createChatTarget({ api, state, composer: createChatComposer({ api, state, shared, lists }) });
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));

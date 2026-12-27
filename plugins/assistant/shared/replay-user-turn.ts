@@ -46,6 +46,9 @@ export async function replayUserTurn(
   // A message sent with the body of a file now refused is not replayed as sent.
   const sent = anyClosed ? undefined : options.sent?.get(index);
   let content = sent ?? (quoteClosed ? withoutQuote(turn.text) : turn.text);
+  if (sent === undefined && turn.meta.skills !== undefined) {
+    content = appendLine(content, `[the owner put a skill on this message: ${turn.meta.skills.map(({ name }) => name).join(', ')}. Its text is not repeated here]`);
+  }
   if (quoteClosed) {
     content = appendLine(content, QUOTE_LEFT_OUT);
   }

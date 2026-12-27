@@ -9,6 +9,7 @@ import type { AskRequest } from '../shared/ask';
 import { gatherFiles, partsOfTurn, type AskParts } from './ask-parts.js';
 import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
+import { askSkillsOf, type SkillChip } from './skill-chips.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
 
 type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again'>;
@@ -28,6 +29,9 @@ export class AskPreparer {
   /** The chat the running turn went to and the effort level it carried. */
   private sentEffort: { readonly chat: Pick<ConversationRef, 'id' | 'newChat'>; readonly level: AskRequest['effort'] } | null = null;
 
+  /** The skills the running turn carried and its chat; given back when it does not land. */
+  private sentSkills: { readonly chat: Pick<ConversationRef, 'id' | 'newChat'>; readonly chips: readonly SkillChip[] } | null = null;
+
   constructor(private readonly deps: AskPreparerDeps) {}
 
   async prepare(ask: ModelAsk): Promise<{ parts: ModelTurnParts; notice?: string }> {
@@ -43,6 +47,7 @@ export class AskPreparer {
       throw cancelledError(); // stopped meanwhile: another message may be on its way already
     }
     parts.sent();
+    this.sentSkills = { chat: this.chatRef(), chips: parts.skills.send() };
     this.sentNote = carried.note;
     this.sentEffort = { chat: this.chatRef(), level: request.effort };
     const { parts: turn, notice } = await ports.turnParts(request);
@@ -54,6 +59,10 @@ export class AskPreparer {
     const { ports, parts } = this.deps;
     const { outcome } = result.detail as AssistantTurnDetail;
     const note = this.sentNote;
+    if (this.sentSkills !== null && result.conversationId !== undefined) {
+      parts.skills.landed(this.sentSkills.chat, result.conversationId);
+    }
+    this.sentSkills = null;
     if (this.sentEffort !== null) {
       ports.effort?.carried(this.sentEffort.chat, this.sentEffort.level);
     }
@@ -69,6 +78,14 @@ export class AskPreparer {
       }
     }
     return {};
+  }
+
+  /** The question is over; one that was not answered gives its skills back with its words. */
+  ended(sent: boolean): void {
+    if (!sent && this.sentSkills !== null) {
+      this.deps.parts.skills.giveBack(this.sentSkills.chips);
+      this.sentSkills = null;
+    }
   }
 
   private chatRef(): Pick<ConversationRef, 'id' | 'newChat'> {
@@ -87,6 +104,7 @@ export class AskPreparer {
   private request(ask: ModelAsk, { carried, extraFiles, answers, again }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; answers: NonNullable<OwnData['answers']>; again: boolean }): AskRequest {
     const { ports, shared, chat, parts } = this.deps;
     const effort = ports.effort?.waiting(this.chatRef());
+    const skills = askSkillsOf(parts.skills.all());
     const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
     return {
       question: ask.text,
@@ -105,6 +123,7 @@ export class AskPreparer {
       // req-810: what he answered from Pia's cards rides his turn; the message above is composed from it.
       ...(answers.length > 0 ? { answers: [...answers] } : {}),
       ...(again ? { again: true as const } : {}),
+      ...(skills.length > 0 ? { skills } : {}),
     };
   }
 }

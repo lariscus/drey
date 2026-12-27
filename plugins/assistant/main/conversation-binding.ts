@@ -26,8 +26,11 @@ export const UNCHECKED_KEY = 'assistant.ask.history_unchecked';
 /** Settings changed the connection while the turn was prepared: what it carries was judged for the one before. */
 export const CONNECTION_CHANGED_KEY = 'assistant.ask.connection_changed';
 
+/** A skill on the message is not there any more, not in use, or its folder is closed to the connection. */
+export const SKILL_AWAY_KEY = 'assistant.ask.skill_away';
+
 /** The catalog keys a turn is refused with before anything is sent. */
-export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY;
+export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY | typeof SKILL_AWAY_KEY;
 
 /** Point 9 of the access review: the refusal of `build` in a bound conversation — to the model (Pia's too). */
 export const BUILD_BOUND = HAND_OVER_BOUND;

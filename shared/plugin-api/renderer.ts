@@ -282,6 +282,7 @@ export type { ContextChipId } from '../conversation/context-chips';
 export type { ComposerContext, SlashItem, SlashSection, SlashSource } from '../conversation/composer';
 export type { ComposerChip, ComposerChipState, ComposerSelection, MentionItem, MentionSource } from '../conversation/composer-chips';
 // SDK 1.175 (req-962): a conversation over the base's chat notes.
+export type { SkillView } from '../ipc/skills';
 export type { ModelConversation, ModelConversationSpec, ModelTurnCards } from './plugin-api';
 export type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelTurn, ModelTurnParts } from '../conversation/model-conversation';
 // SDK 1.170 (milestone 857's later change): what main admitted of a turn's attachments and what it left out, with why.

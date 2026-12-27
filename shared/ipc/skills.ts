@@ -20,6 +20,8 @@ export interface SkillView extends SkillPlace {
   /** Of the version in use; of the file while none is. */
   readonly name: string;
   readonly line: string;
+  /** The text a model gets: of the version in use; of the file while none is, and of a prompt file always. */
+  readonly body: string;
   /** `changed`: a version is in use, and the file says something else by now. */
   readonly state: 'draft' | 'in-use' | 'changed';
   /** When the version in use was put into use; absent on a draft. */
@@ -28,6 +30,8 @@ export interface SkillView extends SkillPlace {
   readonly byItself: boolean;
   /** The sources of text from others that went into the draft, or the marked folder it lies in. */
   readonly foreign: readonly string[];
+  /** It lies in a *Private* folder. */
+  readonly private: boolean;
   /** It does not go along with a message, and why; absent: it does, or it would not anyway. */
   readonly left?: SkillLeftOut;
 }

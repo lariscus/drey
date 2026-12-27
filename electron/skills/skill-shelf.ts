@@ -69,9 +69,10 @@ export class SkillShelf {
       shelved.map(async (skill) => {
         const { vaultId, path, kind, version, byItself } = skill;
         const { name, line } = version ?? skill.draft;
+        const { body } = kind === 'prompt' ? skill.draft : (version ?? skill.draft);
         const left = version === null || !byItself ? undefined : (offers.get(skill) ?? (await this.closedFor(skill, verdicts.get(skill)!, mayReadPrivate)));
         const state = version === null ? ('draft' as const) : sameSkillText(version.text, skill.fileText) ? ('in-use' as const) : ('changed' as const);
-        return { vaultId, path, kind, name, line, state, byItself, foreign: sourcesOf(skill, verdicts.get(skill)!), ...(version === null ? {} : { pressedAt: version.pressedAt }), ...(left === undefined ? {} : { left }) };
+        return { vaultId, path, kind, name, line, body, state, byItself, private: verdicts.get(skill)!.private, foreign: sourcesOf(skill, verdicts.get(skill)!), ...(version === null ? {} : { pressedAt: version.pressedAt }), ...(left === undefined ? {} : { left }) };
       }),
     );
   }

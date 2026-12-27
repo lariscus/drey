@@ -215,6 +215,7 @@ const plugin: MainPluginModule = {
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
         guides: () => ctx.guides.list(),
+        skills: ctx.skills,
         toolSpecs: (options) => ctx.llm.toolSpecs(sdkChatOptions(options)),
         manifests,
         seenDocuments,

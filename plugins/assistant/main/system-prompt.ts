@@ -33,6 +33,7 @@ import {
 import { conceptArchitect } from '../shared/concept-architect';
 import { NOTE_PLAIN_WRITING_RULE, noteVoice, type NoteReview } from './note-voice';
 import { guideLayer } from './guide-layer';
+import { skillLayer } from './turn-skills';
 import { NEEDS_WEB_LINE } from './needs-web-tool';
 import { ordersRule } from './orders-rule';
 import { externalLine, webReachText, type WebReach } from './web-reach';
@@ -115,6 +116,8 @@ export interface SystemPromptInput {
   now: Date;
   /** What the call may do with the web, and if nothing, why (`web-reach.ts`); absent: nothing is said of it. */
   web?: WebReach;
+  /** ADR-0181: the lines of the owner's skills this call can read; none on a call without the tool for it. */
+  skills?: readonly string[];
   /** ADR-0175: the guides this call can read; none where the host does not offer the tool for it. */
   guides?: readonly GuideEntry[];
   /** req-817: Pia's reach inside a workspace — released and excluded — names only; absent outside one. */
@@ -385,6 +388,7 @@ export function systemLayers(input: SystemPromptInput): ContextLayer[] {
     // On his own message only: a reply is one thread's matter, a review pass has its hand-over.
     { id: 'orders', group: 'identity', text: (input.action ?? 'ask') === 'ask' ? ordersRule({ document: input.document !== undefined, vault: writesVault(input) }) : '' },
     { id: 'guides', group: 'standing', text: guideLayer(input.guides ?? []) },
+    { id: 'skills', group: 'standing', text: skillLayer(input.skills ?? []) },
     { id: 'links', group: 'identity', text: reviewPass ? '' : LINKS_RULE },
   ];
 }

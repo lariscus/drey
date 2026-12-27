@@ -130,6 +130,8 @@ export interface AskMessageParts {
    * her last turn asked none. Rides this call's message only.
    */
   readonly questions?: string | null;
+  /** ADR-0181: the texts of the skills he put on the message (`skillsBlock`); the history keeps them. */
+  readonly skills?: string;
 }
 
 /**
@@ -149,6 +151,9 @@ export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts
   }
   if (request.again === true) {
     parts.push(ASKED_AGAIN);
+  }
+  if (extras.skills !== undefined && extras.skills !== '') {
+    parts.push(extras.skills);
   }
   // req-699: the owner's reply in a comment thread — the thread and what he rejected, placed right after the question.
   // An answer in that thread, not a review (prompt review F-2): the review rule does not ride this call.

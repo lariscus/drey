@@ -250,6 +250,7 @@ export function assistantWorld(options: WorldOptions = {}) {
           return conversation;
         },
       },
+      skills: { list: () => Promise.resolve([]) },
       elementNotes: { registerReceiver: (one: ElementNoteReceiver) => (noteReceivers.push(one), off), receivers: () => [], onReceiversChange: () => off, send: () => Promise.resolve({ taken: false, reason: '' }), asText: elementNoteText },
     } as unknown as ConversationPanelApi;
     return api;

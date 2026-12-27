@@ -1242,6 +1242,23 @@ input.assistant-picker-input {
   color: var(--text-4);
 }
 
+.usage-record .usage-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage-record .usage-skill > span {
+  text-decoration: underline;
+}
+
 .usage-record.turn-record {
   display: flex;
   flex-direction: column;

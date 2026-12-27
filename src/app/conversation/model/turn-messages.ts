@@ -75,6 +75,7 @@ function headOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards): Conve
     ...(turn.thinking !== undefined && turn.thinking !== '' ? { thought: turn.thinking } : {}),
     ...(turn.meta.thinkingMs !== undefined ? { thinkingMs: turn.meta.thinkingMs } : {}),
     ...(steps !== null ? { steps } : {}),
+    ...(turn.meta.skills !== undefined ? { skills: turn.meta.skills.map(({ name }) => name) } : {}),
     ...(cards.written.length > 0 ? { cards: cards.written } : {}),
     ...stampOf(turn),
   };
@@ -98,7 +99,7 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
     ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' })] } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
-    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under, ...(usage === undefined ? [] : [usageCard(id, { usage, model, manifest })])],
+    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under, ...(usage === undefined ? [] : [usageCard(id, { usage, model, manifest, skills: turn.meta.skills })])],
     ...stampOf(turn),
   };
 }
