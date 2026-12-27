@@ -11,6 +11,13 @@ describe('the pages of a turn in its note', () => {
     expect(parseChatNote(note).turns[0]?.meta.pages).toEqual([page]);
   });
 
+  it('keep what was typed and pressed, without what is no text', () => {
+    const did = { filled: [{ label: 'Date', value: '2027-07-03' }], pressed: 'Show --> sailings' };
+    const back = (meta: object): unknown => parseChatNote(serializeTurn(turn([{ ...page, via: 'use', ...meta }]))).turns[0]?.meta.pages?.[0];
+    expect(back({ did })).toEqual({ ...page, via: 'use', did });
+    expect(back({ state: 'denied', did: { filled: [{ label: 'Date', value: 3 }, null], pressed: 7 } })).toEqual({ ...page, via: 'use', state: 'denied', did: { filled: [] } });
+  });
+
   it('are left out when somebody wrote something else there', () => {
     expect(parseChatNote(serializeTurn(turn([{ call: 'x' }, 7]))).turns[0]?.meta.pages ?? []).toEqual([]);
   });

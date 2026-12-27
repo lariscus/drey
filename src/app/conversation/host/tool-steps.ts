@@ -8,7 +8,7 @@
  * `src/app/conversation/`), handed in as `t`.
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
-import { readsOwnTabs, WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
+import { readsOwnTabs, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
 import { pagesShown } from '../../../../shared/pdf-text';
 import { summarizeArguments } from '../../../../shared/conversation';
 
@@ -40,6 +40,8 @@ const ICONS: Readonly<Record<string, string>> = {
   web_search: 'globe',
   web_fetch: 'globe',
   web_needs_you: 'globe',
+  [WEB_PAGE_OPEN_TOOL_NAME]: 'globe',
+  [WEB_PAGE_USE_TOOL_NAME]: 'globe',
   [WEB_TABS_LIST_TOOL_NAME]: 'globe',
   [WEB_TAB_READ_TOOL_NAME]: 'globe',
   question: 'message-square',
@@ -70,6 +72,8 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   web_search: 'conversation.step.verb.searched_the_web',
   web_fetch: 'conversation.step.verb.fetched',
   web_needs_you: 'conversation.step.verb.asked_in_tab',
+  [WEB_PAGE_OPEN_TOOL_NAME]: 'conversation.step.verb.opened_in_tab',
+  [WEB_PAGE_USE_TOOL_NAME]: 'conversation.step.verb.used_page',
   [WEB_TABS_LIST_TOOL_NAME]: 'conversation.step.verb.listed_tabs',
   [WEB_TAB_READ_TOOL_NAME]: 'conversation.step.verb.read_tab',
   question: 'conversation.step.verb.asked',
@@ -100,6 +104,8 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   web_search: 'conversation.step.summary.web_search',
   web_fetch: 'conversation.step.summary.web_fetch',
   web_needs_you: 'conversation.step.summary.web_needs_you',
+  [WEB_PAGE_OPEN_TOOL_NAME]: 'conversation.step.summary.web_page_open',
+  [WEB_PAGE_USE_TOOL_NAME]: 'conversation.step.summary.web_page_use',
   [WEB_TABS_LIST_TOOL_NAME]: 'conversation.step.summary.web_tabs_list',
   [WEB_TAB_READ_TOOL_NAME]: 'conversation.step.summary.web_tab_read',
   question: 'conversation.step.summary.question',
@@ -132,7 +138,7 @@ export function stepVerb(t: Translate, name: string): string {
 }
 
 /** What a step's row says beside its verb: the file, else its arguments short; an errand's result stands in the note. */
-export const stepSubject = (name: string, args: unknown): string => (name === 'errand_write' || readsOwnTabs(name) ? '' : (stepTarget(args) ?? summarizeArguments(args)));
+export const stepSubject = (name: string, args: unknown): string => (name === 'errand_write' || name === WEB_PAGE_USE_TOOL_NAME || readsOwnTabs(name) ? '' : (stepTarget(args) ?? summarizeArguments(args)));
 
 /** The name a call counts under in the summary: a suggesting edit counts as a suggestion. */
 export function stepKind(name: string, result: string | undefined): string {

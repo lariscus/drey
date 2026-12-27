@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversationCardContext, DreyPluginApi, RunningTool } from '../../../shared/plugin-api/renderer';
-import type { WebTabPage } from '../../../shared/plugin-api/web-tabs';
+import type { PageSend, WebTabPage } from '../../../shared/plugin-api/web-tabs';
 import strings from '../strings.en.json';
 import { liveCards, pageCardRenderer } from './page-card';
 
@@ -19,6 +19,22 @@ describe('the card of a page that needs him', () => {
     const [card] = liveCards({ id: 'a#t1', tools: [tool({ ...waiting, need: { id: 'n1', kind: 'signed-in' } })] });
     const text = pageCardRenderer(api, []).draw(card!, {} as ConversationCardContext).node.textContent;
     expect(text).toMatch(/^May the Assistant use this site\?ferries\.example.*may be signed in there/);
+  });
+
+  it('shows all that would be sent, says that nothing is typed yet, and offers no lasting yes', () => {
+    const api = { i18n: { t: (key: string, args?: Record<string, string>) => (strings as Record<string, string>)[key]?.replace('{value}', args?.['value'] ?? '') } } as unknown as DreyPluginApi;
+    const draw = (send: PageSend): Element => {
+      const [card] = liveCards({ id: 'a#t1', tools: [tool({ ...waiting, need: { id: 'n1', kind: 'send', send } })] });
+      return pageCardRenderer(api, []).draw(card!, {} as ConversationCardContext).node;
+    };
+    const fields = [{ label: 'Name', value: '<b>Robin</b>', typed: true }, { label: 'Phone', value: '', typed: false }, { label: 'Adults', value: '2', typed: false }];
+    const node = draw({ fields, button: 'Reserve now' });
+    expect(node.querySelector('b')?.textContent).toBe('Fill in and send this?');
+    expect([...node.querySelectorAll('dt, dd')].map((one) => one.textContent)).toEqual(['Name', '<b>Robin</b>', 'Phone', 'stays empty', 'Adults', 'stays 2', 'Button', 'Reserve now']);
+    expect(node.textContent).toContain('Nothing of this has been typed into the page yet.');
+    expect([...node.querySelectorAll('button')].map((one) => one.textContent)).toEqual(['Deny', 'Allow once']);
+    expect(draw({ fields: [], button: 'Choose' }).textContent).toMatch(/^Press this\?ferries\.exampleButtonChooseDeny/);
+    expect(draw({ fields, button: null }).querySelector('b')?.textContent).toBe('Fill this in?');
   });
 
   it('hands his press to the main side once', () => {

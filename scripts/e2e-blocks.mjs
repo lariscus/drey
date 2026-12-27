@@ -29,6 +29,7 @@ export const E2E_BLOCKS = {
   'assistant-stop.spec.ts': ['plugin:assistant'],
   'assistant-tab-network.spec.ts': ['plugin:browser'],
   'assistant-tools.spec.ts': ['plugin:assistant', 'base', 'plugin:tags'],
+  'assistant-uses-page.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
   'assistant.spec.ts': ['plugin:assistant'],
   'backlinks.spec.ts': ['plugin:backlinks'],
   'branding.spec.ts': ['base'],

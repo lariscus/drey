@@ -2,6 +2,7 @@
 import type { WebContents } from 'electron';
 import { PageDriver } from '../driver/page-driver.js';
 import type { PageFacts } from './needs-you.js';
+import { PageUse } from './page-use.js';
 import { askReading, within } from './reading-script.js';
 
 /** After it loaded, a page builds itself; one that never stops asking is read as it stands then. */
@@ -13,7 +14,30 @@ const TRIES = 3;
 
 export type Loaded = 'loaded' | 'late' | { readonly failed: string };
 
+/** While something is pressed that nobody asked the owner about, no form is posted: such a request is stopped and remembered. */
+export class PostedForms {
+  private holding = false;
+  private held = false;
+
+  /** For the rest of this tab's life he is asked first. */
+  get wasHeld(): boolean {
+    return this.held;
+  }
+
+  hold(on: boolean): void {
+    this.holding = on;
+  }
+
+  /** Whether this one is stopped. */
+  stops(): boolean {
+    this.held ||= this.holding;
+    return this.holding;
+  }
+}
+
 export class TabPage {
+  readonly forms = new PostedForms();
+  readonly use: PageUse;
   private driver: Promise<PageDriver> | null = null;
   private leaving = new AbortController();
   private status = 0;
@@ -21,6 +45,7 @@ export class TabPage {
   private visit = 0;
 
   constructor(readonly contents: WebContents) {
+    this.use = new PageUse(contents, () => this.attached());
     contents.on('did-navigate', (_event, _url, status) => {
       this.status = status;
       this.visit += 1;
@@ -85,6 +110,10 @@ export class TabPage {
     };
     this.contents.on('did-navigate-in-page', moved);
     return { isReached: () => reached, forget: () => void this.contents.removeListener('did-navigate-in-page', moved) };
+  }
+
+  private attached(): Promise<PageDriver> {
+    return this.driver ?? Promise.reject(new Error('no-driver'));
   }
 
   async settled(): Promise<void> {

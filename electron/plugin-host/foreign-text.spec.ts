@@ -68,7 +68,7 @@ function world(options: ChatOptions = {}) {
 }
 
 const WEB: WebPages = {
-  pages: { fetch: async () => 'a page', askOwner: async () => 'a page', hasTabs: true },
+  pages: { fetch: async () => 'a page', open: async () => 'a page', use: async () => 'a page', askOwner: async () => 'a page', hasTabs: true },
   own: { list: async (chat) => (chat === undefined ? { text: 'Error: none', sent: false } : { text: 'My trip', sent: true }), read: async () => ({ text: '', sent: false }) },
   known: new KnownAddresses(),
 };

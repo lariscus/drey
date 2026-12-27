@@ -120,8 +120,9 @@
  * 1.249: `ctx.vault.saveAsset` takes a `name`: the file keeps it instead of one made from its bytes.
  * 1.250 (ADR-0181): the owner's skills. `ctx.skills` gives a model the versions he put into use, a line for each and the text by name (`PluginSkills`); nothing in the SDK puts one into use. In the window `api.skills.list` lists them with the prompt files, `ConversationComposer.leads` puts chips before the others, and `ConversationMessage.skills` and the transcript's `fold.skills` name those an answer was given.
  * 1.251 (ADR-0182): `api.conversations.registerDictation` (`DictationSource`): a plugin's recognition behind the microphone of the message field. `ToastRequest.icon`: a quiet icon instead of the check.
+ * 1.255 (ADR-0189): the Assistant works with a page in its tab: `WebTabOrder.use` and `controls`, `WebTabRead.controls` and `did`, the need `send` with what would be typed and pressed (`PageSend`), and `WebTabPage.via` and `did`.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 251 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 255 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

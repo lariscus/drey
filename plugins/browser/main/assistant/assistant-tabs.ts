@@ -46,11 +46,15 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>,
   private readonly sites: UsedSites;
 
   constructor(
-    check: SitesCheck,
+    private readonly check: SitesCheck,
     private readonly ports: AssistantTabsPorts,
     kept: UsedSitesStore,
   ) {
-    this.network = new TabNetwork(check, () => this.gateDied());
+    this.network = new TabNetwork(
+      check,
+      () => this.gateDied(),
+      (page) => [...this.tabs.values()].find((tab) => tab.page.contents.id === page)?.page.forms.stops() ?? false,
+    );
     this.sites = new UsedSites(kept, (address) => this.network.cookiesOf(address));
   }
 
@@ -67,6 +71,9 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>,
     contents.setAudioMuted(true);
     contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
     contents.on('input-event', (_event, { type }) => {
+      if (tab.page.use.isWorking) {
+        return; // its own press
+      }
       if (OWNER_INPUT.has(type)) {
         this.used(tab);
       }
@@ -107,9 +114,16 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>,
     if (tab === undefined || tab.reading !== null) {
       return { kind: 'no-tab' };
     }
-    const reading = new Reading(tab.page, order, {
+    // In a tab the owner used himself he is asked about everything.
+    const asked = tab.his && order.use !== undefined ? { ...order, use: { ...order.use, free: null } } : order;
+    const reading = new Reading(tab.page, asked, {
+      closed: async (address) => {
+        const ruling = await this.check(address);
+        return 'refused' in ruling ? ruling.why : null;
+      },
       state: (state, awaited) => this.ports.state(tab.id, state, awaited),
       free: () => this.ports.free(tab.id),
+      isHis: (address) => this.sites.isHis(address),
       mustAsk: (address) => this.sites.mustAsk(order.chat, address),
       allow: (address) => this.sites.allow(order.chat, address),
       used: (address) => this.sites.used(address, order.chat),
@@ -151,11 +165,23 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>,
   // -- the toolbar -------------------------------------------------------------
 
   goOn(tabId: BrowserTabId): void {
-    this.tabs.get(tabId)?.reading?.answer('continue');
+    const reading = this.tabs.get(tabId)?.reading;
+    // What would be sent is answered at the card alone, where he sees it.
+    if (reading?.need?.kind !== 'send') {
+      reading?.answer('continue');
+    }
   }
 
   stop(tabId: BrowserTabId): void {
     this.end(tabId, 'stopped');
+  }
+
+  worksIn(tabId: BrowserTabId): boolean {
+    return this.tabs.get(tabId)?.page.use.isWorking ?? false;
+  }
+
+  leadsHere(tabId: BrowserTabId): boolean {
+    return this.tabs.get(tabId)?.page.use.isLeading ?? false;
   }
 
   isAtWork(tabId: BrowserTabId): boolean {

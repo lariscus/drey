@@ -175,6 +175,10 @@ export class SettingsTools {
     this.settings.patchTools((t) => void (t.webFetch.enabled = on));
   }
 
+  protected setSearchForms(on: boolean): void {
+    this.settings.patchTools((t) => void (t.webFetch.searchForms = on));
+  }
+
   /** What the last press on *Clear* came to. */
   protected readonly tabsCleared = signal<string | null>(null);
 

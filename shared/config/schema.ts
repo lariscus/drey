@@ -613,7 +613,8 @@ export interface ToolsConfig {
   vault: { write: VaultWriteMode };
   tasks: { enabled: boolean };
   templates: { enabled: boolean; write: ToolWriteMode };
-  webFetch: { enabled: boolean; approval: ToolApprovalMode };
+  /** `searchForms`: the Assistant fills in and presses a search form of a page without a question (ADR-0189). */
+  webFetch: { enabled: boolean; approval: ToolApprovalMode; searchForms: boolean };
   webSearch: WebSearchConfig;
   servers: McpClientServer[];
   /**

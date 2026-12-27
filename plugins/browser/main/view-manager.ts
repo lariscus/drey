@@ -386,7 +386,7 @@ export class BrowserViewManager {
   private wireSecurity(tabId: BrowserTabId, wc: WebContents): void {
     let inputAt = -Infinity;
     wc.on('input-event', (_event, input) => {
-      if (OWNER_INPUT.has(input.type)) {
+      if (OWNER_INPUT.has(input.type) && this.storeOf(tabId)?.worksIn(tabId) !== true) {
         inputAt = Date.now();
       }
     });
@@ -399,8 +399,10 @@ export class BrowserViewManager {
     wc.on('will-navigate', guard);
     wc.on('will-redirect', guard);
     wc.on('will-frame-navigate', guard);
-    wc.setWindowOpenHandler(({ url }) => {
-      if (/^https?:/i.test(url)) {
+    wc.setWindowOpenHandler(({ url, postBody }) => {
+      if (/^https?:/i.test(url) && postBody === undefined && this.storeOf(tabId)?.leadsHere(tabId) === true) {
+        void wc.loadURL(url).catch(() => undefined);
+      } else if (/^https?:/i.test(url)) {
         // A page of the Assistant's opens another one only where the owner pressed: otherwise nobody asked for it.
         if (this.storeOf(tabId) === null || Date.now() - inputAt <= OWNER_INPUT_MS) {
           this.requestOpenTab(url, tabId);

@@ -52,6 +52,7 @@ export type IconName =
   | 'eye'
   | 'globe'
   | 'square'
+  | 'square-mouse-pointer'
   | 'save'
   | 'pin'
   | 'calendar-check'
@@ -347,6 +348,14 @@ const ICONS: Record<IconName, readonly IconShape[]> = {
   // Titlebar minimize.
   minus: [{ kind: 'path', d: 'M5 12h14' }],
   // Rename (matches the Live Preview widgets' edit affordance).
+  // Lucide "square-mouse-pointer": something was pressed in a web page.
+  'square-mouse-pointer': [
+    {
+      kind: 'path',
+      d: 'M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z',
+    },
+    { kind: 'path', d: 'M21 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6' },
+  ],
   pencil: [{ kind: 'path', d: 'M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z' }],
   // Lucide "eye" -- the editor's View (read-only) mode (req-373).
   eye: [

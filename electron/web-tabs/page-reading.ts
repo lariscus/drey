@@ -6,9 +6,10 @@
 import { capText, fetchWebPage, htmlToMarkdown, linksOf, LITTLE_TEXT, parseFetchUrl, type FetchedPage, type SiteGate } from '../../packages/web-tools/src/index';
 import type { ToolSpec } from '../../shared/llm';
 import type { PdfReader } from '../../shared/pdf-text';
-import type { PlainResult, SitePass, SitesCheck, WebTabChat, WebTabPage, WebTabRead } from '../../shared/plugin-api/web-tabs';
+import type { PlainResult, SitePass, SitesCheck, WebTabChat, WebTabPage, WebTabRead, WebTabUse } from '../../shared/plugin-api/web-tabs';
 import { failureWords } from './failure-words';
 import type { KnownAddresses } from './known-addresses';
+import { controlsWords, didWords, useOf, wroteHimself } from './page-tools';
 import { oneLine, shownAddress } from './shown-page';
 import type { WebTabs } from './web-tabs';
 
@@ -24,6 +25,17 @@ export const WEB_NEEDS_YOU_SPEC: ToolSpec = {
 
 const NO_PLUGIN =
   'The page may show more in a browser. Drey can open it in a tab when the "Web browser" plugin is on (Settings → Plugins). Tell the owner so if the page matters.';
+
+const NO_PAGE = 'Error: no page of this conversation stands in a tab. Open one first.';
+
+interface Asked {
+  readonly chat: WebTabChat;
+  readonly pass: SitePass | null;
+  readonly plain?: PlainResult;
+  readonly maxChars?: unknown;
+  readonly via?: 'open' | 'use';
+  readonly use?: WebTabUse;
+}
 
 export interface PageReadingDeps {
   readonly check: SitesCheck;
@@ -74,14 +86,34 @@ export class PageReading {
   /** The model says that it cannot go on in the page it read last. */
   async askOwner(chat: WebTabChat | undefined, signal: AbortSignal | undefined): Promise<string> {
     const read = chat === undefined ? null : await this.inTab({ chat, pass: null }, signal);
-    return read ?? 'Error: no page of this conversation stands in a tab. Open one with web_fetch first.';
+    return read ?? NO_PAGE;
+  }
+
+  /** Opens a page to work with it, also where plain reading would do. */
+  async open(args: Record<string, unknown>, signal: AbortSignal | undefined, chat?: WebTabChat): Promise<string> {
+    const url = parseFetchUrl(args['url']);
+    const ruling = url instanceof URL ? await this.deps.check(url.href) : { refused: url.error };
+    if ('refused' in ruling) {
+      return `Error: ${ruling.refused}`;
+    }
+    return (chat === undefined ? null : await this.inTab({ chat, pass: ruling.pass, via: 'open' }, signal)) ?? `Error: ${NO_PLUGIN}`;
+  }
+
+  /** `searches`: a search form may go out without a question. */
+  async use(args: Record<string, unknown>, { chat, signal, searches }: { readonly chat?: WebTabChat; readonly signal?: AbortSignal; readonly searches: boolean }): Promise<string> {
+    const use = useOf(args);
+    if (typeof use === 'string') {
+      return use;
+    }
+    const read = chat === undefined ? null : await this.inTab({ chat, pass: null, via: 'use', use: { ...use, free: searches ? wroteHimself(chat.typed()) : null } }, signal);
+    return read ?? NO_PAGE;
   }
 
   /** Null: there is no tab to read in. */
-  private async inTab(asked: { readonly chat: WebTabChat; readonly pass: SitePass | null; readonly plain?: PlainResult; readonly maxChars?: unknown }, signal = new AbortController().signal): Promise<string | null> {
-    const { chat, pass, plain, maxChars } = asked;
+  private async inTab(asked: Asked, signal = new AbortController().signal): Promise<string | null> {
+    const { chat, pass, plain, maxChars, via, use } = asked;
     const { reader } = this.deps.tabs;
-    let page: WebTabPage = { ...(pass === null ? { site: '', address: '' } : shownAddress(pass.url)), title: '', state: 'opened', ...(plain === undefined ? {} : { plain }) };
+    let page: WebTabPage = { ...(pass === null ? { site: '', address: '' } : shownAddress(pass.url)), title: '', state: 'opened', ...(plain === undefined ? {} : { plain }), ...(via === undefined ? {} : { via }) };
     const tell = (change: Partial<WebTabPage>): void => {
       page = { ...page, ...change };
       chat.page(page);
@@ -90,6 +122,9 @@ export class PageReading {
       {
         chat: chat.chat,
         pass,
+        ...(use === undefined ? {} : { use }),
+        // Also where he was asked for: the model goes on working with what stands there then.
+        ...(plain === undefined ? { controls: true } : {}),
         opened: ({ url, title }) => tell({ ...shownAddress(url), title: oneLine(title) }),
         waits: (need) => (need === null ? page.state === 'waiting' && tell({ state: 'opened' }) : tell({ state: 'waiting', need })),
       },
@@ -106,12 +141,19 @@ export class PageReading {
     if (read.kind === 'failed') {
       return `Error: ${address} did not load in a tab either: ${failureWords(read.reason)} Say in the answer that this page was not read.`;
     }
+    if (read.kind === 'denied') {
+      return 'Error: the owner said no. Nothing was typed and nothing was pressed. Do not try it again unless he asks, and say so in the answer.';
+    }
     const did = { skipped: 'went on without this page', stopped: 'stopped the reading of this page', closed: 'closed the tab with this page' }[read.kind];
     return `Error: the owner ${did}. Do not open ${address} again in this answer, and say in it that this page was not read.`;
   }
 
   /** The site is asked for again here: a page can have gone elsewhere since it was opened. */
   private async textOf(read: Extract<WebTabRead, { kind: 'page' }>, { chat }: WebTabChat, maxChars: unknown, tell: (change: Partial<WebTabPage>) => void): Promise<string> {
+    const { did, controls = [] } = read;
+    if (did !== undefined) {
+      tell({ did: { filled: did.filled, ...(did.pressed === undefined ? {} : { pressed: did.pressed }) } });
+    }
     const ruling = await this.deps.check(read.url);
     if ('refused' in ruling) {
       tell({ state: 'failed' });
@@ -122,13 +164,17 @@ export class PageReading {
     const where = shownAddress(read.url);
     const body = htmlToMarkdown(read.html);
     const at = this.now().toISOString();
-    if (body.replace(/^# .*/, '').trim().length < LITTLE_TEXT) {
+    const done = did === undefined ? '' : `${didWords(did)}\n\n`;
+    // What a page says to a form is often one sentence.
+    const enough = did === undefined ? LITTLE_TEXT : 1;
+    if (controls.every(({ kind }) => kind === 'button') && body.replace(/^# .*/, '').trim().length < enough) {
       tell({ ...where, title, state: 'thin' });
-      return `Error: almost no text came from ${where.address}, in a tab either. Do not use the page as a source, and say in the answer that it could not be read. All it says: ${capText(body === '' ? '(nothing)' : body, LITTLE_TEXT)}`;
+      return `${done}Error: almost no text came from ${where.address}, in a tab either. Do not use the page as a source, and say in the answer that it could not be read. All it says: ${capText(body === '' ? '(nothing)' : body, LITTLE_TEXT)}`;
     }
     const text = body.startsWith('# ') || title === '' ? body : `# ${title}\n\n${body}`;
     tell({ ...where, title, state: 'read', at, lines: text.split('\n').filter((line) => line.trim() !== '').length });
-    return `Read in a tab: ${where.address}\n\n${capText(text, maxChars)}`; // it can have led elsewhere than the model asked
+    const parts = [`Read in a tab: ${where.address}`, controlsWords(controls), capText(text, maxChars)];
+    return done + parts.filter((part) => part !== '').join('\n\n'); // it can have led elsewhere than the model asked
   }
 }
 

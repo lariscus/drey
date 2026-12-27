@@ -54,6 +54,12 @@ export class UsedSites {
     }
   }
 
+  /** Whether he may be signed in there, whatever he allowed. */
+  async isHis(address: string): Promise<boolean> {
+    const host = hostOf(address);
+    return host !== null && (await this.namesFor(host, address).then((names) => names.length > 0, () => true));
+  }
+
   /** Whether this conversation has to ask before it uses the site. */
   async mustAsk(chat: string, address: string): Promise<boolean> {
     const host = hostOf(address);

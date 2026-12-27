@@ -5,7 +5,7 @@
  * guard; a view's layout is checked and clamped again by the host when it is kept (`viewProposals.keep`).
  */
 import type { ConversationCard, SdkTaskRecord } from '../../../shared/plugin-api/renderer';
-import type { WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
+import type { PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import type { ChatAnswerMeta, ChatContextEntry, ChatContextStatus, ChatQuestionMeta, ChatViewMeta } from '../shared/chat-note.js';
 import type { CardState } from './chat-questions.js';
 import type { LeftBeside } from './comment-count.js';
@@ -50,6 +50,8 @@ export interface PageCardData {
   readonly need: string;
   readonly kind: WebTabNeedKind;
   readonly site: string;
+  /** With `send`. */
+  readonly send?: PageSend;
 }
 /** `error`: why the model failed; absent: the tool rounds were used up. */
 export interface GoOnData {
@@ -75,7 +77,9 @@ const isQuestion = (value: unknown): value is ChatQuestionMeta =>
   isObject(value) && isString(value['q']) && isStrings(value['options']) && (value['recommended'] === undefined || isIndex(value['recommended']));
 const isAnswer = (value: unknown): value is ChatAnswerMeta =>
   isObject(value) && isString(value['q']) && Array.isArray(value['ticks']) && value['ticks'].every(isIndex) && (value['own'] === undefined || isString(value['own']));
-const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked', 'signed-in']);
+const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked', 'signed-in', 'send']);
+const isField = (value: unknown): value is PageSend['fields'][number] => isObject(value) && isString(value['label']) && isString(value['value']) && typeof value['typed'] === 'boolean';
+const isSend = (value: unknown): value is PageSend => isObject(value) && listOf(value['fields'], isField) && (value['button'] === null || isString(value['button']));
 const CARD_STATES = new Set(['open', 'answered', 'closed']);
 
 /** Each renderer's check: the data as its shape, or null where it is not. */
@@ -88,7 +92,7 @@ const CHECKS = {
   question: (d: Fields): d is Fields & QuestionData =>
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
   web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
-  page: (d: Fields): d is Fields & PageCardData => isString(d['need']) && NEEDS.has(String(d['kind'])) && isString(d['site']),
+  page: (d: Fields): d is Fields & PageCardData => isString(d['need']) && NEEDS.has(String(d['kind'])) && isString(d['site']) && (d['kind'] === 'send' ? isSend(d['send']) : true),
   goOn: (d: Fields): d is Fields & GoOnData => d['error'] === undefined || isString(d['error']),
   left: (d: Fields): d is Fields & LeftCardData => isString(d['path']) && isIndex(d['proposals']) && isIndex(d['questions']) && isIndex(d['comments']),
   report: (d: Fields): d is Fields & ReportCardData =>

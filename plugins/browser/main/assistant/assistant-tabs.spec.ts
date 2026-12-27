@@ -1,6 +1,6 @@
 import type { WebContents } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SitePass, WebTabOrder, WebTabRead } from '../../../../shared/plugin-api/web-tabs.js';
+import type { SitePass, WebTabNeed, WebTabOrder, WebTabRead } from '../../../../shared/plugin-api/web-tabs.js';
 
 /** What the network of the tabs does here: open or not, and how often it was closed. */
 const network = { opens: true, closed: 0, cleared: 0, why: null as string | null, otherProxy: false, died: (): void => undefined };
@@ -27,6 +27,8 @@ vi.mock('./tab-network.js', () => ({
 vi.mock('./tab-page.js', () => ({
   TabPage: class {
     visits = 0;
+    use = { isWorking: false, isLeading: false, controls: () => Promise.resolve([{ id: 'c1', kind: 'button', label: 'Pay', now: '', form: null, off: false, secret: false, posts: false }]), mark: () => Promise.resolve(), press: () => Promise.reject(new Error('pressed')) };
+    forms = { stops: () => false };
     constructor(readonly contents: unknown) {}
     load = (url: string): Promise<string> => new Promise((resolve) => loads.push({ url, done: () => resolve('loaded') }));
     take = (): Promise<void> => Promise.resolve();
@@ -112,6 +114,20 @@ describe('AssistantTabs', () => {
     await tabs.clear();
     expect(used).toEqual([]);
     await readIn('b');
+  });
+
+  it('takes no Continue of the toolbar for a yes to what would be sent', async () => {
+    const tabId = await readIn('a');
+    const needs: WebTabNeed[] = [];
+    const check = vi.fn(() => Promise.resolve({ pass: {} } as never));
+    Object.assign(tabs, { check });
+    const using = tabs.read({ ...order('a', null), use: { fill: [], press: 'c1', free: () => true }, waits: (need) => void (need !== null && needs.push(need)) }, new AbortController().signal);
+    await vi.waitFor(() => expect(needs[0]).toMatchObject({ kind: 'send', send: { fields: [], button: 'Pay' } }));
+    tabs.goOn(tabId);
+    expect(tabs.answer(needs[0]!.id, 'skip')).toBe(true);
+    expect(await using).toEqual({ kind: 'denied' });
+    check.mockResolvedValue({ refused: 'closed', why: 'blocked' } as never);
+    expect(await tabs.read({ ...order('a', null), use: { fill: [], press: 'c1', free: null } }, new AbortController().signal)).toMatchObject({ kind: 'failed', reason: 'blocked' });
   });
 
   it('has nothing to go on in without a tab of that conversation', async () => {

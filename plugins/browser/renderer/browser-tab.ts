@@ -127,7 +127,7 @@ export function mountBrowserTab(
     if (s === undefined || s.url === '' || s.url === 'about:blank' || notShown()) {
       return 'browser.point.no_page';
     }
-    if (s.assistant === 'reading' || s.assistant === 'waiting') {
+    if (s.assistant !== null && s.assistant !== 'quiet') {
       return 'browser.point.assistant';
     }
     return s.loading ? 'browser.point.loading' : null;

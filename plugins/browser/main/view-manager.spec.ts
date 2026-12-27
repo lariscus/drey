@@ -14,7 +14,7 @@ class FakeContents {
   on(event: string, listener: Listener): void {
     this.listeners.set(event, listener);
   }
-  openWindow: (details: { url: string }) => unknown = () => undefined;
+  openWindow: (details: { url: string; postBody?: object }) => unknown = () => undefined;
   setWindowOpenHandler(handler: (details: { url: string }) => unknown): void {
     this.openWindow = handler;
   }
@@ -188,7 +188,7 @@ describe('BrowserViewManager and mail addresses', () => {
 describe('BrowserViewManager and tabs with a store of their own', () => {
   beforeEach(() => views.splice(0));
 
-  function assistantTab(ready: boolean, url: string | null = 'https://ferries.example/') {
+  function assistantTab(ready: boolean, url: string | null = 'https://ferries.example/', leads = false) {
     const used = vi.fn();
     const sent: BrowserEvent[] = [];
     const opened: string[] = [];
@@ -197,6 +197,8 @@ describe('BrowserViewManager and tabs with a store of their own', () => {
     manager.useStore((tabId) => tabId.startsWith('browser://assistant-'), {
       partition: 'persist:assistant-tabs',
       ready: () => Promise.resolve(ready),
+      worksIn: () => false,
+      leadsHere: () => leads,
       opened: () => undefined,
       closed: () => undefined,
       reasonOf: () => Promise.resolve('local'),
@@ -226,6 +228,14 @@ describe('BrowserViewManager and tabs with a store of their own', () => {
     const { contents, sent } = assistantTab(true);
     contents.listeners.get('did-fail-load')!({}, -20, 'ERR_BLOCKED_BY_CLIENT', 'http://192.0.2.1/', true);
     await vi.waitFor(() => expect(sent).toContainEqual({ tabId: 'browser://assistant-1', kind: 'failed', url: 'http://192.0.2.1/', reason: 'local' }));
+  });
+
+  it('shows in the same tab what a press of the Assistant would open in a new one, but posts nothing there', async () => {
+    const { contents, opened } = assistantTab(true, null, true);
+    contents.openWindow({ url: 'https://ferries.example/results' });
+    contents.openWindow({ url: 'https://ferries.example/paid', postBody: {} });
+    await vi.waitFor(() => expect(contents.loaded).toEqual(['https://ferries.example/results']));
+    expect(opened).toEqual([]);
   });
 
   it('opens another tab for a page only right after a press of his', () => {

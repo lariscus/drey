@@ -26,7 +26,7 @@ const WORKSPACES: AccessWorkspace[] = [
 const config = (baseUrl: string): AppConfig => ({
   ...DEFAULT_APP_CONFIG,
   llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'openai-compat', model: 'm1', baseUrl, mayReadPrivate: baseUrl.startsWith('http://127.0.0.1') },
-  tools: { ...DEFAULT_APP_CONFIG.tools, webFetch: { enabled: false, approval: 'ask' }, servers: [] },
+  tools: { ...DEFAULT_APP_CONFIG.tools, webFetch: { enabled: false, approval: 'ask', searchForms: false }, servers: [] },
 });
 const LOCAL = config('http://127.0.0.1:1234/v1');
 const HOSTED = config('https://models.example.com/v1');
