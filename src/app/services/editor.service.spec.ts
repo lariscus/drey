@@ -927,7 +927,7 @@ describe('EditorService', () => {
       expect(draftSaves).toEqual([]);
 
       draftService.updateBuffer(
-        'daily/2026/09/2026-09-06.md',
+        draftService.activePath()!,
         '# 2026-09-06\n\n## 08:00\nEndlich getippt\n',
       );
       expect(draftService.isDirty()).toBe(true);
@@ -939,6 +939,7 @@ describe('EditorService', () => {
       expect(draftSaves).toEqual([
         {
           path: 'daily/2026/09/2026-09-06.md',
+          vaultId: 'v1',
           body: '# 2026-09-06\n\n## 08:00\nEndlich getippt\n',
           eol: '\n',
           // A draft says "there is no file yet" (ADR-0060).

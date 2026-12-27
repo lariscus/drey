@@ -11,7 +11,8 @@ import {
 import { I18nService } from '../i18n';
 import { DEFAULT_CHATS_DIR, isAutoSavePath, isChatNotePath } from '../../../shared/structural-folders';
 import type { SystemClipboardOutcome, VaultChangedPush, VaultEntryRef } from '../../../shared/ipc-api';
-import { dailyFolders, type DailyFolder } from './daily-places';
+import type { DailyFolder } from '../../../shared/daily';
+import { dailyFolders } from './daily-places';
 import type { PanelClipEntry } from './panel-clipboard';
 import { SharedTreeReads } from './shared-tree-reads';
 
@@ -59,6 +60,13 @@ export class VaultService {
   /** The folders whose daily notes are shown, the one that takes a new note first; `dir`: the open project's. */
   dailyFolders(dir: string): DailyFolder[] {
     return dailyFolders(this.vaults(), this.activeVaultId(), dir);
+  }
+
+  /** Reads which folders there are when nobody has yet: before that no place for a new note can be named. */
+  async knowFolders(): Promise<void> {
+    if (!this.registryLoaded() && typeof window.dreyApi?.getActiveVaultId === 'function') {
+      await this.loadRegistry();
+    }
   }
 
   /** Where a vault's chat notes live (req-599): its workspace's `chats:`, else `chats`. */

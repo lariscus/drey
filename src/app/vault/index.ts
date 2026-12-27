@@ -11,5 +11,6 @@
  */
 
 export { VaultService } from './vault.service';
+export { newDayInstead } from './daily-places';
 export type { PanelClipEntry } from './panel-clipboard';
 export { clipAfterDelete, clipAfterRelocate, withoutNested } from './panel-clipboard';
