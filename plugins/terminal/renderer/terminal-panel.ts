@@ -267,6 +267,7 @@ export class TerminalPanel {
       chord: (paneId, event) => this.chord(paneId, event),
       visible: () => !document.hidden && (this.body?.element.clientHeight ?? 0) > 0,
       startFolder: () => this.deps.startFolder(),
+      opening: () => this.api.ui.setPanelMaximized(this.deps.widgetId, false),
     });
     this.sessions.set(pane.id, session);
     this.render();

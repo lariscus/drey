@@ -18,12 +18,14 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.vaultToolsErrand !== undefined ? { vaultToolsErrand: options.vaultToolsErrand } : {}),
     ...(options?.vaultToolsExclude !== undefined ? { vaultToolsExclude: options.vaultToolsExclude } : {}),
     // req-698: a review pass signs its comments and suggestions with its profile.
+    ...(options?.vaultToolsPictures !== undefined ? { vaultToolsPictures: options.vaultToolsPictures } : {}),
     ...(options?.vaultToolsAuthor !== undefined ? { vaultToolsAuthor: options.vaultToolsAuthor } : {}),
     ...(options?.onVaultChange !== undefined ? { onVaultChange: options.onVaultChange } : {}),
     ...(options?.externalTools !== undefined ? { externalTools: options.externalTools } : {}),
     ...(options?.webTabs !== undefined ? { webTabs: options.webTabs } : {}),
     // The conversation binding: the host's word that a call let through a Private folder, and the external calls' vet.
     ...(options?.vaultToolsReadPrivate !== undefined ? { vaultToolsReadPrivate: options.vaultToolsReadPrivate } : {}),
+    ...(options?.vaultToolsWorkedIn !== undefined ? { vaultToolsWorkedIn: options.vaultToolsWorkedIn } : {}),
     ...(options?.vaultToolsBound !== undefined ? { vaultToolsBound: options.vaultToolsBound } : {}),
     // ADR-0152: what the conversation read of text from others, before this call and in it.
     ...(options?.vaultToolsForeign !== undefined ? { vaultToolsForeign: options.vaultToolsForeign } : {}),

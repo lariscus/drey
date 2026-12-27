@@ -3,6 +3,7 @@ import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { el } from './dom.js';
 import { showAnchoredPicker } from './picker-frame.js';
 import type { FolderChoice } from './report-model.js';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 export interface FolderList {
   readonly folders: readonly FolderChoice[];
@@ -26,8 +27,8 @@ export function openFolderList(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: 
   let active = Math.max(0, list.folders.findIndex((one) => one === list.chosen));
 
   const shown = (): readonly FolderChoice[] => {
-    const words = filter.value.trim().toLowerCase();
-    return list.folders.filter((one) => list.label(one).toLowerCase().includes(words));
+    const words = foldText(filter.value.trim());
+    return list.folders.filter((one) => foldText(list.label(one)).includes(words));
   };
   const take = (folder: FolderChoice | undefined): void => {
     if (folder !== undefined) {

@@ -63,7 +63,7 @@ function writtenCard(key: string, name: string): ConversationCard {
 /** One row per section the turn wrote; a change kept as a step, and a new note, have the base's line instead. */
 function writtenCards({ id, turn }: ModelTurn): ConversationCard[] {
   return turn.tool.flatMap((entry, i) =>
-    entry.kind === 'written' && entry.step === undefined && entry.created !== true ? (entry.sections.length > 0 ? entry.sections : ['']).map((section, s) => writtenCard(`${id}.w${i}.${s}`, section === '' ? baseName(entry.path) : section)) : [],
+    entry.kind === 'written' && entry.step === undefined && entry.record === undefined && entry.created !== true ? (entry.sections.length > 0 ? entry.sections : ['']).map((section, s) => writtenCard(`${id}.w${i}.${s}`, section === '' ? baseName(entry.path) : section)) : [],
   );
 }
 

@@ -1,3 +1,4 @@
+import { answerText } from '../../shared/llm';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultToolsConfig } from '../../shared/app-config';
 import type { VaultFileEntry, VaultStatus } from '../../shared/ipc-api';
@@ -79,7 +80,7 @@ function harness(settingsModel: string, connection: { readonly provider?: string
             step();
             continue;
           }
-          answers.push(await options.onToolCall!(step[0], JSON.stringify(step[1])));
+          answers.push(answerText(await options.onToolCall!(step[0], JSON.stringify(step[1]))));
         }
         options.beforeRound?.();
         return { text: 'ok' };
@@ -164,6 +165,14 @@ describe('the read point tells the caller when a call let through something of a
     expect(h.answers.join('\n')).not.toContain(CANARY);
     expect(reported).toEqual([]);
   });
+});
+
+it('the caller hears in which vault each call worked, for its record', async () => {
+  const h = harness(LOCAL_MODEL);
+  const worked: string[] = [];
+  h.script.push(['vault_read', { path: 'open/a.md' }], ['vault_list', {}], ['vault_read', { path: 'open/a.md', vault: 'elsewhere' }]);
+  await h.llm.chat([], { vaultTools: true, vaultToolsScope: ['notes'], vaultToolsWorkedIn: (vaultId) => worked.push(vaultId) });
+  expect(worked).toEqual(['notes', 'notes']);
 });
 
 describe('the record of a Private read stands before the model hears what was read', () => {

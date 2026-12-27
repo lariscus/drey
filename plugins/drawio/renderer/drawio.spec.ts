@@ -192,6 +192,7 @@ describe('drawio plugin: embed session (ADR-0064)', () => {
     let next = 1;
     const session = new EmbedSession(options, {
       post: (message) => posted.push(message),
+      diagramOf: String,
       write: async (content) => {
         written.push(content);
         await write?.();

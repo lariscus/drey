@@ -70,6 +70,6 @@ test('an attached PDF is read by its pages, and a scan is told as one', async ({
   await expect(thread).toContainText('only pictures of its pages', { timeout: 30_000 });
   expect(lastOf(model.answersOf('told')[1]!, 'tool')).toContain('papers/scan.pdf (2 pages) has no text Drey can read');
   await thread.locator('summary.tx-turn-head').last().click();
-  await expect(thread.locator('.tx-step').last()).toHaveAttribute('data-state', 'failed');
+  await expect(thread.locator('.tx-step').last()).toContainText('scan.pdf has no text');
   await shot(page, 'pdf-scan');
 });

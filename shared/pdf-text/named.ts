@@ -15,6 +15,18 @@ export const isPdfLine = (path: string, text: string): boolean => isPdfPath(path
 
 const sizeOf = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
+const WITHOUT_TEXT = ' no text Drey can read: ';
+
+/** How many pages the PDF of such a line has when those that were read hold no text; null for any other. */
+export function scannedPages(line: string): number | null {
+  const found = line.startsWith(BEGINNING) && line.includes(WITHOUT_TEXT) ? /, (\d+) pages?[,.]/.exec(line) : null;
+  return found === null ? null : Number(found[1]);
+}
+
+/** The line of a PDF whose first pages the message carries as pictures, for a model that cannot ask for others. */
+export const scanShownLine = (count: number, shown: number): string =>
+  `[PDF, ${count === 1 ? '1 page' : `${count} pages`} without text Drey can read: ${shown === 1 ? 'page 1 is' : `pages 1 to ${shown} are`} attached to this message as ${shown === 1 ? 'a picture' : 'pictures'}. Say that you read it off a picture.${shown < count ? ` The other pages you have not seen: say so.` : ''}]`;
+
 /** `bytes`: the size of the file, null where it is not known. */
 export function pdfLine(bytes: number | null, reading: PdfReading): string {
   const size = bytes !== null ? `, ${sizeOf(bytes)}` : '';
@@ -22,6 +34,7 @@ export function pdfLine(bytes: number | null, reading: PdfReading): string {
     return `${BEGINNING}${size}. It ${faultWords(reading.fault)}]`;
   }
   const pages = reading.count === 1 ? '1 page' : `${reading.count} pages`;
-  const none = withoutText(reading) && reading.read.length === reading.count ? `. It has no text Drey can read: ${whyNoText(reading)}` : '';
+  const all = reading.kind === 'pages' && reading.read.length === reading.count;
+  const none = withoutText(reading) ? `${all ? '. It has' : `. Its first ${reading.read.length} pages have`}${WITHOUT_TEXT}${whyNoText(reading)}` : '';
   return `${BEGINNING}${size}, ${pages}${reading.title === undefined ? '' : `, title "${reading.title}"`}${none}]`;
 }

@@ -284,13 +284,14 @@ export interface VaultIpc {
    * Overwrites (or creates) one binary file at an exact vault-relative
    * path (milestone 64) -- unlike `saveVaultAsset`, the caller names the
    * file. Same path rules as `writeVaultFile`, including `opts.announce`.
-   * Resolves to the file's new `modifiedMs`.
+   * Resolves to the file's new `modifiedMs`. With `opts.replaces` it rejects,
+   * nothing written, when the file does not hold those bytes any more.
    */
   writeVaultBinary(
     relativePath: string,
     bytes: Uint8Array,
     vaultId?: string,
-    opts?: { announce?: boolean },
+    opts?: { announce?: boolean; replaces?: Uint8Array },
   ): Promise<number>;
 
   /**

@@ -16,6 +16,18 @@ const deps: TranscriptDeps = {
 
 const md = (text: string): HTMLElement => renderTranscriptMarkdown(deps, text);
 
+describe('a step that showed the model pictures', () => {
+  it('has them under its row, folded or not, and drops one that cannot be shown any more', () => {
+    const view = createTranscript(deps);
+    const tool = { name: 'Looked at', state: 'done' as const, detail: 'x', pictures: [{ src: 'drey-asset://v/looked/1/a.png', alt: 'a.png' }, { src: 'drey-asset://v/looked/2/a.png', alt: 'a.png' }] };
+    view.update([{ kind: 'tool', key: 't', tool }]);
+    const shown = [...view.element.querySelectorAll<HTMLImageElement>('img.tx-shown-picture')];
+    expect(shown.map((img) => [img.getAttribute('src'), img.alt, img.closest('details')])).toEqual(tool.pictures.map(({ src, alt }) => [src, alt, null]));
+    shown[0]!.dispatchEvent(new Event('error'));
+    expect(view.element.querySelectorAll('img')).toHaveLength(1);
+  });
+});
+
 describe('renderTranscriptMarkdown', () => {
   it('writes out what cannot be seen in a code block, and Copy takes what it shows', () => {
     const writeText = vi.fn((_text: string) => Promise.resolve());
@@ -148,7 +160,9 @@ describe('createTranscript', () => {
     view.update([tool('a'), { kind: 'tool', key: 'b', tool: { name: 'Edit', state: 'failed', glyph: 'edit', target: 'x.ts', result: 'no match', changes: { added: 4, removed: 1 } } }]);
     const [row, failed] = [...view.element.querySelectorAll('.tx-step')];
     expect(row?.getAttribute('data-state')).toBe('done');
-    expect([...(row?.children ?? [])].map((c) => c.className)).toEqual(['tx-time', 'tx-dot', 'tx-step-icon', 'tx-tool', 'tx-target', 'tx-outcome']);
+    expect([...(row?.children ?? [])].map((c) => c.className)).toEqual(['tx-time', 'tx-dot', 'tx-step-icon', 'tx-said', 'tx-outcome']);
+    // One run of words, so that a line breaks between two of them.
+    expect(row?.querySelector('.tx-said')?.innerHTML).toMatch(/^<span class="tx-tool">.*<\/span> <span class="tx-target"/);
     expect(row?.querySelector('.tx-outcome')?.textContent).toBe('42 lines');
     expect(failed?.querySelector('.tx-tool')?.textContent).toBe('✎ Edit');
     expect(failed?.querySelector('.tx-changes')?.textContent).toBe('+4 −1');

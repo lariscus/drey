@@ -8,8 +8,10 @@ import type { CommentDocuments } from '../comment-documents';
 import { isFolderRuleError } from './access-refusals';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { RenameLinksRequest, RenameLinksResult, VaultFileEntry, VaultStatus } from '../ipc-api';
+import type { ChatAttachment } from '../llm';
 import type { PdfReader } from '../pdf-text';
-import type { SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
+import type { LookSession, PictureMaker } from '../pictures';
+import type { DrawingEngine, SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
 import type { VaultAccess } from './access';
 import type { ClosedToTools } from './closed';
 import type { DayNotes } from './day-notes';
@@ -40,6 +42,8 @@ export interface McpTextContent {
 
 export interface McpToolResult {
   content: McpTextContent[];
+  /** The pictures the call shows its model, beside the text that names them; never sent to an MCP client. */
+  pictures?: readonly ChatAttachment[];
   isError?: boolean;
   /**
    * The read point's word: this call let through something of a *Private* folder (a read, a name a listing, a search
@@ -52,6 +56,8 @@ export interface McpToolResult {
    * conversation asks before every change from then on. Never sent to an MCP client.
    */
   foreign?: readonly string[];
+  /** The id of the one vault this call worked in; absent: in several, or in none. Never sent to an MCP client. */
+  vault?: string;
   /**
    * The call was refused by a rule (a folder closed to the caller or one it may only read, the secret list, a *Never
    * read* list, the app's own folders), where another error is a failure: for the host's record. Never sent to an MCP client.
@@ -141,6 +147,10 @@ export interface ToolVault {
    * (`landingOf` rejects, ADR-0141 rule 3 asks). Absent: every file counts as having one name.
    */
   linked?(relativePath: string, vaultId: string): Promise<boolean>;
+  /** How long a file is, in bytes; null: there is none. Absent: no drawing is read or changed. */
+  fileSize?(relativePath: string, vaultId: string): Promise<number | null>;
+  /** Writes it only while it still holds `replaces`; else it rejects with `NoteChangedError`. */
+  replaceBytes?(relativePath: string, vaultId: string, bytes: Uint8Array, replaces: Uint8Array): Promise<void>;
   /** Whether the file exists and is not UTF-8: no change of it is offered or suggested, since its write is refused. */
   otherEncoding?(relativePath: string, vaultId: string): Promise<boolean>;
 }
@@ -170,6 +180,11 @@ export interface OpenDocs {
    * the window gave no answer in time, so it is not known.
    */
   relink(vaultId: string, path: string, replacements: LinkReplacement[]): Promise<boolean | null>;
+  /**
+   * Whether the tabs that save by themselves (a drawing's editor) have everything of this file on disk; they write what
+   * waits first. Absent or without a window: nothing is open.
+   */
+  settle?(vaultId: string, path: string): Promise<boolean>;
   /** The file was moved on disk: its tab follows. */
   moved(vaultId: string, from: string, to: string): Promise<void>;
   /** The file was deleted on disk: its tab closes. */
@@ -188,10 +203,14 @@ export interface VaultToolDeps {
   matchLines?: LineMatcher;
   /** Reads the text of a PDF. Absent (Drey Service): `vault_read` says that a PDF is no text file. */
   pdf?: PdfReader;
+  /** Makes the picture a model is shown. Absent (Drey Service): there is no `vault_look`. */
+  pictures?: PictureMaker;
   /** The task index (the tasks plugin); `null` degrades `tasks_list`. */
   getTaskProvider: () => TaskQueryProvider | null;
   /** `mcp.yolo`: the write rule of a call that names none. `templates`: the folders no report is filed in. */
   getConfig: () => { readonly mcp: Pick<AppConfig['mcp'], 'yolo'>; readonly templates?: Pick<AppConfig['templates'], 'dir' | 'promptsDir'> };
+  /** Who makes and draws draw.io drawings; null or absent: no tool for drawings is offered. */
+  drawings?: () => DrawingEngine | null;
   confirmWrite: ConfirmWrite;
   approve: ApproveAction;
   /** Whether anyone can be asked now; false: a change that has to be asked is refused with that reason. Absent: yes. */
@@ -280,6 +299,9 @@ export interface VaultFileChange {
   after: string;
   /** The step the change is kept in; absent: it is in none. */
   step?: string;
+  /** Of a drawing: the change record beside it, and how many of its parts changed. */
+  record?: string;
+  places?: number;
 }
 
 /** Where the text before a change is kept (`shared/change-steps`). */
@@ -353,6 +375,8 @@ export interface VaultCallOptions {
    * "MCP client" for every other caller.
    */
   author?: string;
+  /** Present: the call takes pictures, so `vault_look` is offered. Absent for a program on the MCP server and for a worker. */
+  look?: LookSession;
   /** Present: a change to an existing Markdown note becomes suggestions (req-404). */
   suggest?: SuggestSession;
   /** Present: a change to an existing Markdown note is written at once, with the text before kept as this request's step. */

@@ -13,6 +13,7 @@
  */
 import { ReadGate } from '../../packages/workspace/src/deny/read-gate';
 import { isPdfPath } from '../pdf-text';
+import { isPicturePath } from '../pictures';
 
 /** Why a path is refused: `secret` (a key or credential file), `binary`, or `outside` (a link that leaves its root). */
 export type DenyReason = 'secret' | 'binary' | 'outside';
@@ -37,11 +38,16 @@ export function deniedPath(path: string): DenyRefusal | null {
   }
 }
 
-/** {@link deniedPath} for a reader that takes the text out of a PDF: to it a PDF is no binary file. Every other rule stays. */
-export function deniedText(path: string): DenyRefusal | null {
+/**
+ * {@link deniedPath} for a reader that takes the text out of a PDF: to it a PDF is no binary file, and to one that also
+ * looks at `pictures` a picture is none. Every other rule stays.
+ */
+export function deniedText(path: string, pictures = false): DenyRefusal | null {
   const denied = deniedPath(path);
-  return denied?.reason === 'binary' && isPdfPath(path) ? null : denied;
+  return denied?.reason === 'binary' && isOpened(path, pictures) ? null : denied;
 }
+
+const isOpened = (path: string, pictures: boolean): boolean => isPdfPath(path) || (pictures && isPicturePath(path));
 
 /**
  * The refusal for a file whose real location was resolved: `resolved` is its
@@ -52,9 +58,10 @@ export function resolvedRefusal(path: string, resolved: string | null): DenyRefu
   return linkRefusal(path, resolved, { own: deniedPath, target: deniedPath });
 }
 
-/** {@link resolvedRefusal} for the reader of {@link deniedText}; under another name than a PDF's a link to one stays a binary file. */
-export function resolvedTextRefusal(path: string, resolved: string | null): DenyRefusal | null {
-  return linkRefusal(path, resolved, { own: deniedText, target: isPdfPath(path) ? deniedText : deniedPath });
+/** {@link resolvedRefusal} for the reader of {@link deniedText}; under another name than such a file's a link to one stays a binary file. */
+export function resolvedTextRefusal(path: string, resolved: string | null, pictures = false): DenyRefusal | null {
+  const read: Judge = (at) => deniedText(at, pictures);
+  return linkRefusal(path, resolved, { own: read, target: isOpened(path, pictures) ? read : deniedPath });
 }
 
 type Judge = (path: string) => DenyRefusal | null;

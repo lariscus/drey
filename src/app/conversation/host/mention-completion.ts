@@ -6,6 +6,7 @@
  */
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
+import { foldedRange, foldText } from '../../../../shared/section-search';
 import type { ComposerContext, MentionItem, TurnAttachment } from '../../../../shared/plugin-api/renderer';
 import type { ConversationPanelApi } from '../panel-api';
 
@@ -38,7 +39,9 @@ export function mentionCompletion(
           attach(item.attachment);
         },
       })),
-      validFor: /^@[^\s@]*$/u,
+      // The sources narrowed the rows already; CodeMirror would look for the `@` in the names and drop every one.
+      filter: false,
+      getMatch: (option: Completion) => foldedRange(option.label, foldText(query)) ?? [],
     };
   };
 }

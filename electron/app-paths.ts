@@ -23,6 +23,9 @@ export const manualFiles: readonly string[] = [path.join(rendererDistDir, 'manua
 /** The page of the quick capture slip (`apps/quick-capture`), built by `scripts/bundle-preload.mjs`. */
 export const captureDistDir = path.join(__dirname, '../quick-capture');
 
+/** The page of the picture desk (`apps/picture-desk`), built by the same script. */
+export const deskDistDir = path.join(__dirname, '../picture-desk');
+
 /**
  * Origin of the main window's page: the dev server's, else the `app://app`
  * the production page loads from. Spelled out because Node's `URL` reports

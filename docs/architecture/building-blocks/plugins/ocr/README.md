@@ -57,7 +57,7 @@ This part of the window shows a dialog with the partial text, the seconds that h
 
 ### `runOcr`: one run
 
-It checks that the AI features are on and the connection takes pictures, asks `ocrRefusal`, accepts only PNG, JPEG, WebP and GIF, reads the file and calls the model. It owns the fixed instruction (`OCR_SYSTEM`): write down exactly what is there, keep the structure, mark what cannot be read, add nothing. It removes one code block that wraps the whole answer. The answer may be as long as an answer in a chat, by the limit in the settings. If the model reached that limit, the owner is told that the text ends early. A change to what the model is asked, or to which kinds of picture go, belongs here.
+It checks that the AI features are on and the connection takes pictures, asks `ocrRefusal`, accepts only PNG, JPEG, WebP and GIF, reads the file, has the core draw it anew without place and camera data (`picturesFor`) and calls the model. A model that sees no pictures gets none. It owns the fixed instruction (`OCR_SYSTEM`): write down exactly what is there, keep the structure, mark what cannot be read, add nothing. It removes one code block that wraps the whole answer. The answer may be as long as an answer in a chat, by the limit in the settings. If the model reached that limit, the owner is told that the text ends early. A change to what the model is asked, or to which kinds of picture go, belongs here.
 
 ### `ocrRefusal`: may this picture go?
 
@@ -81,6 +81,7 @@ sequenceDiagram
         R-->>P: the reason, shown in the dialog
     else allowed
         R->>R: read the file
+        R->>M: draw it anew, does the model see?
         R->>M: instruction and picture
         M-->>R: partial text
         R-->>P: partial text
@@ -121,9 +122,7 @@ A picture is read and sent only if the core's lists allow it for the connection 
 
 **Why:** A photo of a contract lies in a private folder. All other ways to a model are guarded there. One click in a menu would send it to a provider, and what has been sent does not come back.
 
-**How:** `runOcr` determines the vault once (`vaultOfRequest`), and both the check and the reading use it. The check comes before the reading.
-
-**Limits today:** The check judges the connection that is active when the run starts. The core picks the connection again when it sends. If the owner changes it in the moment between, the picture goes to one that nobody checked. ⚠ open. Recommendation: the core judges a picture itself, for the connection the request is bound to, as it already does for the tools of a model.
+**How:** `runOcr` determines the vault once (`vaultOfRequest`), and both the check and the reading use it. The check comes before the reading. If the connection or its mark changed by the time the picture is drawn, nothing is sent.
 
 **Held by:** `ocr-gate.spec.ts` (Deny, Private with and without the switch, unreadable lists, a link to a closed picture, the right vault). Whether a link is followed correctly is tested in the core (`/electron/plugin-host/judge-read.spec.ts`).
 
@@ -149,5 +148,5 @@ A picture is read and sent only if the core's lists allow it for the connection 
 ## Risks and technical debt
 
 - There is no run over many pictures at once, and no folder is watched for new ones.
-- **A model that cannot see may still get an enabled row.** What a connection can do is known for the kind of provider, not for the model. The run then fails with the provider's error.
+- **A model that cannot see may still get an enabled row.** Whether a model sees is found out at its first picture. The run then says so and sends nothing.
 - The menu row also appears for other kinds of picture. The run then answers that the kind is not supported.

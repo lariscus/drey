@@ -41,6 +41,16 @@ describe('followFocus', () => {
     expect(parts.followSelection).toHaveBeenLastCalledWith('<Grid />', { path: 'C:/work/T-1/src/MainWindow.xaml' });
   });
 
+  it('follows a drawing in its editor by the file it shows, but no other tab of a plugin', () => {
+    const { parts, change } = mount({ kind: 'drawio', path: 'v1::a.drawio.svg', vaultId: null, file: { vaultId: 'v1', path: 'a.drawio.svg' } });
+    expect(parts.openNote).toHaveBeenCalledWith('a.drawio.svg');
+    expect(parts.followSelection).toHaveBeenLastCalledWith(null, expect.anything());
+    change({ kind: 'drawio', path: 'v1::a.drawio.png', vaultId: null, file: { vaultId: 'v1', path: 'a.drawio.png' } });
+    change({ kind: 'browser', path: 'browser://1', vaultId: null });
+    expect(parts.openNote).toHaveBeenCalledTimes(1);
+    expect(parts.closeNote).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves a read-only claimed tab out: no note, no selection', () => {
     const { parts, change } = mount({ ...TEXT, readOnly: true });
     expect(parts.openNote).not.toHaveBeenCalled();

@@ -30,6 +30,26 @@ export function cancelledError(): Error {
   return Object.assign(new Error(CANCELLED_MESSAGE), { name: 'AbortError' });
 }
 
+/** `work`, or the cancellation as soon as the signal says so; the work itself runs on. */
+export async function orCancelled<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) {
+    return work;
+  }
+  let stop: () => void = () => undefined;
+  const stopped = new Promise<never>((_resolve, reject) => {
+    stop = () => reject(cancelledError());
+    signal.addEventListener('abort', stop, { once: true });
+  });
+  if (signal.aborted) {
+    stop();
+  }
+  try {
+    return await Promise.race([work, stopped]);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
 /**
  * Whether a signal is aborted. A helper (not an inline `aborted === true`)
  * so a pre-check and a later catch-time re-check of the SAME signal do not

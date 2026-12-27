@@ -1,6 +1,7 @@
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
+import { parseDocKey } from './diagram-file.js';
 import { DiagramTab } from './diagram-tab.js';
-import type { EmbedSession } from './embed-session.js';
+import type { EmbedSession, Unsaved } from './embed-session.js';
 
 /** A closed tab's session until its last content is in the file. */
 interface Leaving {
@@ -16,7 +17,8 @@ interface Leaving {
  * asks (`flush`) before it closes.
  */
 export class DiagramTabs {
-  private readonly open = new Set<EmbedSession>();
+  /** Each with the key of its tab. */
+  private readonly open = new Map<EmbedSession, string>();
   private readonly leaving = new Map<string, Leaving>();
   /** Per diagram the last tab that is being filled. */
   private readonly turns = new Map<string, Promise<void>>();
@@ -27,7 +29,7 @@ export class DiagramTabs {
     const tab = new DiagramTab(this.api, el, key, {
       inTurn: (fill) => this.inTurn(key, fill),
       takeOver: () => this.takeOver(key),
-      opened: (session) => this.open.add(session),
+      opened: (session) => this.open.set(session, key),
       closed: (session, end) => this.close(key, session, end),
       settled: (session) => this.settled(key, session),
     });
@@ -37,9 +39,20 @@ export class DiagramTabs {
 
   /** Writes what waits of every diagram; how many could not be written. */
   async flush(): Promise<number> {
-    const sessions = [...this.open, ...[...this.leaving.values()].map(({ session }) => session)];
+    const sessions = [...this.open.keys(), ...[...this.leaving.values()].map(({ session }) => session)];
     const written = await Promise.all(sessions.map((session) => session.flushNow()));
     return written.filter((ok) => !ok).length;
+  }
+
+  /** Writes what waits of one file; whether it then holds what every tab of it shows. A tab without a vault id means the open one's. */
+  async settle(file: { readonly vaultId: string; readonly path: string }): Promise<boolean> {
+    const same = (key: string): boolean => {
+      const ref = parseDocKey(key);
+      return ref !== null && ref.path.toLowerCase() === file.path.toLowerCase() && (ref.vaultId ?? file.vaultId) === file.vaultId;
+    };
+    const sessions = [...this.open].filter(([, key]) => same(key)).map(([session]) => session);
+    sessions.push(...[...this.leaving].filter(([key]) => same(key)).map(([, { session }]) => session));
+    return (await Promise.all(sessions.map((session) => session.settle()))).every((written) => written);
   }
 
   /**
@@ -57,7 +70,7 @@ export class DiagramTabs {
   }
 
   /** Waits for the last write of every tab closed before on this diagram; the content when one failed. */
-  private async takeOver(key: string): Promise<string | Uint8Array | null> {
+  private async takeOver(key: string): Promise<Unsaved | null> {
     for (let left = this.leaving.get(key); left !== undefined; left = this.leaving.get(key)) {
       const written = await left.written;
       const unsaved = written ? null : await left.session.takeUnsaved();

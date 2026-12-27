@@ -65,7 +65,7 @@ import {
 } from '../../../shared/app-config';
 import { isEffortLevel, type EffortLevel, type EffortUse, type LlmCapabilities } from '../../../shared/llm';
 import type { AskRequest, AssistantOutcome } from '../shared/ask';
-import { quoteSelection } from '../shared/ask.js';
+import { MAX_IMAGES, quoteSelection } from '../shared/ask.js';
 import { extractDocumentFence } from '../shared/document-fence';
 import {
   ChatBuildMeta,
@@ -89,7 +89,8 @@ import { lessonsBlock, type GivenLessons } from './lessons';
 import { buildNotePrompt, historyTurnsOf } from './note-prompt';
 import { TurnClock } from './turn-clock';
 import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
-import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_READ_TOOL, withoutUnread, type Naming } from './naming';
+import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_LOOK_TOOL, VAULT_READ_TOOL, withoutUnread, type Naming } from './naming';
+import { drawingFormat } from '../../../shared/drawing/drawing-file';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
 import { defaultEffort, type EffortOccasion } from '../shared/effort.js';
@@ -108,7 +109,9 @@ import {
 import { DEFAULT_CHATS_DIR, isAutoSavePath } from '../../../shared/structural-folders';
 import { isAbort, normalizeDoc } from './doc-reply';
 import { afterWrite } from './after-write';
-import { turnImages, type ImagePorts } from './turn-images';
+import { NO_IMAGES, turnImages, type ImagePorts } from './turn-images';
+import { NO_SCANS, turnScans, type ScanPorts } from './turn-scans';
+import { CallVaults } from './call-vaults';
 import { TurnChanges, type TurnChange } from './turn-changes';
 import { TurnPages } from './turn-pages';
 import { confirmWords, type WordsOnlyPorts } from './words-only';
@@ -137,8 +140,10 @@ export type ChatFn = (
     vaultToolsExclude?: readonly string[];
     /** req-698 (SDK 1.127): who the call's comments and suggestions are signed by — a review pass's profile. */
     vaultToolsAuthor?: string;
+    /** SDK 1.252: the model may look at pictures of the vault. */
+    vaultToolsPictures?: true;
     /** One change a vault tool of this call made. */
-    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string }) => void;
+    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string; record?: string; places?: number }) => void;
     /** web_search, web_fetch + the user's MCP servers (SDK 1.15, ADR-0063). */
     externalTools?: boolean;
     /** ADR-0177: a page may open in a tab for this chat (SDK 1.246). */
@@ -177,6 +182,8 @@ export type ChatFn = (
     onToolEvent?: (event: ToolCallEvent) => void;
     /** SDK 1.188: a vault-set or repository call of this call let through something of a *Private* folder. */
     vaultToolsReadPrivate?: (call: { readonly name: string; readonly argsJson: string }) => unknown;
+    /** SDK 1.257: the vault the call that runs now worked in. */
+    vaultToolsWorkedIn?: (vaultId: string, folders?: readonly string[]) => void;
     vaultToolsBound?: () => boolean;
     /** SDK 1.226 (ADR-0152): the sources of text from others the conversation read, and the host's word on more of them. */
     vaultToolsForeign?: () => readonly string[];
@@ -192,7 +199,7 @@ export type ChatCallOptions = Parameters<ChatFn>[1];
 /** H3 (review round 4): the right of the turn's own model, read when it is asked; undefined = no workspace, no gate. */
 export type TurnAccess = () => Promise<VaultAccess | undefined>;
 
-export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, WaitingBesidePorts {
+export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, WaitingBesidePorts {
   /** req-874: the base's title service (`ctx.conversations.titles`); absent = the chat keeps its first-question title. */
   titles?: ConversationTitles;
   /** The assistant's name in force; absent = the shipped one. */
@@ -212,7 +219,7 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, WaitingBesi
    * note's vault list AND the ask's scope resolution (ADR-0069) read it.
    * `exists: false` marks a vault whose folder is gone (D-141).
    */
-  listVaults(): Promise<readonly { id: string; name: string; active: boolean; chatsDir?: string; exists?: boolean }[]>;
+  listVaults(): Promise<readonly { id: string; name: string; active: boolean; chatsDir?: string; exists?: boolean; path?: string; dailyDir?: string }[]>;
   /** The vault in front now, where the template library is read; absent: the turn's own. */
   vaultInFront?(): Promise<string | null>;
   /** Delta forwarding to the panel (the plugin's own `chat:delta` event). */
@@ -443,13 +450,13 @@ const VAULT_COMMENTS_TOOL = 'vault_comments';
  * answered in a comment thread: she answers there and changes the text as tracked changes, she opens no
  * new review. Decided here, not by a prompt paragraph asking her to behave.
  */
-const REPLY_EXCLUDED_TOOLS: readonly string[] = ['vault_comment_add'];
+const REPLY_EXCLUDED_TOOLS: readonly string[] = ['vault_comment_add', 'vault_drawing_change', 'vault_drawing_create'];
 /**
  * req-698 (D11), req-829: what a review pass leaves out. It reads the document, proposes changes with
  * `vault_edit` — which a pass signed by a profile runs as suggestions only (the base refuses any other write) —
  * and opens comment threads; no whole-file write, no move or delete, no answer in or resolve of another thread.
  */
-const REVIEW_EXCLUDED_TOOLS: readonly string[] = ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve'];
+const REVIEW_EXCLUDED_TOOLS: readonly string[] = ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve', 'vault_drawing_change', 'vault_drawing_create'];
 
 /**
  * Whether the attached note can be changed with the vault tools: a note
@@ -763,6 +770,7 @@ export class ChatEngine {
     });
     // What the tools did to the note in this turn, in order.
     const changed = new TurnChanges();
+    const callVaults = new CallVaults();
     const attachedAt = noteFile === null ? null : { vaultId: noteFile.vaultId ?? '', path: noteFile.path };
     const noteChanges = (): readonly TurnChange[] => (attachedAt === null ? [] : changed.of(attachedAt.vaultId, attachedAt.path));
     // External tools (ADR-0063): web_search, web_fetch and the user's MCP
@@ -836,7 +844,7 @@ export class ChatEngine {
       tools: withTools
         ? {
             ...(vaultOn || (access !== undefined && (offered === undefined || offered.some((tool) => tool.name === VAULT_LIST_TOOL)))
-              ? { vault: { write: groups.vault.write } }
+              ? { vault: { write: groups.vault.write, ...(offered?.some((tool) => tool.name === VAULT_LOOK_TOOL) === true ? { look: true as const } : {}) } }
               : {}),
             ...(tasksTool !== null ? { tasks: true } : {}),
             ...(templateTools !== null ? { templates: { write: groups.templates.write } } : {}),
@@ -876,7 +884,8 @@ export class ChatEngine {
     const seen = seenVaultId !== null ? await this.ports.seenDocuments?.read(seenVaultId, chatPath).catch(() => null) ?? null : null;
     // A chat cut back since no longer holds the turn that saw it: nothing to compare with.
     const seenHere = seen !== null && seen.turns !== undefined && seen.turns > view.turns.length ? null : seen;
-    const changes = note !== null && seenHere !== null && seenHere.path === note.path ? sectionChangesBlock(note.path, seenHere.text, note.body) : null;
+    const isDrawing = note !== null && drawingFormat(note.path) !== null;
+    const changes = note !== null && !isDrawing && seenHere !== null && seenHere.path === note.path ? sectionChangesBlock(note.path, seenHere.text, note.body) : null;
     // The user message (req-349).
     // req-810: what she asked on cards last time and what he answered from them rides this call's message — never the history,
     // which holds the questions in her turn and the answers in his.
@@ -901,7 +910,10 @@ export class ChatEngine {
     // The journal and her memory lie outside the note, so a run for one note has none of them.
     const companionTools = companion.call !== null && !oneNote && errand === null ? companion.tools : [];
 
-    const images = await turnImages(this.ports, request, caps.imageAttachments);
+    let images = NO_IMAGES;
+    let imagesMade = false;
+    /** The pages of attached scans, for the calls that take no tools. */
+    let scans = NO_SCANS;
     const clock = new TurnClock();
     const effort = turnEffort(caps.effort, request.effort === undefined ? view.frontmatter.effort : request.effort, { review: action === 'review', concept: errand === null && note !== null && isConceptNote(note.body) });
     const options = (useSession: boolean, withTools: boolean) => ({
@@ -920,6 +932,8 @@ export class ChatEngine {
         : {}),
       ...(withTools && (vaultReach || noteFile !== null) && action === 'reply' ? { vaultToolsExclude: REPLY_EXCLUDED_TOOLS } : {}),
       ...(withTools && (vaultReach || noteFile !== null) && action === 'review' ? { vaultToolsExclude: REVIEW_EXCLUDED_TOOLS } : {}),
+      // ADR-0186: he sees every picture that went out under its step; a review pass has no steps to show it.
+      ...(withTools && action !== 'review' ? { vaultToolsPictures: true as const } : {}),
       // req-698: a review pass signs its threads with its profile.
       ...(request.author !== undefined ? { vaultToolsAuthor: request.author } : {}),
       ...(withTools && noteFile !== null && note !== null ? { vaultToolsFiles: [naming.document ? noteFile : { ...noteFile, text: note.body }] } : {}),
@@ -944,7 +958,7 @@ export class ChatEngine {
           }
         : {}),
       // The conversation binding: the host reports a vault-set or repository call that let through a *Private* folder.
-      ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.note, vaultToolsForeign: foreign.sources } : {}),
+      ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsWorkedIn: callVaults.workedIn, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.note, vaultToolsForeign: foreign.sources } : {}),
       // M3: the web and the MCP servers take no call in a bound conversation.
       ...(withTools && externalOn ? { vetExternalCall: () => (boundNow() ? EXTERNAL_BOUND : null) } : {}),
       // req-611: the repository tools ride every call that takes tools; the host attaches them only
@@ -980,7 +994,13 @@ export class ChatEngine {
                     // The library read is the one of the project in front: after a switch that is another project's.
                     const own = activeVault?.id ?? null;
                     const inFront = this.ports.vaultInFront === undefined ? own : await this.ports.vaultInFront();
-                    return inFront === own ? templateTools.run(name, argsJson, signal) : TEMPLATES_ELSEWHERE;
+                    if (inFront !== own) {
+                      return TEMPLATES_ELSEWHERE;
+                    }
+                    if (own !== null) {
+                      callVaults.workedIn(own);
+                    }
+                    return templateTools.run(name, argsJson, signal);
                   }
                   if (crewSentence !== undefined && name === CREW_REQUEST_TOOL_NAME) {
                     return Promise.resolve(crewSentence);
@@ -1030,7 +1050,10 @@ export class ChatEngine {
                     return skills.read(argsJson);
                   }
                   if (skillDraft !== null && name === SKILL_DRAFT_TOOL) {
-                    return skillDraft.run(argsJson, ({ vaultId, path, after }) => changed.add({ vaultId, path, before: '', after, created: true }));
+                    return skillDraft.run(argsJson, ({ vaultId, path, after }) => {
+                      callVaults.workedIn(vaultId);
+                      changed.add({ vaultId, path, before: '', after, created: true });
+                    });
                   }
                   if (reports !== null && name === FILE_REPORT_TOOL) {
                     return reports.run(argsJson);
@@ -1059,6 +1082,7 @@ export class ChatEngine {
               pages.heard(event);
               // req-746: a path a call names is a file she has seen, for a view she proposes later in this turn.
               if (event.phase === 'start') {
+                callVaults.started(event);
                 seenFiles.add(event.argsJson);
               }
               if (taskId !== undefined) {
@@ -1070,7 +1094,7 @@ export class ChatEngine {
       ...(useSession && view.frontmatter.session !== null
         ? { sessionRef: view.frontmatter.session }
         : {}),
-      ...(images.attachments.length > 0 ? { attachments: [...images.attachments] } : {}),
+      ...(images.attachments.length + scans.attachments.length > 0 ? { attachments: [...images.attachments, ...scans.attachments] } : {}),
       ...(taskId !== undefined ? { onDelta: (text: string) => this.ports.onDelta(taskId, text) } : {}),
       onReasoning: (text: string) => {
         clock.reasoning();
@@ -1090,7 +1114,7 @@ export class ChatEngine {
       const offered = merged ?? ((callOptions as { tools?: readonly ToolSpec[] }).tools ?? []);
       const prompt = systemInput(withTools, merged);
       naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
-      ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming));
+      ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming, scans));
       const { label } = naming;
       const asks = errand !== null && note !== null ? errandBlock(note, errand, names) : action === 'ask' ? openErrands([...(note === null ? [] : [note]), ...sent.extraFiles], names) : '';
       const userBody = [`${buildAskUserMessage(sent, { changes, questions: questionsLine, naming, skills: skillsBlock(picked) })}${waiting}`, ...(asks === '' ? [] : [asks])].join('\n\n');
@@ -1148,6 +1172,14 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       }
     };
     const send = async (useSession: boolean, withTools: boolean): Promise<LlmChatResult> => {
+      // Here, where a stop ends the turn like one during the answer: a model never shown a picture is asked first.
+      if (!imagesMade) {
+        images = await turnImages(this.ports, request, caps.imageAttachments, taskId);
+        imagesMade = true;
+      }
+      if (!withTools && caps.imageAttachments && scans === NO_SCANS) {
+        scans = await turnScans(this.ports, outgoing.extraFiles, MAX_IMAGES - images.attachments.length, taskId);
+      }
       const messages = await buildMessages(useSession, withTools);
       if (connectionKey(this.getConfig().llm) !== judged) {
         throw new Error(this.sentence(CONNECTION_CHANGED_KEY));
@@ -1239,9 +1271,9 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       // ADR-0176: an errand writes at its place or not at all; a document in the answer is no proposal.
       // req-698, req-829: a review pass leaves suggestions and comments; its words are the overview of its findings, never a proposal.
       outcome = { kind: 'answer', text: proseOutsideFences(result.text) || result.text.trim() };
-    } else if (noteChanges().length > 0) {
+    } else if (noteChanges().length > 0 || isDrawing) {
       // The note was changed through the tools: whatever the reply fences
-      // is no proposal against a text that is already gone.
+      // is no proposal against a text that is already gone. Nor against a drawing, whose text no model writes (ADR-0184).
       outcome = { kind: 'answer', text: proseOutsideFences(result.text) || result.text.trim() };
     } else {
       // A change arrives as a `document` fence; a question (and
@@ -1302,7 +1334,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // the answer's subset. Best-effort overall: an index failure never
     // fails the ask.
     const posthocEntries: ChatToolEntry[] = [];
-    let toolEntries = withoutTabTexts(toolEntriesFromTrace(result.toolTrace));
+    let toolEntries = withoutTabTexts(callVaults.kept(toolEntriesFromTrace(result.toolTrace)));
     if (tasksTool !== null && answerText.trim() !== '') {
       toolEntries = refineTasksEntries(toolEntries, answerText);
       if (!modelCalledTasks) {
@@ -1422,8 +1454,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ['manifest', () => writeManifest(endedAt, calledToolsOf(result.toolTrace), result.usage)],
         // A turn whose tools changed the note persists the document as it stands afterwards as the turn's `edit`
         // entry (applied: true) — the next replay then shows the model its own result, as a confirmed proposal. A change
-        // kept as a step needs none: the calls say what it did, and the text before is with the step.
-        ['edit-outcome', () => (note !== null && lastChange !== undefined && lastChange.step === undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange.after }) : undefined)],
+        // kept as a step or a record needs none: the calls say what it did, and the text before is with it.
+        ['edit-outcome', () => (note !== null && lastChange !== undefined && lastChange.step === undefined && lastChange.record === undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange.after }) : undefined)],
         // req-674: what this turn saw of the document — the text sent, or what her own direct writes made
         // of it (a proposal waits and is not in the text).
         ['seen-document', () => (note !== null && seenVaultId !== null && documentSeen ? this.ports.seenDocuments?.write(seenVaultId, chatPath, { path: note.path, text: lastChange?.after ?? note.body, turns: userTurnIndex + 2 }) : undefined)],

@@ -6,14 +6,15 @@
  * refused before the model is called). A file is judged in the vault it was attached from (recorded on the
  * attachment, `vaultId`), else in the active vault — never in another vault by fallback.
  *
- * The files an answer's tools read or changed (`tool-files.ts`) and its skills are judged the same way: where one is
- * closed or gone, neither its text nor its name is sent again.
+ * The files an answer's tools read, changed or named (`tool-files.ts`) and its skills are judged the same way: where
+ * one is closed, or a text of one that is gone, neither text nor name is sent again.
  */
 import type { MainPluginContext } from '../../../shared/plugin-api';
-import { cleanPath, decideAccess, foreignFolderOf, foreignLabel, fromPrivate, isClosed, type VaultAccess } from '../../../shared/vault-tools';
+import { cleanPath, foreignFolderOf, foreignLabel, judgedBelow, type VaultAccess } from '../../../shared/vault-tools';
 import { isAbsoluteNotePath } from '../../../shared/conversation';
 import type { ChatNoteTurn, ChatSkillMeta } from '../shared/chat-note.js';
-import { toolSteps, type ToolFile } from './tool-files.js';
+import { toolSteps } from './tool-files.js';
+import { placesOf } from './tool-places.js';
 
 /** The read point's verdict on one file (`MainPluginContext.vault.judgeRead`). */
 export interface ReadVerdict {
@@ -24,7 +25,7 @@ export interface ReadVerdict {
 }
 
 /** Judges reading one vault file for a reader with or without the *Private* flag; never rejects. */
-export type ReadJudge = (path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }) => Promise<ReadVerdict>;
+export type ReadJudge = (path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean; readonly of?: 'name' | 'folder' | 'guess' }) => Promise<ReadVerdict>;
 
 /** A recorded attachment: the chat note's, with the vault it was read in when the record keeps one. */
 export interface StoredAttachment {
@@ -95,8 +96,8 @@ export function nameJudge(access: VaultAccess | undefined, unreadable: boolean):
       return { closed: null, private: false };
     }
     const folder = foreignFolderOf(access, opts.vaultId, path);
-    const closed = isClosed(decideAccess(access, opts.vaultId, path)) ? CLOSED_HERE : null;
-    return { closed, private: fromPrivate(access, opts.vaultId, path), ...(folder === null ? {} : { foreign: foreignLabel(opts.vaultId, folder) }) };
+    const { closed, private: isPrivate } = judgedBelow(access, opts.vaultId, path, opts.of === 'folder');
+    return { closed: closed ? CLOSED_HERE : null, private: isPrivate, ...(folder === null ? {} : { foreign: foreignLabel(opts.vaultId, folder) }) };
   };
 }
 
@@ -125,8 +126,8 @@ const placeKey = (vaultId: string, path: string): string => `${vaultId}\u0000${p
 export interface ReplayJudging {
   readonly activeVaultId: string | null;
   readonly mayReadPrivate: boolean;
-  /** The vaults a tool call may have named, by id or name. */
-  readonly vaults?: readonly { readonly id: string; readonly name?: string }[];
+  /** The vaults a tool call may have named, by id, by name or by their folder on the disk. */
+  readonly vaults?: readonly { readonly id: string; readonly name?: string; readonly path?: string; readonly dailyDir?: string }[];
   /** The path of a template by its name in the library; null: it names none. */
   readonly templateAt?: (name: string) => string | null;
 }
@@ -180,8 +181,15 @@ export async function judgeReplay(
   };
 }
 
+/** One place to judge: a file, or by `of` a name or a folder. */
+export interface JudgedPlace {
+  readonly path: string;
+  readonly vaultId: string | null;
+  readonly of?: 'name' | 'folder' | 'guess';
+}
+
 /** One file, judged for the turn's reader. */
-type AskJudge = (file: { readonly path: string; readonly vaultId: string | null }) => Promise<ReadVerdict>;
+type AskJudge = (file: JudgedPlace) => Promise<ReadVerdict>;
 
 /**
  * Judges each file once for the turn's reader. One that is closed to a reader without the flag is judged a second time
@@ -195,7 +203,7 @@ function forReader(judge: ReadJudge, mayReadPrivate: boolean): AskJudge {
     return verdict.closed === null || verdict.private || mayReadPrivate ? verdict : { ...verdict, private: (await judgeOne(judge, file, true)).private };
   };
   return (file) => {
-    const place = placeKey(file.vaultId ?? '', file.path);
+    const place = `${file.of ?? ''}\u0000${placeKey(file.vaultId ?? '', file.path)}`;
     const answer = known.get(place) ?? judged(file);
     known.set(place, answer);
     return answer;
@@ -211,24 +219,13 @@ function judgeSkills(turns: readonly ChatNoteTurn[], ask: AskJudge): Promise<rea
 /** The files of every tool entry, judged where they lie now; one the entry does not name cannot be judged open. A file outside every vault has no rule. */
 function judgeSteps(turns: readonly ChatNoteTurn[], ask: AskJudge, opts: ReplayJudging): Promise<readonly { readonly turn: number; readonly at: number; readonly verdicts: readonly ReadVerdict[] }[]> {
   const held = turns.flatMap((entry, turn) =>
-    toolSteps(entry).map(({ at, files }) => ({ turn, at, places: files.filter(({ path }) => !isAbsoluteNotePath(path)).map((file) => placeOf(file, turns[turn - 1]?.attachments ?? [], opts)) })),
+    toolSteps(entry).map(({ at, files }) => ({ turn, at, places: files.flatMap((file) => placesOf(file, turns[turn - 1]?.attachments ?? [], opts).map((place) => ({ place, loose: file.loose === true }))) })),
   );
-  return Promise.all(held.map(async ({ turn, at, places }) => ({ turn, at, verdicts: await Promise.all(places.map((place) => (place.path === '' ? { closed: NOT_JUDGED, private: false } : ask(place)))) })));
-}
-
-/**
- * Where a tool found a file, by the rules of its call (`ToolScope.locate`): the vault it was told or the one the path
- * is labelled with, else the vault of the attachment of that path, else the one in front.
- */
-function placeOf(file: ToolFile, attached: readonly StoredAttachment[], { activeVaultId, vaults = [], templateAt }: ReplayJudging): { readonly path: string; readonly vaultId: string | null } {
-  if (file.template === true) {
-    return { path: templateAt?.(file.path) ?? '', vaultId: activeVaultId };
-  }
-  const whole = cleanPath(file.path);
-  const label = vaults.find(({ id }) => whole.startsWith(`${id}:`))?.id;
-  const path = label === undefined ? whole : cleanPath(whole.slice(label.length + 1));
-  const named = file.vault === undefined ? label : (vaults.find(({ id, name }) => id === file.vault || name === file.vault)?.id ?? file.vault);
-  return { path, vaultId: named ?? attached.find((one) => one.path === path)?.vaultId ?? activeVaultId };
+  const verdictOf = async (place: JudgedPlace, loose: boolean): Promise<ReadVerdict> => {
+    const verdict = place.path === '' && place.of !== 'folder' ? { closed: NOT_JUDGED, private: false } : await ask(place);
+    return loose ? { closed: verdict.closed, private: false } : verdict;
+  };
+  return Promise.all(held.map(async ({ turn, at, places }) => ({ turn, at, verdicts: await Promise.all(places.map(({ place, loose }) => verdictOf(place, loose))) })));
 }
 
 /** The sources of text from others among judged files. */
@@ -252,7 +249,7 @@ export function heldRefusal(access: ReplayAccess, mayReadPrivate: boolean, unrea
 const outsideSource = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? path;
 
 /** One file judged in its vault; a file without one (no active vault) is judged where the host reads by default. */
-export async function judgeOne(judge: ReadJudge, file: { readonly path: string; readonly vaultId: string | null }, mayReadPrivate: boolean): Promise<ReadVerdict> {
-  const verdict = await judge(file.path, { ...(file.vaultId === null ? {} : { vaultId: file.vaultId }), mayReadPrivate }).catch((): ReadVerdict => ({ closed: NOT_JUDGED, private: false }));
+export async function judgeOne(judge: ReadJudge, file: JudgedPlace, mayReadPrivate: boolean): Promise<ReadVerdict> {
+  const verdict = await judge(file.path, { ...(file.vaultId === null ? {} : { vaultId: file.vaultId }), mayReadPrivate, ...(file.of === undefined ? {} : { of: file.of }) }).catch((): ReadVerdict => ({ closed: NOT_JUDGED, private: false }));
   return isAbsoluteNotePath(file.path) ? { ...verdict, foreign: outsideSource(file.path) } : verdict;
 }

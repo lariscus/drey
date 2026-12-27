@@ -32,6 +32,7 @@ describe('the skills as a slash source', () => {
     expect(skillsForQuery([view('Family', { path: 'x' }), ...LIST], 'mi').map(({ name }) => name)).toEqual(['Minutes', 'Family']);
     expect(skillsForQuery(LIST, 'reports l').map(({ name }) => name)).toEqual(['Reports']);
     expect(skillsForQuery(LIST, 'nothing')).toEqual([]);
+    expect(skillsForQuery([view('Überblick'), ...LIST], 'uberbl').map(({ name }) => name)).toEqual(['Überblick']);
   });
 
   it('puts a skill on the message in the Assistant\'s chat, a draft as one, and fills the input with a prompt file', async () => {

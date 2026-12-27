@@ -107,6 +107,8 @@ export interface TranscriptTool {
   readonly note?: { readonly name: string; readonly text: string; readonly firstLine?: number };
   /** A press on the row opens the owner's list of blocked sites (SDK 1.246); the host does it, no plugin gets at the file. */
   readonly opens?: 'blocked-sites';
+  /** The pictures a model was shown by this call (SDK 1.252, ADR-0186): small, under the row, folded or not. One that does not load is not drawn. */
+  readonly pictures?: readonly { readonly src: string; readonly alt: string }[];
 }
 
 /** One entry of the transcript. `key` is unique in the list and stable across updates. */

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { holdsChange, type OpenTabChange, type OpenTabOutcome } from '../../../shared/change-in-tab';
 import { OpenDocBuffer, OpenDocsReply, OpenDocsRequest } from '../../../shared/ipc-api';
 import { CommentsService } from '../comments';
+import { DocKindRegistry } from '../plugin-host';
 import { EditorService } from './editor.service';
 import { OpenDoc, docKey, isDirty } from './open-doc';
 
@@ -19,6 +20,7 @@ import { OpenDoc, docKey, isDirty } from './open-doc';
 export class OpenDocsBridgeService {
   private readonly editor = inject(EditorService);
   private readonly comments = inject(CommentsService);
+  private readonly kinds = inject(DocKindRegistry);
 
   private started = false;
 
@@ -65,6 +67,8 @@ export class OpenDocsBridgeService {
         const doc = this.vaultDoc(request.vaultId, request.path);
         return { applied: doc !== null && this.editor.relinkBuffer(doc.key, request.replacements) };
       }
+      case 'settle':
+        return { settled: await this.kinds.settle({ vaultId: request.vaultId, path: request.path }) };
       case 'moved':
         this.editor.retargetTabs(
           docKey(request.vaultId, request.from),

@@ -30,7 +30,7 @@ export function toolEntryLine(entry: ChatToolEntry): string {
   switch (entry.kind) {
     case 'call':
       return JSON.stringify({
-        call: { id: entry.id, name: entry.name, arguments: entry.arguments },
+        call: { id: entry.id, name: entry.name, arguments: entry.arguments, ...(entry.vault === undefined ? {} : { vault: entry.vault }), ...(entry.folders === undefined ? {} : { folders: entry.folders }) },
       });
     case 'result':
       return JSON.stringify({ result: { id: entry.id, content: entry.content } });
@@ -42,8 +42,11 @@ export function toolEntryLine(entry: ChatToolEntry): string {
       const { kind: _kind, ...report } = entry;
       return JSON.stringify({ report });
     }
-    case 'written':
-      return JSON.stringify({ written: { path: entry.path, sections: entry.sections, ...(entry.step === undefined ? {} : { vault: entry.vault, step: entry.step, places: entry.places }), ...(entry.created === true ? { vault: entry.vault, created: true } : {}), ...(entry.name === undefined ? {} : { name: entry.name }) } });
+    case 'written': {
+      const { path, sections, vault, step, record, places, created, name } = entry;
+      const kept = step !== undefined ? { vault, step, places } : record !== undefined ? { vault, record, places } : {};
+      return JSON.stringify({ written: { path, sections, ...kept, ...(created === true ? { vault, created } : {}), ...(name === undefined ? {} : { name }) } });
+    }
   }
 }
 

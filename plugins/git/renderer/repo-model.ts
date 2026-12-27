@@ -14,6 +14,7 @@ import {
   type VaultGitState,
 } from '../shared/status.js';
 import type { MessageKey } from '../../../shared/i18n';
+import { foldText } from '../../../shared/section-search/fold.js';
 import type { PluginI18nApi } from '../../../shared/plugin-api/renderer';
 
 export type OkVault = Extract<VaultGitState, { state: 'ok' }>;
@@ -293,9 +294,9 @@ export function branchOptions(
   query: string,
   mode: 'switch' | 'merge',
 ): BranchOption[] {
-  const needle = query.toLowerCase();
+  const needle = foldText(query);
   const options: BranchOption[] = branches.filter(
-    (b) => b.name.toLowerCase().includes(needle) && !(mode === 'merge' && b.current),
+    (b) => foldText(b.name).includes(needle) && !(mode === 'merge' && b.current),
   );
   if (mode === 'switch' && query !== '' && isPlausibleBranchName(query) && !branches.some((b) => b.name === query)) {
     options.push({ create: query });

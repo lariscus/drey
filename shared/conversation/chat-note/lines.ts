@@ -86,6 +86,16 @@ function parseReport(raw: unknown): ChatReportEntry | null {
   return { kind: 'report', id, vault, path, state: state as ChatReportEntry['state'], ...(open ? { text: text as string } : {}) };
 }
 
+/** Where the text before a change is kept: a step of the note, or the record beside a drawing. */
+function keptAt({ vault, step, record, places }: Record<string, unknown>): Partial<Extract<ChatToolEntry, { kind: 'written' }>> {
+  if (typeof vault !== 'string' || typeof places !== 'number') {
+    return {};
+  }
+  return typeof step === 'string' ? { vault, step, places } : typeof record === 'string' ? { vault, record, places } : {};
+}
+
+const isStrings = (value: unknown): value is readonly string[] => Array.isArray(value) && value.every((one) => typeof one === 'string');
+
 /** Parses one ```drey-tool fence body line; null when it is not a tool line. */
 export function parseToolLine(line: string): ChatToolEntry | null {
   let obj: Record<string, unknown>;
@@ -110,10 +120,9 @@ export function parseToolLine(line: string): ChatToolEntry | null {
     if (typeof w['path'] !== 'string' || w['path'] === '') {
       return null;
     }
-    const kept = typeof w['vault'] === 'string' && typeof w['step'] === 'string' && typeof w['places'] === 'number' ? { vault: w['vault'], step: w['step'], places: w['places'] } : {};
     const made = typeof w['vault'] === 'string' && w['created'] === true ? { vault: w['vault'], created: true as const } : {};
     const name = typeof w['name'] === 'string' && w['name'] !== '' ? { name: w['name'] } : {};
-    return { kind: 'written', path: w['path'], sections: stringList(w['sections']), ...kept, ...made, ...name };
+    return { kind: 'written', path: w['path'], sections: stringList(w['sections']), ...keptAt(w), ...made, ...name };
   }
   if (call && typeof call === 'object' && !Array.isArray(call)) {
     const c = call as Record<string, unknown>;
@@ -125,6 +134,8 @@ export function parseToolLine(line: string): ChatToolEntry | null {
       id: typeof c['id'] === 'string' ? c['id'] : '',
       name: c['name'],
       arguments: c['arguments'] ?? '',
+      ...(typeof c['vault'] === 'string' ? { vault: c['vault'] } : {}),
+      ...(isStrings(c['folders']) ? { folders: c['folders'] } : {}),
     };
   }
   if (result && typeof result === 'object' && !Array.isArray(result)) {

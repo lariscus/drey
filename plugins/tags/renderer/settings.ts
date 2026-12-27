@@ -6,6 +6,7 @@ import { normalizeTagName, renameTagInContent } from '../shared/rename.js';
 import { applyConfirmed, notesOf, previewInTabs, skippedNotice, unsavedTabs, withoutNotes } from '../../../shared/note-changes/open-tab-changes';
 import { mountPrefixCards } from './prefix-settings.js';
 import { el } from './el';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 /**
  * Settings → Tags: the tag list with rename / merge (milestone 53), then
@@ -81,8 +82,8 @@ export function registerTagsSettingsPage(api: DreyPluginApi): void {
 
       const renderTags = (): void => {
         tagList.textContent = '';
-        const needle = filter.trim().toLowerCase();
-        const visible = tagRows.filter((row) => needle === '' || row.tag.includes(needle));
+        const needle = foldText(filter.trim());
+        const visible = tagRows.filter((row) => needle === '' || foldText(row.tag).includes(needle));
         for (const row of visible) {
           const line = el('div', 'tags-settings-tag-row');
           const styles = prefixCards.styles();

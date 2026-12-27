@@ -34,3 +34,11 @@ describe('fuzzyFilter', () => {
     expect(fuzzyFilter(['ab', 'ab'], 'ab', score, 10)).toHaveLength(2);
   });
 });
+
+describe('accents', () => {
+  it('finds a name typed without them, and a capital behind a letter that folds shorter still starts a word', () => {
+    expect(fuzzyScore('uberweisung', '\u00dcberweisung')).not.toBeNull();
+    // The same name with the accent as a sign of its own scores like the composed one.
+    expect(fuzzyScore('mb', 'mu\u0308Berg')).toBeCloseTo(fuzzyScore('mb', 'm\u00fcBerg')!, 5);
+  });
+});

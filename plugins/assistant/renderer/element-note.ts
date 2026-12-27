@@ -4,7 +4,7 @@
  * chat, because what comes from a page is text from others and stays with the conversation that read it (ADR-0152).
  */
 import type { DreyPluginApi, ElementNote, ElementNoteOutcome, ElementNoteReceiver, TurnAttachment } from '../../../shared/plugin-api/renderer';
-import { stagedAttachmentsDir, uniqueStagedName } from '../shared/stage.js';
+import { stagedAsset, stagedAttachmentsDir, uniqueStagedName } from '../shared/stage.js';
 import type { ChatTarget } from './chat-target.js';
 import type { AssistantState } from './state.js';
 import { localToday } from './work.js';
@@ -108,7 +108,7 @@ async function stage({ api, state, chatsDir }: ElementNoteDeps, note: ElementNot
   const there = (await api.vault.listFiles()).filter((entry) => entry.type === 'file' && entry.relativePath.startsWith(`${dir}/`)).map((entry) => entry.relativePath.slice(dir.length + 1));
   const file = `${dir}/${uniqueStagedName('page-element.md', there)}`;
   await api.vault.writeFile(file, api.elementNotes.asText(note));
-  const image = note.picture === null ? [] : [await api.vault.saveAsset(note.picture, 'png', beside)];
+  const image = note.picture === null ? [] : [stagedAsset(beside, await api.vault.saveAsset(note.picture, 'png', beside))];
   // Said before anything can attach them: whatever chat carries one of them read text from others.
   [file, ...image].forEach((path) => state.parts.markForeign(path, note.foreignSource));
   return [...image.map((path): TurnAttachment => ({ kind: 'image', path })), { kind: 'file', path: file }];

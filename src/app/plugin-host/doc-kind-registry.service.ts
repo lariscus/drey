@@ -57,6 +57,12 @@ export class DocKindRegistry {
     };
   }
 
+  /** Every kind writes what waits of this file; whether the file then holds all of it. */
+  async settle(file: { readonly vaultId: string; readonly path: string }): Promise<boolean> {
+    const said = [...this.contribs().values()].map(async (contrib) => (await contrib.settle?.(file)) ?? true);
+    return (await Promise.allSettled(said)).every((one) => one.status === 'fulfilled' && one.value);
+  }
+
   /** The kinds registered now, in the order they came (req-746: what a proposed view may name). */
   kinds(): readonly string[] {
     return [...this.contribs().keys()];

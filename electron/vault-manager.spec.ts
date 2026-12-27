@@ -437,6 +437,25 @@ describe('VaultManager reading and writing', () => {
   });
 });
 
+describe('VaultManager and a drawing beside a note', () => {
+  it('gives two drawings of one name a file each, also at the same moment, and keeps both parts of the extension', async () => {
+    const { manager, a } = twoVaults();
+    const save = (text: string): Promise<string> => manager.saveAsset(Buffer.from(text), 'drawio.svg', 'heating/plan.md', undefined, 'what-decides');
+    const names = await Promise.all(['one', 'two', 'three'].map(save));
+    expect([...names].sort()).toEqual(['attachments/what-decides-2.drawio.svg', 'attachments/what-decides-3.drawio.svg', 'attachments/what-decides.drawio.svg']);
+    expect(names.map((name) => fs.readFileSync(path.join(a, 'heating', name), 'utf8'))).toEqual(['one', 'two', 'three']);
+  });
+
+  it('replaces a picture only while it holds the bytes the change was made from', async () => {
+    const { manager, a } = twoVaults();
+    put(a, 'a.drawio.png', 'his');
+    await expect(manager.writeBinaryFile('a.drawio.png', Buffer.from('new'), undefined, { replaces: Buffer.from('old') })).rejects.toThrow();
+    expect(fs.readFileSync(path.join(a, 'a.drawio.png'), 'utf8')).toBe('his');
+    await manager.writeBinaryFile('a.drawio.png', Buffer.from('new'), undefined, { replaces: Buffer.from('his') });
+    expect(fs.readFileSync(path.join(a, 'a.drawio.png'), 'utf8')).toBe('new');
+  });
+});
+
 describe('VaultManager creating and deleting', () => {
   it('creates files and folders but never over something that is there', async () => {
     const { manager, a } = twoVaults();

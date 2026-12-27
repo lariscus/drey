@@ -8,24 +8,27 @@ import {
   type DiagramFormat,
   type DiagramRef,
 } from './diagram-file.js';
-import { EmbedSession, editorFrameOrigin, editorFrameUrl } from './embed-session.js';
+import { DiagramStore, vaultOpts } from './diagram-store.js';
+import { EmbedSession, editorFrameOrigin, editorFrameUrl, type Unsaved } from './embed-session.js';
 import { appIsDark, followTheme } from './frame-theme.js';
-import { hasWebPicture } from './web-pictures.js';
+import { hasWebPicture } from '../../../shared/drawing/web-pictures';
 
 const WEBAPP_ROOT = 'plugin://drawio/webapp';
-
-export function vaultOpts(ref: DiagramRef): { vaultId: string } | undefined {
-  return ref.vaultId === null ? undefined : { vaultId: ref.vaultId };
-}
 
 /** What the tabs of one diagram settle among each other (`DiagramTabs`). */
 export interface TabHost {
   /** Fills the tab once every tab opened before on this diagram is filled. */
   inTurn(fill: () => Promise<void>): Promise<void>;
-  takeOver(): Promise<string | Uint8Array | null>;
+  takeOver(): Promise<Unsaved | null>;
   opened(session: EmbedSession): void;
   closed(session: EmbedSession, end: () => void): void;
   settled(session: EmbedSession): void;
+}
+
+/** What a tab shows; with `base` an earlier tab's content no file has yet, and the diagram its file held before. */
+interface Shown {
+  readonly saved: string | Uint8Array;
+  readonly base?: string;
 }
 
 /** One mounted diagram tab: the notice, the editor frame and the file behind them. */
@@ -87,8 +90,8 @@ export class DiagramTab {
       this.fail(this.api.i18n.t('drawio.no_diagram'));
       return;
     }
-    this.edit(ref, format, content.saved, xml);
-    if (content.unsaved) {
+    this.edit(ref, format, content, xml);
+    if (content.base !== undefined) {
       this.session?.adopt(content.saved);
     }
     if (this.closed) {
@@ -113,14 +116,14 @@ export class DiagramTab {
   private async content(
     ref: DiagramRef,
     format: DiagramFormat,
-  ): Promise<{ readonly saved: string | Uint8Array; readonly unsaved: boolean } | null> {
+  ): Promise<Shown | null> {
     const unsaved = await this.host.takeOver();
     if (unsaved !== null) {
-      return { saved: unsaved, unsaved: true };
+      return this.takenOver(ref, format, unsaved);
     }
     try {
       const saved = await this.read(ref, format);
-      return this.closed ? null : { saved, unsaved: false };
+      return this.closed ? null : { saved };
     } catch (error) {
       const gone = await this.isGone(ref, error);
       if (this.closed) {
@@ -135,10 +138,28 @@ export class DiagramTab {
     }
   }
 
-  private async read(ref: DiagramRef, format: DiagramFormat): Promise<string | Uint8Array> {
-    return format === 'png'
-      ? this.api.vault.readBinary(ref.path, vaultOpts(ref))
-      : (await this.api.vault.readFile(ref.path, vaultOpts(ref))).content;
+  /** What an earlier tab could not write, unless the file is another one since: then that is shown, and his drawing gets a file of its own. */
+  private async takenOver(ref: DiagramRef, format: DiagramFormat, { content, base }: Unsaved): Promise<Shown> {
+    const store = new DiagramStore(this.api, ref, format);
+    try {
+      const now = await store.read();
+      if (!store.holds(now, base)) {
+        await (store.isThere(now, content) ? undefined : this.keepBeside(ref, store, content));
+        return { saved: now };
+      }
+    } catch {
+      // Not readable now, or no place for his drawing: it goes on waiting in this tab.
+    }
+    return { saved: content, base };
+  }
+
+  private async keepBeside(ref: DiagramRef, store: DiagramStore, content: string | Uint8Array): Promise<void> {
+    const path = await store.putBeside(content);
+    this.api.ui.toast({ kind: 'error', text: this.api.i18n.t('drawio.kept_beside', { name: baseName(ref.path), path }) });
+  }
+
+  private read(ref: DiagramRef, format: DiagramFormat): Promise<string | Uint8Array> {
+    return new DiagramStore(this.api, ref, format).read();
   }
 
   /** Whether the file is really gone. A file another program holds, or a vault whose drive is away, is only unread. */
@@ -171,22 +192,17 @@ export class DiagramTab {
     );
   }
 
-  private edit(ref: DiagramRef, format: DiagramFormat, original: string | Uint8Array, xml: string): void {
+  private edit(ref: DiagramRef, format: DiagramFormat, { saved: original, base }: Shown, xml: string): void {
     const view = document.createElement('iframe');
     view.className = 'drawio-frame';
     view.title = 'Diagram editor';
     this.frame = view;
-    const session = new EmbedSession(
-      { format, xml, original, withDiagram: pictureWithDiagram },
+    const session: EmbedSession = new EmbedSession(
+      { format, xml, original, withDiagram: pictureWithDiagram, ...(base === undefined ? {} : { base }) },
       {
         post: (message) => view.contentWindow?.postMessage(JSON.stringify(message), editorFrameOrigin(WEBAPP_ROOT)),
-        // Announced: pictures of this diagram in open notes follow the save.
-        write: async (saved) => {
-          const opts = { ...vaultOpts(ref), announce: true };
-          await (typeof saved === 'string'
-            ? this.api.vault.writeFile(ref.path, saved, opts)
-            : this.api.vault.writeBinary(ref.path, saved, opts));
-        },
+        write: (saved, over) => this.write(ref, format, session, { saved, over }),
+        diagramOf: (saved) => diagramXmlOf(format, saved) ?? '',
         setTimer: (run, ms) => window.setTimeout(run, ms),
         clearTimer: (handle) => window.clearTimeout(handle as number),
         onError: (reason) => this.saveFailed(ref, reason),
@@ -219,6 +235,18 @@ export class DiagramTab {
       return free;
     });
     this.root.append(view);
+  }
+
+  /** A diagram somebody else changed meanwhile is not written over by a tab nobody sees: his drawing gets a file of its own. */
+  private async write(ref: DiagramRef, format: DiagramFormat, session: EmbedSession, { saved, over }: { readonly saved: string | Uint8Array; readonly over: string | null }): Promise<void> {
+    const store = new DiagramStore(this.api, ref, format);
+    if (over === null) {
+      await store.write(saved);
+    } else if (!(await store.writeOver(saved, over))) {
+      await this.keepBeside(ref, store, saved);
+      // An open tab shows the file from here on.
+      window.setTimeout(() => void this.fileChanged(ref, format, session));
+    }
   }
 
   /**

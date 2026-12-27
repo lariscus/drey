@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures/drey';
+import { tabSelector } from './fixtures/tabs';
 import { ENABLED, SEED, panel, run, showTerminal } from './fixtures/terminal-panel';
 
 /**
@@ -199,4 +200,52 @@ test('a program\'s link shows where it leads, its clipboard write is asked about
   const second = frame.locator('.term-pane:visible .term-screen').first();
   await expect(second.locator('.xterm')).toBeVisible();
   await answers(page, second, path.join(vaultDir, 'repo', 'here.txt'));
+});
+
+/** Moves over the first rows until a link is under the pointer. */
+async function findLink(page: Page, screen: Locator, x: number): Promise<{ x: number; y: number }> {
+  const box = (await screen.locator('.xterm-screen').boundingBox())!;
+  let at = { x: 0, y: 0 };
+  await expect(async () => {
+    for (let y = box.y + 6; y < box.y + Math.min(box.height, 140); y += 8) {
+      at = { x: box.x + x, y };
+      // Off and back: the answer about a file comes a moment after the pointer.
+      await page.mouse.move(at.x, at.y + 200);
+      await page.mouse.move(at.x, at.y, { steps: 2 });
+      await page.waitForTimeout(150);
+      if (await screen.locator('.xterm-cursor-pointer').count()) return;
+    }
+    throw new Error('no link under the pointer');
+  }).toPass({ timeout: 20_000 });
+  return at;
+}
+
+test('a file named with its line opens at that line with Ctrl and a click, and only a file of the workspace is a link', async ({ page, vaultDir }) => {
+  test.setTimeout(150_000);
+  const source = path.join(vaultDir, 'repo', 'src dir', 'app.ts');
+  fs.mkdirSync(path.dirname(source), { recursive: true });
+  fs.writeFileSync(source, 'const one = 1;\nconst two = 2;\nconst total: string = one + two;\nexport {};\n');
+  // As a compiler prints it: the whole path, with the drive letter on Windows, and spaces in it.
+  fs.writeFileSync(path.join(vaultDir, 'build.txt'), `${source}(3,7): error TS2322: Type 'number' is not assignable to type 'string'.\r\n`);
+  fs.writeFileSync(path.join(vaultDir, 'outside.txt'), `${WINDOWS ? 'C:\\Windows\\System32\\drivers\\etc\\hosts' : '/etc/hosts'}:3: no\r\n`);
+  const screen = await ready(page, vaultDir);
+
+  await run(page, screen, WINDOWS ? 'cls && type outside.txt' : 'clear && cat outside.txt');
+  await page.waitForTimeout(1_500);
+  await expect(findLink(page, screen, 60)).rejects.toThrow('no link');
+
+  await run(page, screen, WINDOWS ? 'cls && type build.txt' : 'clear && cat build.txt');
+  await page.waitForTimeout(1_500);
+  const at = await findLink(page, screen, 60);
+  await page.screenshot({ path: test.info().outputPath('file-link.png'), animations: 'disabled' });
+  const tab = page.locator(tabSelector()).filter({ hasText: 'app.ts' });
+  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(500);
+  await expect(tab).toHaveCount(0);
+  await page.keyboard.down('Control');
+  await page.mouse.click(at.x, at.y);
+  await page.keyboard.up('Control');
+  await expect(tab).toHaveCount(1);
+  await expect(page.locator('app-editor .cm-activeLine')).toHaveText('const total: string = one + two;');
+  await page.screenshot({ path: test.info().outputPath('file-open.png'), animations: 'disabled' });
 });

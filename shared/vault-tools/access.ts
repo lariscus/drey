@@ -123,11 +123,7 @@ export function mayReadVault(access: VaultAccess | undefined, vaultId: string): 
   if (right === undefined) {
     return true;
   }
-  const under = `${right.source}/`.toLowerCase();
-  const inside = Object.keys(right.pia.folders ?? {})
-    .filter((key) => key.toLowerCase().startsWith(under))
-    .map((key) => key.slice(under.length));
-  return ['', ...inside].some((folder) => !isClosed(decideAccess(access, vaultId, `${folder}/any.md`)));
+  return ['', ...foldersOf(right)].some((folder) => !isClosed(decideAccess(access, vaultId, `${folder}/any.md`)));
 }
 
 /** A state as the reader reads it: `ask` (no longer offered) as {@link UNLISTED_READS_AS}. */
@@ -145,6 +141,26 @@ function stateFor(state: PiaAccessState, mayReadPrivate: boolean): AccessDecisio
 export function decideAccess(access: VaultAccess | undefined, vaultId: string, path: string): AccessDecision | null {
   const right = rightOf(access, vaultId);
   return right === undefined ? null : stateFor(piaAccessOf(right.pia, right.source, path), false);
+}
+
+/**
+ * Whether `path` of `vaultId` is closed to the reader, and whether it is *Private* by the owner's rule; with `below`
+ * also whether any folder in it is, for what speaks of a folder's files without saying of which.
+ */
+export function judgedBelow(access: VaultAccess | undefined, vaultId: string, path: string, below: boolean): { readonly closed: boolean; readonly private: boolean } {
+  const right = below ? rightOf(access, vaultId) : undefined;
+  const base = piaFolderPath(path).toLowerCase();
+  const inside = right === undefined ? [] : foldersOf(right).filter((folder) => base === '' || folder.toLowerCase().startsWith(`${base}/`));
+  const places = [path, ...inside];
+  return { closed: places.some((place) => isClosed(decideAccess(access, vaultId, place))), private: places.some((place) => fromPrivate(access, vaultId, place)) };
+}
+
+/** The folders of a source that have a rule of their own. */
+function foldersOf({ source, pia }: VaultRight): readonly string[] {
+  const under = `${source}/`.toLowerCase();
+  return Object.keys(pia.folders ?? {})
+    .filter((key) => key.toLowerCase().startsWith(under))
+    .map((key) => key.slice(under.length));
 }
 
 /**

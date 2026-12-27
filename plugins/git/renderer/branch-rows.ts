@@ -1,6 +1,7 @@
 import type { PluginI18nApi } from '../../../shared/plugin-api/renderer';
 import type { GitBranch } from '../shared/status.js';
 import { branchOptions, type OkVault } from './repo-model.js';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 /** One row of a list of branches. `off`: why it cannot be used now, null when it can. */
 export type BranchRow =
@@ -32,9 +33,9 @@ export function switchBlocked(i18n: PluginI18nApi, vault: OkVault, busy: string 
 /** The branches first, then the tickets' with the way to their folders, then the remote ones, last the offer to create one. */
 export function branchRows(i18n: PluginI18nApi, input: BranchListInput): BranchRow[] {
   const { branches, titles, query, mode, blocked } = input;
-  const needle = query.toLowerCase();
+  const needle = foldText(query);
   const titleOf = (branch: GitBranch): string | null => titles.get(localName(branch)) ?? null;
-  const byTitle = needle === '' ? [] : branches.filter((branch) => !(mode === 'merge' && branch.current) && titleOf(branch)?.toLowerCase().includes(needle));
+  const byTitle = needle === '' ? [] : branches.filter((branch) => !(mode === 'merge' && branch.current) && foldText(titleOf(branch) ?? '').includes(needle));
   const options = branchOptions(branches, query, mode);
   const wanted = new Set([...options.flatMap((option) => ('create' in option ? [] : [option])), ...byTitle]);
   const shown = branches.filter((branch) => wanted.has(branch));
