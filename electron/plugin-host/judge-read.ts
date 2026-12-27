@@ -11,6 +11,9 @@
  *   name and by target;
  * - a conversation's own record while any rule is *Private*: closed to a reader without the flag.
  *
+ * `of: 'name'`: only the name is held, so a file that is gone is judged by its folder alone. `of: 'folder'`: something of
+ * the files below is held, and it is not known of which, so one closed folder in it closes all.
+ *
  * `private`: what is read lies in a *Private* folder where it really lies, or is such a record — a read of it binds
  * the caller's conversation. `foreign`: it lies in a folder with text from others, named so (ADR-0152). Never rejects: anything that fails to answer refuses.
  */
@@ -30,6 +33,7 @@ import {
   hasPrivateRule,
   isClosed,
   isConversationRecord,
+  judgedBelow,
   nearestRealPlace,
   neverReadBy,
   neverReadRefusal,
@@ -43,13 +47,14 @@ import type { PluginHostDeps } from './plugin-host';
 export type JudgeReadDeps = Pick<PluginHostDeps, 'readPoint'> & {
   readonly vaultManager: Pick<PluginHostDeps['vaultManager'], 'resolveVaultId' | 'realPath' | 'readFile' | 'listAllVaults' | 'listVaults' | 'getActiveVaultId'>;
 };
+type Asked = Parameters<MainPluginContext['vault']['judgeRead']>[1];
 type Verdict = Awaited<ReturnType<NonNullable<MainPluginContext['vault']['judgeRead']>>>;
 
 const closedBy = (closed: string): Verdict => ({ closed, private: false });
 const notAFile = (path: string): Verdict => closedBy(`Error: ${path} is not a file of this vault and is not read.`);
 const UNJUDGED = 'Error: the access lists of this workspace could not be read, so no file is read.';
 
-export async function judgeRead(deps: JudgeReadDeps, raw: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }): Promise<Verdict> {
+export async function judgeRead(deps: JudgeReadDeps, raw: string, opts: Asked): Promise<Verdict> {
   try {
     return await judge(deps, raw, opts);
   } catch {
@@ -57,8 +62,8 @@ export async function judgeRead(deps: JudgeReadDeps, raw: string, opts: { readon
   }
 }
 
-async function judge(deps: JudgeReadDeps, raw: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }): Promise<Verdict> {
-  const path = attachmentPath(raw);
+async function judge(deps: JudgeReadDeps, raw: string, opts: Asked): Promise<Verdict> {
+  const path = opts.of === 'folder' && raw === '' ? '' : attachmentPath(raw);
   if (path === null) {
     return notAFile(raw);
   }
@@ -76,7 +81,7 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: { readonly vaultId?
   if (named !== null) {
     return closedBy(named);
   }
-  const place = await nearestRealPlace(path, (rel) => vaultManager.realPath(rel, vaultId), { present: (rel) => entryExistsIn(vaultManager, rel, vaultId) });
+  const place = path === '' ? { kind: 'none' as const } : await nearestRealPlace(path, (rel) => vaultManager.realPath(rel, vaultId), { present: (rel) => entryExistsIn(vaultManager, rel, vaultId) });
   if (place.kind === 'outside') {
     return closedBy(`Error: ${path} links to a place outside its folder and is never read.`);
   }
@@ -88,11 +93,15 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: { readonly vaultId?
   if (refused !== null) {
     return closedBy(refused);
   }
-  if (!(await vaultManager.realPath(path, vaultId).then(() => true, () => false))) {
+  const below = opts.of === 'folder' ? [path, real].map((one) => judgedBelow(access, vaultId, one, true)) : [];
+  if (below.some(({ closed }) => closed)) {
+    return closedBy(accessRefusal('none', gatedPlace(judged.name, path)) ?? UNJUDGED);
+  }
+  if (opts.of === undefined && !(await vaultManager.realPath(path, vaultId).then(() => true, () => false))) {
     return closedBy(`Error: ${path} does not exist.`);
   }
   const foreign = await foreignSourceOf(deps, judged, { path, real });
-  return { closed: null, private: isRecord(judged, path) || isRecord(judged, real) || fromPrivate(access, vaultId, real), ...(foreign === null ? {} : { foreign }) };
+  return { closed: null, private: isRecord(judged, path) || isRecord(judged, real) || fromPrivate(access, vaultId, real) || below.some((one) => one.private), ...(foreign === null ? {} : { foreign }) };
 }
 
 /** The folder with text from others the file lies in, by its name or where it really lies, or the record of a conversation that read some; a record that cannot be read just now counts as one. */

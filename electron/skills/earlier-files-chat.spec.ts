@@ -2,16 +2,20 @@
 import { describe, expect, it } from 'vitest';
 import { BOUND_KEY } from '../../plugins/assistant/main/conversation-binding';
 import type { AskRequest } from '../../plugins/assistant/shared/ask';
+import { untrustedResult } from '../../shared/llm';
 import { chatOver, type ScriptedCall } from './chat.spec-support';
 import { skillsOver } from './skills.spec-support';
 
 /** ADR-0141: what an earlier turn holds of a file is judged again, by the real read point, before it goes to a model once more. */
 const HARBOUR = 'projects/harbour.md';
 const LINE = 'The crane costs 4,000.';
-const FOLDER = 'main/projects';
+/** The folder in the vault and in the repository, as the lists name them. */
+const folders = (state: 'none' | 'local') => ({ default: 'open' as const, folders: { 'main/projects': state, 'Notes/projects': state } });
 
 const read = (args: Record<string, unknown>, answer = `1: ${LINE}\n[${HARBOUR} \u2014 all 1 lines]`): ScriptedCall => ({ name: 'vault_read', args, answer });
 const found = (...heads: string[]): ScriptedCall => ({ name: 'vault_search', args: { query: 'crane' }, answer: [`${heads.length} matching lines for "crane":`, '', ...heads.flatMap((head) => [head, `  1: ${LINE}`, ''])].join('\n') });
+
+const repo = (name: string, args: Record<string, unknown>, answer: string): ScriptedCall => ({ name, args, answer: untrustedResult('repo', ['Notes', args['path']].filter((part) => part !== undefined).join('/'), answer) });
 
 const TOOLS: readonly [string, ScriptedCall][] = [
   ['vault_read', read({ path: HARBOUR })],
@@ -22,6 +26,17 @@ const TOOLS: readonly [string, ScriptedCall][] = [
   ['vault_search by a tag, over both vaults', found(`work:${HARBOUR}:12 \u2014 Costs`)],
   ['vault_list with headings', { name: 'vault_list', args: { headings: true }, answer: `2 files in Work:\nREADME.md\n${HARBOUR}\n  1: # ${LINE}` }],
   ['vault_edit', { name: 'vault_edit', args: { path: HARBOUR, edits: [{ old_text: LINE, new_text: 'Free.' }] }, answer: 'Changed.' }],
+  ['vault_list', { name: 'vault_list', args: {}, answer: `2 files in Work:\nREADME.md\n${HARBOUR}` }],
+  ['vault_list of folders', { name: 'vault_list', args: {}, answer: '250 files in Work \u2014 too many to list. Folders:\nprojects/harbour/ (249 files)\nFiles directly here:\nREADME.md\nCall vault_list again with `path` set to one of the folders, or with `glob`.' }],
+  ['vault_move', { name: 'vault_move', args: { from: HARBOUR, to: 'harbour-old.md' }, answer: `Moved ${HARBOUR} \u2192 harbour-old.md.` }],
+  ['vault_move into the folder', { name: 'vault_move', args: { from: 'README.md', to: 'projects/harbour-new.md' }, answer: 'Moved README.md \u2192 projects/harbour-new.md.' }],
+  ['vault_delete', { name: 'vault_delete', args: { path: 'projects/harbour-gone.md' }, answer: 'Moved projects/harbour-gone.md to the recycle bin.' }],
+  ['errand_write', { name: 'errand_write', args: { text: LINE }, answer: `Written into ${HARBOUR} at line 3, in place of the errand.` }],
+  ['repo_read', repo('repo_read', { repo: 'Notes', path: HARBOUR }, `Notes/${HARBOUR}, lines 1\u20131 of 1:\n1  ${LINE}`)],
+  ['repo_read of the only repository', repo('repo_read', { path: HARBOUR }, `Notes/${HARBOUR}, lines 1\u20131 of 1:\n1  ${LINE}`)],
+  ['repo_grep', repo('repo_grep', { query: 'crane' }, `1 matching lines in Notes:\n${HARBOUR}:1: ${LINE}`)],
+  ['repo_list', repo('repo_list', {}, `1 files in Notes:\n${HARBOUR}`)],
+  ['git_log', repo('git_log', {}, `1 commits in Notes, newest first (hash  date  author  subject):\nab12  2026-12-01  me  ${LINE}`)],
   ['tasks_list', { name: 'tasks_list', args: {}, answer: JSON.stringify({ vaultId: 'work', path: HARBOUR, line: 3, text: LINE }) }],
 ];
 const ATTACHED: Partial<AskRequest> = { extraFiles: [{ path: HARBOUR, vaultId: 'work', body: LINE }] };
@@ -36,7 +51,7 @@ describe('what earlier turns hold of a file, at the real read point', () => {
       model.call = call;
       const { chatPath } = await ask(more);
       model.call = null;
-      workspace.pia = { default: 'open', folders: { [FOLDER]: 'local' } };
+      workspace.pia = folders('local');
       await expect(ask({ chatPath })).rejects.toThrow(BOUND_KEY);
       expect(sent).toHaveLength(1);
       model.trusted = true;
@@ -52,11 +67,11 @@ describe('what earlier turns hold of a file, at the real read point', () => {
     model.call = null;
     model.sessions = false;
     await ask({ chatPath });
-    expect(sent[1]!.all).toContain('crane costs');
+    expect(sent[1]!.all).toMatch(/crane costs|harbour/);
     model.sessions = true;
     await ask({ chatPath });
     expect(sent[2]!.session).toBe('s1');
-    workspace.pia = { default: 'open', folders: { [FOLDER]: 'none' } };
+    workspace.pia = folders('none');
     await ask({ chatPath });
     expect(sent[3]!.all).not.toMatch(/crane|harbour/);
     expect(sent[3]!.all).toContain('is left out here');
@@ -72,6 +87,57 @@ describe('what earlier turns hold of a file, at the real read point', () => {
     }
     expect(sent.at(-1)!.session).toBe('s1');
     model.sessions = false;
+    await ask({ chatPath });
+    expect(sent.at(-1)!.all).not.toContain('is left out here');
+  });
+
+  const OUTSIDE: readonly [string, ScriptedCall][] = [
+    ['by its path', { name: 'mcp__files__read', args: { file: HARBOUR }, answer: LINE }],
+    ['by its place on the disk', { name: 'mcp__files__read', args: { file: 'C:\\w\\projects\\harbour.md' }, answer: LINE }],
+    ['in its answer', { name: 'mcp__files__find', args: {}, answer: `Found: ./${HARBOUR}:3 says "${LINE}"` }],
+  ];
+  it.each(OUTSIDE)('a tool nobody knows that names a closed file %s is left out, and binds nothing', async (_name, call) => {
+    const { workspace, ask, model, sent } = world();
+    model.call = call;
+    model.sessions = false;
+    const { chatPath } = await ask();
+    model.call = null;
+    await ask({ chatPath });
+    expect(sent[1]!.all).toContain('crane costs');
+    workspace.pia = folders('local');
+    await ask({ chatPath });
+    expect(sent[2]!.all).not.toMatch(/crane|harbour/);
+  });
+
+  it('a call is judged in the vault it worked in, which its entry keeps', async () => {
+    const { workspace, ask, model, sent, note } = world();
+    model.sessions = false;
+    model.call = { ...read({ path: HARBOUR }), vault: 'notes' };
+    const { chatPath } = await ask();
+    model.call = null;
+    expect(note(chatPath!).turns[1]!.tool[0]).toMatchObject({ kind: 'call', name: 'vault_read', vault: 'notes' });
+    workspace.pia = { default: 'open', folders: { 'main/projects': 'none' } };
+    await ask({ chatPath });
+    expect(sent[1]!.all).toContain('crane costs');
+    workspace.pia = { default: 'open', folders: { 'Notes/projects': 'none' } };
+    await ask({ chatPath });
+    expect(sent[2]!.all).not.toMatch(/crane|harbour/);
+  });
+
+  it('a listing, a move and a deletion in open folders stay, also when the files are gone since', async () => {
+    const { ask, model, sent } = world();
+    model.sessions = false;
+    let chatPath: string | null = null;
+    for (const call of [
+      { name: 'vault_list', args: {}, answer: '2 files in Work:\nold/plan.md\ntop.md\nDenied \u2014 do not read, do not ask: secret/' },
+      { name: 'vault_move', args: { from: 'old/plan.md', to: 'new/plan.md' }, answer: 'Moved old/plan.md \u2192 new/plan.md.' },
+      { name: 'vault_delete', args: { path: 'top.md' }, answer: 'Moved top.md to the recycle bin.' },
+      { name: 'web_fetch', args: { url: 'https://example.com/projects/harbour.md' }, answer: LINE },
+    ]) {
+      model.call = call;
+      ({ chatPath } = await ask({ chatPath }));
+    }
+    model.call = null;
     await ask({ chatPath });
     expect(sent.at(-1)!.all).not.toContain('is left out here');
   });

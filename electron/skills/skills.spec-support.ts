@@ -25,8 +25,8 @@ export function skillsOver(files: Record<string, string>, rights: Partial<Access
   /** Its lists may change while a chat goes on. */
   const workspace: { -readonly [K in keyof AccessWorkspace]: AccessWorkspace[K] } = { active: true, sources: [{ name: 'Work', kind: 'main', vaultId: 'work' }, { name: 'Notes', kind: 'repository', vaultId: 'notes' }], ...rights };
   const vaults = () => [
-    { id: 'work', name: 'Work', path: '/w', exists: true, active: true },
-    { id: 'notes', name: 'Notes', path: '/n', exists: true, active: false, notes: true as const },
+    { id: 'work', name: 'Work', path: 'C:/w', exists: true, active: true },
+    { id: 'notes', name: 'Notes', path: 'C:/n', exists: true, active: false, notes: true as const },
   ];
   const there = (vaultId: string): void => {
     if (away.has(vaultId)) {

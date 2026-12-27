@@ -38,7 +38,7 @@ export { suggestSession } from './suggest';
 export { ToolScope, cleanPath } from './scope';
 export { closedRefusal, type ClosedToTools } from './closed';
 export { globToRegExp } from './list';
-export { UNLISTED_READS_AS, accessReach, decideAccess, fromPrivate, gateFolder, hasPrivateRule, isClosed, linkIntoPrivate, mayReadVault, moveAsks, piaForReader, readsPrivate, rightOf, routeReadsPrivate, vaultAccessOf, writeAsks } from './access';
+export { UNLISTED_READS_AS, accessReach, decideAccess, fromPrivate, gateFolder, hasPrivateRule, isClosed, judgedBelow, linkIntoPrivate, mayReadVault, moveAsks, piaForReader, readsPrivate, rightOf, routeReadsPrivate, vaultAccessOf, writeAsks } from './access';
 export type { HarnessRouteReach, PrivateReach } from './access';
 export type { AccessDecision, AccessReach, AccessWorkspace, VaultAccess, VaultRight } from './access';
 export { folderAccessOf } from './folder-access';

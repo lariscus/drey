@@ -125,6 +125,7 @@ export function parseToolLine(line: string): ChatToolEntry | null {
       id: typeof c['id'] === 'string' ? c['id'] : '',
       name: c['name'],
       arguments: c['arguments'] ?? '',
+      ...(typeof c['vault'] === 'string' ? { vault: c['vault'] } : {}),
     };
   }
   if (result && typeof result === 'object' && !Array.isArray(result)) {

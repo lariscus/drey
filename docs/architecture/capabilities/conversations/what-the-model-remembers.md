@@ -49,7 +49,7 @@ The Assistant sends the whole chat, but not everything in the form it once had:
 | An attached file | its text, or its name if it is long and the model reads files itself. The text is that of then, as long as Drey still has the message in memory, and after that the file as it is now, or a remark that it is gone |
 | A picture | its path |
 | The answer | unchanged, from the note. If it was a change to a note, a line that says so, with the whole new text only if no tool was used |
-| The result of a tool | the first 2,000 characters, and a remark that the tool can be called again. If it holds text of a file that is closed to this model now, or gone, only a line that says so |
+| The result of a tool | the first 2,000 characters, and a remark that the tool can be called again. If it holds the text or the name of a file that is closed to this model now, or the text of one that is gone, only a line that says so |
 | The thinking of the model | nothing |
 | A question at the end that never got an answer | nothing. As soon as a later turn follows, it is part of the conversation again |
 

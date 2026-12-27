@@ -53,7 +53,8 @@ describe('text from others in a repository', () => {
 
 describe('a folder link inside a repository', () => {
   it.each(['repo_list', 'repo_grep'])('shows nothing of a closed folder or of a place outside through %s', async (tool) => {
-    const { text } = await tools(['src/a.ts', 'docs/secret/k.md', 'docs/out/o.md']).runResult(tool, '{"query":"word"}', [GATED]);
+    const { text, vault } = await tools(['src/a.ts', 'docs/secret/k.md', 'docs/out/o.md']).runResult(tool, '{"query":"word"}', [{ ...GATED, vaultId: 'v7' }]);
+    expect(vault).toBe('v7');
     expect(text).toContain('src/a.ts');
     expect(text).not.toMatch(/docs\/(secret|out)/);
   });
