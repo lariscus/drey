@@ -17,5 +17,9 @@ packages/tickets-engine/src/migrate/fixtures/** text eol=lf
 # The C2b spike measured mission.md v13 (req-544): a frozen copy of the shipped prompt, the same rule.
 packages/tickets-engine/src/evals/companion/spike-mission-v13.md text eol=lf
 
+# The program's archive holds them byte for byte, and Drey's list names their checksums.
+plugins/voice/native/LICENSE-anna.txt text eol=lf
+*.spk binary
+
 # A shell script with CRLF does not start.
 *.sh text eol=lf

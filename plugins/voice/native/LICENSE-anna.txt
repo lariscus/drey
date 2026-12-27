@@ -1,0 +1,17 @@
+The voice Anna (anna.spk)
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+
+Made from:
+
+- Speaker p228 of the CSTR VCTK Corpus: English Multi-speaker Corpus for CSTR
+  Voice Cloning Toolkit, by Junichi Yamagishi, Christophe Veaux and Kirsten
+  MacDonald, University of Edinburgh, The Centre for Speech Technology Research
+  (CSTR), https://datashare.ed.ac.uk/handle/10283/3443, CC BY 4.0
+- The voice "anna" and the German model of Pocket TTS, by Kyutai,
+  https://huggingface.co/kyutai/pocket-tts-without-voice-cloning, CC BY 4.0
+
+Changed: Pocket TTS said a German text with the voice "anna". The speaker encoder
+of Qwen3-TTS turned that sound into the 2,048 numbers of this file. It holds no
+recording. The authors named above do not endorse Drey or this voice.

@@ -2,7 +2,7 @@
 # plugins/voice/native/ over qwentts.cpp (MIT). The result stays on the run page; nothing is released here.
 #
 # Everything it takes in is pinned: qwentts.cpp and with it ggml by commit, the actions by commit, the Vulkan SDK by
-# checksum. While VULKAN_SHA256 is empty the run prints the checksum and warns: enter it before anything is released.
+# checksum. While VULKAN_SHA256 is empty, as for a new version, the run prints the checksum and warns.
 name: Voice program
 
 on:
@@ -17,7 +17,7 @@ env:
   SOURCE: f7e9ad57e01b2fb6a3f55785d683e09a19cc0153
   GGML: 9b044a1dabb929ba14444fab3fdff5ddebe067ee
   VULKAN: 1.4.313.2
-  VULKAN_SHA256: ''
+  VULKAN_SHA256: 34a921d951858274ca8e470e9d0a3b7624db41216b3908ccea9f73c8a1b7500e
 
 jobs:
   windows:
@@ -102,7 +102,7 @@ jobs:
           sed -n '2,20p' /d/q/vendor/yyjson/yyjson.h > /d/out/LICENSE-yyjson.txt
           # The voice for everybody is part of the archive. Without it the archive is one to try, not one to release.
           anna="$GITHUB_WORKSPACE/plugins/voice/native/anna.spk"
-          if [ -f "$anna" ]; then cp "$anna" /d/out/; else echo "::warning::anna.spk is missing: do not release this archive"; fi
+          if [ -f "$anna" ]; then cp "$anna" "${anna%/*}/LICENSE-anna.txt" /d/out/; else echo "::warning::anna.spk is missing: do not release this archive"; fi
           cd /d/out
           tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - * | gzip -n > /d/drey-voice-win-x64.tar.gz
           mv /d/drey-voice-win-x64.tar.gz .

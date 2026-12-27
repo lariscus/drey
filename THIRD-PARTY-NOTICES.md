@@ -20,6 +20,7 @@ licence texts are in the list named above.
 | Lucide icon path data | `src/app/icons/icon.ts`, `shared/markdown/callouts.ts` and the plugins' own glyphs | ISC, parts from Feather under MIT, [lucide.LICENSE.txt](scripts/licences/lucide.LICENSE.txt) |
 | three.js | `plugins/model-viewer/renderer/three.bundle.mjs` | MIT, [three.LICENSE.txt](plugins/model-viewer/renderer/three.LICENSE.txt) |
 | fflate, inside the three.js bundle | the same file | MIT, [fflate.LICENSE.txt](plugins/model-viewer/renderer/fflate.LICENSE.txt) |
+| The voice Anna, made from VCTK and Pocket TTS | `plugins/voice/native/anna.spk` | CC BY 4.0, [LICENSE-anna.txt](plugins/voice/native/LICENSE-anna.txt) |
 | gemoji emoji names | `shared/markdown/emoji-table.ts` | MIT (below), Copyright (c) 2014 Titus Wormer |
 
 ## Packages without a licence text of their own

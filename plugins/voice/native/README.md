@@ -11,6 +11,7 @@ does not outlive Drey.
 | `requests.h` | Reads a line and trusts nothing in it |
 | `requests-test.cpp` | The proof of that, run where it is built |
 | `drey-voice.cmake` | Adds both to the build of qwentts.cpp |
+| `anna.spk`, `LICENSE-anna.txt` | The voice that comes with the program, and whose work it is made from |
 
 ## Calls
 
@@ -45,6 +46,12 @@ Three 32 bit little endian numbers, *kind*, *id*, *length*, then *length* bytes.
 
 Every sentence gets exactly one of 3, 4 and 5. `endless` comes behind its sound: the model may take 75 steps and 3 more
 for each byte of the text, 2,048 at most, a step being 80 ms of sound, and found no end within them.
+
+## Anna
+
+`anna.spk` is made from 11.6 seconds that Pocket TTS spoke with Kyutai's voice `anna` (VCTK, speaker p228) and its large
+German model: `qwen-codec --model <tokenizer> --talker <talker> -i <sound>` of the same qwentts.cpp. It also writes a
+`.rvq`; that one gives the sound back and is deleted.
 
 ## How it is built
 
