@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
@@ -6,7 +7,6 @@ import { test, expect, type Locator, type Page } from './fixtures/drey';
 import { OUT } from './fixtures/fidelity-desk';
 import { workerPort } from './fixtures/worker-port';
 import { BOTH_LIST, type BothList } from '../plugins/voice/main/both/both-list';
-import { processAlive } from '../plugins/terminal/main/process-list';
 import { bothFiles, bothListOf } from '../test-support/both-files';
 import { putIntoApp } from '../test-support/both-in-app';
 import { FakeBothVoice } from '../test-support/fake-both-voice';
@@ -92,6 +92,12 @@ const stall = (bytes: number): Mishap => (res, data, from) => {
   res.write(data.length > 0 ? data.subarray(from, from + 100) : Buffer.alloc(100));
 };
 
+/** The processes that run this script, by their command line: a number alone can belong to another program by now. */
+const running = (script: string): string[] =>
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | ForEach-Object CommandLine`], { encoding: 'utf8', windowsHide: true })
+    .split(/\r?\n/)
+    .filter((line) => line.includes(script));
+
 test('it is installed, goes on after a stop, reads both languages, gives way when it fails, and is removed', async ({ page, electronApp }, testInfo) => {
   test.setTimeout(240_000);
   const voice = new FakeBothVoice(testInfo.outputDir);
@@ -157,6 +163,7 @@ test('it is installed, goes on after a stop, reads both languages, gives way whe
     for (const words of ['qwentts.cpp', 'MIT', 'Qwen', 'Apache 2.0']) {
       await expect(page.locator('.voice-credits').nth(1).getByRole('link', { name: words, exact: true })).toHaveAttribute('href', /^https:\/\//);
     }
+    expect(running(voice.stand)).toHaveLength(1);
     await page.keyboard.press('Escape');
   });
 
@@ -204,7 +211,7 @@ test('it is installed, goes on after a stop, reads both languages, gives way whe
     await dialog.getByRole('button', { name: 'Remove' }).click();
     await expect(says).toHaveText(/^2\.4 GB to download/);
     expect(fs.readdirSync(folder)).not.toContain('both');
-    expect(voice.calls().filter(({ pid }) => processAlive(pid))).toEqual([]);
+    expect(running(voice.stand)).toEqual([]);
     await expect(row(page, 'voice.de').locator('select')).toHaveValue('anna');
   });
 });
