@@ -106,6 +106,18 @@ describe('WorkspaceManager', () => {
     expect(seen).toEqual([folder]);
   });
 
+  it('says who makes the workspace, and takes no word for it from the request', async () => {
+    const workspaces = new WorkspaceManager(plainVaults(), configFile());
+    workspaces.start();
+    const told: unknown[] = [];
+    workspaces.prepareWith((_, made) => Promise.resolve(void told.push(made)));
+    const request = (name: string) => ({ name, color: '#8ecbef' as const, mainFolder: path.join(tmp, name), folders: [], readOnlyFolders: [] });
+
+    await workspaces.create({ ...request('Given'), byNewPlugin: true } as never);
+    await workspaces.create(request('Revisit'), { byNewPlugin: true });
+    expect(told).toEqual([{ byNewPlugin: false }, { byNewPlugin: true }]);
+  });
+
   it('starts the workspaces with the first New workspace…; the plain vaults are not carried over', async () => {
     const vaults = plainVaults();
     const workspaces = new WorkspaceManager(vaults, configFile());

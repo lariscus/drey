@@ -90,7 +90,7 @@ export type { PluginPartCall, PluginServiceApi, PluginServicePart, ServiceFollow
 
 export type { AppSettings, MainAppSettings, SettingsKeys, TemplateFolders, WebSearchSettings } from './app-settings';
 export type { AskOptions, PickFileOptions } from './dialogs';
-export type { NoteHistoryPlace, RegisteredSource, RegisteredWorkspace } from './workspace-types';
+export type { NewWorkspaceOrigin, NoteHistoryPlace, PrepareWorkspace, RegisteredSource, RegisteredWorkspace } from './workspace-types';
 
 // SDK 1.177 (req-988): the command-run seam, main side.
 export type { CommandRunEvents, CommandRunHandle, CommandRunner, CommandRunRequest } from './command-runner';

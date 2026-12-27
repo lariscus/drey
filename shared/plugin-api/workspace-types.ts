@@ -76,3 +76,12 @@ export interface NoteHistoryPlace {
   readonly keepDays: number;
   readonly maxPerFile: number;
 }
+
+/** SDK 1.266: how a workspace is made whose main folder a plugin prepares (`ctx.vault.onNewWorkspaceFolder`). */
+export interface NewWorkspaceOrigin {
+  /** *New plugin…* makes it, so Drey wrote the project in it a moment ago. False: whatever lies in the folder may come from somebody else. */
+  readonly byNewPlugin: boolean;
+}
+
+/** What a plugin does in the main folder of a new workspace. */
+export type PrepareWorkspace = (mainFolder: string, origin: NewWorkspaceOrigin) => Promise<void>;

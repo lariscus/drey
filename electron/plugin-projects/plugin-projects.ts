@@ -105,7 +105,7 @@ export class PluginProjects {
     const { workspaces } = this.deps;
     try {
       signal.throwIfAborted();
-      const made = await workspaces.create({ name, mainFolder: folder, existingFolder: true, folders: [path.join(folder, pluginIdOf(name))], readOnlyFolders: [] });
+      const made = await workspaces.create({ name, mainFolder: folder, existingFolder: true, folders: [path.join(folder, pluginIdOf(name))], readOnlyFolders: [] }, { byNewPlugin: true });
       if (!made.ok) {
         throw new Error(made.error);
       }
