@@ -1,7 +1,7 @@
 /**
  * The owner's list of blocked sites as a plain text file beside Drey's other data. It is read anew at each question, so
  * a change holds from the next one. Whatever is wrong with the file closes everything: it is gone, it cannot be read,
- * it holds something else than text.
+ * it holds something else than text, or nothing at all. A file with comments alone is a list he emptied himself.
  */
 import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
@@ -15,7 +15,18 @@ const MADE_FILE = 'blocked-sites.made';
 const FIRST_TEXT = [
   '# Sites the Assistant never reads, one per line, for example: ferries.example',
   '# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.',
+  '# With comments alone in this file no site is blocked. Without the file, or with nothing in it, the Assistant reads nothing.',
   '',
+  '',
+].join('\n');
+
+/** A list that was gone: it closes everything, for a line of it is no site, until the owner wrote his sites again. */
+const AGAIN_TEXT = [
+  FIRST_TEXT.trimEnd(),
+  '#',
+  '# The file was gone, and with it the sites that stood in it. Enter them again, then delete the line below.',
+  '# Until then the Assistant reads no page and no tab.',
+  'enter your sites again and delete this line',
   '',
 ].join('\n');
 
@@ -53,10 +64,11 @@ export class BlockedSitesFile {
     return 'sites' in list ? { count: list.sites.size } : list;
   }
 
-  /** Opens the file in the owner's program for text, made anew when it is gone; answers whether it went out. */
+  /** Opens the file in the owner's program for text; one that is gone is made anew, and closes everything still. Answers whether it went out. */
   async open(openFile: (file: string) => Promise<string>): Promise<boolean> {
     try {
-      await this.writeNew(this.file, FIRST_TEXT);
+      await this.list(); // the first time, the list begins empty
+      await this.writeNew(this.file, AGAIN_TEXT);
       return (await openFile(this.file)) === '';
     } catch {
       return false;
@@ -82,14 +94,14 @@ export class BlockedSitesFile {
     const handle = await fsp.open(this.file, 'r');
     try {
       const { size } = await handle.stat();
-      // An editor that saves empties the file first: nothing at all is a file half written, and not an empty list.
-      if (size === 0 || size > MOST_BYTES) {
+      if (size > MOST_BYTES) {
         return UNREADABLE;
       }
       const bytes = await handle.readFile();
       const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
       // eslint-disable-next-line no-control-regex -- a file with these is no text (UTF-16 has one in every letter)
-      if (bytes.length !== size || /[\u0000-\u0008\u000e-\u001f]/.test(text)) {
+      // An editor that saves empties the file first: nothing at all is a file half written, and not an empty list.
+      if (bytes.length !== size || text.replace(/^\uFEFF/, '').trim() === '' || /[\u0000-\u0008\u000e-\u001f]/.test(text)) {
         return UNREADABLE;
       }
       if (this.last?.text !== text) {

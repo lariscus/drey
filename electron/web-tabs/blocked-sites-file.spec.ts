@@ -12,10 +12,10 @@ const at = (): string => path.join(folder, 'blocked-sites.txt');
 const write = (text: string | Uint8Array): void => writeFileSync(at(), text);
 
 describe('BlockedSitesFile', () => {
-  it('makes the file once, with two lines that explain it, and blocks nothing with it', async () => {
+  it('makes the file once, with lines that explain it, and blocks nothing with it', async () => {
     const file = new BlockedSitesFile(folder);
     expect(await file.state()).toEqual({ count: 0 });
-    expect(readFileSync(at(), 'utf8').split('\n').map((line) => line.slice(0, 1))).toEqual(['#', '#', '', '']);
+    expect(readFileSync(at(), 'utf8').split('\n').map((line) => line.slice(0, 1))).toEqual(['#', '#', '#', '', '']);
   });
 
   it('keeps a list that lies there already', async () => {
@@ -23,7 +23,7 @@ describe('BlockedSitesFile', () => {
     expect(await new BlockedSitesFile(folder).state()).toEqual({ count: 1 });
   });
 
-  it('closes everything once the file is gone, after a restart too, until he opens it from Settings', async () => {
+  it('closes everything once the file is gone, after a restart too, until he wrote his sites again', async () => {
     const file = new BlockedSitesFile(folder);
     await file.list();
     rmSync(at());
@@ -33,7 +33,18 @@ describe('BlockedSitesFile', () => {
     const opened: string[] = [];
     expect(await later.open(async (one) => (opened.push(one), ''))).toBe(true);
     expect(opened).toEqual([at()]);
-    expect(await later.state()).toEqual({ count: 0 });
+    // Made anew, it closes everything still: his sites are not in it.
+    expect(await later.state()).toEqual({ fault: 'line', line: 7, text: expect.stringContaining('delete this line') });
+    write('harborbank.example\n');
+    expect(await later.state()).toEqual({ count: 1 });
+    rmSync(at());
+    await new BlockedSitesFile(folder).open(async () => '');
+    expect(await later.list()).toMatchObject({ fault: 'line' });
+  });
+
+  it('takes comments alone for a list he emptied', async () => {
+    write('# nothing\n');
+    expect(await new BlockedSitesFile(folder).state()).toEqual({ count: 0 });
   });
 
   it('takes a change with the next question', async () => {
@@ -49,6 +60,7 @@ describe('BlockedSitesFile', () => {
 
   it.each([
     ['nothing at all, as an editor leaves it for a moment', ''],
+    ['line breaks alone', '\r\n\n  \n'],
     ['UTF-16', Buffer.from('\uFEFFharborbank.example\n', 'utf16le')],
     ['UTF-16 without its mark', Buffer.from('harborbank.example\n', 'utf16le')],
     ['broken letters', Buffer.from([0x6d, 0xfc, 0x6c, 0x6c, 0x65, 0x72, 0x0a])],

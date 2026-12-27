@@ -13,7 +13,7 @@ import { workerPort } from './fixtures/worker-port';
  * The Assistant reads web pages the owner has open himself (ADR-0183), and his list of blocked sites closes them. The
  * sites are invented and answered inside the test; with `DREY_FIDELITY_SHOTS=1` the pictures are taken too.
  */
-const MODEL_PORT = workerPort(27371);
+const MODEL_PORT = workerPort(27377);
 const QUESTION = 'I have our booking open in a tab. Does our train fit, and when do we have to be at the pier?';
 const ANSWER = 'Yes, it fits. Your train arrives at 11:52, and the ferry leaves at 12:30 from pier 2.\n\nBe there by 12:00. The bicycle goes on board at 12:05, and luggage is taken until 12:15.';
 const TRIP = 'https://ferries.example/my-trip?booking=K7Q2';
@@ -90,7 +90,7 @@ async function listFile(app: ElectronApplication): Promise<string> {
   expect(path.resolve(folder).toLowerCase()).not.toBe(path.resolve(process.env['APPDATA'] ?? '/none', 'Drey').toLowerCase());
   return path.join(folder, 'blocked-sites.txt');
 }
-const HEAD = '# Sites the Assistant never reads, one per line, for example: ferries.example\n# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.\n\n';
+const HEAD = '# Sites the Assistant never reads, one per line, for example: ferries.example\n# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.\n# With comments alone in this file no site is blocked. Without the file, or with nothing in it, the Assistant reads nothing.\n\n';
 
 async function openPage(page: Page, app: ElectronApplication, address: string, title: string): Promise<void> {
   await openMenu(page, 'File');
@@ -171,7 +171,7 @@ test('a line that is no site closes every tab, and the row and Settings lead to 
   await expect(rowsOf(page)).toContainText('I could not read your tabs.', { timeout: 30_000 });
   await openSteps(page);
   const row = rowsOf(page).locator('.tx-step', { hasText: 'Read no web tab' });
-  await expect(row).toContainText(/Blocked sites, line 7\s*press to open the file/);
+  await expect(row).toContainText(/Blocked sites, line 8\s*press to open the file/);
   expect(JSON.stringify(model.requests)).not.toMatch(/Luggage|harborbank/);
   await shoot(electronApp, 'read-my-tabs-no-list');
   await row.click();
@@ -185,7 +185,7 @@ test('a line that is no site closes every tab, and the row and Settings lead to 
   await page.locator('app-settings .category', { hasText: 'Assistant' }).first().click();
   const setting = page.locator('[data-setting-key="tools.blocked-sites"]');
   await setting.scrollIntoViewIfNeeded();
-  await expect(setting).toContainText('Line 7, "harborbank", is not a site.');
+  await expect(setting).toContainText('Line 8, "harborbank", is not a site.');
   await shoot(electronApp, 'read-my-tabs-settings-line');
   fs.writeFileSync(file, `${HEAD}harborbank.example\nquaypay.example       # payments\nmail.post.example\n`);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
