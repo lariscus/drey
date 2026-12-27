@@ -64,8 +64,8 @@ export class RepoTools {
     return (await this.runResult(name, argsJson, repos, signal)).text;
   }
 
-  /** {@link run}'s text, whether the call was let through on a repository that holds a *Private* folder, and the folders with text from others it read. */
-  async runResult(name: string, argsJson: string, repos: readonly RepoRef[], signal?: AbortSignal): Promise<{ readonly text: string; readonly private?: true; readonly foreign?: readonly string[] }> {
+  /** {@link run}'s text, whether the call was let through on a repository that holds a *Private* folder, the folders with text from others it read, the vault the repository is, and the folders the text speaks of without naming a file. */
+  async runResult(name: string, argsJson: string, repos: readonly RepoRef[], signal?: AbortSignal): Promise<{ readonly text: string; readonly private?: true; readonly foreign?: readonly string[]; readonly vault?: string; readonly folders?: readonly string[] }> {
     const args = argsOf(argsJson);
     if (args === null) {
       return { text: `Error: the arguments of ${name} are not a JSON object.` };
@@ -75,7 +75,7 @@ export class RepoTools {
       const answer = await this.dispatch(name, repo, args, signal);
       const where = typeof args['path'] === 'string' && args['path'].trim() !== '' ? `${repo.name}/${args['path'].trim()}` : repo.name;
       const foreign = await foreignOf(this.host, repo, name, answer);
-      return { text: untrustedResult('repo', where, answer.text), ...(repo.private === true ? { private: true as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
+      return { text: untrustedResult('repo', where, answer.text), ...(repo.private === true ? { private: true as const } : {}), ...(foreign.length > 0 ? { foreign } : {}), ...(repo.vaultId === undefined ? {} : { vault: repo.vaultId }), ...(answer.folders === undefined ? {} : { folders: answer.folders }) };
     } catch (error) {
       if (isAbort(error, signal)) {
         throw error;

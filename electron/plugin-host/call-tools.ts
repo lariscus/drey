@@ -88,6 +88,9 @@ interface CallResult {
   readonly text: string;
   readonly private?: true;
   readonly foreign?: readonly string[];
+  /** The one vault it worked in. */
+  readonly vault?: string;
+  readonly folders?: readonly string[];
 }
 
 /** {@link runVaultTool}'s text, and the read point's word on what the call let through. */
@@ -111,15 +114,18 @@ export async function runVaultToolResult(
   }
   const result = await vaultTools.call(name, args, callOptions);
   const text = result.content.map((block) => block.text).join('\n');
-  return { text: result.isError === true && !text.startsWith('Error:') ? `Error: ${text}` : text, ...(result.private === true ? { private: true as const } : {}), ...(result.foreign === undefined ? {} : { foreign: result.foreign }) };
+  return { text: result.isError === true && !text.startsWith('Error:') ? `Error: ${text}` : text, ...(result.private === true ? { private: true as const } : {}), ...(result.foreign === undefined ? {} : { foreign: result.foreign }), ...(result.vault === undefined ? {} : { vault: result.vault }) };
 }
 
 /** What a call that let through something of a *Private* folder tells its caller (`vaultToolsReadPrivate`, SDK 1.188). */
 type ReadPrivate = NonNullable<NonNullable<ChatOptions>['vaultToolsReadPrivate']>;
 
 /** One call of a plugin's chat; what it read of a *Private* folder or from others is reported to the caller, who records it before the text goes on: a record that fails rejects, and the text stays here. */
-async function reporting(call: { readonly name: string; readonly argsJson: string; readonly readPrivate: ReadPrivate; readonly reads: ForeignInCall }, result: Promise<CallResult>): Promise<string> {
+async function reporting(call: { readonly name: string; readonly argsJson: string; readonly readPrivate: ReadPrivate; readonly workedIn: NonNullable<ChatOptions>['vaultToolsWorkedIn']; readonly reads: ForeignInCall }, result: Promise<CallResult>): Promise<string> {
   const done = await result;
+  if (done.vault !== undefined) {
+    call.workedIn?.(done.vault, done.folders);
+  }
   await call.reads.add(done.foreign ?? []);
   if (done.private === true) {
     await call.readPrivate({ name: call.name, argsJson: call.argsJson });
@@ -406,10 +412,10 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       return deps.guides.read({ argsJson, vaultIds: guideVaults(options, vaultOptions), signal: callSignal ?? signal });
     }
     if (offers(tools.vaultSpecs, name)) {
-      return reporting({ name, argsJson, readPrivate, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));
+      return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));
     }
     if (deps.repoTools !== undefined && offers(tools.repoSpecs, name)) {
-      return reporting({ name, argsJson, readPrivate, reads }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, callSignal ?? signal));
+      return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, callSignal ?? signal));
     }
     if (tools.grouped !== null && offers(tools.grouped.specs, name)) {
       const refusal = tools.grouped.writes(name) ? await groupRefusal(deps, { name, argsJson, signal: callSignal ?? signal }, { bound: bound(), foreign: reads.sources() }) : null;
