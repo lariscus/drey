@@ -69,7 +69,8 @@ export class SkillChips {
     this.tries = this.tries.map((one) => (sameChat(one.chat, from) ? { ...one, chat: { id } } : one));
   }
 
-  private tried(): readonly SkillChip[] {
+  /** The drafts tried in the chat on screen. */
+  tried(): readonly SkillChip[] {
     const here = this.chat();
     return this.tries.flatMap(({ chat, chip }) => (sameChat(chat, here) ? [chip] : []));
   }

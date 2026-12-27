@@ -8,6 +8,8 @@ function outcomeOf(answer: unknown): ElementNoteOutcome {
   return taken === true ? { taken } : { taken: false, reason: typeof reason === 'string' ? reason.slice(0, 300) : '' };
 }
 
+const isOffered = (receiver: ElementNoteReceiver): boolean => receiver.offered?.() ?? true;
+
 /**
  * Who takes a note about an element of a web page (SDK 1.228, ADR-0158). The browser asks here whether there is anybody
  * at all, and hands a finished note to the receiver the owner chose; the base reads nothing of it.
@@ -21,7 +23,7 @@ export class ElementNotesService {
   apiFor(pluginId: string, track: (off: () => void) => () => void): ElementNotesApi {
     return {
       registerReceiver: (receiver) => track(this.register(pluginId, receiver)),
-      receivers: () => [...this.receivers.values()].map(({ id, label }) => ({ id, label })),
+      receivers: () => [...this.receivers.values()].filter(isOffered).map(({ id, label }) => ({ id, label })),
       onReceiversChange: (listener) => track(this.listen(listener)),
       send: (receiverId, note) => this.send(receiverId, note),
       asText: (note) => elementNoteText(note),
@@ -34,8 +36,10 @@ export class ElementNotesService {
       return () => undefined;
     }
     this.receivers.set(receiver.id, receiver);
+    const off = receiver.onChange?.(() => this.changed());
     this.changed();
     return () => {
+      off?.();
       if (this.receivers.get(receiver.id) === receiver) {
         this.receivers.delete(receiver.id);
         this.changed();
@@ -51,7 +55,7 @@ export class ElementNotesService {
   private async send(receiverId: string, note: ElementNote): Promise<ElementNoteOutcome> {
     try {
       const receiver = this.receivers.get(receiverId);
-      return outcomeOf(receiver === undefined ? null : await receiver.receive(note));
+      return outcomeOf(receiver === undefined || !isOffered(receiver) ? null : await receiver.receive(note));
     } catch (error) {
       return { taken: false, reason: error instanceof Error ? error.message : String(error) };
     }

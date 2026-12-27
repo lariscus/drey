@@ -2,8 +2,10 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import * as path from 'node:path';
-import { test, expect, type ElectronApplication, type Page } from './fixtures/drey';
-import { OUT, sizeWindow } from './fixtures/fidelity-desk';
+import { openAssistant } from './fixtures/assistant-head';
+import { sendFromComposer } from './fixtures/composer-send';
+import { reloadApp, test, expect, type ElectronApplication, type Page } from './fixtures/drey';
+import { arrangeDocks, OUT, sizeWindow } from './fixtures/fidelity-desk';
 import { openMenu } from './fixtures/menu';
 import { ScriptedModel } from './fixtures/scripted-model';
 import { workerPort } from './fixtures/worker-port';
@@ -12,7 +14,7 @@ import { workerPort } from './fixtures/worker-port';
  * Pointing at an element of a real page (ADR-0158), the whole way: the button, the outline, the click the page never
  * gets, the note, and what the Assistant then sends. The page is hostile on purpose: it changes the functions its own
  * scripts use, it holds a password and, in a component that hides its inside, a second one, its address carries a code,
- * and it shows a frame of another site. With `DREY_FIDELITY_SHOTS=1` it also takes the two pictures.
+ * and it shows a frame of another site. A second note goes into the chat that is open (ADR-0191). With `DREY_FIDELITY_SHOTS=1` it also takes the pictures.
  */
 const MODEL_PORT = workerPort(27366);
 const PAGE = `<!doctype html><html lang="en"><title>Harbour Coffee</title><meta charset="utf-8">
@@ -190,4 +192,43 @@ test('an element of a web page is picked, described and handed to the Assistant'
       .map((file) => fs.readFileSync(path.join(vaultDir, 'chats', file), 'utf8'))
       .join('\n');
   await expect.poll(chats).toMatch(/readForeign:[^]*localhost/);
+});
+
+test('a note goes into the chat that is open', async ({ page, electronApp, vaultDir }) => {
+  await sizeWindow(electronApp);
+  await arrangeDocks(page, { left: ['Files'], shown: ['Files'], collapsed: [], flexes: {} });
+  await reloadApp(page);
+  model.script([
+    { name: 'title', when: { noTools: true }, reply: { content: 'Harbour Coffee start page' } },
+    { name: 'pickup', when: { user: /earlier/ }, reply: { content: 'Yes. The roastery opens at seven, so *Fresh from seven* would fit above the cards.' } },
+  ]);
+  await openAssistant(page);
+  const panel = page.locator('.assistant-panel').first();
+  await sendFromComposer(panel, 'I am working on the start page of Harbour Coffee.', model);
+  const files = (): readonly string[] =>
+    fs.readdirSync(vaultDir, { recursive: true, encoding: 'utf8' }).filter((file) => file.startsWith('chats') && file.endsWith('.md') && !file.includes('attachments'));
+  await expect.poll(files, { timeout: 20_000 }).toHaveLength(1);
+  await expect(panel.locator('button.send.stop')).toHaveCount(0);
+  await openPage(page, electronApp);
+
+  const point = page.getByRole('button', { name: 'Point at an element' });
+  await expect(point).toBeEnabled();
+  await point.click();
+  // The mouse before that would still be the page's own.
+  await expect(page.getByRole('button', { name: 'Stop pointing' })).toHaveAttribute('aria-pressed', 'true');
+  await mouse(electronApp, 'main > p', ['mouseMove', 'mouseDown', 'mouseUp']);
+  const to = page.locator('.drey-browser-note-receiver');
+  await expect(to.locator('option')).toHaveText([/^This chat: \S/, 'Assistant, in a new chat']);
+  await expect(to).toHaveValue('assistant.open-chat');
+  await page.getByLabel('What should change?').fill('Can this say that we open earlier now?');
+  await shoot(electronApp, 'point-into-this-chat-note');
+  await page.locator('.drey-browser-note').getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('.drey-browser-note')).toHaveCount(0);
+  await expect(page.getByText('would fit above the cards')).toBeVisible({ timeout: 20_000 });
+  await shoot(electronApp, 'point-into-this-chat-answer');
+
+  expect(files()).toHaveLength(1);
+  const chat = fs.readFileSync(path.join(vaultDir, files()[0]!), 'utf8');
+  expect(chat).toContain('I am working on the start page');
+  expect(chat).toMatch(/readForeign:[^]*localhost[^]*Can this say that we open earlier now\?/);
 });

@@ -66,6 +66,8 @@ export interface AskOptions {
   readonly again?: true;
   /** On from an answer whose tool rounds were used up (`AskRequest.goOn`). */
   readonly goOn?: true;
+  /** Not written in the composer: the skills and the selection that wait there are no part of it. */
+  readonly apart?: true;
   /** The errand of a note this question starts (ADR-0176). */
   readonly errand?: ErrandStarted;
   /** req-945 B2 (SDK 1.174): the turn the base host handed over; its parts ride instead of the state's chips. */
