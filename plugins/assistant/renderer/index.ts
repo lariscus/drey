@@ -13,7 +13,7 @@ import { registerSkillCommands } from './skill-commands.js';
 import { skillsSlashSource } from './prompt-slash.js';
 import { createVaultFileCache } from './vault-files.js';
 import { askTurnParts, createAssistantTurns } from './assistant-turns.js';
-import { SKILLS_MAX, ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
+import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import { createThreadAnswers } from './thread-answer.js';
 import { registerReview } from './review.js';
 import { latestDocChat } from './doc-chat.js';
@@ -92,7 +92,6 @@ const plugin: PluginRendererModule = {
 
       // -- shared -----------------------------------------------------------------
       words: {
-        tooManySkills: api.i18n.t('assistant.skill.full', { count: SKILLS_MAX }),
         tryEnded: (name) => api.i18n.t('assistant.skill.try_ended', { name }),
       },
       describeRefused: (refused) => refusedNotice(refused, (key, params) => api.i18n.t(key, params)),
@@ -166,11 +165,7 @@ const plugin: PluginRendererModule = {
         draft: api.i18n.t('assistant.skill.draft'),
         tooLong: api.i18n.t('assistant.skill.too_long'),
         responder: ASSISTANT_RESPONDER_ID,
-        pick: (chip) => {
-          if (!state.parts.skills.pick(chip)) {
-            state.say(api.i18n.t('assistant.skill.full', { count: SKILLS_MAX }));
-          }
-        },
+        pick: (chip) => state.parts.skills.pick(chip),
       }),
     );
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.

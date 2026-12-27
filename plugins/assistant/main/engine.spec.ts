@@ -3,7 +3,6 @@ import type { ConversationTitleRequest } from '../../../shared/conversation';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import { parseChatNote } from '../shared/chat-note';
 import type { SeenDocument } from './document-seen-store';
-import { MAX_EXTRA_FILES } from '../shared/ask';
 import {
   TASKS_LIST_SPEC,
   hydrateTaskRecords,
@@ -713,13 +712,13 @@ describe('assistant plugin chat engine — edit proposals', () => {
     ]);
   });
 
-  it('the user message sends the document first, then files, and clamps the file count', async () => {
+  it('the user message sends the document first, then every file', async () => {
     const h = chatHarness();
     const many = Array.from({ length: 25 }, (_, i) => ({ path: `f${i}.md`, body: 'x' }));
     await h.engine.ask({ ...ASK, extraFiles: many });
     const user = h.calls[0].messages[1];
     expect(user.content).toContain('DOCUMENT (a.md):');
-    expect(String(user.content).match(/FILE \(/g)).toHaveLength(MAX_EXTRA_FILES);
+    expect(String(user.content).match(/FILE \(/g)).toHaveLength(25);
   });
 
   it('a drawing is only named, and a rewrite of its text is no proposal (ADR-0184)', async () => {

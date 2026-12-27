@@ -1,4 +1,4 @@
-import { MAX_EXTRA_FILES, parseAskPayload } from './ask';
+import { parseAskPayload } from './ask';
 import type { AskRequest } from './ask';
 import { parseChatNote, serializeTurn } from './chat-note';
 import { buildReplayMessages } from './chat-replay';

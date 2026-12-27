@@ -154,7 +154,7 @@ export interface AskRequest {
    * answers under each question, whatever wrote it. Absent when he typed freely.
    */
   answers?: ChatAnswerMeta[];
-  /** ADR-0181: the skills he put on this message; their text goes along with it. At most {@link SKILLS_MAX}. */
+  /** ADR-0181: the skills he put on this message; their text goes along with it. */
   skills?: AskSkill[];
   /** The question of the last answer once more, now with the web, while that answer stays: what it did must not be done twice. */
   again?: true;
@@ -175,9 +175,6 @@ export const ASSISTANT_RESPONDER_ID = 'assistant';
 /** The Assistant's own chat as a conversation target (req-943): its card renderers name it, and main answers for it (D-293). */
 export const MODEL_CHAT = 'assistant.chat';
 
-/** Cap on the selection quoted into the persisted turn (the call carries it whole). */
-export const MAX_QUOTED_SELECTION_CHARS = 2000;
-
 /**
  * The persisted text of a turn asked about a selection: the selection as a
  * Markdown blockquote above the question, so the chat note reads on its own
@@ -190,11 +187,7 @@ export function quoteSelection(selection: string, question: string): string {
   if (text === '') {
     return question;
   }
-  const capped =
-    text.length > MAX_QUOTED_SELECTION_CHARS
-      ? `${text.slice(0, MAX_QUOTED_SELECTION_CHARS)}…`
-      : text;
-  const quote = capped
+  const quote = text
     .split('\n')
     .map((line) => (line === '' ? '>' : `> ${line}`))
     .join('\n');
@@ -204,11 +197,13 @@ export function quoteSelection(selection: string, question: string): string {
 /** Everything the renderer's `ask` port can come back with. */
 export type AssistantOutcome = AskOutcome;
 
-/** Cap on attached files per ask turn (the composer enforces it, too). */
-export const MAX_EXTRA_FILES = 10;
-
-/** Cap on attached images per ask turn (vision models choke on more). */
-export const MAX_IMAGES = 4;
+/**
+ * Pictures on one message: Anthropic refuses a request with more than 100, and the tools of an answer may add 16. The
+ * composer says so when it is reached.
+ */
+export const MAX_IMAGES = 84;
+/** The pictures of a turn up to which pages of a scan are added: they go to a model without tools, and its window is small. */
+export const MAX_WITH_SCANS = 4;
 
 /**
  * Per-file body cap (~25k tokens): enough for any real note, small enough
@@ -228,9 +223,6 @@ export function truncateFileBody(body: string): string {
  * mismatch or a corrupted payload — both deserve a visible error card,
  * not a silently degraded answer (the bug-10 rule).
  */
-/** How many skills one answer takes: those he puts on the message and those the model reads together. */
-export const SKILLS_MAX = 3;
-
 /** A skill the owner put on the message; `draft`: the text its file has now, tried before it is in use. */
 export interface AskSkill {
   readonly vaultId: string;
@@ -241,7 +233,7 @@ export interface AskSkill {
 /** The skills a payload carries; what is no skill is dropped. */
 function parseAskSkills(raw: unknown): AskSkill[] {
   const list = Array.isArray(raw) ? (raw as unknown[]) : [];
-  return list.slice(0, SKILLS_MAX).flatMap((item): AskSkill[] => {
+  return list.flatMap((item): AskSkill[] => {
     const { vaultId, path, draft } = (item ?? {}) as Record<string, unknown>;
     return typeof vaultId === 'string' && vaultId !== '' && typeof path === 'string' && path !== '' ? [{ vaultId, path, ...(draft === true ? { draft } : {}) }] : [];
   });

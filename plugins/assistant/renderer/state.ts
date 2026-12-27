@@ -43,7 +43,7 @@ export interface AssistantPorts extends FileReader {
    */
   readonly noteDoc: NoteDoc;
   /** The Assistant's sentences about the skills of a message. */
-  readonly words: { readonly tooManySkills: string; tryEnded(name: string): string };
+  readonly words: { tryEnded(name: string): string };
   /**
    * A proposed new text for a note becomes a change in its comments (req-404, req-830: one change with its places and,
    * when given, `why` as its reason): nothing is written into the note. Resolves to how many places were written and,

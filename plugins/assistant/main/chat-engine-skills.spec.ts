@@ -78,10 +78,10 @@ describe('the skills of a message', () => {
     expect(note(chatPath).turns.map(({ meta }) => meta.skills?.map(({ name }) => name))).toEqual([undefined, ['Reports']]);
   });
 
-  it('gives at most three texts for one answer, those he put on the message among them', async () => {
+  it('gives every text a request needs, beside those he put on the message', async () => {
     const { engine, calls } = harness(['A', 'B', 'C', 'D'].map((name) => skill(name)), { reads: ['B', 'C', 'D'] });
     await engine.ask(ask({ skills: [at('A')] }));
-    expect(calls[0]!.answers).toEqual(['How to write B.', 'How to write C.', expect.stringContaining('Error: this answer already uses 3 skills')]);
+    expect(calls[0]!.answers).toEqual(['How to write B.', 'How to write C.', 'How to write D.']);
   });
 
   it('put on the message, the text goes along for certain, also to a model without tools, and stays in the conversation', async () => {
@@ -118,11 +118,11 @@ describe('the skills of a message', () => {
     expect(calls[0]!.answers).toEqual([expect.stringContaining('already have')]);
   });
 
-  it('refuses a message with more skills than an answer takes', async () => {
+  it('takes every skill he put on the message', async () => {
     const names = ['A', 'B', 'C', 'D'];
     const { engine, calls } = harness(names.map((name) => skill(name)));
-    await expect(engine.ask(ask({ skills: names.map((name) => at(name)) }))).rejects.toThrow(SKILL_AWAY_KEY);
-    expect(calls).toEqual([]);
+    await engine.ask(ask({ skills: names.map((name) => at(name)) }));
+    names.forEach((name) => expect(calls[0]!.message).toContain(skill(name).text));
   });
 
   it('refuses the message when a skill on it is gone, and writes and sends nothing', async () => {
