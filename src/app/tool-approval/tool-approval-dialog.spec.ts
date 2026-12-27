@@ -17,7 +17,7 @@ describe('a question with hostile names', () => {
     return (fixture.nativeElement as HTMLElement).textContent!.replace(/[ \n]+/g, ' ');
   };
 
-  it('writes them out in a call, and says "in your vault" only of the vault', () => {
+  it('writes them out in a call, and says "in your folders" only of the vault', () => {
     const approvals = TestBed.inject(ToolApprovalService);
     const ask = (source: string) => approvals.enqueue({ id: 1, source, sourceName: source, tool: `build${TURNED}`, args: { order: `one\ntwo${TURNED}` }, once: true, foreign: [`evil${TURNED}.org`] });
     ask('plugin');
@@ -26,10 +26,10 @@ describe('a question with hostile names', () => {
     expect(text).toContain('one two\\u202e');
     expect(text).toContain('evil\\u202e.org');
     expect(text).not.toContain(TURNED);
-    expect(text).not.toContain('in your vault');
+    expect(text).not.toContain('in your folders');
     approvals.withdraw(1);
     ask('vault');
-    expect(shown(ToolApprovalDialog)).toContain('in your vault:');
+    expect(shown(ToolApprovalDialog)).toContain('in your folders:');
   });
 
   it('shows an address that a page named whole, with why he is asked, and offers no Always', () => {

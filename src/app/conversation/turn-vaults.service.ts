@@ -25,7 +25,7 @@ export class TurnVaultsService {
       return [...new Set((await this.ports.listVaults()).map((entry) => entry.id))];
     } catch (error) {
       if (options.strict === true) {
-        throw new Error(`The vault registry could not be read: ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(`The list of folders could not be read: ${error instanceof Error ? error.message : String(error)}`);
       }
       return [];
     }

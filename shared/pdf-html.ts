@@ -301,7 +301,7 @@ function pdfRefName(raw: string): string | null {
  * instead.
  */
 function pdfEmbedNote(name: string, escapeHtml: (text: string) => string): string {
-  return `<span class="pdf-embed-note">PDF embed — not printable: <code>${escapeHtml(name)}</code>. The file stays in the vault.</span>`;
+  return `<span class="pdf-embed-note">PDF embed, not printable: <code>${escapeHtml(name)}</code>. The file stays in the folder.</span>`;
 }
 
 export function buildNotePdfHtml(options: PdfHtmlOptions): string {

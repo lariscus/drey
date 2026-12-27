@@ -78,10 +78,10 @@ export async function runService(opts: CliOptions, boot: BootInput, out: (line: 
     const vault = opts.vault ?? (await config.get<string>(SERVICE_VAULT_KEY)) ?? null;
     const parts = boot.parts.filter((part) => vault !== null || part.needsVault !== true);
     if (parts.length === 0) {
-      console.error('usage: --vault <folder>: no vault given and none remembered from an earlier start');
+      console.error('usage: --vault <folder>: no folder given and none remembered from an earlier start');
       return 2;
     }
-    const idle = boot.parts.filter((part) => !parts.includes(part)).map(({ id }) => ({ id, reason: 'it needs a vault, and none is given or remembered' }));
+    const idle = boot.parts.filter((part) => !parts.includes(part)).map(({ id }) => ({ id, reason: 'it needs a folder, and none is given or remembered' }));
     if (vault !== null) {
       await config.set(SERVICE_VAULT_KEY, vault);
     }

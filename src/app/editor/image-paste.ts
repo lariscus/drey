@@ -478,7 +478,7 @@ export function imagePaste(config: ImagePasteConfig): Extension {
         const noteVault = config.noteVaultId?.() ?? null;
         const foreign = vaultDrop.some((e) => e.vaultId && noteVault && e.vaultId !== noteVault);
         if (foreign) {
-          config.onError?.(config.crossVaultMessage ?? 'Only files of this vault can be linked.');
+          config.onError?.(config.crossVaultMessage ?? 'Only files of this folder can be linked.');
         } else {
           const notePath = config.notePath?.() ?? '';
           const noteLink = config.noteLink;

@@ -55,7 +55,7 @@ export async function resolveStartFolder(
       return resolved;
     }
   }
-  throw new StartFolderError('The start folder must lie inside an open vault or the home folder');
+  throw new StartFolderError('The start folder must lie inside an open folder or the home folder');
 }
 
 function isInsideOrEqual(root: string, candidate: string, pathApi: typeof path.posix, ignoreCase: boolean): boolean {

@@ -259,8 +259,8 @@ moved outside Drey, is grey in Files and offers **Locate…**. Choose the new
 place and the folder keeps its settings and the earlier versions of its notes.
 If Drey is not sure that it is the same folder, it asks.
 
-**Plain vaults.** If you prefer to work without workspaces, Drey also shows single
-folders, called vaults (*File → Add vault…*).
+**Without a workspace.** If you prefer to work without workspaces, Drey also shows
+single folders (*File → Add folder…*).
 They are listed until you create your first workspace; from then on Drey opens
 workspaces. The folders themselves are not changed: add each one you still want
 to a workspace.

@@ -13,6 +13,6 @@ describe('TurnVaultsService', () => {
     const vaults = new TurnVaultsService();
     vaults.usePorts({ listVaults: () => Promise.reject(new Error('gone')) });
     expect(await vaults.vaults()).toEqual([]);
-    await expect(vaults.vaults({ strict: true })).rejects.toThrow('The vault registry could not be read: gone');
+    await expect(vaults.vaults({ strict: true })).rejects.toThrow('The list of folders could not be read: gone');
   });
 });

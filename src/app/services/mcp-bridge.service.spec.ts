@@ -46,13 +46,13 @@ describe('McpBridgeService — the reason of a rule-3 confirm', () => {
   it('says Create for a new file and names its vault (SDK 1.191)', async () => {
     push?.(request({ before: '', mode: 'create', vaultId: 'v1', vaultName: 'Notes' }));
     await vi.waitFor(() => expect(resolved).toEqual([[1, true]]));
-    expect(shown[0]?.summary).toBe('Create open/a.md in vault Notes');
+    expect(shown[0]?.summary).toBe('Create open/a.md in folder Notes');
   });
 
   it('says that a reply goes into the comments of a note, not that it overwrites the note (SDK 1.201)', async () => {
     push?.(request({ path: 'notes/plan.md', before: '', after: 'One sentence.', mode: 'reply', vaultId: 'v1', vaultName: 'Notes', reason: 'private-read' }));
     await vi.waitFor(() => expect(resolved).toEqual([[1, true]]));
-    expect(shown[0]).toMatchObject({ title: 'Reply to a comment', summary: 'Add this reply to the comments of notes/plan.md in vault Notes', tag: 'Private' });
+    expect(shown[0]).toMatchObject({ title: 'Reply to a comment', summary: 'Add this reply to the comments of notes/plan.md in folder Notes', tag: 'Private' });
   });
 
   it('shows no tag for any other change', async () => {

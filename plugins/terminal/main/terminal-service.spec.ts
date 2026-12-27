@@ -106,7 +106,7 @@ describe('TerminalService', () => {
   it('refuses an unknown profile and a folder outside the roots, naming the reason (D-181)', async () => {
     const { service, host } = setup();
     await expect(service.spawn({ ...spawnPayload, profileId: 'bash -c rm' }, 1)).resolves.toEqual({ failed: 'shell', detail: expect.stringMatching(/unknown profile/) });
-    await expect(service.spawn({ ...spawnPayload, cwd: ELSEWHERE }, 1)).resolves.toEqual({ failed: 'folder_outside', detail: expect.stringMatching(/inside an open vault/) });
+    await expect(service.spawn({ ...spawnPayload, cwd: ELSEWHERE }, 1)).resolves.toEqual({ failed: 'folder_outside', detail: expect.stringMatching(/inside an open folder/) });
     expect(host.spawnRequests).toHaveLength(0);
   });
 

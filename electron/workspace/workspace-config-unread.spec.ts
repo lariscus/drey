@@ -127,7 +127,7 @@ describe('a list of workspaces that cannot be read', () => {
       await vaults.writeFile('a.md', 'typed meanwhile', 'v1');
       expect(fs.readFileSync(at('notes', 'a.md'), 'utf8')).toBe('typed meanwhile');
       expect(decideAccess(access, 'v1', 'a.md')).toBe('none');
-      await expect(vaults.writeFile('a.md', 'x', 'never-known')).rejects.toThrow('Unknown vault');
+      await expect(vaults.writeFile('a.md', 'x', 'never-known')).rejects.toThrow('Unknown folder');
     });
 
     it('refuses to save by the old id in a folder that is read only', async () => {

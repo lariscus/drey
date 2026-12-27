@@ -186,7 +186,7 @@ export class BlenderBridge {
   async createProject(): Promise<ProjectView> {
     const target = this.project.resolve(PROJECT_FILE_PATH);
     if (target === null) {
-      throw new Error('There is no vault to put the project file in.');
+      throw new Error('There is no folder to put the project file in.');
     }
     const seed = await this.blender.projectSeed();
     const text = projectFileFrom(seed.file === '' ? null : path.basename(seed.file), seed.scene, seed.props.filter((p) => p.type !== undefined).map((p) => ({ name: p.name, type: p.type })));
@@ -202,7 +202,7 @@ export class BlenderBridge {
 
   private sameVault(vaultId: string | null, file: string): string {
     if (vaultId !== null && vaultId !== this.project.vaultId) {
-      throw new Error('Only files of the active vault can go to Blender.');
+      throw new Error('Only files of the active folder can go to Blender.');
     }
     return file;
   }

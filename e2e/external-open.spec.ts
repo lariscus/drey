@@ -20,7 +20,7 @@ test.describe('a file passed on the command line, outside every vault', () => {
     await expect(tab).toHaveCount(1);
     await expect(tab.locator('.pin')).toHaveCount(1);
     await expect(page.locator('app-editor .cm-content')).toContainText('body outside');
-    await expect(page.locator('app-editor .chrome .external-note')).toContainText('Outside your vaults');
+    await expect(page.locator('app-editor .chrome .external-note')).toContainText('Outside your folders');
     await expect(page.locator('app-editor .cm-content')).toHaveAttribute('contenteditable', 'true');
   });
 

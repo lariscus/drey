@@ -635,7 +635,7 @@ export class FilesPanel {
 
   /** The row's tooltip: the folder, and which vault new notes go to. */
   protected vaultTitle(vault: { readonly path: string; readonly active: boolean }): string {
-    return vault.active && this.notesVault() === null ? `${vault.path} · Active vault` : vault.path;
+    return vault.active && this.notesVault() === null ? `${vault.path} · Active folder` : vault.path;
   }
 
   /** The source a root row stands for in the active workspace, or null on plain vaults. */

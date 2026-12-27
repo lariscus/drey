@@ -45,7 +45,7 @@ export class McpBridgeService {
       // active-vault case keeps the bare path (old payloads too).
       const target =
         request.vaultId !== undefined
-          ? `${request.path} in vault ${request.vaultName ?? request.vaultId}`
+          ? `${request.path} in folder ${request.vaultName ?? request.vaultId}`
           : request.path;
       approved = await this.confirmation.request({
         title:

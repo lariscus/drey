@@ -604,7 +604,7 @@ export class App {
     });
     keys.register({
       id: 'vault.refresh',
-      label: 'Refresh vault',
+      label: 'Refresh folders',
       run: () => void this.vault.refresh({ force: true }),
     });
     keys.register({

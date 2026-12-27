@@ -189,7 +189,7 @@ describe('VaultManager registry', () => {
 
     expect(manager.renameVault('vb', '  Archive ').name).toBe('Archive');
     expect(() => manager.renameVault('vb', '   ')).toThrow('cannot be empty');
-    expect(() => manager.setActiveVault('nope')).toThrow('Unknown vault');
+    expect(() => manager.setActiveVault('nope')).toThrow('Unknown folder');
 
     manager.setActiveVault('vb');
     expect(manager.getActiveVaultId()).toBe('vb');
@@ -261,12 +261,12 @@ describe('VaultManager path guard', () => {
     put(tmp, 'outside.md', 'outside');
 
     for (const escape of ['../outside.md', '../vault-a-private/secret.md', 'sub/../../outside.md', path.join(tmp, 'outside.md')]) {
-      await expect(manager.readFile(escape)).rejects.toThrow('outside the vault');
-      await expect(manager.writeFile(escape, 'x')).rejects.toThrow('outside the vault');
-      await expect(manager.deleteEntry(escape, undefined, { trash: false })).rejects.toThrow('outside the vault');
+      await expect(manager.readFile(escape)).rejects.toThrow('outside the folder');
+      await expect(manager.writeFile(escape, 'x')).rejects.toThrow('outside the folder');
+      await expect(manager.deleteEntry(escape, undefined, { trash: false })).rejects.toThrow('outside the folder');
       expect(manager.resolveAssetPath(escape)).toBeNull();
     }
-    await expect(manager.renameEntry('note.md', '../moved.md')).rejects.toThrow('outside the vault');
+    await expect(manager.renameEntry('note.md', '../moved.md')).rejects.toThrow('outside the folder');
     expect(fs.readFileSync(path.join(tmp, 'outside.md'), 'utf8')).toBe('outside');
     expect(manager.resolveAssetPath('img/a.png')).toBe(path.join(a, 'img', 'a.png'));
     expect(manager.resolveAssetPath('img/a.png', 'unknown')).toBeNull();
@@ -279,7 +279,7 @@ describe('VaultManager path guard', () => {
     const { manager } = twoVaults();
     put(tmp, 'secret.md', 'secret');
     for (const name of ['.. /secret.md', '.../secret.md', 'sub/.. /../secret.md']) {
-      await expect(manager.readFile(name)).rejects.not.toThrow('outside the vault');
+      await expect(manager.readFile(name)).rejects.not.toThrow('outside the folder');
       await expect(manager.readFile(name)).rejects.toThrow(/ENOENT/);
     }
     expect(fs.readFileSync(path.join(tmp, 'secret.md'), 'utf8')).toBe('secret');
@@ -302,7 +302,7 @@ describe('VaultManager probing a note (D-20)', () => {
     const { manager } = twoVaults(new OwnWriteLedger());
     await manager.writeFile('folder/a.md', 'x', 'vb');
     await expect(manager.readFileIfPresent('folder', 'vb')).rejects.toThrow();
-    await expect(manager.readFileIfPresent('../outside.md', 'vb')).rejects.toThrow('outside the vault');
+    await expect(manager.readFileIfPresent('../outside.md', 'vb')).rejects.toThrow('outside the folder');
   });
 });
 
