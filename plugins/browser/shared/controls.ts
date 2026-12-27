@@ -14,6 +14,8 @@ export interface Control {
   readonly row?: string;
   /** What stands in it now; of a secret one only whether anything does. */
   readonly now: string;
+  /** The owner or the Assistant filled it in, since the page was first looked at. */
+  readonly touched?: true;
   readonly options?: readonly string[];
   /** Its words are too long to be shown in full. */
   readonly long?: true;

@@ -102,10 +102,10 @@ export function didWords({ filled, pressed, opened, fault }: PageDid): string {
 const LIST_MOST = 6000;
 const OPTIONS_MOST = 30;
 
-function lineOf({ id, kind, label, now, options = [], off }: PageControl): string {
+function lineOf({ id, kind, label, now, filled, options = [], off }: PageControl): string {
   const more = options.length > OPTIONS_MOST ? `, and ${options.length - OPTIONS_MOST} more` : '';
   const choices = options.length === 0 ? '' : ` of: ${options.slice(0, OPTIONS_MOST).map(oneLine).join(' | ')}${more}`;
-  return `- ${id} ${kind} "${oneLine(label)}"${now === undefined ? '' : `, now "${oneLine(now)}"`}${choices}${off === true ? ' (not usable now)' : ''}`;
+  return `- ${id} ${kind} "${oneLine(label)}"${now === undefined ? (filled === true ? ', filled in' : '') : `, now "${oneLine(now)}"`}${choices}${off === true ? ' (not usable now)' : ''}`;
 }
 
 /** The fields and buttons; '' for a page without. */

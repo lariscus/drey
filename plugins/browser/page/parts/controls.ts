@@ -9,6 +9,7 @@ import { attribute, childrenOf, collapsed, elementAbove, findIn, htmlOf, matches
 import { isShown, textBelow } from './words.js';
 import { withLines } from './same-words.js';
 import { isSecret } from './secret.js';
+import { hearTyping, isTouched } from './touched.js';
 import { Typed } from './typed.js';
 
 const MOST_CONTROLS = 200;
@@ -162,6 +163,7 @@ function facts(id: string, element: Element, seen: Seen, pressable: boolean): Co
     ...(names.length === 0 ? {} : { names }),
     ...(shown === undefined ? {} : { shown }),
     now,
+    ...(isTouched(element) ? { touched: true as const } : {}),
     ...(long || (kind === 'choice' && now.length > LABEL) ? { long: true as const } : {}),
     ...(kind === 'choice' ? { options: optionsOf(element).slice(0, MOST_OPTIONS).map(labelOfOption) } : {}),
     ...(group === null ? {} : { group }),
@@ -209,6 +211,7 @@ function leadsTo(element: Element): string | null {
 
 /** The page's controls as they are now; a new one is named by the next number from `next`, one that has a name keeps it. */
 export function listControls(next: number, linksAs?: LinksAs): Listed {
+  hearTyping();
   const typed = Typed.of();
   if (typed === null) {
     return { controls: [], besides: [], cut: [] };
@@ -217,6 +220,7 @@ export function listControls(next: number, linksAs?: LinksAs): Listed {
   const seen: Seen = { typed, forms: [], besides: new BesidesOf() };
   const controls: Control[] = [];
   const links: PageLink[] = [];
+  const listed = new Set<string>();
   const name = (id: string, element: Element): void => {
     if (!names.has(element)) {
       known().set(id, element);
@@ -228,7 +232,9 @@ export function listControls(next: number, linksAs?: LinksAs): Listed {
     const id = names.get(element) ?? `c${next}`;
     const leads = linksAs === undefined ? null : leadsTo(element);
     if (leads !== null && leads !== 'here' && linksAs === 'opened') {
-      if (links.length < MOST_LINKS && shownPart(element) !== null) {
+      // Of an address that is listed every link is: one of them may say what the others do not.
+      if ((links.length < MOST_LINKS || listed.has(leads)) && shownPart(element) !== null) {
+        listed.add(leads);
         links.push({ id, label: wordsOf(element, 'button', typed).label, address: leads });
         name(id, element);
       }

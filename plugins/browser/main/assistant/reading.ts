@@ -4,11 +4,11 @@
  * stops the work at once, until he says that it goes on.
  */
 import { randomUUID } from 'node:crypto';
-import type { ClosedReason, PageControl, PageDid, PageSend, SitePass, WebTabAnswer, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabRead, WebTabUse } from '../../../../shared/plugin-api/web-tabs.js';
-import type { Control } from '../../shared/controls.js';
+import type { ClosedReason, PageDid, PageSend, SitePass, WebTabAnswer, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabRead, WebTabUse } from '../../../../shared/plugin-api/web-tabs.js';
 import { unless } from '../unless.js';
 import { needOf } from './needs-you.js';
 import { within } from './reading-script.js';
+import { shownControl } from './shown-control.js';
 import type { Loaded, TabPage } from './tab-page.js';
 import { useControls } from './using.js';
 
@@ -284,12 +284,6 @@ export class Reading {
   private untilTaken<T>(work: Promise<T>): Promise<T> {
     return unless(unless(work, this.taken.signal), this.over.signal);
   }
-}
-
-/** For a model: what stands in a field for text can be the owner's, so it is told only of a tab he released. */
-function shownControl({ id, kind, label, row, now, options, off, secret }: Control, isOwn: boolean): PageControl {
-  const told = (isOwn || (kind !== 'text' && kind !== 'search')) && kind !== 'button' && !secret;
-  return { id, kind, label: row === undefined ? label : `${label}, ${row}`, ...(told ? { now } : {}), ...(options === undefined ? {} : { options }), ...(off || secret ? { off: true as const } : {}) };
 }
 
 function takenOnly(error: unknown): 'taken' {

@@ -166,7 +166,7 @@ export function sendOf(plan: UsePlan, site: string): PageSend {
 export const isSame = (one: UsePlan, other: UsePlan): boolean => JSON.stringify(one) === JSON.stringify(other);
 
 /** The same field or button, whatever stands in it and whatever it offers by now. */
-const bare = (control: Control): string => JSON.stringify({ ...control, now: '', options: [] });
+const bare = (control: Control): string => JSON.stringify({ ...control, now: '', options: [], touched: undefined });
 export const isStill = (control: Control, { controls }: Listed): boolean => controls.some((one) => one.id === control.id && bare(one) === bare(control));
 
 const letters = (name: string): string => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');

@@ -1,0 +1,43 @@
+/**
+ * What a model hears of a field. What stands in one can be the owner's: a key on a page of settings, his address. So of
+ * a tab he released only a choice, a date and a short number are told, and a text that he or the Assistant filled in
+ * while it was released; of every other field, only that something stands in it.
+ */
+import type { PageControl } from '../../../../shared/plugin-api/web-tabs.js';
+import type { Control } from '../../shared/controls.js';
+
+const NUMBER_SHORT = /^-?\d{1,4}([.,]\d{1,2})?$/;
+const CARD = /(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)/;
+const IBAN = /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]){11,30}\b/i;
+/** Long and without a gap, with letters and digits: nobody writes that himself. */
+const KEY = /(?=[^\s]*\d)(?=[^\s]*[a-z])[^\s]{16,}/i;
+
+/** Whatever the field calls itself. */
+export const looksSecret = (value: string): boolean => [CARD, IBAN, KEY].some((one) => one.test(value));
+
+function isTold({ kind, now, secret, touched }: Control, isOwn: boolean): boolean {
+  if (kind === 'button' || secret) {
+    return false;
+  }
+  if (!isOwn) {
+    return kind !== 'text' && kind !== 'search';
+  }
+  if (now === '' || kind === 'tick' || kind === 'choice' || kind === 'date') {
+    return true;
+  }
+  return (touched === true || (kind === 'number' && NUMBER_SHORT.test(now))) && !looksSecret(now);
+}
+
+export function shownControl(control: Control, isOwn: boolean): PageControl {
+  const { id, kind, label, row, now, options, off, secret } = control;
+  const told = isTold(control, isOwn);
+  return {
+    id,
+    kind,
+    label: row === undefined ? label : `${label}, ${row}`,
+    ...(told ? { now } : {}),
+    ...(isOwn && !told && now !== '' ? { filled: true as const } : {}),
+    ...(options === undefined ? {} : { options }),
+    ...(off || secret ? { off: true as const } : {}),
+  };
+}

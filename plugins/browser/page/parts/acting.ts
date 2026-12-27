@@ -6,6 +6,7 @@ import type { Filling, Place } from '../../shared/controls.js';
 import { collapsed, elementAbove, matches, rectOf, shadowOf } from './dom.js';
 import { controlOf, isTicked, kindOf, labelOfOption, optionsOf, shownPart, textIn } from './controls.js';
 import { Outline } from './outline.js';
+import { touch } from './touched.js';
 
 const PRESSES = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const;
 const DRAWN_MS = 200;
@@ -38,6 +39,7 @@ export function fill(id: string, value: string): Filling {
   if (isOff(element)) {
     return 'off';
   }
+  touch(element);
   const kind = kindOf(element);
   if (kind === 'choice') {
     return choose(element, value);

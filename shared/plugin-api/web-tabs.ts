@@ -108,12 +108,14 @@ export interface PageSend {
   readonly also?: readonly PageBeside[];
 }
 
-/** A field, button or link of a page, as a model sees it. What stands in a field for text is told only of a tab the owner released. */
+/** A field, button or link of a page, as a model sees it. Of what stands in a field a model is told little. */
 export interface PageControl {
   readonly id: string;
   readonly kind: 'text' | 'search' | 'date' | 'number' | 'choice' | 'tick' | 'button' | 'link';
   readonly label: string;
   readonly now?: string;
+  /** Something stands in it that is not told. */
+  readonly filled?: true;
   readonly options?: readonly string[];
   /** The page does not let it be used now. */
   readonly off?: true;
@@ -202,6 +204,8 @@ export interface WebTabChat {
    * read, an address in it is one of the few that may be opened.
    */
   typed(): readonly string[];
+  /** Whether a note the conversation holds, such as another chat, brought text of the owner's tabs into it. */
+  broughtTabs?(): boolean;
 }
 
 /** A page the owner has open. */
