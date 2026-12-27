@@ -139,7 +139,7 @@ test('req-809: no time column; a message shows its clock first in the line under
   const line = panel.locator('.tx-answer > .tx-actions');
   const yours = panel.locator('.tx-you > .tx-actions');
   const opacity = (locator: ReturnType<Page['locator']>): Promise<string> => locator.evaluate((node) => getComputedStyle(node).opacity);
-  await expect(line.locator('.tx-meta')).toHaveText(`${CLOCK} · glm-5.3-flash · 27 s`);
+  await expect(line).toHaveText('');
   await expect(yours.locator('.tx-time')).toHaveText(CLOCK);
 
   // At rest no time is in sight; under the pointer on the answer its line comes; on the owner's message the clock leads.
@@ -154,6 +154,11 @@ test('req-809: no time column; a message shows its clock first in the line under
   expect(await page.evaluate(([x, y]) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('button')?.className ?? 'text', [on.x, on.y])).toBe('text');
   await expect.poll(() => opacity(line)).toBe('1');
   await expect.poll(() => opacity(yours)).toBe('0');
+  // The answer's time, model, duration and tokens stand in the card of its Details button.
+  await line.locator('.tx-details').click();
+  await expect(page.locator('body > .usage-record .usage-value')).toHaveText([CLOCK, 'glm-5.3-flash', '27 s', '4,210', '312']);
+  await page.keyboard.press('Escape');
+  await page.locator('.tx-answer .tx-details').blur();
   if (OUT !== '') {
     fs.mkdirSync(OUT, { recursive: true });
     for (const theme of ['dark', 'light'] as const) {

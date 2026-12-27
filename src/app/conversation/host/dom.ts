@@ -47,6 +47,8 @@ export type IconName =
   | 'text-select'
   // req-693: the head's back arrow (Lucide "arrow-left", the base's document-history glyph).
   | 'arrow-left'
+  // An answer's Details (Lucide "ellipsis", the base's `more-horizontal`).
+  | 'more-horizontal'
   // req-875: the attach menu's vault images and files from this computer (Lucide "image", "upload").
   | 'image'
   | 'upload';
@@ -55,6 +57,7 @@ export type IconName =
 const ICON_PATHS: Record<IconName, readonly string[]> = {
   check: ['M20 6 9 17l-5-5'],
   plus: ['M5 12h14', 'M12 5v14'],
+  'more-horizontal': ['M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0', 'M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0', 'M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0'],
   'arrow-up': ['m5 12 7-7 7 7', 'M12 19V5'],
   copy: [
     'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z',

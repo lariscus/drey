@@ -912,6 +912,15 @@ describe('req-848: the turn read cleanly', () => {
     expect(meta?.textContent).toBe('15:58 · in 350 · out 793');
     expect(meta?.querySelector('.usage-line')).not.toBeNull();
   });
+
+  it("ends the button row with a host's details button: no clock and no words stand beside it", () => {
+    const view = createTranscript(deps, { look: 'chat' });
+    const details = (): HTMLElement => Object.assign(document.createElement('button'), { className: 'tx-action tx-details' });
+    view.update([{ kind: 'reply', key: 'r', markdown: 'Done.', time: '15:58', meta: 'v1', metaNode: details, actions: [{ id: 'copy', label: 'Copy', icon: 'copy', run: () => undefined }] }]);
+    const row = view.element.querySelector('.tx-answer > .tx-actions')!;
+    expect([...row.children].map((child) => child.className)).toEqual(['tx-action', 'tx-action tx-details']);
+    expect(row.textContent).toBe('');
+  });
 });
 
 describe('an entry whose drawing moves or takes away an older node (D-306)', () => {

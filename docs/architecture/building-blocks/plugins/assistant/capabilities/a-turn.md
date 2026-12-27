@@ -147,7 +147,7 @@ If the very first question of a chat fails or you stop it, the new chat note goe
 |---|---|---|
 | Chat note in the vault | questions, answers, tool calls, the model's thinking, the mark that something private was read | you, the next turn |
 | The same note, in its header | title, the provider and the model that answered last, and the session of Claude Code | the next turn |
-| `assistant/turn-manifests/` in the user data folder (`TurnManifestStore`) | what the prompt was made of, which tools were offered and called, the usage | the details behind the usage line; the cost also goes to the monthly budget |
+| `assistant/turn-manifests/` in the user data folder (`TurnManifestStore`) | what the prompt was made of, which tools were offered and called, the usage | the answer's *Details*; the cost also goes to the monthly budget |
 | `assistant/document-seen/` in the same folder (`DocumentSeenStore`) | your note as the model saw it | the next turn, to say what you changed |
 | Memory (`ChatSessions`) | the messages as they were sent, for the last 24 chats | the next turn. An unchanged beginning lets the provider reuse its work, which is faster and cheaper. |
 

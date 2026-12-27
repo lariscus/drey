@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-restricted-imports -- the stand-in plays the host: its catalog, its messages and its usage line */
+/* eslint-disable @typescript-eslint/no-restricted-imports -- the stand-in plays the host: its catalog, its messages */
 import type { ErrandStarted } from '../shared/ask';
 import { i18n } from '../../../shared/i18n';
 import type { StreamingTurn } from '../../../shared/conversation';
-import { usageCardRenderer } from '../../../src/app/conversation/host/usage-card';
 import { createTargetThread } from '../../../src/app/conversation/host/target-view';
 import type { TargetController } from '../../../src/app/conversation/host/targets';
 import { fakeTranscriptApi } from '../../../src/app/conversation/host/transcript-fake';
@@ -83,7 +82,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     documents: { onChange: () => () => undefined, active: () => (setup.openNote ?? null) === null ? null : { path: setup.openNote }, open, insertAtCursor, list: () => [], get: () => ({ buffer: setup.openText ?? '' }) },
     conversations: { cardRenderer: (id: string) => renderers.find((one) => one.id === id) ?? null, onCardRenderers: () => () => undefined },
   } as unknown as ConversationPanelApi;
-  renderers = [...assistantCardRenderers(api, { searchReady: () => true, refreshWeb: async () => undefined, subscribe: () => () => undefined }), usageCardRenderer(api)];
+  renderers = [...assistantCardRenderers(api, { searchReady: () => true, refreshWeb: async () => undefined, subscribe: () => () => undefined })];
   const listeners = new Set<() => void>();
   const ask = async (...args: unknown[]): Promise<boolean> => {
     calls.ask.push(args);
