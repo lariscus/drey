@@ -27,7 +27,7 @@ export interface SkillReads {
 /** The skills he put on the message, in his order; null: one of them is not there, not in use, or closed to the reader. */
 export async function pickedSkills(skills: PluginSkills | undefined, asked: readonly AskSkill[], mayReadPrivate: boolean): Promise<readonly GivenSkill[] | null> {
   const given: GivenSkill[] = [];
-  for (const { vaultId, path, draft } of asked.slice(0, SKILLS_MAX)) {
+  for (const { vaultId, path, draft } of asked) {
     const skill = (await skills?.pick({ vaultId, path }, { mayReadPrivate, ...(draft === true ? { draft } : {}) })) ?? null;
     if (skill === null) {
       return null;
@@ -45,17 +45,6 @@ export async function isSkillNote(skills: PluginSkills | undefined, note: { read
 
 /** What rode his last question, for the same question once more. */
 export const skillsOfLastQuestion = (turns: readonly ChatNoteTurn[]): readonly AskSkill[] => [...turns].reverse().find(({ role }) => role === 'user')?.meta.skills ?? [];
-
-/** The owner's earlier turns with a skill this turn's reader gets no more: their message is not sent again as it was. */
-export async function turnsWithoutTheirSkill(skills: PluginSkills | undefined, turns: readonly ChatNoteTurn[], mayReadPrivate: boolean): Promise<ReadonlySet<number>> {
-  const gone = new Set<number>();
-  for (const [index, turn] of turns.entries()) {
-    if (turn.role === 'user' && turn.meta.skills !== undefined && (await pickedSkills(skills, turn.meta.skills, mayReadPrivate).catch(() => null)) === null) {
-      gone.add(index);
-    }
-  }
-  return gone;
-}
 
 const metaOf = ({ name, vaultId, path, draft }: GivenSkill): ChatSkillMeta => ({ name, vaultId, path, ...(draft === true ? { draft } : {}) });
 

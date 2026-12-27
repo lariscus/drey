@@ -244,9 +244,12 @@ const plugin: MainPluginModule = {
           promptSources(
             {
               workspaces: turnWorkspaces,
-              folder: async () => {
+              folders: async () => {
                 const vaultId = (await turnVaults()).find((vault) => vault.active)?.id;
-                return vaultId === undefined ? null : { vaultId, dir: ctx.appConfig.get().templates.promptsDir };
+                const inFront = vaultId === undefined ? [] : [{ vaultId, dir: ctx.appConfig.get().templates.promptsDir }];
+                // The notes folder's, where there is one.
+                const home = ctx.skills.home();
+                return home === null || home.vaultId === vaultId ? inFront : [...inFront, home];
               },
               list: (vaultId) => ctx.vault.listMarkdownFiles({ vaultId }),
               read: (vaultId, path) => ctx.vault.read(path, { vaultId }),

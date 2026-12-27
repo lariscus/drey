@@ -43,6 +43,7 @@ describe('the draft of a new skill', () => {
     ['nobody can be asked', { foreign: () => ['example.org'], confirm: () => Promise.reject(new Error('no window')) }],
     ['what was read in Private would leave it, and he says no', { judging: { judge: async () => null, asks: async () => true }, confirm: async () => false }],
     ['the folder is closed', { judging: { judge: async () => 'Error: closed', asks: async () => false } }],
+    ['nobody can say what lies in the folder', { files: () => Promise.reject(new Error('not there')) }],
     ['the folder is a link to somewhere else', { landingRefusal: async () => 'Error: outside' }],
   ])('is not written when %s', async (_case, more) => {
     const { files, made, run } = tool(more);

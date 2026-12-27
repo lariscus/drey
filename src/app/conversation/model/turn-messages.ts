@@ -116,7 +116,7 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
     ...(durationMs !== undefined ? { durationMs } : {}),
     cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under],
     ...(usage === undefined ? {} : { usage: usageOf(usage, model, manifest) }),
-    ...(turn.meta.skills === undefined ? {} : { skillFiles: turn.meta.skills.map(({ name, vaultId, path }) => ({ name, vaultId, path })) }),
+    ...(turn.meta.skills === undefined ? {} : { skillFiles: turn.meta.skills }),
     ...stampOf(turn),
   };
 }

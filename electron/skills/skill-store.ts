@@ -11,6 +11,8 @@ export interface SkillAt {
 export interface SkillVersion {
   readonly text: string;
   readonly pressedAt: number;
+  /** The sources of text from others that went into it, those of the versions it was made from among them; absent: none. */
+  readonly foreign?: readonly string[];
   /** Seen deleted since: it counts again only when the file is back with this very text. */
   readonly missing?: true;
 }
@@ -52,9 +54,12 @@ export class SkillStore {
     return (await this.read(at.vaultId)).find((one) => keyOf(one.path) === keyOf(at.path)) ?? null;
   }
 
-  /** The owner's press: `text` is in use from now on, and what others had a hand in was looked at. */
-  press(at: SkillAt, text: string, pressedAt: number): Promise<void> {
-    return this.change(at, (record) => ({ ...record, version: { text, pressedAt }, foreign: [] }));
+  /** The owner's press: `text` is in use from now on. Whose text went into it stays with it; `marked` names its folder where that holds text from others. */
+  press(at: SkillAt, text: string, pressedAt: number, marked: readonly string[] = []): Promise<void> {
+    return this.change(at, (record) => {
+      const foreign = withForeignSources(record.version?.foreign ?? [], [...record.foreign, ...marked]);
+      return { ...record, version: { text, pressedAt, ...(foreign.length === 0 ? {} : { foreign }) }, foreign: [] };
+    });
   }
 
   setByItself(at: SkillAt, byItself: boolean): Promise<void> {
@@ -72,31 +77,45 @@ export class SkillStore {
 
   /** The file is back: with the text that was in use it is in use again, with another one it is a draft. */
   noteBack(at: SkillAt, same: boolean): Promise<void> {
-    return this.change(at, ({ version, ...record }) => (version === undefined || !same ? record : { ...record, version: { text: version.text, pressedAt: version.pressedAt } }));
+    return this.change(at, ({ version, ...record }) => {
+      if (version === undefined || !same) {
+        return record;
+      }
+      const { missing: _missing, ...back } = version;
+      return { ...record, version: back };
+    });
   }
 
   /** The file, or everything under a folder, was deleted in Drey. */
   forget(gone: SkillAt): Promise<void> {
-    return this.alone(gone.vaultId, async () => {
-      const records = await this.read(gone.vaultId);
-      const kept = records.filter((one) => !isUnder(one.path, gone.path));
-      if (kept.length < records.length) {
-        await this.save(gone.vaultId, kept);
-      }
-    });
+    return this.alone(gone.vaultId, () => this.drop(gone));
   }
 
   /** The records follow a file or a folder that was renamed or moved in Drey. */
   async rename(from: SkillAt, to: SkillAt): Promise<void> {
-    const moved = (await this.read(from.vaultId)).filter((one) => isUnder(one.path, from.path));
-    if (moved.length === 0) {
-      return;
+    const moving = async (): Promise<readonly SkillRecord[]> => (await this.read(from.vaultId)).filter((one) => isUnder(one.path, from.path)).map((one) => ({ ...one, path: to.path + one.path.slice(from.path.length) }));
+    if (from.vaultId === to.vaultId) {
+      return this.alone(from.vaultId, async () => this.land(to.vaultId, await moving(), (one) => isUnder(one.path, from.path)));
     }
-    const landed = moved.map((one) => ({ ...one, path: to.path + one.path.slice(from.path.length) }));
-    const taken = (one: SkillRecord): boolean => landed.some((two) => keyOf(two.path) === keyOf(one.path)) || (from.vaultId === to.vaultId && isUnder(one.path, from.path));
-    await this.alone(to.vaultId, async () => this.save(to.vaultId, [...(await this.read(to.vaultId)).filter((one) => !taken(one)), ...landed]));
-    if (from.vaultId !== to.vaultId) {
-      await this.forget(from);
+    const landed = await this.alone(from.vaultId, moving);
+    await this.alone(to.vaultId, () => this.land(to.vaultId, landed));
+    await this.forget(from);
+  }
+
+  /** Under the lock of the vault: `landed` take the place of what is at their paths, and `gone` goes. */
+  private async land(vaultId: string, landed: readonly SkillRecord[], gone: (one: SkillRecord) => boolean = () => false): Promise<void> {
+    if (landed.length > 0) {
+      const at = new Set(landed.map((one) => keyOf(one.path)));
+      await this.save(vaultId, [...(await this.read(vaultId)).filter((one) => !at.has(keyOf(one.path)) && !gone(one)), ...landed]);
+    }
+  }
+
+  /** Under the lock of the vault. */
+  private async drop(gone: SkillAt): Promise<void> {
+    const records = await this.read(gone.vaultId);
+    const kept = records.filter((one) => !isUnder(one.path, gone.path));
+    if (kept.length < records.length) {
+      await this.save(gone.vaultId, kept);
     }
   }
 
@@ -151,5 +170,5 @@ function isRecord(value: unknown): value is SkillRecord {
     return false;
   }
   const { version } = record;
-  return version === undefined || (typeof version === 'object' && version !== null && typeof version.text === 'string' && typeof version.pressedAt === 'number');
+  return version === undefined || (typeof version === 'object' && version !== null && typeof version.text === 'string' && typeof version.pressedAt === 'number' && (version.foreign === undefined || Array.isArray(version.foreign)));
 }

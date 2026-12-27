@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import type { MessageKey } from '../../../shared/i18n';
 import type { SkillInTab, SkillPlace } from '../../../shared/ipc/skills';
-import { comparableText, parseSkill } from '../../../shared/skills';
+import { comparableText, hidesText, isTooLong, parseSkill, sameSkillText } from '../../../shared/skills';
 import { ChangesService } from '../changes';
 import { I18nService } from '../i18n';
 import { KeybindingService } from '../keybindings';
@@ -49,6 +50,8 @@ export class SkillsService {
     // For as long as the window lives, as this service does.
     window.dreyApi?.onSkillsChanged?.(() => this.readAll());
     window.dreyApi?.onVaultChanged?.((push) => this.readAll(push.vaultId));
+    // Another Drey on the same folder tells nobody here what it put into use.
+    window.addEventListener('focus', () => this.readAll());
     effect(() => {
       this.noteKeys();
       untracked(() => this.follow());
@@ -71,18 +74,28 @@ export class SkillsService {
       return null;
     }
     const { version } = skill;
-    return { ...skill, state: version === null ? 'draft' : version.text === doc.bufferContent ? 'in-use' : 'changed' };
+    return { ...skill, state: version === null ? 'draft' : sameSkillText(version.text, doc.bufferContent) ? 'in-use' : 'changed' };
   }
 
-  /** Puts the text he looks at into use: it is saved first, and main refuses when the file says something else. */
+  /**
+   * Puts the text he looked at when he pressed into use. It is saved first; a text that is another one after that, in
+   * the tab or in the file, is not put into use. What only the source shows is shown before it can be.
+   */
   async use(key: string): Promise<void> {
     const at = this.of(key);
-    if (at === null || this.pressing()) {
+    const doc = this.editor.docFor(key);
+    if (at === null || doc === null || this.pressing() || this.refused(key, doc)) {
       return;
     }
+    const seen = doc.bufferContent;
     this.pressing.set(true);
     try {
       const text = await this.savedText(key);
+      const now = this.editor.docFor(key);
+      if (now !== null && (!sameSkillText(now.bufferContent, seen) || (text !== null && !sameSkillText(text, seen)))) {
+        this.say('skill_tab.use.changed');
+        return;
+      }
       if (text === null) {
         return;
       }
@@ -91,7 +104,7 @@ export class SkillsService {
         await this.editor.reloadFromVaultChange(at.vaultId, [at.path]);
       }
       if (outcome.kind !== 'done') {
-        this.toasts.show({ text: this.i18n.t(outcome.kind === 'changed' ? 'skill_tab.use.changed' : 'skill_tab.use.gone'), kind: 'error' });
+        this.say(REFUSED[outcome.kind]);
       }
       await this.read(key, at);
     } catch (error) {
@@ -110,6 +123,10 @@ export class SkillsService {
   /** A new chat with the text of this tab on it, for that chat alone; nothing is put into use by it. */
   async tryInChat(key: string): Promise<void> {
     const skill = this.of(key);
+    if (skill !== null && this.tooLong(key)) {
+      this.say('skill_tab.use.too_long');
+      return;
+    }
     if (skill !== null && (await this.savedText(key)) !== null) {
       this.keys.run(TRY_SKILL_COMMAND, { vaultId: skill.vaultId, path: skill.path });
     }
@@ -130,6 +147,29 @@ export class SkillsService {
     while (this.running.size > 0) {
       await Promise.all(this.running);
     }
+  }
+
+  /** Before anything is saved: a text no model could read whole, or one whose view hides a part of it. */
+  private refused(key: string, doc: OpenDoc): boolean {
+    if (this.tooLong(key)) {
+      this.say('skill_tab.use.too_long');
+      return true;
+    }
+    if (doc.viewMode === 'source' || !hidesText(parseSkill(doc.path, doc.bufferContent).body)) {
+      return false;
+    }
+    this.editor.restoreViewMode('source', key);
+    this.say('skill_tab.use.hidden');
+    return true;
+  }
+
+  private tooLong(key: string): boolean {
+    const doc = this.editor.docFor(key);
+    return doc !== null && isTooLong(parseSkill(doc.path, doc.bufferContent).body);
+  }
+
+  private say(sentence: MessageKey): void {
+    this.toasts.show({ text: this.i18n.t(sentence), kind: 'error' });
   }
 
   private follow(): void {
@@ -172,6 +212,8 @@ export class SkillsService {
     this.running.add(run);
   }
 }
+
+const REFUSED = { changed: 'skill_tab.use.changed', gone: 'skill_tab.use.gone', 'too-long': 'skill_tab.use.too_long' } as const;
 
 /** A Markdown note of a vault. */
 const isNote = (doc: OpenDoc): boolean => doc.kind === 'text' && doc.vaultId !== null && doc.vaultId !== '' && doc.external !== true && /\.md$/i.test(doc.path);

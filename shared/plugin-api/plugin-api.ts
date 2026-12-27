@@ -1015,7 +1015,7 @@ export interface ConversationMessage {
   /** SDK 1.250 (ADR-0181): the names of the skills whose text the model had for this answer, told in the turn's quiet line. */
   readonly skills?: readonly string[];
   /** SDK 1.250: the same skills with their files, on the message that has the answer's Details: a row there opens each. */
-  readonly skillFiles?: readonly { readonly name: string; readonly vaultId: string; readonly path: string }[];
+  readonly skillFiles?: readonly { readonly name: string; readonly vaultId: string; readonly path: string; readonly draft?: true }[];
   /** SDK 1.166 (req-941): how long the thinking took, ms — drawn after its label. */
   readonly thinkingMs?: number;
   /** SDK 1.166 (req-941): how long the answer took, ms — drawn in the reply's hover tail, after the model. */

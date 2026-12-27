@@ -19,7 +19,7 @@ interface SkillRow {
   readonly skill: SkillView;
   readonly inUse: boolean;
   readonly version: string;
-  /** Why it does not go along with a message although it is switched on. */
+  /** Why it does not go along with a message although it is switched on, or cannot be put into use. */
   readonly left: string;
 }
 
@@ -45,7 +45,7 @@ export class SettingsSkills {
       skill,
       inUse: skill.state !== 'draft',
       version: this.versionOf(skill),
-      left: skill.left === undefined ? '' : this.i18n.t(LEFT[skill.left]),
+      left: [skill.left === undefined ? '' : this.i18n.t(LEFT[skill.left]), skill.tooLong === true ? this.i18n.t('settings.skills.version.too_long') : ''].filter((one) => one !== '').join(' '),
     })),
   );
 

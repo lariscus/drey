@@ -88,6 +88,10 @@ const plugin: PluginRendererModule = {
         }>,
 
       // -- shared -----------------------------------------------------------------
+      words: {
+        tooManySkills: api.i18n.t('assistant.skill.full', { count: SKILLS_MAX }),
+        tryEnded: (name) => api.i18n.t('assistant.skill.try_ended', { name }),
+      },
       describeRefused: (refused) => refusedNotice(refused, (key, params) => api.i18n.t(key, params)),
       readVaultFile: async (path) => {
         const open = api.documents.get(path);
@@ -155,6 +159,7 @@ const plugin: PluginRendererModule = {
         load: () => api.skills.list(),
         empty: api.i18n.t('assistant.skill.none'),
         draft: api.i18n.t('assistant.skill.draft'),
+        tooLong: api.i18n.t('assistant.skill.too_long'),
         responder: ASSISTANT_RESPONDER_ID,
         pick: (chip) => {
           if (!state.parts.skills.pick(chip)) {

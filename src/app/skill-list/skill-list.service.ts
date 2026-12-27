@@ -25,6 +25,8 @@ export class SkillListService {
     // For as long as the window lives, as this service does; without a list on screen nothing is read.
     window.dreyApi?.onSkillsChanged?.(() => void this.again());
     window.dreyApi?.onVaultChanged?.(() => void this.again());
+    // Another Drey on the same folder tells nobody here what it changed.
+    window.addEventListener('focus', () => void this.again());
   }
 
   /** Reads them; a slower earlier read never overwrites a later one, and a failed one leaves the list as it is. */

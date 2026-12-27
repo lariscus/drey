@@ -1,5 +1,5 @@
 import type { GivenSkill, PluginSkills, SkillReader } from '../../shared/plugin-api/skills';
-import { nameKey, offerLine, parseSkill } from '../../shared/skills';
+import { givenText, isTooLong, nameKey, offerLine, parseSkill } from '../../shared/skills';
 import { offeredOf, sourcesOf, type ShelvedSkill, type SkillHome, type SkillShelf } from './skill-shelf';
 
 export interface SkillReaderDeps {
@@ -25,13 +25,13 @@ export function skillReader({ shelf, home, openText }: SkillReaderDeps): PluginS
   const give = async (skill: ShelvedSkill, { mayReadPrivate, draft }: SkillReader & { readonly draft?: boolean }): Promise<GivenSkill | null> => {
     const verdict = await shelf.verdict(skill, mayReadPrivate);
     const text = draft === true ? parseSkill(skill.path, (await openText?.(skill.vaultId, skill.path)) ?? skill.fileText) : skill.version;
-    if (verdict.closed !== null || text === null) {
+    if (verdict.closed !== null || text === null || isTooLong(text.body)) {
       return null;
     }
     const { vaultId, path } = skill;
-    // What others wrote into a draft he saw before he put it into use; the mark of a folder stands for all it holds.
-    const foreign = draft === true ? sourcesOf(skill, verdict) : sourcesOf({ ...skill, foreign: [] }, verdict);
-    return { vaultId, path, name: text.name, text: text.body, ...(draft === true ? { draft: true as const } : {}), private: verdict.private, foreign };
+    // A draft is made from the version in use, so it holds what others wrote there too.
+    const foreign = sourcesOf({ foreign: [...(skill.version?.foreign ?? []), ...(draft === true ? skill.foreign : [])] }, verdict);
+    return { vaultId, path, name: text.name, text: givenText(text.body), ...(draft === true ? { draft: true as const } : {}), private: verdict.private, foreign };
   };
   return {
     home,

@@ -9,7 +9,7 @@
 import type { MainPluginContext } from '../../../shared/plugin-api';
 import { decideAccess, foreignFolderOf, foreignLabel, fromPrivate, isClosed, type VaultAccess } from '../../../shared/vault-tools';
 import { isAbsoluteNotePath } from '../../../shared/conversation';
-import type { ChatNoteTurn } from '../shared/chat-note.js';
+import type { ChatNoteTurn, ChatSkillMeta } from '../shared/chat-note.js';
 
 /** The read point's verdict on one file (`MainPluginContext.vault.judgeRead`). */
 export interface ReadVerdict {
@@ -51,7 +51,9 @@ export interface ReplayAccess {
   quoteClosed(turn: number): boolean;
   /** Whether the reader may read the note a report became. One that is closed binds nothing: only its place is known here. */
   filedOpen(vaultId: string, path: string): boolean;
-  /** Every refused file and quote, named by its turn. */
+  /** The skills of turn `turn` (ADR-0181) whose file the reader may not read now, or that are gone: neither text nor name is sent again. */
+  skillsClosed(turn: number): readonly ChatSkillMeta[];
+  /** Every refused file, quote and skill, named by its turn. */
   readonly refused: readonly string[];
   /** The vault a file of turn `turn` is read from. */
   vaultOf(turn: number, path: string): string | null;
@@ -125,6 +127,8 @@ export async function judgeReplay(
   const filedVerdicts = await Promise.all(filed.map((place) => judgeOne(judge, place, opts.mayReadPrivate)));
   const openPlaces = new Set(filed.filter((_, at) => filedVerdicts[at]!.closed === null).map(({ vaultId, path }) => placeKey(vaultId, path)));
   const key = (turn: number, path: string): string => `${turn}\u0000${path}`;
+  const skills = await judgeSkills(turns, judge, opts.mayReadPrivate);
+  const shut = skills.filter(({ closed }) => closed);
   const closed = new Map<string, string>();
   const quotes = new Set<number>();
   const vaults = new Map<string, string | null>();
@@ -138,15 +142,37 @@ export async function judgeReplay(
     if (refusal !== null) closed.set(key(file.turn, file.path), refusal);
   }
   return {
-    held: files.length > 0,
-    private: verdicts.some((verdict) => verdict.private),
-    foreign: foreignOf(verdicts),
+    held: files.length > 0 || skills.length > 0,
+    private: [...verdicts, ...skills].some((verdict) => verdict.private),
+    foreign: [...foreignOf(verdicts), ...skills.flatMap(({ foreign }) => foreign)],
     closed: (turn, path) => closed.get(key(turn, path)) ?? null,
     quoteClosed: (turn) => quotes.has(turn),
     filedOpen: (vaultId, path) => openPlaces.has(placeKey(vaultId, path)),
-    refused: [...closed.keys(), ...[...quotes].map((turn) => key(turn, ''))],
+    skillsClosed: (turn) => shut.filter((one) => one.turn === turn).map(({ skill }) => skill),
+    refused: [...closed.keys(), ...[...quotes].map((turn) => key(turn, '')), ...shut.map(({ turn, skill }) => key(turn, `skill\u0000${placeKey(skill.vaultId, skill.path)}`))],
     vaultOf: (turn, path) => vaults.get(key(turn, path)) ?? opts.activeVaultId,
   };
+}
+
+interface JudgedSkill {
+  readonly turn: number;
+  readonly skill: ChatSkillMeta;
+  readonly closed: boolean;
+  /** By the owner's rule, whoever reads: its text stands in the conversation. */
+  readonly private: boolean;
+  readonly foreign: readonly string[];
+}
+
+/** The skills of every turn, put on his message or read for an answer, judged where their files lie now. */
+function judgeSkills(turns: readonly ChatNoteTurn[], judge: ReadJudge, mayReadPrivate: boolean): Promise<readonly JudgedSkill[]> {
+  const held = turns.flatMap((entry, turn) => (entry.meta.skills ?? []).map((skill) => ({ turn, skill })));
+  return Promise.all(
+    held.map(async ({ turn, skill }) => {
+      const verdict = await judgeOne(judge, skill, mayReadPrivate);
+      const asOwner = mayReadPrivate ? verdict : await judgeOne(judge, skill, true);
+      return { turn, skill, closed: verdict.closed !== null, private: verdict.private || asOwner.private, foreign: foreignOf([verdict]) };
+    }),
+  );
 }
 
 /** The sources of text from others among judged files. */

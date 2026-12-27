@@ -1022,12 +1022,15 @@ The draft has no effect yet. Make a skill in a chat without the web: after
 - **Try in a new chat** opens a chat that uses the draft, and only that chat.
 - **Use this version** puts the text you see into use. From then on it stays in
   use, whatever happens to the file, until you press the button again. The line
-  then says *changed since*, and the bar compares with the version in use.
+  then says *changed since*, and the bar compares with the version in use. If the
+  view hides a part of the text, such as a comment or where a link goes, the tab
+  shows the source first; look at it and press again.
 
 No model and no program can press this button. If someone else's text went into the
 draft, or its folder is marked as text from others, the line says so before you
 press. A skill that comes to another computer by sync is a draft there and needs
-the press once more.
+the press once more. A skill may have 20,000 characters: that is what a model reads
+of one, so a longer text can neither be tried nor be put into use.
 
 **Which skill is taken.** With each message the Assistant sees the name and the
 line *Used for* of each skill in use, 200 characters at most. That line decides:

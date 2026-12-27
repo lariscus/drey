@@ -122,14 +122,6 @@ describe('the skills of a message', () => {
     expect([calls.length, files.size]).toEqual([0, 0]);
   });
 
-  it('sends a text no more once its skill is closed or gone', async () => {
-    const { engine, calls, shelf } = harness([skill('Reports')]);
-    const { chatPath } = await engine.ask(ask({ skills: [at('Reports')] }));
-    shelf.length = 0;
-    await engine.ask(ask({ chatPath, question: 'And now?' }));
-    expect(calls[1]!.history).not.toContain('How to write');
-    expect(calls[1]!.history).toContain('put a skill on this message: Reports');
-  });
 });
 
 describe('a skill of a private folder', () => {

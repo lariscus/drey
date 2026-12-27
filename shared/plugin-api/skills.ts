@@ -34,6 +34,8 @@ export interface SkillView extends SkillPlace {
   readonly private: boolean;
   /** It does not go along with a message, and why; absent: it does, or it would not anyway. */
   readonly left?: SkillLeftOut;
+  /** The skill's file has more text than a model can read of one: it can neither be tried nor be put into use. */
+  readonly tooLong?: true;
 }
 
 /** Who the text is for. */

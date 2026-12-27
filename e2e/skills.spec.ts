@@ -98,9 +98,10 @@ test('made in the chat, put into use by the press, taken by the next request, an
   expect(systemOf(model.answersOf('read')[0]!)).toContain(`- Reports: ${USED_FOR}`);
   await expect(panelOf(page).getByText(/skill Reports/).first()).toBeVisible();
   await shot(page, 'skills-3');
-  await panelOf(page).locator('.usage-line').last().hover();
+  await panelOf(page).locator('.tx-details').last().click();
   await expect(page.locator('.usage-skill').first()).toHaveText(/Reports/);
   await shot(page, 'skills-3-details');
+  await page.keyboard.press('Escape');
   await page.mouse.move(600, 600);
 
   // A sync, a program or he himself changes the file: what is in use stays what he pressed.
@@ -164,7 +165,9 @@ test.describe('a skill that is there', () => {
     await input.pressSequentially('holi');
     const rows = panelOf(page).locator('.cm-tooltip-autocomplete li');
     await expect(rows).toHaveCount(1);
-    await rows.click();
+    await input.press('Backspace');
+    await input.press('i');
+    await input.press('Enter'); // faster than the list: it waits for its entry
     await expect(panelOf(page).locator('.assistant-composer')).toContainText('Holiday planning');
     await input.pressSequentially(ASK.trip);
     await shot(page, 'skills-4-chip');

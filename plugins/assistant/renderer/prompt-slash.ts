@@ -13,6 +13,8 @@ export interface SkillsLoad {
   readonly empty: string;
   /** The detail of a skill that is not in use yet. */
   readonly draft: string;
+  /** The detail of a draft with more text than a model can read of one; it cannot be picked. */
+  readonly tooLong: string;
   /** The responder whose conversations take a skill as a chip. */
   readonly responder: string;
   pick(chip: SkillChip): void;
@@ -20,16 +22,24 @@ export interface SkillsLoad {
 
 export const SKILLS_SLASH_SOURCE = 'assistant.prompts';
 
-/** The skills a `/word` lists: all for a prefix of `skills` or `prompts`, else those with the word in name, line or path. */
+const OWN_WORDS = ['skills', 'prompts'];
+
+/** The skills a `/word` lists: all for `/` and for `/skills` or `/prompts`; else those with the word in name, line or path, a name that begins with it first. */
 export function skillsForQuery(skills: readonly SkillView[], query: string): readonly SkillView[] {
   const q = query.trim().toLowerCase();
-  const all = 'skills'.startsWith(q) || 'prompts'.startsWith(q);
-  return all ? skills : skills.filter(({ name, line, path }) => [name, line, path].some((part) => part.toLowerCase().includes(q)));
+  if (q === '' || OWN_WORDS.includes(q)) {
+    return skills;
+  }
+  const rank = ({ name, line, path }: SkillView): number => (name.toLowerCase().startsWith(q) ? 0 : name.toLowerCase().includes(q) ? 1 : [line, path].some((part) => part.toLowerCase().includes(q)) ? 2 : 3);
+  return [0, 1, 2].flatMap((wanted) => skills.filter((skill) => rank(skill) === wanted));
 }
 
 function itemOf(skill: SkillView, from: SkillsLoad, own: boolean): SlashItem[] {
   const { vaultId, path, name, line, body } = skill;
   const draft = skill.kind === 'skill' && skill.state === 'draft';
+  if (draft && skill.tooLong === true) {
+    return [{ label: name, description: from.tooLong }];
+  }
   const row = { label: name, ...(draft ? { description: from.draft } : line === '' ? {} : { description: line }) };
   if (skill.kind === 'skill' && own) {
     return [{ ...row, run: () => from.pick({ vaultId, path, name, ...(draft ? { draft: true as const } : {}) }) }];
@@ -39,21 +49,15 @@ function itemOf(skill: SkillView, from: SkillsLoad, own: boolean): SlashItem[] {
 }
 
 export function skillsSlashSource(label: string, from: SkillsLoad): SlashSource {
-  let held: { readonly query: string; readonly skills: Promise<readonly SkillView[]> } | null = null;
-  // Read when the menu opens and kept while he types on: nothing tells of a file another program changed.
-  const read = (query: string): Promise<readonly SkillView[]> => {
-    const goesOn = held !== null && query !== '' && query.startsWith(held.query);
-    held = { query: goesOn ? held!.query : query, skills: goesOn ? held!.skills : from.load() };
-    return held.skills;
-  };
   return {
     id: SKILLS_SLASH_SOURCE,
     label,
     order: 50,
     items: async (query, context) => {
-      const skills = await read(query);
+      // Read for every word: what is inserted is the text the file has now.
+      const skills = await from.load();
       if (skills.length === 0) {
-        return skillsForQuery([], query).length === 0 && ('skills'.startsWith(query.toLowerCase()) || 'prompts'.startsWith(query.toLowerCase())) ? [{ label: from.empty }] : [];
+        return OWN_WORDS.some((word) => word.startsWith(query.toLowerCase())) ? [{ label: from.empty }] : [];
       }
       return skillsForQuery(skills, query).flatMap((skill) => itemOf(skill, from, context.responderId === from.responder));
     },

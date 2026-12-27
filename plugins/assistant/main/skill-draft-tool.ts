@@ -104,7 +104,14 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
     return agreed === null ? nobodyToAsk(foreign) : agreed ? null : 'The owner declined the new skill, and nothing was written. Do not try again unless he asks.';
   };
 
-  const taken = async (folder: string): Promise<boolean> => (await ports.files(folder).catch(() => [])).length > 0;
+  /** The refusal while something lies in the folder of the new skill, or nobody can say so; null: it is free. */
+  const takenBy = async (folder: string): Promise<string | null> => {
+    const files = await ports.files(folder).catch(() => null);
+    if (files === null) {
+      return `Error: the folder ${home.dir} cannot be read now, so it is not known whether this skill is there already. Nothing was written. Tell the owner.`;
+    }
+    return files.length > 0 ? `Error: a skill of this name is there already, at ${folder}/${SKILL_FILE}. Read it and change it with vault_edit, or take another name. Nothing was written.` : null;
+  };
 
   return {
     spec: SPEC,
@@ -115,8 +122,9 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
       }
       const folder = `${home.dir}/${skillSlug(draft.name)}`;
       const path = `${folder}/${SKILL_FILE}`;
-      if (await taken(folder)) {
-        return `Error: a skill of this name is there already, at ${path}. Read it and change it with vault_edit, or take another name. Nothing was written.`;
+      const taken = await takenBy(folder);
+      if (taken !== null) {
+        return taken;
       }
       const closed = (await judging.judge(path, false)) ?? (await ports.landingRefusal(path));
       if (closed !== null) {
@@ -127,8 +135,9 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
       if (refused !== null) {
         return refused;
       }
-      if (await taken(folder)) {
-        return `Error: a skill of this name came to ${path} meanwhile. Nothing was written.`;
+      const takenSince = await takenBy(folder);
+      if (takenSince !== null) {
+        return takenSince;
       }
       await ports.write(path, after);
       made({ vaultId: home.vaultId, path, after });

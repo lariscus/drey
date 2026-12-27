@@ -22,14 +22,14 @@ const LIST = [view('Reports'), view('Minutes', { state: 'draft' }), view('Review
 describe('the skills as a slash source', () => {
   const open = (skills: readonly SkillView[] = LIST) => {
     const picked: SkillChip[] = [];
-    const loads = { count: 0 };
-    const source = skillsSlashSource('Skills', { load: () => (loads.count++, Promise.resolve(skills)), empty: 'No skills yet', draft: 'Draft', responder: 'assistant', pick: (chip) => picked.push(chip) });
-    return { picked, loads, rows: async (query: string, responderId = 'assistant') => source.items(query, { responderId, conversation: { id: null } }) };
+    const source = skillsSlashSource('Skills', { load: () => Promise.resolve(skills), empty: 'No skills yet', draft: 'Draft', tooLong: 'Too long', responder: 'assistant', pick: (chip) => picked.push(chip) });
+    return { picked, rows: async (query: string, responderId = 'assistant') => source.items(query, { responderId, conversation: { id: null } }) };
   };
 
-  it('lists all for a prefix of its own words, else those with the word in name, line or path', () => {
-    expect(skillsForQuery(LIST, 'Prompt')).toHaveLength(4);
-    expect(skillsForQuery(LIST, 'skill')).toHaveLength(4);
+  it('lists all for its own words, else those with the word, a name that begins with it first', () => {
+    expect(skillsForQuery(LIST, 'Prompts')).toHaveLength(4);
+    expect(skillsForQuery(LIST, 'skills')).toHaveLength(4);
+    expect(skillsForQuery([view('Family', { path: 'x' }), ...LIST], 'mi').map(({ name }) => name)).toEqual(['Minutes', 'Family']);
     expect(skillsForQuery(LIST, 'reports l').map(({ name }) => name)).toEqual(['Reports']);
     expect(skillsForQuery(LIST, 'nothing')).toEqual([]);
   });
@@ -50,13 +50,16 @@ describe('the skills as a slash source', () => {
     expect(rows.map(({ label, insert }) => [label, insert])).toEqual([['Reports', 'Body of Reports'], ['Minutes', 'Body of Minutes'], ['Review', 'Body of Review']]);
   });
 
-  it('reads once while he types on, and again when the menu opens anew', async () => {
-    const { rows, loads } = open();
+  it('inserts the text a prompt file has now, also when it changed while he typed', async () => {
+    const list = [view('Review', { kind: 'prompt', body: 'Old text' })];
+    const { rows } = open(list);
     await rows('');
-    await rows('re');
-    expect(loads.count).toBe(1);
-    await rows('');
-    expect(loads.count).toBe(2);
+    list[0] = view('Review', { kind: 'prompt', body: 'New text' });
+    expect((await rows('re'))[0]!.insert).toBe('New text');
+  });
+
+  it('says of a draft that is too long that it is, and puts it on no message', async () => {
+    expect(await open([view('Reports', { state: 'draft', tooLong: true })]).rows('')).toEqual([{ label: 'Reports', description: 'Too long' }]);
   });
 
   it('says that there are none, only where they are asked for', async () => {

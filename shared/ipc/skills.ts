@@ -20,7 +20,9 @@ export type SkillPressOutcome =
   /** The file does not say what he looked at: nothing was put into use. */
   | { readonly kind: 'changed' }
   /** The file is not there, or its folder cannot be reached. */
-  | { readonly kind: 'gone' };
+  | { readonly kind: 'gone' }
+  /** More text than a model can read of a skill. */
+  | { readonly kind: 'too-long' };
 
 export interface SkillsIpc {
   listSkills(): Promise<readonly SkillView[]>;

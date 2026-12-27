@@ -58,19 +58,26 @@ Recommended: A. The file is always the draft. In use is a copy of its text that 
    sync needs one press on each further computer.
 3. The press is a call of the window alone. No tool, no program over MCP and no member of the
    plugin interface makes, changes or removes a copy.
-4. The press hands over the text he looked at. If the file says something else, nothing is put
-   into use and he sees the new text.
+4. The press hands over the text he looked at when he pressed. If the file says something else,
+   nothing is put into use and he sees the new text. A view that hides a part of the text, such
+   as a comment or where a link goes, changes to the source first, and he presses there. Signs no
+   view shows are not given to a model.
 5. A copy counts only while its file is there and its folder can be reached. A file that comes
    back counts again with the same text only.
 6. Whether a reader may have a skill is judged at each reading by the one read point, for the
-   place of the file. Reading a *Private* one makes the chat private.
+   place of the file. Reading a *Private* one makes the chat private. The skills of the earlier
+   answers are judged again for each message: once one lies in a *Private* folder, a model that
+   may not read there gets no message of that chat, and of a closed one neither text nor name is
+   sent again.
 7. With a message go the name and one line of each skill in use: 200 characters a line, 2,400
    in all. The model reads a text with one tool, three texts at most for one answer. Behind `/`
-   the user puts a skill on the message, and its text goes along for certain.
+   the user puts a skill on the message, and its text goes along for certain. A text longer than
+   one tool result holds, 20,000 characters, is not put into use.
 8. A skill gives no right. The code that runs the tools never reads one; `allowed-tools` and
    scripts beside the file have no effect.
 9. The line above the text says when text from others went into a draft, before he presses.
-   Reading a version of which that is true counts as reading text from others.
+   A version keeps those sources, also through later presses, and reading it counts as reading
+   text from others.
 
 ## Consequences
 

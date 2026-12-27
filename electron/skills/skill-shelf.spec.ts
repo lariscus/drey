@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LINES_MAX } from '../../shared/skills';
+import { LINES_MAX, TEXT_MAX } from '../../shared/skills';
+import { NoteLocks } from '../../packages/workspace/src/note-history/note-locks';
 import { DIR, REPORTS, skillsOver, skillText } from './skills.spec-support';
 
 const FIRST = skillText('Reports', 'Status reports');
@@ -93,7 +94,7 @@ describe('who may have a skill', () => {
     expect((await shelf.list()).map(({ name, left }) => [name, left])).toEqual([['closed', 'closed'], ['family', 'private'], ['never', 'closed'], ['open', undefined]]);
   });
 
-  it('says what others had a hand in until the press, and a marked folder for good', async () => {
+  it('says what others had a hand in until the press, and a marked folder for good; the version in use keeps its sources', async () => {
     const { shelf, reader } = skillsOver({ [KEY]: FIRST, [`notes:${REPORTS}`]: skillText('Mail', 'x') }, { foreign: ['Notes'] });
     await shelf.noteForeign(AT, ['example.org']);
     expect((await shelf.inTab(AT))?.foreign).toEqual(['example.org']);
@@ -101,6 +102,40 @@ describe('who may have a skill', () => {
     await shelf.press(AT, FIRST);
     expect((await shelf.inTab(AT))?.foreign).toEqual([]);
     expect((await shelf.inTab({ vaultId: 'notes', path: REPORTS }))?.foreign).toEqual(['Notes']);
+    expect((await reader.read('Reports', anyone))?.foreign).toEqual(['example.org']);
+    await shelf.noteForeign(AT, ['example.com']);
+    expect((await reader.read('Reports', anyone))?.foreign).toEqual(['example.org']);
+    expect((await reader.pick(AT, { mayReadPrivate: false, draft: true }))?.foreign).toEqual(['example.org', 'example.com']);
+  });
+});
+
+describe('two Dreys on one folder', () => {
+  it('that press at the same moment lose neither version', async () => {
+    const paths = ['a', 'b', 'c', 'd'].map((name) => `${DIR}/${name}/SKILL.md`);
+    const { root, again } = skillsOver(Object.fromEntries(paths.map((path) => [`work:${path}`, FIRST])));
+    const dreys = [1, 2].map(() => again(new NoteLocks(`${root}/.locks`)));
+    await Promise.all(paths.map((path, i) => dreys[i % 2]!.shelf.press({ vaultId: 'work', path }, FIRST)));
+    for (const { shelf } of dreys) {
+      expect((await shelf.list()).map(({ state }) => state)).toEqual(['in-use', 'in-use', 'in-use', 'in-use']);
+    }
+  });
+});
+
+describe('what a model gets of a skill', () => {
+  it('is never a part of it: a text too long to be read whole is not put into use, tried or picked, and the list says so', async () => {
+    const long = skillText('Reports', 'x', 'y'.repeat(TEXT_MAX));
+    const { shelf, reader } = skillsOver({ [KEY]: long });
+    expect(await shelf.press(AT, long)).toEqual({ kind: 'too-long' });
+    expect(await reader.pick(AT, { mayReadPrivate: false, draft: true })).toBeNull();
+    expect(await shelf.list()).toMatchObject([{ state: 'draft', tooLong: true }]);
+  });
+
+  it('is read by the name as the list has it, also with a colon in it, and holds no sign he could not see', async () => {
+    const text = skillText('Report: weekly', 'x', 'One\u200b page.\u{e0041} \u{1f468}\u200d\u{1f469}');
+    const { shelf, reader } = skillsOver({ [KEY]: text });
+    await shelf.press(AT, text);
+    const name = (await reader.offered(anyone))[0]!.slice(2).split(':')[0]!;
+    expect((await reader.read(name, anyone))?.text).toContain('One page. \u{1f468}\u200d\u{1f469}');
   });
 });
 
@@ -134,5 +169,11 @@ describe('which skills go along with a message', () => {
   it('a prompt file is one too, and what lies beside a SKILL.md is not', async () => {
     const { shelf } = skillsOver({ [`work:${DIR}/review.md`]: '# Review\n> Checks a text\n\nRead it.', [KEY]: FIRST, [`work:${DIR}/reports/example.md`]: 'x' });
     expect((await shelf.list()).map(({ name, line, kind }) => [name, line, kind])).toEqual([['Reports', 'Status reports', 'skill'], ['Review', 'Checks a text', 'prompt']]);
+  });
+
+  it('the list has those in use first, then the drafts and the prompt files, from both folders together', async () => {
+    const { shelf } = skillsOver({ [`work:${DIR}/a.md`]: '# A prompt', [KEY]: FIRST, [`notes:${DIR}/minutes/SKILL.md`]: skillText('Minutes', 'x') });
+    await shelf.press({ vaultId: 'notes', path: `${DIR}/minutes/SKILL.md` }, skillText('Minutes', 'x'));
+    expect((await shelf.list()).map(({ name }) => name)).toEqual(['Minutes', 'Reports', 'A prompt']);
   });
 });

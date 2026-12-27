@@ -41,6 +41,8 @@ export interface AssistantPorts extends FileReader {
    * turn) keeps its note while the owner looks elsewhere.
    */
   readonly noteDoc: NoteDoc;
+  /** The Assistant's sentences about the skills of a message. */
+  readonly words: { readonly tooManySkills: string; tryEnded(name: string): string };
   /**
    * A proposed new text for a note becomes a change in its comments (req-404, req-830: one change with its places and,
    * when given, `why` as its reason): nothing is written into the note. Resolves to how many places were written and,
@@ -190,11 +192,22 @@ export class AssistantState {
     if (!this.asking()) {
       this.bound = work;
       await this.conversation.place(placeOf(work), chat);
+      this.sayEndedTry();
     }
   }
 
-  openChat(path: string): Promise<void> {
-    return this.conversation.open(path);
+  async openChat(path: string): Promise<void> {
+    await this.conversation.open(path);
+    this.sayEndedTry();
+  }
+
+  /** A draft is tried only for as long as Drey runs: a chat whose last answer had one that is on its messages no more says so. */
+  private sayEndedTry(): void {
+    const last = this.asking() || this.notice() !== null || this.error() !== null ? undefined : [...this.messages()].reverse().find(({ role }) => role === 'agent');
+    const ended = last?.skillFiles?.find(({ draft, vaultId, path }) => draft === true && !this.parts.skills.all().some((chip) => chip.vaultId === vaultId && chip.path === path));
+    if (ended !== undefined) {
+      this.say(this.ports.words.tryEnded(ended.name));
+    }
   }
 
   newChat(): void {

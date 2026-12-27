@@ -34,6 +34,18 @@ export const onOneLine = (text: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/**
+ * What a model gets of a text: without the signs no view shows, so that nothing goes along that he could not see. What
+ * joins an emoji or a letter stays; three such joiners in a row join nothing.
+ */
+export const givenText = (text: string): string => text.replace(/[\u00ad\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufe00-\ufe0e\ufeff\u{e0000}-\u{e01ef}]|[\u200c\u200d\ufe0f]{3,}/gu, '');
+
+/** What the rendered views leave out or show in another form: HTML and comments, a folded callout, where a link goes, a definition, a diagram's or a formula's source, the words behind a code fence's language. */
+const HIDDEN = [/<[a-z!/?]/i, /%%/, /^\s*>\s*\[![^\]\n]*\]-/m, /\]\(/, /\[\[[^\]\n]*\|/, /^\s*(?:>\s*)*\[[^\]\n]+\]:/m, /^\s*(?:>\s*)*(?:`{3,}|~{3,})\s*(?:mermaid|plantuml|puml|svg|math|drawio)\b/im, /^\s*(?:>\s*)*(?:`{3,}|~{3,})[ \t]*[^\s`]+[ \t]+\S/m, /\$\$/];
+
+/** Whether a rendered view may leave something of `text` out, so that only its source shows him all of it. */
+export const hidesText = (text: string): boolean => HIDDEN.some((part) => part.test(text));
+
 /** `text` in at most `max` characters, the cut shown. */
 export const cutLine = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}\u2026`);
 
@@ -73,7 +85,7 @@ function parseSkillFile(path: string, raw: string): SkillText {
 
 /** The form of the prompt files; blank lines between the parts do not matter, and the text below is kept as it stands. */
 export function parsePrompt(path: string, raw: string): SkillText {
-  const lines = raw.replace(/\r\n/g, '\n').split('\n');
+  const lines = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n');
   let index = 0;
   const take = (mark: string): string | null => {
     while (index < lines.length && lines[index]!.trim() === '') {

@@ -135,6 +135,11 @@ export class Editor implements AfterViewInit, OnDestroy {
   protected readonly shownPath = computed<string | null>(
     () => this.panes.pane(this.paneId())?.active ?? null,
   );
+  /** A skill's path in two parts: every skill's file has the same name, so the folder it lies in stays readable where the rest does not. */
+  protected readonly shownSkill = computed(() => {
+    const [, folders, file] = /^(.*\/)([^/]+\/SKILL\.md)$/i.exec(this.shownDoc()?.path ?? this.shownPath() ?? '') ?? [];
+    return folders === undefined || file === undefined ? null : { folders, file };
+  });
   private readonly metaBarItemsService = inject(MetaBarItemsService);
   protected readonly comments = inject(CommentsService);
   protected readonly proposals = inject(ProposalsService);

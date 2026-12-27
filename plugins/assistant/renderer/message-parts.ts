@@ -40,7 +40,7 @@ export class MessageParts {
 
   /** Whether the open note itself rides along (default on); not the file of a skill the message carries: its text goes along already. */
   noteIncluded(): boolean {
-    return this.activePath !== null && !this.excluded.has(this.activePath) && !this.skills.all().some(({ path }) => path === this.activePath);
+    return this.activePath !== null && !this.excluded.has(this.activePath) && !this.skills.all().some(({ vaultId, path }) => path === this.activePath && (this.noteDoc(path)?.vaultId ?? vaultId) === vaultId);
   }
 
   /** Review of 95f3e3f18: why main left the open note out of the last turn (a catalog sentence), or null. */

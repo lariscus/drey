@@ -135,12 +135,13 @@ A guide reaches every model, so it names nothing from a folder that is private, 
 
 You want every report with a list of sources, and you do not want to say so each time. A **skill** is a text of yours that says it once. It lies in the prompts folder as an ordinary note, and it has no effect until you press *Use this version* above it. That press copies the text into Drey's own data, and only this copy ever reaches a model as a skill. No tool can press ([ADR-0181](../../../../../09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md)).
 
-The instructions hold the name and one line of each skill in use (`skillLayer`): 200 characters a line, 2,400 in all (`offerOf`). The model compares them with your message and reads a text that fits. `TurnSkills` counts, so a fourth is refused whatever the model wants. A skill you put on the message with `/` counts too, and its text stands in the message, so a model without tools has it as well.
+The instructions hold the name and one line of each skill in use (`skillLayer`): 200 characters a line, 2,400 in all (`offerOf`). The model compares them with your message and reads a text that fits. `TurnSkills` counts, so a fourth is refused whatever the model wants. A skill you put on the message with `/` counts too, and its text stands in the message, so a model without tools has it as well. A text of more than 20,000 characters, the length of one tool result, cannot be put into use, so a model never reads half a skill.
 
 | The skill | What follows from reading it |
 |---|---|
 | lies in a private folder | Only a trusted model sees its name, and the chat becomes private |
-| holds text from others, or lies in a folder marked so | The chat counts as one that read text from others |
+| holds text from others, or lies in a folder marked so | The chat counts as one that read text from others. The version in use keeps its sources |
+| lies in a folder that became private or closed since | Private: a model that is not trusted gets no further message of the chat. Closed: neither its text nor its name is sent again (`judgeReplay`) |
 | names tools or permissions | Nothing. The code that runs a tool never reads a skill |
 
 While a skill is the open note, `SKILL_OPEN_ROLE` tells the model that it is worked on here and not followed.

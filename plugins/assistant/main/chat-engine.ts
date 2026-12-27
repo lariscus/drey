@@ -37,7 +37,7 @@ import type {
 import { seedIdentity } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, SKILL_AWAY_KEY, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
 import { SKILL_DRAFT_TOOL, type SkillDraftTool } from './skill-draft-tool.js';
-import { SKILL_READ_TOOL, TurnSkills, isSkillNote, pickedSkills, skillsBlock, skillsOfLastQuestion, turnsWithoutTheirSkill } from './turn-skills.js';
+import { SKILL_READ_TOOL, TurnSkills, isSkillNote, pickedSkills, skillsBlock, skillsOfLastQuestion } from './turn-skills.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { judgeOne, nameJudge, type ReadJudge } from './replay-access.js';
@@ -679,7 +679,6 @@ export class ChatEngine {
 
     // 3 · Session-vs-replay: a provider-side session continues with just
     // the new turn; everything else full-replays from the note.
-    const withoutSkill = await turnsWithoutTheirSkill(this.ports.skills, view.turns, local);
     const vaults = await this.ports.listVaults();
     // Only one that holds every turn so far and no file that is closed to this turn's reader now.
     const session = caps.sessions && !created && view.frontmatter.provider === config.llm.provider && ownLastAnswer(view.turns) ? view.frontmatter.session : null;
@@ -1053,7 +1052,8 @@ export class ChatEngine {
               view.turns,
               (path, turn) => this.ports.readVaultText(path, held.vaultOf(turn, path)),
               {
-                sent: new Map([...this.sessions.sentMessages(chatPath, withTools)].filter(([index]) => !withoutSkill.has(index))),
+                sent: this.sessions.sentMessages(chatPath, withTools),
+                skillsClosed: held.skillsClosed,
                 ...(note !== null ? { documentPath: note.path } : {}),
                 closed: held.closed,
                 quoteClosed: held.quoteClosed,

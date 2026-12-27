@@ -4,8 +4,9 @@ import * as path from 'node:path';
 import { afterEach } from 'vitest';
 import { vaultAccessOf, type AccessWorkspace } from '../../shared/vault-tools';
 import { atomicWriteFile } from '../safe-file';
+import { judgeRead } from '../plugin-host';
 import { createSkills } from './create-skills';
-import { SkillStore } from './skill-store';
+import { SkillStore, type SkillStoreOptions } from './skill-store';
 
 export const DIR = 'templates/prompts';
 export const REPORTS = `${DIR}/reports/SKILL.md`;
@@ -21,7 +22,8 @@ export function skillsOver(files: Record<string, string>, rights: Partial<Access
   const root = mkdtempSync(path.join(os.tmpdir(), 'drey-skills-'));
   roots.push(root);
   const state = { readsPrivate: false, now: 1000 };
-  const workspace: AccessWorkspace = { active: true, sources: [{ name: 'Work', kind: 'main', vaultId: 'work' }, { name: 'Notes', kind: 'repository', vaultId: 'notes' }], ...rights };
+  /** Its lists may change while a chat goes on. */
+  const workspace: { -readonly [K in keyof AccessWorkspace]: AccessWorkspace[K] } = { active: true, sources: [{ name: 'Work', kind: 'main', vaultId: 'work' }, { name: 'Notes', kind: 'repository', vaultId: 'notes' }], ...rights };
   const vaults = () => [
     { id: 'work', name: 'Work', path: '/w', exists: true, active: true },
     { id: 'notes', name: 'Notes', path: '/n', exists: true, active: false, notes: true as const },
@@ -36,28 +38,32 @@ export function skillsOver(files: Record<string, string>, rights: Partial<Access
     const content = disk.get(`${vaultId}:${file}`);
     return content === undefined ? null : { content };
   };
-  const make = () =>
+  const vault = {
+    resolveVaultId: (id?: string) => id ?? 'work',
+    realPath: async (file: string, vaultId: string) => ((await read(file, vaultId)) === null ? Promise.reject(Object.assign(new Error('ENOENT'), { code: 'ENOENT' })) : file),
+    readFile: async (file: string, vaultId?: string) => (await read(file, vaultId)) ?? Promise.reject(new Error('ENOENT')),
+    listVaults: vaults,
+    listAllVaults: vaults,
+    getActiveVaultId: () => 'work',
+    readFileIfPresent: read,
+    listMarkdownFiles: async (vaultId = 'work', under = '') => {
+      there(vaultId);
+      return [...disk.keys()].filter((key) => key.startsWith(`${vaultId}:${under}/`)).map((key) => key.slice(vaultId.length + 1));
+    },
+  } as never;
+  const readPoint = { access: (flag: boolean) => vaultAccessOf([workspace], flag), readsPrivate: () => state.readsPrivate } as never;
+  /** One Drey; `locks`: those it shares with another one on the same computer. */
+  const make = (locks?: SkillStoreOptions['locks']) =>
     createSkills({
-      vault: {
-        resolveVaultId: (id?: string) => id ?? 'work',
-        realPath: async (file: string, vaultId: string) => ((await read(file, vaultId)) === null ? Promise.reject(Object.assign(new Error('ENOENT'), { code: 'ENOENT' })) : file),
-        readFile: async (file: string, vaultId?: string) => (await read(file, vaultId)) ?? Promise.reject(new Error('ENOENT')),
-        listVaults: vaults,
-        listAllVaults: vaults,
-        getActiveVaultId: () => 'work',
-        readFileIfPresent: read,
-        listMarkdownFiles: async (vaultId = 'work', under = '') => {
-          there(vaultId);
-          return [...disk.keys()].filter((key) => key.startsWith(`${vaultId}:${under}/`)).map((key) => key.slice(vaultId.length + 1));
-        },
-      } as never,
-      readPoint: { access: (flag: boolean) => vaultAccessOf([workspace], flag), readsPrivate: () => state.readsPrivate } as never,
+      vault,
+      readPoint,
       vaults,
       promptsDirOf: () => DIR,
-      store: new SkillStore({ root, replace: atomicWriteFile }),
+      store: new SkillStore({ root, replace: atomicWriteFile, ...(locks === undefined ? {} : { locks }) }),
       changed: () => undefined,
       log: () => undefined,
     });
   const { shelf, reader } = make();
-  return { shelf, reader, disk, away, state, root, again: make };
+  const judge = (file: string, reader: { readonly vaultId?: string; readonly mayReadPrivate: boolean }) => judgeRead({ readPoint, vaultManager: vault }, file, reader);
+  return { shelf, reader, disk, away, state, root, workspace, judge, again: make };
 }

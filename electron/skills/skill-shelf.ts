@@ -3,7 +3,7 @@
  * always the draft; what a model gets by itself is the copy his press made. Whether a reader may have one is judged at
  * every reading, by the one read point and where the file lies now.
  */
-import { offerOf, parseSkill, sameSkillText, skillFilesIn, skillKindOf, type SkillKind, type SkillText } from '../../shared/skills';
+import { isTooLong, offerOf, parseSkill, sameSkillText, skillFilesIn, skillKindOf, type SkillKind, type SkillText } from '../../shared/skills';
 import type { SkillInTab, SkillLeftOut, SkillPlace, SkillPressOutcome, SkillView } from '../../shared/ipc/skills';
 import type { SkillRecord, SkillStore, SkillVersion } from './skill-store';
 
@@ -40,13 +40,15 @@ export interface ShelvedSkill extends SkillPlace {
   readonly kind: SkillKind;
   readonly fileText: string;
   readonly draft: SkillText;
-  readonly version: (SkillText & Pick<SkillVersion, 'text' | 'pressedAt'>) | null;
+  readonly version: (SkillText & Pick<SkillVersion, 'text' | 'pressedAt'> & { readonly foreign: readonly string[] }) | null;
   readonly byItself: boolean;
+  /** Whose text went into the file since the last press. */
   readonly foreign: readonly string[];
 }
 
 /** The list's order: the skills in use, the drafts, the prompt files. */
 const groupOf = ({ kind, version }: ShelvedSkill): number => (kind === 'prompt' ? 2 : version === null ? 1 : 0);
+const inOrder = (a: ShelvedSkill, b: ShelvedSkill): number => groupOf(a) - groupOf(b) || a.draft.name.localeCompare(b.draft.name);
 
 export class SkillShelf {
   constructor(private readonly deps: SkillShelfDeps) {}
@@ -69,13 +71,13 @@ export class SkillShelf {
     const verdicts = new Map(await Promise.all(shelved.map(async (skill) => [skill, await this.verdict(skill, mayReadPrivate)] as const)));
     const offers = new Map(offeredOf(shelved.filter((skill) => verdicts.get(skill)!.closed === null)).map(({ skill, left }) => [skill, left]));
     return Promise.all(
-      shelved.map(async (skill) => {
+      [...shelved].sort(inOrder).map(async (skill) => {
         const { vaultId, path, kind, version, byItself } = skill;
         const { name, line } = version ?? skill.draft;
         const { body } = kind === 'prompt' ? skill.draft : (version ?? skill.draft);
         const left = version === null || !byItself ? undefined : (offers.get(skill) ?? (await this.closedFor(skill, verdicts.get(skill)!, mayReadPrivate)));
         const state = version === null ? ('draft' as const) : sameSkillText(version.text, skill.fileText) ? ('in-use' as const) : ('changed' as const);
-        return { vaultId, path, kind, name, line, body, state, byItself, private: verdicts.get(skill)!.private, foreign: sourcesOf(skill, verdicts.get(skill)!), ...(version === null ? {} : { pressedAt: version.pressedAt }), ...(left === undefined ? {} : { left }) };
+        return { vaultId, path, kind, name, line, body, state, byItself, private: verdicts.get(skill)!.private, foreign: sourcesOf(skill, verdicts.get(skill)!), ...(kind === 'skill' && isTooLong(skill.draft.body) ? { tooLong: true as const } : {}), ...(version === null ? {} : { pressedAt: version.pressedAt }), ...(left === undefined ? {} : { left }) };
       }),
     );
   }
@@ -100,7 +102,11 @@ export class SkillShelf {
     if (!sameSkillText(skill.fileText, seen)) {
       return { kind: 'changed' };
     }
-    await this.deps.store.press(skill, skill.fileText, this.deps.now?.() ?? Date.now());
+    if (isTooLong(skill.draft.body)) {
+      return { kind: 'too-long' };
+    }
+    const { foreign } = await this.verdict(skill, true);
+    await this.deps.store.press(skill, skill.fileText, this.deps.now?.() ?? Date.now(), foreign === undefined ? [] : [foreign]);
     this.deps.changed();
     return { kind: 'done' };
   }
@@ -168,14 +174,14 @@ export class SkillShelf {
           kind,
           fileText: file.content,
           draft: parseSkill(path, file.content),
-          version: version === null ? null : { ...parseSkill(path, version.text), text: version.text, pressedAt: version.pressedAt },
+          version: version === null ? null : { ...parseSkill(path, version.text), text: version.text, pressedAt: version.pressedAt, foreign: version.foreign ?? [] },
           byItself: record?.byItself ?? true,
           foreign: record?.foreign ?? [],
         });
       }
     }
     await this.noteGone(home, records, files);
-    return found.sort((a, b) => groupOf(a) - groupOf(b) || a.draft.name.localeCompare(b.draft.name));
+    return found.sort(inOrder);
   }
 
   /** The version in use beside this file. One that was gone counts again only with the text that was in use. */
@@ -212,6 +218,6 @@ export function offeredOf(shelved: readonly ShelvedSkill[]): readonly { readonly
 }
 
 /** What others had a hand in: the chats that wrote it had read their text, or its folder is marked as theirs. */
-export function sourcesOf(skill: ShelvedSkill, verdict: SkillVerdict): readonly string[] {
+export function sourcesOf(skill: Pick<ShelvedSkill, 'foreign'>, verdict: SkillVerdict): readonly string[] {
   return [...new Set([...skill.foreign, ...(verdict.foreign === undefined ? [] : [verdict.foreign])])];
 }
