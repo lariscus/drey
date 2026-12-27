@@ -160,9 +160,16 @@ test.describe('drawings', () => {
     await expect(panel(page).locator('.changed-note-undo')).toBeDisabled();
     await expect(canvas).toContainText('Radiators stay', { timeout: 60_000 });
 
+    // The owner writes in the drawing and asks at once: his words are not in the file yet, and both stay.
+    await canvas.getByText('Larger radiators').dblclick();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Larger ones, says Ada');
+    await page.keyboard.press('Escape');
+
     // Tick: the change stays, and the editor shows it.
     await sendFromComposer(panel(page), `${ASK} Again.`, model);
     await expect(view.locator('.part.added')).toHaveText('Buffer tank', { timeout: 60_000 });
+    expect(await model0()).toContain('Larger ones, says Ada');
     await view.locator('[title="Keep the change"]').click();
     await expect(view).toHaveCount(0);
     await expect(canvas).toContainText('Buffer tank', { timeout: 60_000 });

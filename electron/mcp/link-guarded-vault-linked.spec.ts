@@ -70,6 +70,21 @@ describe('the vault tools in main and a hard link (D-337)', () => {
     expect(textOf(result)).not.toContain('hunter2');
   });
 
+  it('reads no bytes of one, and replaces bytes only over those that were read', async () => {
+    const { manager, vault } = bench();
+    const guard = new LinkGuardedVault(manager);
+    const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+    const topic = (): string => fs.readFileSync(path.join(vault, 'notes', 'topic.md'), 'utf8');
+    await expect(guard.readBytes('notes/key.md', 'v')).rejects.toThrow('more than one name on disk');
+    const read = await guard.readBytes('notes/topic.md', 'v');
+    await expect(guard.replaceBytes('notes/topic.md', 'v', bytes('new'), bytes('another'))).rejects.toThrow();
+    expect(topic()).toBe('# Topic\n');
+    await guard.replaceBytes('notes/topic.md', 'v', bytes('new'), read);
+    expect(topic()).toBe('new');
+    await expect(guard.replaceBytes('../.env', 'v', bytes('new'), bytes('TOKEN=hunter2\n'))).rejects.toThrow();
+    expect(fs.readFileSync(path.join(tmp, '.env'), 'utf8')).toBe('TOKEN=hunter2\n');
+  });
+
   it("leaves the owner's own read alone: his editor opens any file", async () => {
     const { manager } = bench();
     expect((await manager.readFile('notes/key.md')).content).toBe('TOKEN=hunter2\n');

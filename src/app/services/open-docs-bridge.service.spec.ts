@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { DreyApi, OpenDocsReply, OpenDocsRequest } from '../../../shared/ipc-api';
+import type { PluginDocKindContrib } from '../../../shared/plugin-api/renderer';
 import type { EditorPlaces } from '../../../shared/review';
 import { CommentsService } from '../comments';
+import { DocKindRegistry } from '../plugin-host';
 import { EditorService } from './editor.service';
 import { OpenDoc, textDoc } from './open-doc';
 import { OpenDocsBridgeService } from './open-docs-bridge.service';
@@ -245,6 +247,22 @@ describe('OpenDocsBridgeService', () => {
       }),
     ).toEqual({ outcome: 'refused' });
     expect(calls).toEqual([]);
+  });
+
+  it('says that a file holds everything only when every kind of tab says so', async () => {
+    const kinds = TestBed.inject(DocKindRegistry);
+    const asked: unknown[] = [];
+    let answer: () => Promise<boolean> = async () => true;
+    const contrib = { mount: () => () => undefined } as unknown as PluginDocKindContrib;
+    kinds.register({ ...contrib, kind: 'quiet' });
+    kinds.register({ ...contrib, kind: 'drawio', settle: (file) => (asked.push(file), answer()) });
+    const settled = () => service.handle({ id: 1, kind: 'settle', vaultId: 'v1', path: 'a.drawio' });
+    expect(await settled()).toEqual({ settled: true });
+    answer = async () => false;
+    expect(await settled()).toEqual({ settled: false });
+    answer = () => Promise.reject(new Error('no'));
+    expect(await settled()).toEqual({ settled: false });
+    expect(asked[0]).toEqual({ vaultId: 'v1', path: 'a.drawio' });
   });
 
   it('retargets the tab of a moved file and closes the tab of a deleted one', async () => {
