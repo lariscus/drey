@@ -31,12 +31,5 @@ const DOES =
 /** A number that stands for something of his. */
 const NUMBER_OF_HIS = /code|\bpin\b|\bnumber\b(?! of)|\bno\b|nummer|\bnr\b|card|karte|konto|account|member|mitglied|customer|kunden|\bid\b/;
 
-/** What a link says of itself that does more than lead somewhere, in its words or in its address. */
-const ACTS =
-  /\b(delet|remov|cancel|unsubscri|confirm|pay|buy|purchas|submit|approv|reject|declin|accept|agree|revok|transfer|deactivat|sign ?(out|off)\b|log ?(out|off)\b)|lösch|loesch|entfern|storn|kündig|kuendig|abbestell|abmeld|auslogg|bestätig|bestaetig|zahl(en|ung)|kauf|widerruf|akzept|zustimm|überweis|ueberweis|deaktiv/;
-
-/** Words that run together in an address, `deleteItem`, are taken apart. */
-export const namesAction = (text: string): boolean => ACTS.test(said(text)) || ACTS.test(said(text.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')));
-
 export const asksForHim = (label: string): boolean => [HIS, DOES].some((one) => one.test(said(label)));
 export const isNumberOfHis = (label: string): boolean => NUMBER_OF_HIS.test(said(label));

@@ -4,7 +4,7 @@
  * sends, so only links are opened there. An app of his own on this computer is his to break.
  */
 import { sendOf, type UsePlan } from './form-rule.js';
-import { namesAction } from './search-words.js';
+import { addressActs, labelActs } from './link-words.js';
 
 export interface Released {
   readonly site: string;
@@ -15,28 +15,21 @@ export interface Released {
 
 export interface PageAsked {
   readonly address: string;
-  /** The words of the link, where the page has one that leads there. */
-  readonly label: string | null;
+  /** What the links of the page that lead there say, the one that was named first; none: the model made it up. */
+  readonly labels: readonly string[];
 }
 
-const readable = (address: string): string => {
-  const { pathname, search, hash } = new URL(address);
-  try {
-    return decodeURIComponent(`${pathname}${search}${hash}`);
-  } catch {
-    return `${pathname}${search}${hash}`;
-  }
-};
-
 /** An address the model made up can say something, so it is one of the typed things. */
-export function opensUnasked({ address, label }: PageAsked, { app, mixed }: Released): boolean {
+export function opensUnasked({ address, labels: [named = '', ...others] }: PageAsked, { app, mixed }: Released): boolean {
   if (app) {
     return !mixed;
   }
-  return !mixed && label !== null && ![label, readable(address)].some(namesAction);
+  // A link without words says nothing of what it does.
+  return !mixed && named !== '' && ![named, ...others].some(labelActs) && !addressActs(address);
 }
 
 export function goesUnasked(plan: UsePlan, { site, app, mixed }: Released): boolean {
   const hasFile = plan.besides.some(({ items }) => items.some(({ kind }) => kind === 'file'));
-  return app && !hasFile && sendOf(plan, site).to === undefined && !(mixed && plan.fill.length > 0);
+  // After another tab was read a press is asked about like a text: a page can draw a keyboard.
+  return app && !hasFile && sendOf(plan, site).to === undefined && !mixed;
 }

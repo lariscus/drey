@@ -7,6 +7,9 @@ import type { UsingPorts } from './using.js';
 const ADDRESS_MOST = 2000;
 const NAME = /^c\d+$/;
 
+/** A place on a page is that page. */
+const withoutMark = (address: string): string => address.split('#')[0]!;
+
 /** The page a call asks for; null: it asks for none. */
 export function pageAsked({ fill, press, open }: NonNullable<OwnTabOrder['use']>, { links = [] }: Listed, at: string): PageAsked | { readonly fault: PageFault } | null {
   const link = links.find(({ id }) => id === (open ?? press));
@@ -16,8 +19,9 @@ export function pageAsked({ fill, press, open }: NonNullable<OwnTabOrder['use']>
   if (fill.length > 0 || (open !== null && press !== null)) {
     return { fault: 'one-thing' };
   }
+  const labelsOf = (address: string): readonly string[] => links.filter((one) => withoutMark(one.address) === withoutMark(address)).map(({ label }) => label);
   if (link !== undefined) {
-    return link;
+    return { address: link.address, labels: [...new Set([link.label, ...labelsOf(link.address)])] };
   }
   if (NAME.test(open!)) {
     return { fault: 'no-control' };
@@ -26,17 +30,20 @@ export function pageAsked({ fill, press, open }: NonNullable<OwnTabOrder['use']>
   if (url === null || url.origin !== new URL(at).origin || url.username !== '' || url.password !== '') {
     return { fault: 'elsewhere' };
   }
-  return url.href.length > ADDRESS_MOST ? { fault: 'too-long' } : { address: url.href, label: links.find(({ address }) => address === url.href)?.label ?? null };
+  // Only an address that stands on the page to the letter is no word of the model's own.
+  const labels = links.some(({ address }) => address === url.href) ? [...new Set(labelsOf(url.href))] : [];
+  return url.href.length > ADDRESS_MOST ? { fault: 'too-long' } : { address: url.href, labels: labels.sort((one, other) => Number(one === '') - Number(other === '')) };
 }
 
 /** False: he said no. */
-export async function openPage({ address, label }: PageAsked, did: PageDid, { page, ask, open, going }: UsingPorts, released: Released): Promise<boolean> {
-  if (!opensUnasked({ address, label }, released) && !(await ask({ fields: [], button: null, opens: { address, ...(label === null || label === '' ? {} : { label }) } }))) {
+export async function openPage({ address, labels }: PageAsked, did: PageDid, { page, ask, open, going }: UsingPorts, released: Released): Promise<boolean> {
+  const label = labels.filter((one) => one !== '').join(', ');
+  if (!opensUnasked({ address, labels }, released) && !(await ask({ fields: [], button: null, opens: { address, ...(label === '' ? {} : { label }) } }))) {
     return false;
   }
   await open();
   going();
-  const said = label === null || label === '' ? new URL(address).pathname : label;
+  const said = labels.find((one) => one !== '') ?? new URL(address).pathname;
   if (typeof (await page.load(address)) === 'object') {
     did.fault = { why: 'not-opened', at: said };
   } else {

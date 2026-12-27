@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Beside, Control, Listed } from '../../shared/controls.js';
 import { planOf, type UsePlan } from './form-rule.js';
 import { pageAsked } from './own-open.js';
-import { goesUnasked, opensUnasked } from './own-rule.js';
+import { goesUnasked, opensUnasked, type PageAsked } from './own-rule.js';
 
 const SITE = 'http://localhost:4300';
 const field: Control = { id: 'c1', kind: 'text', label: 'Item', now: '', form: 0, off: false, secret: false, posts: false };
@@ -25,7 +25,7 @@ describe('what is typed and pressed in a released tab', () => {
     const at = { site: SITE, app: true, mixed: false };
     const file: Beside = { id: 'f 0', kind: 'file', label: 'Photo', value: 'a.png', changed: false, mark: false };
     expect([goesUnasked(plan('x', { button: { to: 'http://localhost:4301' } }), at), goesUnasked(plan('x', { items: [file] }), at)]).toEqual([false, false]);
-    expect([goesUnasked(plan('x'), { ...at, mixed: true }), goesUnasked(plan(null), { ...at, mixed: true })]).toEqual([false, true]);
+    expect([goesUnasked(plan('x'), { ...at, mixed: true }), goesUnasked(plan(null), { ...at, mixed: true })]).toEqual([false, false]);
   });
 
   it('never is a password', () => {
@@ -35,7 +35,7 @@ describe('what is typed and pressed in a released tab', () => {
 
 describe('a page of the site', () => {
   const at = { site: 'https://ferries.example', app: false, mixed: false };
-  const open = (path: string, label: string | null = 'Next', more = {}): boolean => opensUnasked({ address: `https://ferries.example${path}`, label }, { ...at, ...more });
+  const open = (path: string, label: string | readonly string[] = 'Next', more = {}): boolean => opensUnasked({ address: `https://ferries.example${path}`, labels: [label].flat() }, { ...at, ...more });
 
   it('opens unasked by a link that only leads there', () => {
     expect([open('/my-trip/change'), open('/trips?page=2'), open('/my-trip', 'Change booking')]).toEqual([true, true, true]);
@@ -46,8 +46,28 @@ describe('a page of the site', () => {
   });
 
   it('is asked about where the model made up the address, or the chat read a tab of another site', () => {
-    expect([open('/trips?d=4812', null), open('/my-trip', 'Next', { mixed: true })]).toEqual([false, false]);
-    expect([open('/any', null, { app: true }), open('/any', null, { app: true, mixed: true })]).toEqual([true, false]);
+    expect([open('/trips?d=4812', []), open('/my-trip', 'Next', { mixed: true })]).toEqual([false, false]);
+    expect([open('/any', [], { app: true }), open('/any', [], { app: true, mixed: true })]).toEqual([true, false]);
+  });
+});
+
+describe('several links to one address', () => {
+  const address = 'https://ferries.example/e?id=5&m=3';
+  const listed = (...labels: string[]): Listed => ({ controls: [], besides: [], cut: [], links: labels.map((label, at) => ({ id: `c${at + 1}`, label, address: at === 0 ? address : `${address}#more` })) });
+  const opens = (list: Listed, open: string): boolean => opensUnasked(pageAsked({ fill: [], press: null, open }, list, address) as PageAsked, { site: 'https://ferries.example', app: false, mixed: false });
+
+  it('are all looked at, also where the call names the harmless one or the address', () => {
+    const list = listed('Details', 'Delete');
+    expect([opens(list, 'c1'), opens(list, 'c2'), opens(list, '/e?id=5&m=3')]).toEqual([false, false, false]);
+    expect(opens(listed('Details', 'More'), 'c1')).toBe(true);
+  });
+
+  it('one without words is asked about, and does not make its neighbour one', () => {
+    expect([opens(listed('', 'Details'), 'c1'), opens(listed('', 'Details'), 'c2')]).toEqual([false, true]);
+  });
+
+  it('do not vouch for a word the model puts behind the address', () => {
+    expect(opens(listed('Details'), '/e?id=5&m=3#4812')).toBe(false);
   });
 });
 
@@ -57,8 +77,8 @@ describe('the page a call asks for', () => {
   const asked = (use: object) => pageAsked({ fill: [], press: null, open: null, ...use }, listed, at);
 
   it('is a link by its name, pressed or opened, or an address of the site', () => {
-    expect([asked({ press: 'c5' }), asked({ open: 'c5' }), asked({ open: 'https://ferries.example/change?b=1' })].map((one) => one !== null && 'label' in one && one.label)).toEqual(['Change', 'Change', 'Change']);
-    expect(asked({ open: '/change?b=2' })).toEqual({ address: 'https://ferries.example/change?b=2', label: null });
+    expect([asked({ press: 'c5' }), asked({ open: 'c5' }), asked({ open: 'https://ferries.example/change?b=1' })].map((one) => one !== null && 'labels' in one && one.labels)).toEqual([['Change'], ['Change'], ['Change']]);
+    expect(asked({ open: '/change?b=2' })).toEqual({ address: 'https://ferries.example/change?b=2', labels: [] });
     expect(asked({ press: 'c1' })).toBeNull();
   });
 
