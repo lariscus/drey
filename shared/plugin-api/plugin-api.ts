@@ -3156,7 +3156,8 @@ export interface DreyPluginApi {
     holdOverlay(element: HTMLElement, onFolded?: () => void): () => void;
     /**
      * Asked before the window starts over on another workspace (SDK 1.202), which ends what the plugin holds in it:
-     * false stays. For something the owner would miss, like a running program; unsaved tabs have `flush()`.
+     * false stays. For something the owner would miss, like a running program; unsaved tabs have `flush()`, a text
+     * typed and not saved has `drafts`.
      */
     registerLeaveGuard(guard: () => Promise<boolean>): Unsubscribe;
     /**
@@ -3513,6 +3514,21 @@ export interface DreyPluginApi {
   readonly settings: {
     get<T>(key: string): Promise<T | undefined>;
     set<T>(key: string, value: T): Promise<void>;
+  };
+
+  /**
+   * Text the user typed into something of yours and has not saved, kept over a quit, a reload, a crash and a workspace
+   * switch (SDK 1.262). Hand it over at each change, and drop it once it is saved or given up: Drey never asks you when
+   * it ends. `key` is yours; name the workspace or folder in it when the same thing can be open in two. Only your
+   * plugin reads it. It lies as plain text where Drey keeps the unsaved text of notes, on this computer and in no
+   * vault, so what a model read in a *Private* folder does not belong here.
+   */
+  readonly drafts: {
+    /** The newest text kept under `key`, null when there is none. */
+    read(key: string): Promise<string | null>;
+    /** Keeps `text` in place of the earlier one; an empty text drops it. On disk about a second later. */
+    keep(key: string, text: string): void;
+    drop(key: string): void;
   };
 
   /** What a plugin reads of Drey's settings, as they are stored now. */

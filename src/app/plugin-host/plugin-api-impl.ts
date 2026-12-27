@@ -1,4 +1,5 @@
 import { LeaveGuardService } from '../services/leave-guard.service';
+import { PluginDraftsService } from '../services/plugin-drafts.service';
 import { holdWhileShown } from './overlay-hold';
 import { openPluginModal } from './plugin-modal';
 import { windowSettingsOf } from '../../../shared/config/plugin-settings';
@@ -149,6 +150,7 @@ export class PluginApiFactory {
   private readonly settings = inject(SettingsService);
   private readonly overlayGuard = inject(OverlayGuardService);
   private readonly leaveGuards = inject(LeaveGuardService);
+  private readonly drafts = inject(PluginDraftsService);
   private readonly extensions = inject(EditorExtensionRegistry);
   private readonly frontmatterViews = inject(FrontmatterViewRegistry);
   private readonly fileOpeners = inject(FileOpenerRegistry);
@@ -836,6 +838,11 @@ export class PluginApiFactory {
         set: async <T>(key: string, value: T) => {
           await invokeBackend('drey.config.set', { key, value });
         },
+      },
+      drafts: {
+        read: (key) => this.drafts.read(pluginId, key),
+        keep: (key, text) => this.drafts.keep(pluginId, key, text),
+        drop: (key) => this.drafts.keep(pluginId, key, ''),
       },
       appConfig: {
         get: async () => windowSettingsOf(await window.dreyApi.getConfig()),
