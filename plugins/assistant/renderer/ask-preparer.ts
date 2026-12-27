@@ -12,7 +12,7 @@ import type { MessageParts } from './message-parts.js';
 import { askSkillsOf, type SkillChip } from './skill-chips.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
 
-type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'goOn' | 'errand'>;
+type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'goOn' | 'apart' | 'errand'>;
 
 export interface AskPreparerDeps {
   readonly ports: AssistantPorts;
@@ -38,7 +38,7 @@ export class AskPreparer {
     const { ports, parts } = this.deps;
     const own = (ask.data ?? {}) as OwnData;
     const carried = this.carried(ask, own);
-    if (own.errand === undefined && parts.skills.all().length > SKILLS_MAX) {
+    if (own.errand === undefined && own.apart !== true && parts.skills.all().length > SKILLS_MAX) {
       throw new Error(ports.words.tooManySkills);
     }
     const { extraFiles, skipped } = await gatherFiles(ports, carried);
@@ -50,9 +50,11 @@ export class AskPreparer {
       throw cancelledError(); // stopped meanwhile: another message may be on its way already
     }
     if (own.errand === undefined) {
-      // What waits in the composer is no part of an errand.
-      parts.sent();
-      this.sentSkills = { chat: this.chatRef(), chips: parts.skills.send() };
+      // What waits in the composer is no part of an errand, nor of a message from elsewhere.
+      if (own.apart !== true) {
+        parts.sent();
+      }
+      this.sentSkills = { chat: this.chatRef(), chips: own.apart === true ? [] : parts.skills.send() };
     }
     this.sentNote = carried.note;
     this.sentEffort = { chat: this.chatRef(), level: request.effort };
@@ -115,7 +117,7 @@ export class AskPreparer {
   private request(ask: ModelAsk, { carried, extraFiles, own }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; own: OwnData }): AskRequest {
     const { ports, shared, chat, parts } = this.deps;
     const effort = ports.effort?.waiting(this.chatRef());
-    const skills = own.errand === undefined ? askSkillsOf(parts.skills.all()) : [];
+    const skills = own.errand === undefined ? askSkillsOf(own.apart === true ? parts.skills.tried() : parts.skills.all()) : [];
     const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
     return {
       question: ask.text,

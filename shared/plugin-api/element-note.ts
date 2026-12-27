@@ -60,6 +60,10 @@ export interface ElementNoteReceiver {
   readonly id: string;
   /** Who takes it, as the owner reads it after *Send to*. */
   readonly label: string;
+  /** SDK 1.259 (ADR-0191): whether he can choose it now, such as a receiver for the chat that is open. Absent: always. */
+  offered?(): boolean;
+  /** SDK 1.259: calls `listener` when `label` or `offered` says something else; returns how to stop. */
+  onChange?(listener: () => void): () => void;
   /** Answers once the note is safe, not once the work is done. A rejection counts as not taken. */
   receive(note: ElementNote): Promise<ElementNoteOutcome>;
 }
@@ -68,7 +72,7 @@ export interface ElementNoteReceiver {
 export interface ElementNotesApi {
   /** Unregistered with the plugin. */
   registerReceiver(receiver: ElementNoteReceiver): () => void;
-  /** In the order they registered; empty when nobody takes notes. */
+  /** Those offered now, in the order they registered; empty when nobody takes notes. */
   receivers(): readonly Pick<ElementNoteReceiver, 'id' | 'label'>[];
   onReceiversChange(listener: () => void): () => void;
   /** Hands the note to one receiver. Never rejects. */
