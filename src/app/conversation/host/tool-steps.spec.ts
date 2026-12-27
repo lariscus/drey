@@ -20,6 +20,15 @@ describe('tool steps (req-417)', () => {
     expect(stepIcon('something_new')).toBe('circle-check');
   });
 
+  it('tells looking for a file from listing, and names what was looked at', () => {
+    const row = (name: string, args: unknown): unknown[] => ((kind) => [stepIcon(kind), stepVerb(t, kind), stepTarget(args)])(stepKind(name, undefined, args));
+    expect(row('vault_list', { glob: '**/*harbour-invoice.pdf' })).toEqual(['search', 'Looked for', 'harbour-invoice.pdf']);
+    expect(row('vault_list', '{"glob":"harbour*"}')).toEqual(['search', 'Looked for', 'harbour']);
+    expect(row('vault_list', { glob: '**/*.png' })).toEqual(['list', 'Listed', null]);
+    expect(row('vault_look', { path: 'a/b.png' })).toEqual(['eye', 'Looked at', 'b.png']);
+    expect(stepSummary(t, ['__sought', 'vault_look', 'vault_look'])).toBe('Looked for 1 file · Looked at 2 files');
+  });
+
   it('says that a guide was read', () => {
     expect(stepSummary(t, ['guide_read'])).toBe('Read a guide');
     expect(stepSummary(t, ['guide_read', 'guide_read'])).toBe('Read 2 guides');

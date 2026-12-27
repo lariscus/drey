@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import type { PictureMaker } from '../../shared/pictures';
+import type { DeskCall, DeskReply, OpenDeskWindow } from './desk-page';
+import { LookedPictures } from './looked-pictures';
+import { pictureHash, PictureDesk } from './picture-desk';
+
+const drawn = (base64: string): DeskReply => ({ kind: 'drawn', drawn: { width: 2, height: 1, base64 } });
+
+/** Windows that answer with `reply`; without one they work until they are closed. */
+function windows(reply?: (call: DeskCall, file: Uint8Array) => DeskReply) {
+  const log: string[] = [];
+  const open: OpenDeskWindow = (file) => {
+    log.push(`open ${file.join()}`);
+    let end: (reply: DeskReply) => void = () => undefined;
+    return {
+      ask: (call) => new Promise((resolve) => (reply === undefined ? (end = resolve) : resolve(reply(call, file)))),
+      close: () => (log.push('close'), end({ kind: 'gone' })),
+    };
+  };
+  return { log, open };
+}
+
+const file = (...bytes: number[]) => async (): Promise<Uint8Array> => new Uint8Array(bytes);
+
+describe('the picture desk', () => {
+  it('draws one file after the other, each in a window that goes with it, at most 1568 points long', async () => {
+    const calls: DeskCall[] = [];
+    const { log, open } = windows((call, bytes) => (calls.push(call), drawn(Buffer.from(bytes).toString('base64'))));
+    const desk = new PictureDesk(open);
+    const [one] = await Promise.all([desk.picture(file(1)), desk.picture(file(2))]);
+    expect(one).toEqual({ kind: 'made', picture: { attachment: { kind: 'image', mediaType: 'image/jpeg', base64: 'AQ==' }, width: 2, height: 1, hash: pictureHash('AQ==') } });
+    expect(log).toEqual(['open 1', 'close', 'open 2', 'close']);
+    expect(calls[0]).toEqual({ name: 'picture', args: [1568] });
+  });
+
+  it('gives up on a file that takes too long, that is none, or that is too large to open', async () => {
+    const { log, open } = windows();
+    expect(await new PictureDesk(open, 1).picture(file(1))).toEqual({ kind: 'failed', fault: 'too-hard' });
+    expect(log.slice(0, 2)).toEqual(['open 1', 'close']);
+    expect(await new PictureDesk(windows(() => ({ kind: 'refused' })).open).picture(file(1))).toEqual({ kind: 'failed', fault: 'no-picture' });
+    expect(await new PictureDesk(open).picture(async () => null)).toEqual({ kind: 'failed', fault: 'too-large' });
+  });
+
+  it('ends with the turn, and the next one is drawn all the same', async () => {
+    const { open, log } = windows();
+    const stop = new AbortController();
+    const desk = new PictureDesk(open, 60_000);
+    const running = desk.picture(file(1), stop.signal);
+    const waiting = desk.picture(file(2), stop.signal);
+    await Promise.resolve().then(() => undefined);
+    stop.abort();
+    await expect(running).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    expect(log.filter((line) => line === 'open 2')).toEqual([]);
+    expect(await desk.picture(async () => null)).toEqual({ kind: 'failed', fault: 'too-large' });
+  });
+});
+
+describe('the pictures a model was shown', () => {
+  const maker: PictureMaker = {
+    picture: async (source) => {
+      const base64 = Buffer.from((await source()) ?? []).toString('base64');
+      return { kind: 'made', picture: { attachment: { kind: 'image', mediaType: 'image/jpeg', base64 }, width: 1, height: 1, hash: pictureHash(base64) } };
+    },
+  };
+  const at = { vaultId: 'v', path: 'a.png' };
+
+  it('are given again from memory, and from the file only while it gives the very same one', async () => {
+    let onDisk = new Uint8Array([1]);
+    const read: string[] = [];
+    const again = (): LookedPictures => new LookedPictures(maker, async ({ path }) => (read.push(path), onDisk));
+    const looked = again();
+    const made = await looked.picture(file(1));
+    const hash = made.kind === 'made' ? made.picture.hash : '';
+    expect([[...(await looked.bytes(hash, at))!], read]).toEqual([[1], []]);
+    expect([[...(await again().bytes(hash, at))!], read]).toEqual([[1], ['a.png']]);
+    onDisk = new Uint8Array([2]);
+    expect(await again().bytes(hash, at)).toBeNull();
+  });
+
+  it('say nothing where the file is gone', async () => {
+    expect(await new LookedPictures(maker, () => Promise.reject(new Error('gone'))).bytes('0'.repeat(32), at)).toBeNull();
+  });
+});

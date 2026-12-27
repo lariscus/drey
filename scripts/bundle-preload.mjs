@@ -69,3 +69,18 @@ await build({
   logLevel: 'warning',
 });
 await copyFile(path.join(capturePage, 'index.html'), path.join(repoRoot, 'dist-electron', 'quick-capture', 'index.html'));
+
+// The picture desk: the page of a window nobody sees, without a preload.
+const deskPage = path.join(repoRoot, 'apps', 'picture-desk', 'src');
+await build({
+  entryPoints: [path.join(deskPage, 'page.ts')],
+  outdir: path.join(repoRoot, 'dist-electron', 'picture-desk'),
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+  minifySyntax: true,
+  minifyWhitespace: true,
+  logLevel: 'warning',
+});
+await copyFile(path.join(deskPage, 'index.html'), path.join(repoRoot, 'dist-electron', 'picture-desk', 'index.html'));

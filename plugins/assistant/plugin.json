@@ -2,7 +2,7 @@
   "id": "assistant",
   "name": "Assistant",
   "version": "1.0.0",
-  "requires": { "sdk": "1.249" },
+  "requires": { "sdk": "1.252" },
   "description": "Chat about your notes with a language model you choose. It answers beside the text, writes the changes you ask for, and proposes what it finds by itself.",
   "author": "Drey",
   "main": "main/index.js",

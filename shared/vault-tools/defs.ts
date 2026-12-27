@@ -11,7 +11,7 @@ import { TASKS_LIST_SPEC } from '../tasks-list-tool';
 import { VAULT_COMMENTS } from './comment-defs';
 import type { McpToolDef } from './types';
 
-const VAULT_ONE = {
+export const VAULT_ONE = {
   type: 'string',
   description:
     'Vault id. Leave it out when there is only one vault or you mean the active one.',

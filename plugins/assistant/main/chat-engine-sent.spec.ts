@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import type { LlmChatResult } from '../../../shared/llm';
+import { cancelledError } from '../../../shared/abort';
 import { DEFAULT_APP_CONFIG } from '../../../shared/config/defaults';
 import type { AskRequest } from '../shared/ask';
 import strings from '../strings.en.json';
@@ -27,7 +28,7 @@ function world(over: { readonly ports?: Partial<ChatEnginePorts>; readonly image
     activeVaultId: async () => 'v1',
     sentence: (key: string) => (strings as Record<string, string>)[key] ?? key,
     resolveAssetPath: (path: string, vaultId?: string) => (path.startsWith('gone') ? null : `C:/${vaultId ?? 'active'}/${path}`),
-    readAssetBase64: async (absolute: string) => (absolute.includes('locked') ? null : absolute),
+    picturesOf: async (absolutes: readonly string[]) => absolutes.map((absolute) => (absolute.includes('locked') ? null : { kind: 'image', mediaType: 'image/jpeg', base64: absolute })),
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
@@ -52,12 +53,19 @@ describe('the images of a turn', () => {
   it('that the model does not get are named with their reason; the others go, read in the vault they were judged in', async () => {
     const w = world();
     const result = await w.engine.ask(ask({ images: ['a.png', 'gone.png', 'locked.png', 'b.tiff'], imageVaults: { 'a.png': 'v2' } }));
-    expect(w.sent[0]!.attachments).toEqual([{ kind: 'image', mediaType: 'image/png', base64: 'C:/v2/a.png' }]);
+    expect(w.sent[0]!.attachments).toEqual([{ kind: 'image', mediaType: 'image/jpeg', base64: 'C:/v2/a.png' }]);
     expect(result.refused).toEqual([
       { path: 'gone.png', reason: 'missing' },
       { path: 'locked.png', reason: 'unreadable' },
       { path: 'b.tiff', reason: 'unsupported' },
     ]);
+  });
+
+  it('are named when the model sees none, and when that could not be found out; a stop ends the turn', async () => {
+    const refusedBy = async (picturesOf: ChatEnginePorts['picturesOf']) => (await world({ ports: { picturesOf } }).engine.ask(ask({ images: ['a.png'] }))).refused;
+    expect(await refusedBy(async () => null)).toEqual([{ path: 'a.png', reason: 'blind' }]);
+    expect(await refusedBy(() => Promise.reject(new Error('HTTP 429')))).toEqual([{ path: 'a.png', reason: 'unchecked' }]);
+    await expect(refusedBy(() => Promise.reject(cancelledError()))).rejects.toThrow(/cancelled/);
   });
 
   it('are named when the provider takes none, and nothing is said when all went', async () => {
@@ -70,7 +78,7 @@ describe('the images of a turn', () => {
 
 describe('the connection a turn was judged for', () => {
   it.each([{ provider: 'openrouter' as const }, { baseUrl: 'https://elsewhere.test' }, { model: 'other' }, { mayReadPrivate: false }])('changed to %j while the turn was prepared: nothing is sent', async (change) => {
-    const w = world({ ports: { readAssetBase64: async () => (Object.assign(w.config.llm, change), 'QUJD') } });
+    const w = world({ ports: { picturesOf: async () => (Object.assign(w.config.llm, change), [{ kind: 'image', mediaType: 'image/jpeg', base64: 'QUJD' }]) } });
     await expect(w.engine.ask(ask({ images: ['a.png'] }))).rejects.toThrow(/connection changed/);
     expect(w.sent).toEqual([]);
   });

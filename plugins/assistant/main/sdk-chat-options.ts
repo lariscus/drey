@@ -16,6 +16,7 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.vaultToolsChanges !== undefined ? { vaultToolsChanges: options.vaultToolsChanges } : {}),
     ...(options?.vaultToolsExclude !== undefined ? { vaultToolsExclude: options.vaultToolsExclude } : {}),
     // req-698: a review pass signs its comments and suggestions with its profile.
+    ...(options?.vaultToolsPictures !== undefined ? { vaultToolsPictures: options.vaultToolsPictures } : {}),
     ...(options?.vaultToolsAuthor !== undefined ? { vaultToolsAuthor: options.vaultToolsAuthor } : {}),
     ...(options?.onVaultChange !== undefined ? { onVaultChange: options.onVaultChange } : {}),
     ...(options?.externalTools !== undefined ? { externalTools: options.externalTools } : {}),

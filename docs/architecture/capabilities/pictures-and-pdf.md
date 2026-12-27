@@ -96,6 +96,37 @@ The PDF viewer is Chromium's own, in a frame. Because that viewer does not run i
 
 A link can name a page, as in `[[paper.pdf#page=3]]` or `[words](paper.pdf#page=3)`. The viewer reads the page only when it loads, so `PdfTab` puts the page into the address and loads a new frame for each click on such a link (`PdfPageRequests`). The page is forgotten when the tab closes, so the file starts at the beginning when you open it from Files.
 
+## A model looks at a picture
+
+You ask the Assistant what the harbour cost, and the invoice is a photo. The model finds the file and calls the tool `vault_look`. Three things have to be right before anything leaves the computer: you allowed the folder, the model can see, and the picture says nothing you did not mean to send.
+
+```mermaid
+sequenceDiagram
+    participant L as The model's call
+    participant T as vaultLook
+    participant S as ModelSight
+    participant D as PictureDesk
+    participant W as Hidden window
+    L->>T: vault_look, path of the photo
+    T->>T: Private, Deny, Never read, links
+    T->>S: does this model see?
+    S-->>T: known, or found out with four digits
+    T->>D: the file
+    D->>W: draw it anew, at most 1568 points
+    W-->>D: a JPEG, the window closes
+    D-->>L: goes out with the next round
+```
+
+**The rules come first.** They are those of `vault_read`, by the same `ToolScope`: a picture in a *Private* folder goes only to a trusted connection and binds the conversation, and one from a folder with text from others marks it.
+
+**A model that sees nothing would guess.** No connection says reliably whether its model sees. So `ModelSight` shows each model once a picture with four digits and nothing of yours, and asks for them. Who reads them right sees. The answer is kept in `model-sight.json` beside the settings. One that read them wrong is asked again after a week, and an endpoint that refused the picture after the next start. If the question itself fails, for example because the service is busy, nothing is sent and the model hears why.
+
+**The file itself never goes out.** `PictureDesk` opens a window that is never shown, for this one file. It is sandboxed, has no bridge and reaches no address. The page in it decodes the file, turns it as the camera says and draws it smaller. What comes out is a new JPEG, without the place, the camera and everything else the file said of itself. A window that takes longer than 20 seconds is closed.
+
+**The picture rides in one answer.** `runToolLoop` puts it behind the results of its round, and it goes along until the answer is done. The chat note keeps the words and a line with the hash of the picture, not the picture. The window asks for it by that line under `drey-asset://`. `LookedPictures` has the last 24 in memory and makes an older one again from its file. If the hash is another one then, the file was changed, and nothing is shown.
+
+A picture that you attach takes the same way through `ctx.llm.picturesFor`.
+
 ## Export as PDF
 
 You choose *Export as PDF* in the editor's `⋯` menu, on a tab, in the Files panel or as a command.
@@ -132,6 +163,7 @@ The hidden window runs in a sandbox, and scripts and event attributes are remove
 |---|---|---|
 | The window addresses a file only as vault and path, and the main process checks it | A note must not be able to read any file of the computer | `vault-manager.spec.ts` |
 | The editor and the export resolve references with `resolveAssetRef` | A picture must not show on screen and be missing on paper | editor: `vault-image.spec.ts`; export: *nothing* |
+| The Assistant sends a picture of the vault only through `PictureDesk` and after `ModelSight` | The place of a photo would leave with it, and a blind model would guess. *Recognize text* still sends the file as it is | `look.spec.ts`, `model-sight.spec.ts`, `assistant-pictures.spec.ts` |
 | A pasted file goes into `attachments` beside the note | A folder of notes stays complete when it is moved | `vault-manager.spec.ts` |
 
 ## Where a change goes
@@ -139,9 +171,11 @@ The hidden window runs in a sandbox, and scripts and event attributes are remove
 - A new way to write a reference: `shared/asset-refs.ts`.
 - What a drop or a paste does: `imagePaste`.
 - How the printed page looks: `shared/pdf-html.ts`.
+- What a model is shown, and how large: `electron/pictures/` and its page `apps/picture-desk`.
 - A new kind of block that should print as a drawing: `buildNotePdfHtml`, and the wait for it in `electron/pdf-export.ts`.
 
 ## Architecture decisions
 
 - [ADR-0009](../../09_architecture_decisions/0009-live-preview-decorations.md): drawn content in the editor.
+- `⚠ proposed` [ADR-0186](../../09_architecture_decisions/0186-the-assistant-may-send-a-model-a-picture.md): a model is sent a picture, drawn anew by a window of its own.
 - [ADR-0064](../../09_architecture_decisions/0064-drawio-diagrams.md): diagrams that are picture files.

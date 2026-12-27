@@ -841,23 +841,10 @@ the commit history. Which folders are open to it is decided by the workspace's
 [access card](#access). It can also look up how Drey works: this manual, the form
 of a task, and your [tags](#manage-tags) with the letters you chose. So you can
 ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
-and what you attach as text, and sees nothing else.
+and what you attach, and sees nothing else.
 
-It reads the text of a **PDF** too: one that lies in an open folder, one you attach with
-the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
-read part by part, and the line of the step says which pages were read, for example
-*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Five things it cannot do:
-
-- see the pictures and drawings in a PDF. A scan has no text, only pictures of pages, and the
-  Assistant then says so;
-- read some Japanese, Chinese and Korean PDFs, whose characters Drey has no table for. The
-  Assistant says that too;
-- open a PDF with a password, or one larger than 50 MB (25 MB from the web);
-- search inside PDFs. It finds one by its name, or you name it;
-- change a PDF.
-
-A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
-use tools cannot read a PDF; Drey then says that it left the file out.
+It also reads the text of a **PDF** and looks at **pictures**, those you attach and those it
+finds: [PDFs and pictures](#assistant-files).
 
 ### Changes you ask for {#changes}
 
@@ -1391,9 +1378,41 @@ addresses.
   its source.
 - **Text in pictures**: right-click a picture → *Recognize text*. This needs a
   connected model that can read pictures; the picture is sent to that model.
-- **PDFs** open in a tab. The Assistant can [read their text](#what-the-assistant-can-read).
+- **PDFs** open in a tab. The Assistant can [read their text](#assistant-files).
 - **Office files** open in their own program; see
   [Files from outside](#files-from-outside).
+
+### What the Assistant reads in them {#assistant-files}
+
+**PDFs.** The Assistant reads the text of a PDF that lies in an open folder, one you attach
+with the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
+read part by part, and the line of the step says which pages were read, for example
+*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Five things it cannot do:
+
+- see the pictures and drawings in a PDF. A scan has no text, only pictures of pages, and the
+  Assistant then says so;
+- read some Japanese, Chinese and Korean PDFs, whose characters Drey has no table for. The
+  Assistant says that too;
+- open a PDF with a password, or one larger than 50 MB (25 MB from the web);
+- search inside PDFs. It finds one by its name, or you name it;
+- change a PDF.
+
+A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
+use tools cannot read a PDF; Drey then says that it left the file out.
+
+**Pictures.** When the answer is in a picture, the Assistant looks at it: *What did the harbour
+cost? The invoice is harbour-invoice.png.* The picture goes to the model of the chat, made
+smaller and without the place and the camera a photo names. The step *Looked at
+harbour-invoice.png* shows the very picture that was sent, as long as the file is unchanged. A
+picture you attach goes the same way.
+
+- The folders decide as for notes: a picture in a *Private* folder goes only to a connection
+  you trust, one in a *Deny* folder to nobody.
+- Before the first picture Drey shows a model four digits, once, to find out whether it can
+  see. If it cannot, nothing is sent, and the chat says so. For a picture it wanted to look at,
+  *Choose another model* stands beside it.
+- It looks again when a later question needs the picture.
+- Compare numbers and names with the picture: a model can misread them.
 
 ### 3D models
 

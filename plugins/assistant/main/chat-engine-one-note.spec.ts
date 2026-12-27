@@ -49,7 +49,7 @@ function harness(over: { workspaces?: AccessWorkspace[]; tools?: Partial<AppConf
     ...(over.workspaces === undefined ? {} : { workspaces: async () => over.workspaces! }),
     activeVaultId: async () => 'v1',
     resolveAssetPath: () => null,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

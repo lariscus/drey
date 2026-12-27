@@ -4,6 +4,7 @@
  */
 import { MESSAGE_OVERHEAD_TOKENS } from './context-tokens';
 import type { ChatMessage, LlmUsage, ToolSpec } from './llm';
+import { PICTURE_TOKENS } from './tool-pictures';
 
 export interface ContextRoom {
   /** The model's context window. */
@@ -42,10 +43,11 @@ export class LoopRoom {
     }
   }
 
-  /** A tool's answer as it goes back to the model: whole, or a line in its place once it does not fit. */
-  take(result: string): string {
-    if (this.used + tokensOf(result) <= this.most) {
-      this.used += tokensOf(result);
+  /** A tool's answer as it goes back to the model: whole, or a line in its place once it does not fit with its pictures. */
+  take(result: string, pictures = 0): string {
+    const needed = tokensOf(result) + pictures * PICTURE_TOKENS;
+    if (this.used + needed <= this.most) {
+      this.used += needed;
       return result;
     }
     this.spent = true;

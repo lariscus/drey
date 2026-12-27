@@ -29,7 +29,7 @@ function world(files = new Map<string, string>()) {
     judgeRead: async (path: string) => ({ closed: null, private: false, ...(path.startsWith('mails/') ? { foreign: 'Home/mails' } : {}) }),
     confirmOutside: async (change: unknown) => (asked.push(change), state.agrees),
     resolveAssetPath: nothing,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: nothing,
     onReasoning: nothing,
     onToolEvent: nothing,

@@ -33,7 +33,7 @@ function world() {
     activeVaultId: async () => 'v1',
     judgeRead: async (path: string) => ({ closed: null, private: path.startsWith('private/') }),
     resolveAssetPath: nothing,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: nothing,
     onReasoning: nothing,
     onToolEvent: nothing,

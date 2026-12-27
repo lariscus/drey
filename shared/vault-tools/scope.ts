@@ -188,9 +188,14 @@ export class ToolScope {
     return labelled ? `${vault.id}:${path}` : path;
   }
 
+  /** Whether the call may look at pictures: then they are listed and no binary files to it. */
+  get looks(): boolean {
+    return this.options.look !== undefined;
+  }
+
   /** req-540: whether `path` is on the read deny list of a call that carries it (by name alone — listings). */
   isDenied(path: string, vaultId?: string): boolean {
-    return (this.options.denyList === true && deniedText(path) !== null) || this.neverReadRefusal(path, vaultId) !== null;
+    return (this.options.denyList === true && deniedText(path, this.looks) !== null) || this.neverReadRefusal(path, vaultId) !== null;
   }
 
   /** Whether the file `path` may not travel with a folder the call moves: a secret, a *Never read* file, one of the app's own. */
@@ -224,7 +229,7 @@ export class ToolScope {
 
   /** The refusal of a read by the path as it is named. */
   private nameRefusal(vaultId: string, path: string): string | null {
-    const denied = this.options.denyList === true ? (deniedText(path)?.message ?? null) : null;
+    const denied = this.options.denyList === true ? (deniedText(path, this.looks)?.message ?? null) : null;
     const record = this.isClosedRecord(path, vaultId) ? CONVERSATION_RECORD_REFUSAL : null;
     return this.neverReadRefusal(path, vaultId) ?? denied ?? record ?? this.gateRefusal(vaultId, path);
   }
@@ -240,12 +245,12 @@ export class ToolScope {
       return placeUnreadable(path);
     }
     if (real === null) {
-      return gated ? (resolvedTextRefusal(path, null)?.message ?? null) : null;
+      return gated ? (resolvedTextRefusal(path, null, this.looks)?.message ?? null) : null;
     }
     if (real.toLowerCase() === cleanPath(path).toLowerCase()) {
       return null;
     }
-    const denied = this.options.denyList === true ? (resolvedTextRefusal(path, real)?.message ?? null) : null;
+    const denied = this.options.denyList === true ? (resolvedTextRefusal(path, real, this.looks)?.message ?? null) : null;
     const record = this.isClosedRecord(real, vaultId) ? CONVERSATION_RECORD_REFUSAL : null;
     return this.neverReadRefusal(real, vaultId) ?? denied ?? record ?? this.refusalFor(vaultId, real);
   }

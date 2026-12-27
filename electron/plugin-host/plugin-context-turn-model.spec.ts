@@ -1,3 +1,4 @@
+import { answerText } from '../../shared/llm';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultToolsConfig } from '../../shared/app-config';
 import type { VaultFileEntry, VaultStatus } from '../../shared/ipc-api';
@@ -79,7 +80,7 @@ function harness(settingsModel: string, connection: { readonly provider?: string
             step();
             continue;
           }
-          answers.push(await options.onToolCall!(step[0], JSON.stringify(step[1])));
+          answers.push(answerText(await options.onToolCall!(step[0], JSON.stringify(step[1]))));
         }
         options.beforeRound?.();
         return { text: 'ok' };

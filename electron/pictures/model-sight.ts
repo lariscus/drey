@@ -1,0 +1,128 @@
+import { cancelledError, isAbortError, isSignalAborted } from '../../shared/abort';
+import type { ChatAttachment, ChatMessage, LlmChatResult } from '../../shared/llm';
+import type { Sight } from '../../shared/pictures';
+import { LlmError } from '../llm';
+
+/** A model that read the digits wrong is asked again after this long: endpoints get their eyes later. */
+const ASK_AGAIN_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Who is asked: a model at an address. */
+export interface SightedModel {
+  readonly provider: string;
+  readonly baseUrl: string;
+  readonly model: string | null;
+}
+
+/** What is known of a model for good, or until it is asked again. */
+export interface SightVerdict {
+  readonly sees: boolean;
+  /** When it was asked (ms). */
+  readonly at: number;
+}
+
+export interface SightAsk {
+  readonly signal?: AbortSignal;
+  /** Runs before the request goes out; a throw refuses it (`RequestRoute.check`). */
+  readonly beforeRound?: () => void;
+}
+
+export interface ModelSightDeps {
+  /** One plain request to `model`, with a picture. */
+  chat(messages: ChatMessage[], options: SightAsk & { readonly model?: string; readonly attachments: ChatAttachment[] }): Promise<LlmChatResult>;
+  /** Whether the provider can send a picture at all. */
+  sends(): boolean;
+  /** A picture with these characters. */
+  picture(text: string, signal?: AbortSignal): Promise<ChatAttachment>;
+  /** What earlier runs found out, by {@link keyOf}. */
+  readonly kept: { read(): Promise<Readonly<Record<string, SightVerdict>>>; write(all: Readonly<Record<string, SightVerdict>>): Promise<void> };
+  /** The request cost this. */
+  book(asked: SightedModel, result: LlmChatResult): Promise<void>;
+  digits(): string;
+  now(): number;
+}
+
+const QUESTION = 'The picture shows four digits. Answer with these four digits only. When you see no picture, answer: none.';
+
+/** What an endpoint answers that takes no picture for this model. A refused key, a full queue or a dead line says nothing of it. */
+const REFUSED = /^HTTP (?:200|400|404|415|422|500|501)\b.*(?:image|picture|vision|multi-?modal|mmproj)/is;
+
+const keyOf = ({ provider, baseUrl, model }: SightedModel): string => [provider, baseUrl.replace(/\/+$/, ''), model ?? ''].join('|');
+
+/**
+ * Whether a model sees pictures, found out by showing it one with four digits and nothing of the owner's. It is asked
+ * when the first picture is about to go to it, and the answer is kept.
+ */
+export class ModelSight {
+  private readonly refused = new Set<string>();
+  private readonly asking = new Map<string, Promise<Sight>>();
+  private known: Promise<Record<string, SightVerdict>> | null = null;
+
+  constructor(private readonly deps: ModelSightDeps) {}
+
+  async of(asked: SightedModel, ask: SightAsk = {}): Promise<Sight> {
+    const key = keyOf(asked);
+    if (!this.deps.sends() || this.refused.has(key)) {
+      return { kind: 'blind' };
+    }
+    const verdict = (await this.all())[key];
+    if (verdict !== undefined && (verdict.sees || this.deps.now() - verdict.at < ASK_AGAIN_MS)) {
+      return { kind: verdict.sees ? 'sees' : 'blind' };
+    }
+    return this.shared(key, asked, ask);
+  }
+
+  /** Two that ask at once share one request; one whose asker stopped it is made again for the other. */
+  private async shared(key: string, asked: SightedModel, ask: SightAsk): Promise<Sight> {
+    const running = this.asking.get(key);
+    if (running !== undefined) {
+      const sight = await running.catch(() => null);
+      if (isSignalAborted(ask.signal)) {
+        throw cancelledError();
+      }
+      return sight ?? this.of(asked, ask);
+    }
+    const trial = this.trial(key, asked, ask).finally(() => this.asking.delete(key));
+    this.asking.set(key, trial);
+    return trial;
+  }
+
+  private async trial(key: string, asked: SightedModel, ask: SightAsk): Promise<Sight> {
+    const digits = this.deps.digits();
+    let result: LlmChatResult;
+    try {
+      const attachments = [await this.deps.picture(digits, ask.signal)];
+      result = await this.deps.chat([{ role: 'user', content: QUESTION }], { ...ask, ...(asked.model === null ? {} : { model: asked.model }), attachments });
+    } catch (error) {
+      if (isAbortError(error) || isSignalAborted(ask.signal)) {
+        throw error;
+      }
+      return this.failed(key, error);
+    }
+    await this.deps.book(asked, result).catch(() => undefined);
+    const sees = result.text.replace(/[\s.,-]/g, '').includes(digits);
+    await this.keep(key, { sees, at: this.deps.now() });
+    return { kind: sees ? 'sees' : 'blind' };
+  }
+
+  /** A refusal counts until Drey is started again: it may have had another reason. */
+  private failed(key: string, error: unknown): Sight {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (error instanceof LlmError && error.code === 'http' && REFUSED.test(reason)) {
+      this.refused.add(key);
+      return { kind: 'blind' };
+    }
+    return { kind: 'unknown', reason: reason.replace(/\s+/g, ' ').slice(0, 160) };
+  }
+
+  private all(): Promise<Record<string, SightVerdict>> {
+    this.known ??= this.deps.kept.read().then((kept) => ({ ...kept }), () => ({}));
+    return this.known;
+  }
+
+  private async keep(key: string, verdict: SightVerdict): Promise<void> {
+    const all = await this.all();
+    all[key] = verdict;
+    // Unkept, the model is asked once more after the next start.
+    await this.deps.kept.write(all).catch(() => undefined);
+  }
+}

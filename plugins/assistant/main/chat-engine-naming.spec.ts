@@ -47,7 +47,7 @@ function harness(over: { tools?: boolean; mayReadPrivate?: boolean; workspaces?:
     workspaces: async () => over.workspaces ?? WORKSPACES,
     activeVaultId: async () => 'v1',
     resolveAssetPath: () => null,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

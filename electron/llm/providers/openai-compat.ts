@@ -385,15 +385,12 @@ export class OpenAiCompatProvider implements LlmClient {
     return runToolLoop(messages, loopOptions, request);
   }
 
-  /** The owner's turn (`imageTurn`) with the images in its content, when any were passed. */
+  /** The messages with the images of the call in the owner's turn (`imageTurn`), and those a tool showed in the turn after it. */
   private withAttachmentContent(convo: ChatMessage[], options: PinnedCall): unknown[] {
-    if (!options.attachments || options.attachments.length === 0) {
-      return convo;
-    }
-    return convo.map((message, index) =>
-      index === options.imageTurn
-        ? { ...message, content: buildOpenAiUserContent(message.content ?? '', options.attachments) }
-        : message,
-    );
+    return convo.map((message, index) => {
+      const { pictures = [], ...wire } = message;
+      const images = [...(index === options.imageTurn ? (options.attachments ?? []) : []), ...pictures];
+      return images.length === 0 ? wire : { ...wire, content: buildOpenAiUserContent(message.content ?? '', images) };
+    });
   }
 }

@@ -100,6 +100,27 @@ export function toolRow(
   return row;
 }
 
+/** The row of a call with the pictures it showed the model under it. */
+export function shownNode(row: HTMLElement, pictures: TranscriptTool['pictures']): HTMLElement {
+  if (pictures === undefined || pictures.length === 0) {
+    return row;
+  }
+  const shown = el('div', 'tx-shown');
+  for (const { src, alt } of pictures) {
+    const img = el('img', 'tx-shown-picture');
+    img.src = src;
+    img.alt = alt;
+    img.title = alt;
+    img.loading = 'lazy';
+    // The file is gone or another one now: what went out can no longer be shown.
+    img.addEventListener('error', () => img.remove());
+    shown.append(img);
+  }
+  const node = el('div', 'tx-shown-step');
+  node.append(row, shown);
+  return node;
+}
+
 /**
  * The images a message carries; a path that escapes the vault is not drawn,
  * and one that does not load becomes a file chip with its name.

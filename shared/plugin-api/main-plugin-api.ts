@@ -519,6 +519,12 @@ export interface MainChatOptions {
    */
   readonly vaultToolsAuthor?: string;
   /**
+   * SDK 1.252 (ADR-0186): the caller takes pictures, so its vault tools include `vault_look`: the model may look at a
+   * picture of the vault, under the rules of `vault_read`. Drey first finds out, once per model, whether it sees; to one
+   * that does not nothing is sent. The picture rides in the later rounds of this ONE call and in no other call.
+   */
+  readonly vaultToolsPictures?: true;
+  /**
    * The model this one call runs on, at the provider of the Assistant's connection. Absent: the model of that
    * connection. The call reads a workspace's
    * *Private* folders only when the connection's flag `MainAppSettings.llm.mayReadPrivate` is on and this model's id does not
@@ -1161,6 +1167,13 @@ export interface MainPluginContext {
       readonly foreign: readonly string[];
       readonly signal?: AbortSignal;
     }): Promise<string | null>;
+    /**
+     * SDK 1.252 (ADR-0186): picture files as they go to the model of a call (`MainChatOptions.attachments`): drawn anew,
+     * smaller, without what a file says of its place and camera; null for one that gives no picture. Null altogether:
+     * the model sees no pictures, and none may go to it. Rejects where that could not be found out, and when `taskId`
+     * is stopped.
+     */
+    picturesFor(files: readonly Uint8Array[], options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly (ChatAttachment | null)[] | null>;
     /** What the ACTIVE provider can and cannot do (ADR-0047 capability descriptor). */
     capabilities(): LlmCapabilities;
     /**

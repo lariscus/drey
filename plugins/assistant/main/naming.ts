@@ -11,6 +11,7 @@ import type { AskFile, AskRequest } from '../shared/ask';
 import type { SystemPromptInput } from './system-prompt';
 
 export const VAULT_READ_TOOL = 'vault_read';
+export const VAULT_LOOK_TOOL = 'vault_look';
 
 export interface Naming {
   /** The document is named, not carried. */

@@ -8,25 +8,39 @@ import {
   summarizeArguments,
 } from '../../../../shared/conversation';
 import type { ConversationCard, ConversationStepEntry, ConversationSteps, TranscriptTool } from '../../../../shared/plugin-api/renderer';
+import { lookedAt, lookedUrl } from '../../../../shared/pictures';
 import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb, type Translate } from '../host';
+
+import { notSent } from './look-cards';
+
+/** The very pictures a look showed the model. */
+function picturesOf(entry: Extract<ChatToolEntry, { kind: 'call' }>, result: string | undefined): TranscriptTool['pictures'] {
+  const looked = entry.name === 'vault_look' ? lookedAt(result) : null;
+  return looked?.hashes.map((hash) => ({ src: lookedUrl(looked, hash), alt: looked.path }));
+}
 
 /** A failed vault tool call goes back to the model as `Error: …` (ADR-0071). */
 const ERROR_RESULT = /^Error:\s*/;
 
 /** One persisted call (with its paired result) as a tool row; a read note opens in the editor (req-417). */
 function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>, result: string | undefined): TranscriptTool {
-  const failed = result !== undefined && ERROR_RESULT.test(result);
+  // The box under the steps says why.
+  const kept = notSent(entry, result) !== null;
+  const failed = !kept && result !== undefined && ERROR_RESULT.test(result);
+  const kind = stepKind(entry.name, result, entry.arguments);
+  const pictures = picturesOf(entry, result);
   const said = result === undefined ? undefined : firstLine(result.replace(ERROR_RESULT, ''));
   const target = stepTarget(entry.arguments) ?? summarizeArguments(entry.arguments);
   const read = failed ? null : readNote(entry.name, entry.arguments, result);
-  const meta = read?.meta ?? (failed ? null : stepMeta(t, entry.name, result)) ?? said;
+  const meta = kept ? t('conversation.step.not_sent') : pictures !== undefined || kind === '__sought' ? undefined : read?.meta ?? (failed ? null : stepMeta(t, entry.name, result)) ?? said;
   return {
-    name: stepVerb(t, stepKind(entry.name, result)),
-    icon: stepIcon(entry.name),
-    state: result === undefined ? 'called' : failed ? 'failed' : 'done',
+    name: stepVerb(t, kind),
+    icon: stepIcon(kind),
+    state: result === undefined || kept ? 'called' : failed ? 'failed' : 'done',
     ...(target !== '' ? { target } : {}),
     ...(meta !== undefined && meta !== '' ? { result: meta } : {}),
     ...(read !== null ? { note: read.note } : {}),
+    ...(pictures !== undefined ? { pictures } : {}),
     detail: `${formatArguments(entry.arguments)}${result !== undefined ? `\n\n${result}` : ''}`,
   };
 }
@@ -56,7 +70,7 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
   turn.tool.forEach((entry, i) => {
     if (entry.kind === 'call') {
       const answer = turn.tool.find((e, k) => k > i && e.kind === 'result' && e.id === entry.id);
-      kinds.push(stepKind(entry.name, answer?.kind === 'result' ? answer.content : undefined));
+      kinds.push(stepKind(entry.name, answer?.kind === 'result' ? answer.content : undefined, entry.arguments));
     }
     if (hidden.has(i) || paired.has(i) || (written && entry.kind === 'edit')) {
       return;
@@ -95,7 +109,8 @@ export function streamSteps(t: Translate, streaming: StreamingTurn): Conversatio
   }
   const tools = streaming.tools.map((tool): TranscriptTool => {
     const target = stepTarget(tool.argsJson) ?? summarizeArguments(tool.argsJson);
-    return { name: stepVerb(t, tool.name), icon: stepIcon(tool.name), state: tool.state, ...(target !== '' ? { target } : {}) };
+    const kind = stepKind(tool.name, undefined, tool.argsJson);
+    return { name: stepVerb(t, kind), icon: stepIcon(kind), state: tool.state, ...(target !== '' ? { target } : {}) };
   });
-  return { label: stepSummary(t, streaming.tools.map((tool) => tool.name)), tools };
+  return { label: stepSummary(t, streaming.tools.map((tool) => stepKind(tool.name, undefined, tool.argsJson))), tools };
 }

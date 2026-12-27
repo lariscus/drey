@@ -516,6 +516,25 @@ details[open] > summary > .tx-think-preview {
   max-width: 75%;
 }
 
+/* What a model was shown, under the step that showed it; it starts where the step's words do. */
+.tx-shown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2) calc(14px + var(--space-2) + var(--space-1));
+}
+
+.tx-shown:empty {
+  display: none;
+}
+
+.tx-shown-picture {
+  display: block;
+  max-width: 118px;
+  max-height: 168px;
+  border-radius: var(--radius-chip);
+}
+
 .tx-image {
   display: block;
   max-width: 240px;

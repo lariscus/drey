@@ -45,6 +45,18 @@ describe('a tool loop in a known context window', () => {
     expect(round).toBe(1);
   });
 
+  it('leaves out an answer whose pictures do not fit, and the pictures with it', async () => {
+    const sent: ChatMessage[][] = [];
+    const request: RequestRound = async (convo, mode) => {
+      sent.push([...convo]);
+      return mode === 'closing' ? { text: 'So far.', toolCalls: [], truncated: false } : asks('a', 'b', 'c', 'd');
+    };
+    const picture = { kind: 'image' as const, mediaType: 'image/jpeg', base64: 'QUJD' };
+    const result = await loop(request, { onToolCall: async () => ({ text: 'Shown.', pictures: [picture] }), room: { contextTokens: 9_000, replyTokens: 1000 } });
+    expect(result.toolTrace?.map(({ content }) => content).slice(1)).toEqual(['Shown.', 'Shown.', 'Shown.', expect.stringContaining('left out')]);
+    expect(sent.at(-1)?.flatMap(({ pictures = [] }) => pictures)).toHaveLength(3);
+  });
+
   it('is not looked at where it is not known', async () => {
     let round = 0;
     const request: RequestRound = async () => (++round < 9 ? asks(`c${round}`) : { text: 'All read.', toolCalls: [], truncated: false });

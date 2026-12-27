@@ -5,6 +5,7 @@ import { CAPTURE_HOST } from '../shared/ipc-api';
 import { captureDistDir, rendererDistDir, rendererOrigin } from './app-paths';
 import { buildCapturePagePolicy, buildContentSecurityPolicy, buildPluginPagePolicy, CSP_HEADER, isAppDocument } from './content-security-policy';
 import { isPathInside } from './path-guard';
+import type { LookedPictures } from './pictures';
 import type { PluginHost } from './plugin-host';
 import { isHashedAsset, serveWithCaching } from './protocol-cache';
 import type { VaultManager } from './vault-manager';
@@ -80,9 +81,9 @@ export function registerPrivilegedSchemes(): void {
 }
 
 /** Installs the handlers of all three schemes; called once the app is ready. */
-export function registerProtocolHandlers(vaultManager: VaultManager, pluginHost: PluginHost): void {
+export function registerProtocolHandlers(vaultManager: VaultManager, pluginHost: PluginHost, looked: LookedPictures): void {
   registerAppProtocol();
-  registerAssetProtocol(vaultManager);
+  registerAssetProtocol(vaultManager, looked);
   registerPluginProtocol(pluginHost);
 }
 
@@ -122,12 +123,20 @@ function registerAppProtocol(): void {
  * read path; anything it rejects (unknown vault, `..`, absolute) is a
  * plain 404. The renderer only ever builds these URLs from
  * `resolveVaultImageUrl`, which already normalises the path.
+ *
+ * `drey-asset://<vaultId>/looked/<hash>/<path>` -> the very picture a model was shown of that file (`lookedUrl`), a 404
+ * once the file gives another one.
  */
-function registerAssetProtocol(vaultManager: VaultManager): void {
-  protocol.handle('drey-asset', (request) => {
+function registerAssetProtocol(vaultManager: VaultManager, looked: LookedPictures): void {
+  protocol.handle('drey-asset', async (request) => {
     const url = new URL(request.url);
     // host = the vault id; `/asset/<path>` = the vault-relative path.
     const vaultId = decodeURIComponent(url.hostname);
+    const shown = /^\/looked\/([0-9a-f]{32})\/(.+)$/.exec(url.pathname);
+    if (shown !== null) {
+      const picture = await looked.bytes(shown[1]!, { vaultId, path: decodeURIComponent(shown[2]!) });
+      return picture === null ? new Response('Not found', { status: 404 }) : new Response(new Uint8Array(picture), { headers: { 'Content-Type': 'image/jpeg' } });
+    }
     const relativePath = decodeURIComponent(url.pathname)
       .replace(/^\/asset\/?/, '')
       .replace(/^\/+/, '');

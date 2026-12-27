@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatNoteTurn, ChatToolEntry } from '../../../../shared/conversation';
 import { i18n } from '../../../../shared/i18n';
+import { blindRefusal, lookedLine } from '../../../../shared/pictures';
 import type { ConversationCard, ModelTurn, ModelTurnCards } from '../../../../shared/plugin-api/renderer';
 import { questionAt, turnMessages } from './turn-messages';
 
@@ -52,6 +53,20 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
     ];
     const [message] = messages([turn('assistant', 'Done.', { tool })]);
     expect(message!.cards).toEqual([{ id: 'c#t0.n0', kind: 'card', text: 'trips/a.md', render: { renderer: 'core.changed-note', data: { vaultId: 'v', path: 'trips/a.md', step: 's1', places: 6 } } }]);
+  });
+
+  it('a look shows the very picture that went out under its step; what was not sent has a box before the answer', () => {
+    const hash = 'a'.repeat(32);
+    const call = (id: string, name: string, path: string, content: string): ChatToolEntry[] => [{ kind: 'call', id, name, arguments: JSON.stringify({ path }) }, { kind: 'result', id, content }];
+    const [seen] = messages([turn('assistant', 'It says 4.', { tool: call('1', 'vault_look', 'in/a b.png', `in/a b.png is shown.\n${lookedLine({ vaultId: 'v', path: 'in/a b.png', hashes: [hash] })}`) })]);
+    expect(seen!.steps?.tools[0]).toMatchObject({ name: 'Looked at', state: 'done', target: 'a b.png', pictures: [{ src: `drey-asset://v/looked/${hash}/in/a%20b.png`, alt: 'in/a b.png' }] });
+    expect(seen!.steps?.tools[0]).not.toHaveProperty('result');
+
+    const closed = 'Error: "Health/" in "Notes" is private: only a model trusted with private folders reads it, and you are not one.';
+    const kept = messages([turn('assistant', 'I cannot see it.', { tool: [...call('1', 'vault_look', 'in/a.png', blindRefusal('qwen3-8b', 'in/a.png')), ...call('2', 'vault_look', 'in/a.png', blindRefusal('qwen3-8b', 'in/a.png')), ...call('3', 'vault_read', 'Health/letter.pdf', closed), ...call('4', 'vault_read', 'Health/diary.md', closed)] })]);
+    expect(kept.map((one) => one.text)).toEqual(['', 'I cannot see it.']);
+    expect(kept[0]!.cards?.map((one) => one.render?.data)).toEqual([{ why: 'blind', file: 'in/a.png', model: 'qwen3-8b' }, { why: 'private', file: 'Health/letter.pdf' }]);
+    expect(kept[0]!.steps?.tools.map((tool) => [tool.state, tool.result])).toEqual([['called', 'not sent'], ['called', 'not sent'], ['called', 'not sent'], ['failed', expect.stringContaining('is private')]]);
   });
 
   it('an answer the output limit ended says so first under its words', () => {

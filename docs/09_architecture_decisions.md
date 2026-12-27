@@ -91,6 +91,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0175](09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md) | What a model should know of Drey and its plugins stands in guides it reads when it needs them | Proposed |
 | [0178](09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) | Drey fetches the speech program and its voices from a list it ships, when the user presses Install | Proposed |
 | [0180](09_architecture_decisions/0180-a-pdf-is-read-by-a-locked-down-program.md) | The text of a PDF is read by a locked-down program of its own | Proposed |
+| [0186](09_architecture_decisions/0186-the-assistant-may-send-a-model-a-picture.md) | The Assistant may send a model a picture, drawn anew by a window of its own | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

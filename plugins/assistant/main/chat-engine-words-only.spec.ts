@@ -34,7 +34,7 @@ function harness(reply: LlmChatResult, options: { readonly tools?: boolean; read
     workspaces: async () => WORKSPACES,
     activeVaultId: async () => 'v1',
     resolveAssetPath: () => null,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

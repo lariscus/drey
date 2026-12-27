@@ -56,7 +56,7 @@ function harness() {
     workspaces: async () => state.workspaces ?? Promise.reject(new Error('lists unreadable')),
     activeVaultId: async () => 'v1',
     resolveAssetPath: () => null,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

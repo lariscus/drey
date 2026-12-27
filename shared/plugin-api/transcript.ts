@@ -105,6 +105,8 @@ export interface TranscriptTool {
    * open. Wins over `detail`. `firstLine` numbers the gutter from where the text starts.
    */
   readonly note?: { readonly name: string; readonly text: string; readonly firstLine?: number };
+  /** The pictures a model was shown by this call (SDK 1.252, ADR-0186): small, under the row, folded or not. One that does not load is not drawn. */
+  readonly pictures?: readonly { readonly src: string; readonly alt: string }[];
 }
 
 /** One entry of the transcript. `key` is unique in the list and stable across updates. */

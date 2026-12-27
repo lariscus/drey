@@ -8,6 +8,7 @@
  * is offered and routes a call.
  *
  *  - `vault_list`, `vault_search`, `vault_read`, `vault_comments` — read;
+ *  - `vault_look`: a picture, for a call whose model may be shown one;
  *  - `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` — a note's comments
  *    (its review sidecar, ADR-0113) and those of a document a plugin
  *    registered (ADR-0163), offered beside the reading tools: they
@@ -63,6 +64,7 @@ import {
   VaultWriteRule,
 } from './types';
 import { pdfPort } from './read-pdf';
+import { lookPort, VAULT_LOOK, vaultLook } from './look';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
 import { filingFolders, filingState, filingUnsaved, type FilingContext } from './filing';
@@ -87,7 +89,7 @@ function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
-export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE, TASKS_LIST].map((tool) => tool.name));
+export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAULT_LOOK, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE, TASKS_LIST].map((tool) => tool.name));
 
 const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE].map((tool) => tool.name));
 
@@ -118,6 +120,7 @@ export class VaultTools {
     const excluded = new Set(options?.exclude ?? []);
     return [
       ...(this.deps.getSearchProvider === undefined ? UNTAGGED_READ_TOOLS : READ_TOOLS),
+      ...(lookPort(this.deps, options?.look) === null ? [] : [VAULT_LOOK]),
       ...COMMENT_WRITE_TOOLS,
       ...editToolsFor(writing, options),
       ...(include.tasks ? [TASKS_LIST] : []),
@@ -291,6 +294,10 @@ export class VaultTools {
         return await vaultSearch(deps, scope, args, write.signal);
       case 'vault_read':
         return await vaultRead(deps, scope, args, { ...(write.given === undefined ? {} : { given: write.given }), ...(write.signal === undefined ? {} : { signal: write.signal }) });
+      case 'vault_look': {
+        const port = lookPort(deps, options?.look);
+        return port === null ? fail('Error: there is no tool "vault_look".') : await vaultLook(port, scope, args, write.signal);
+      }
       case 'vault_edit':
         return await vaultEdit(write, args);
       case 'vault_propose':

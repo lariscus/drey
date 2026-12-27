@@ -3,5 +3,6 @@
  * the Assistant plugin and run only while the Assistant is off (owner, 2026-12-13, „Ja, Kopie (i)“).
  */
 export { CONVERSATION_PANEL, activateConversationHost } from './conversation-host';
-export { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb, type Translate } from './tool-steps';
+export { readNote, stepIcon, stepKind, stepMeta, stepPath, stepSummary, stepTarget, stepVerb, type Translate } from './tool-steps';
+export { LOOK_CARD, registerLookCard, type LookCardData } from './look-card';
 export type { DraftDisk } from './draft-disk';

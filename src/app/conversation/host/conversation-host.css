@@ -1138,6 +1138,37 @@ input.assistant-picker-input {
   color: var(--success);
 }
 
+/* A file that was not sent to the model, and why. */
+.not-sent {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text-4);
+}
+
+.not-sent > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.not-sent-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.not-sent-words {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
 /* A note the answer changed: open it, or take the change back. */
 .changed-note {
   display: flex;

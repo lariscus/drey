@@ -64,7 +64,7 @@ function harness(workspaces: () => Promise<readonly AccessWorkspace[]> = async (
     listVaults: async () => VAULTS,
     workspaces,
     resolveAssetPath: () => null,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

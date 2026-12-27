@@ -116,8 +116,9 @@
  * 1.244: `ctx.vault.waitingProposals`: the proposals that wait beside a note, in words for a model that gets the note's text.
  * 1.248: `ctx.vault.filing`: a text becomes a note where the owner says, a new one or a section at the end of the one that is there. `ConversationStore.settleReport` records in the chat what became of a report. `ModelTurnCards.actions`: a plugin's own buttons beside *Copy* on an answer.
  * 1.249: `ctx.vault.saveAsset` takes a `name`: the file keeps it instead of one made from its bytes.
+ * 1.252 (ADR-0186): a model looks at pictures: `MainChatOptions.vaultToolsPictures` adds `vault_look` to a call, `ctx.llm.picturesFor` gives picture files as they may go to a model, `TranscriptTool.pictures` shows them under a step, and `AttachmentRefusal` has `blind`, a model that sees none.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 249 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 252 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

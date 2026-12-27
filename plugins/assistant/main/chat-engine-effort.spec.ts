@@ -25,7 +25,7 @@ function harness(effort: EffortUse | undefined) {
     readVaultText: async () => null,
     listVaults: async () => [{ id: 'v1', name: 'Home', active: true }],
     resolveAssetPath: () => null,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

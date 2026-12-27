@@ -52,7 +52,7 @@ export function assistantMain(world: MainWorld, files: Map<string, string>, aski
     activeVaultId: async () => 'v1',
     judgeRead,
     resolveAssetPath: none,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: none,
     onReasoning: none,
     onToolEvent: none,

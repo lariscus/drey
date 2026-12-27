@@ -3,6 +3,7 @@
  * A question to the Assistant from its engine down to the guides, with a scripted model: the engine's own prompt, the
  * host's tools of the call, the registry, and the guides the plugins register themselves.
  */
+import { answerText } from '../../shared/llm';
 import { DEFAULT_APP_CONFIG } from '../../shared/config/defaults';
 import type { AppConfig } from '../../shared/app-config';
 import { VaultChatNoteStore } from '../../shared/conversation/vault-store';
@@ -118,7 +119,7 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
     workspaces: async () => [WORKSPACE],
     activeVaultId: async () => 'v1',
     resolveAssetPath: () => null,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
@@ -136,7 +137,7 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
       const text = await script({
         prompt: String(messages[0]?.content),
         offered: merged.map((spec: ToolSpec) => spec.name),
-        call: (name, args) => (run === null ? Promise.reject(new Error('no tools')) : run(name, JSON.stringify(args))),
+        call: (name, args) => (run === null ? Promise.reject(new Error('no tools')) : run(name, JSON.stringify(args)).then(answerText)),
       });
       return { text };
     },

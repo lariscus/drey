@@ -151,7 +151,7 @@ export function toAnthropicMessages(
         }
         break;
       case 'user': {
-        const blocks: AnthropicBlock[] = index === imageTurn ? attachments.map(toAnthropicImage) : [];
+        const blocks: AnthropicBlock[] = [...(index === imageTurn ? attachments : []), ...(message.pictures ?? [])].map(toAnthropicImage);
         if (message.content !== null && message.content !== '') {
           blocks.push({ type: 'text', text: message.content });
         }

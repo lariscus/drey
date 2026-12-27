@@ -12,7 +12,7 @@ import type { CompletionContext } from '@codemirror/autocomplete';
 import type { ComposerChipsHandle, ConversationPanelApi } from '../panel-api';
 import { openAttachMenu, type AttachSection } from './attach-menu';
 import { mountInput, type ComposerView } from './composer-input';
-import { mountModelButton, type ModelButton } from './composer-model';
+import { CHOOSE_MODEL, mountModelButton, type ModelButton } from './composer-model';
 import { composerFrame, leadChips, responderOnScreen, senderChips, type ComposerFrame } from './composer-parts';
 import { ComposerSender } from './composer-send';
 import { sideSections, SideWatch, stageFromEvent } from './composer-side';
@@ -86,6 +86,7 @@ class HostComposer implements Composer {
     this.resize = new ResizeObserver(() => this.size());
     this.resize.observe(panel);
     this.listen();
+    panel.addEventListener(CHOOSE_MODEL, (event) => event.target instanceof HTMLElement && this.model.open(event.target));
     this.model.show();
     this.view = this.input();
     // What was kept for this conversation while no panel showed it (an unsent draft, words it put there itself).

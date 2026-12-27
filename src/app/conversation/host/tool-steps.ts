@@ -23,7 +23,10 @@ function toolDisplayName(name: string): string {
 const ICONS: Readonly<Record<string, string>> = {
   vault_read: 'file-text',
   vault_search: 'search',
+  vault_look: 'eye',
   vault_list: 'list',
+  __sought: 'search',
+  __suggested: 'pencil',
   vault_edit: 'pencil',
   vault_propose: 'pencil',
   vault_write: 'pencil',
@@ -47,7 +50,9 @@ const ICONS: Readonly<Record<string, string>> = {
 const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_read: 'conversation.step.verb.read',
   vault_search: 'conversation.step.verb.searched',
+  vault_look: 'conversation.step.verb.looked_at',
   vault_list: 'conversation.step.verb.listed',
+  __sought: 'conversation.step.verb.looked_for',
   vault_edit: 'conversation.step.verb.edited',
   vault_propose: 'conversation.step.verb.suggested',
   vault_write: 'conversation.step.verb.wrote',
@@ -71,7 +76,9 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
 const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_read: 'conversation.step.summary.vault_read',
   vault_search: 'conversation.step.summary.vault_search',
+  vault_look: 'conversation.step.summary.vault_look',
   vault_list: 'conversation.step.summary.vault_list',
+  __sought: 'conversation.step.summary.looked_for',
   vault_edit: 'conversation.step.summary.vault_edit',
   vault_propose: 'conversation.step.summary.suggested',
   vault_write: 'conversation.step.summary.vault_write',
@@ -111,8 +118,11 @@ export function stepVerb(t: Translate, name: string): string {
   return key === undefined ? toolDisplayName(name) : t(key);
 }
 
-/** The name a call counts under in the summary: a suggesting edit counts as a suggestion. */
-export function stepKind(name: string, result: string | undefined): string {
+/** The name a call counts under in the summary: a suggesting edit counts as a suggestion, a list by a file's name as looking for it. */
+export function stepKind(name: string, result: string | undefined, rawArgs?: unknown): string {
+  if (name === 'vault_list' && soughtName(rawArgs) !== null) {
+    return '__sought';
+  }
   return (name === 'vault_propose' || name === 'vault_edit' || name === 'vault_write') && result !== undefined && SUGGESTED.test(result) ? '__suggested' : name;
 }
 
@@ -141,6 +151,27 @@ function argsOf(raw: unknown): Record<string, unknown> {
   return raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 }
 
+/** The whole `path` argument of a call, or null. */
+export function stepPath(rawArgs: unknown): string | null {
+  try {
+    const { path } = argsOf(rawArgs);
+    return typeof path === 'string' ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The file name a `vault_list` looks for, or null for one that lists. */
+function soughtName(rawArgs: unknown): string | null {
+  try {
+    const { glob } = argsOf(rawArgs);
+    const last = typeof glob === 'string' ? glob.slice(glob.lastIndexOf('/') + 1).replace(/^\*+|\*+$/g, '') : '';
+    return last === '' || last.startsWith('.') ? null : last;
+  } catch {
+    return null;
+  }
+}
+
 /** The PDF pages a read showed, or null. */
 const pdfPages = (name: string, result: string): ReturnType<typeof pagesShown> => (name === 'vault_read' || name === 'web_fetch' ? pagesShown(result) : null);
 
@@ -160,6 +191,10 @@ export function stepTarget(rawArgs: unknown): string | null {
     const args = argsOf(rawArgs);
     const path = typeof args['path'] === 'string' ? args['path'] : typeof args['from'] === 'string' ? args['from'] : null;
     if (path === null) {
+      const sought = soughtName(args);
+      if (sought !== null) {
+        return sought;
+      }
       return typeof args['question'] === 'string' && args['question'] !== '' ? args['question'] : null;
     }
     return path.slice(path.lastIndexOf('/') + 1);

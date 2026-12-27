@@ -1,3 +1,4 @@
+import { answerText } from '../../shared/llm';
 import { describe, expect, it } from 'vitest';
 import { NO_LINKS } from '../../shared/no-links.fixture';
 import { vaultAccessOf, VaultTools, type AccessWorkspace, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
@@ -54,7 +55,7 @@ function toolsOf(options: ChatOptions, readsPrivate = false) {
   );
 }
 
-const read = (tools: ReturnType<typeof toolsOf>, path: string, vault: string): Promise<string> => tools.run!('vault_read', JSON.stringify({ path, vault }));
+const read = (tools: ReturnType<typeof toolsOf>, path: string, vault: string): Promise<string> => tools.run!('vault_read', JSON.stringify({ path, vault })).then(answerText);
 
 describe('a call whose scope is empty, in a workspace', () => {
   it('reads its file and nothing else of any vault', async () => {
