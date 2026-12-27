@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { Edit } from './toolbar-commands';
 import { linkHref } from './link-href';
+import { linkTarget, linkWords, type Slice } from '../../../shared/markdown/link-target';
 import { extractWikilinks } from './wikilink';
 
 /**
@@ -35,6 +36,7 @@ export function linkAt(state: EditorState, pos: number): LinkAt | null {
   if (insideWikilink(state, pos)) {
     return null;
   }
+  const slice: Slice = (from, to) => state.sliceDoc(from, to);
   let node = syntaxTree(state).resolveInner(pos, 1);
   for (let cur: typeof node | null = node; cur !== null; cur = cur.parent) {
     if (cur.name === 'Link' || cur.name === 'Autolink' || cur.name === 'URL') {
@@ -42,13 +44,15 @@ export function linkAt(state: EditorState, pos: number): LinkAt | null {
       break;
     }
   }
-  if (node.name === 'URL' && (node.parent?.name === 'Link' || node.parent?.name === 'Autolink')) {
-    node = node.parent;
+  const around = node.name === 'URL' ? node.parent : null;
+  // `[see https://x.y]` is brackets around a bare address.
+  if (around !== null && (around.name === 'Autolink' || (around.name === 'Link' && linkTarget(around, slice) !== null))) {
+    node = around;
   }
   if (node.name === 'Link') {
-    const url = node.getChild('URL');
-    const marks = node.getChildren('LinkMark');
-    if (url === null || marks.length < 2) {
+    const url = linkTarget(node, slice);
+    const words = linkWords(node, slice);
+    if (url === null || words === null) {
       return null;
     }
     return {
@@ -58,8 +62,8 @@ export function linkAt(state: EditorState, pos: number): LinkAt | null {
       href: linkHref(state.sliceDoc(url.from, url.to), 'target'),
       urlFrom: url.from,
       urlTo: url.to,
-      labelFrom: marks[0].to,
-      labelTo: marks[1].from,
+      labelFrom: words.from,
+      labelTo: words.to,
     };
   }
   if (node.name === 'Autolink') {

@@ -98,48 +98,6 @@ const SAFE_STYLE = /^[-a-z]+\s*:\s*[^;{}<>()]*(;\s*[-a-z]+\s*:\s*[^;{}<>()]*)*;?
 
 const SAFE_HREF = /^(https?:|mailto:|#)/i;
 
-/** Elements that never take a closing tag. */
-const VOID_TAGS = new Set([
-  'area',
-  'base',
-  'br',
-  'col',
-  'embed',
-  'hr',
-  'img',
-  'input',
-  'link',
-  'meta',
-  'param',
-  'source',
-  'track',
-  'wbr',
-]);
-
-const TAG_SCAN = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^>]*?)?(\/?)>/g;
-
-/**
- * Net count of opened-minus-closed HTML tags in `source` (void and
- * self-closing tags ignored, comments stripped). Positive means the
- * fragment leaves tags open -- used by the block-render layer to merge a
- * `<details>` HTML block with the Markdown and closing block that follow
- * it (CommonMark ends an HTML block at the first blank line, so one
- * logical element frequently spans several `HTMLBlock` nodes).
- */
-export function htmlTagBalance(source: string): number {
-  const text = source.replace(/<!--[\s\S]*?-->/g, '');
-  let balance = 0;
-  for (const match of text.matchAll(TAG_SCAN)) {
-    const [, closing, rawTag, selfClosing] = match;
-    const tag = rawTag.toLowerCase();
-    if (VOID_TAGS.has(tag) || (selfClosing && !closing)) {
-      continue;
-    }
-    balance += closing ? -1 : 1;
-  }
-  return balance;
-}
-
 export interface SanitizeOptions {
   /** Maps an `<img src>` the way note images are mapped (`resolveVaultImageUrl`). */
   resolveImage: (url: string) => string | null;

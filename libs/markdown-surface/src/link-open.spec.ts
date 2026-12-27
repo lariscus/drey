@@ -28,6 +28,10 @@ describe('linkTargetDecorations', () => {
     );
   });
 
+  it('goes by the target of the link, never by an address in its words', () => {
+    expect(links('[see https://a.example/x](notes/plan.md) and [see https://b.example/y] here').map(({ href }) => href)).toEqual(['notes/plan.md', 'https://b.example/y']);
+  });
+
   it('marks an <autolink>', () => {
     expect(links('mail <https://drey.example> ok').map((l) => l.href)).toEqual([
       'https://drey.example',

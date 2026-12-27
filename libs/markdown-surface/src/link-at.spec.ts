@@ -35,6 +35,14 @@ describe('linkAt', () => {
     expect(linkAt(state, doc.indexOf('b.example'))).toMatchObject({ kind: 'bare', href: 'https://b.example' });
   });
 
+  it('goes by the target of the link, never by an address in its words', () => {
+    const text = '[see https://a.example/x](notes/plan.md) and [see https://b.example/y] here';
+    const state = stateOf(text);
+    const link = linkAt(state, text.indexOf('see'));
+    expect([link?.href, text.slice(link!.labelFrom, link!.labelTo)]).toEqual(['notes/plan.md', 'see https://a.example/x']);
+    expect(linkAt(state, text.indexOf('b.example'))).toMatchObject({ kind: 'bare', href: 'https://b.example/y' });
+  });
+
   it('opens what a click opens: angle brackets, www. and mail addresses', () => {
     const text = '[a](<my a.docx>) www.b.example me@c.example <me@d.example>';
     const state = stateOf(text);
