@@ -13,7 +13,7 @@
  * by the CLI provider, which has no tools. A provider without pictures
  * gets the tools and a notice in the thread instead of a silent failure.
  */
-import { againOf, assemble, budgetOf, type ChatMessage, type ContextLayer, type HistoryTurn, type LlmCapabilities, type LlmChatResult, type ToolSpec } from '../../../shared/llm';
+import { LearnedWindows, PICTURE_TOKENS, againOf, assemble, budgetOf, partialOf, windowExceeded, type Assembly, type ChatMessage, type ContextLayer, type HistoryTurn, type LlmCapabilities, type LlmChatResult, type ToolSpec } from '../../../shared/llm';
 import { seedIdentity } from '../../../packages/companion/src';
 import type { CompanionLayer, CompanionLayersProvider } from '../../../shared/plugin-api';
 import { DROPPED_PICTURE_NOTE, blenderLayerText, pictureTurnText } from '../shared/prompt';
@@ -58,13 +58,15 @@ interface TurnContext {
   readonly project: TurnProject;
 }
 
-type ToolReader = Pick<ToolCaller, 'mayReadPrivate' | 'project'>;
+type ToolReader = Pick<ToolCaller, 'mayReadPrivate' | 'project' | 'signal'>;
 
 const MAX_PICTURE_ROUNDS = 3;
 const MAX_OUTPUT = 4096;
 
 export class PiaTurnHost {
   private thread = new PiaThread();
+  /** The windows smaller than assumed, as their providers' refusals showed them. */
+  private readonly windows = new LearnedWindows();
 
   constructor(
     private readonly ports: TurnPorts,
@@ -198,14 +200,41 @@ export class PiaTurnHost {
     return true;
   }
 
-  /** One model call; null when the conversation ended, or the connection Settings hold by now may not read what it read. */
-  private async call(thread: PiaThread, { system, tools, provider, project }: TurnContext, turnText: string, picture: BlenderPicture | null): Promise<LlmChatResult | null> {
-    const contextWindow = await this.ports.contextWindow();
-    const assembly = assemble(
+  /** One model call ({@link callWith}), sent once more with about half the thread where the model's window is smaller than assumed. */
+  private async call(thread: PiaThread, context: TurnContext, turnText: string, picture: BlenderPicture | null): Promise<LlmChatResult | null> {
+    const assumed = await this.ports.contextWindow();
+    const { provider, model } = this.ports.connection();
+    const key = `${provider} | ${model} | ${assumed}`;
+    const send = async (window: number): Promise<{ readonly assembly: Assembly; readonly answer: Promise<LlmChatResult | null> }> => {
+      const assembly = await this.assemblyOf(thread, context, turnText, picture === null ? window : window - PICTURE_TOKENS);
+      return { assembly, answer: this.callWith(thread, context, { assembly, contextWindow: window, picture }) };
+    };
+    const window = this.windows.of(key, assumed);
+    const first = await send(window);
+    try {
+      return await first.answer;
+    } catch (error) {
+      if (!windowExceeded(error)) {
+        throw error;
+      }
+      this.windows.learn(key, window, first.assembly.manifest, error);
+      if (partialOf(error) !== null) {
+        throw error;
+      }
+      return (await send(this.windows.of(key, assumed))).answer;
+    }
+  }
+
+  private async assemblyOf(thread: PiaThread, { system, tools }: TurnContext, turnText: string, contextTokens: number): Promise<Assembly> {
+    return assemble(
       { system, history: historyTurnsOf(thread.history), turn: [{ id: 'message', group: 'turn', text: turnText }] },
-      budgetOf({ contextTokens: contextWindow, maxOutputTokens: MAX_OUTPUT, tools }),
+      budgetOf({ contextTokens, maxOutputTokens: MAX_OUTPUT, tools }),
       (await this.ports.windowKnown?.()) === true ? againOf(tools) : undefined,
     );
+  }
+
+  /** Null when the conversation ended, or the connection Settings hold by now may not read what it read. */
+  private async callWith(thread: PiaThread, { tools, provider, project }: TurnContext, { assembly, contextWindow, picture }: { readonly assembly: Assembly; readonly contextWindow: number; readonly picture: BlenderPicture | null }): Promise<LlmChatResult | null> {
     const vaultId = this.ports.vaultId();
     // Read right before the call, which routes to the same connection: Settings may have changed since the turn began.
     const mayReadPrivate = this.ports.readsPrivate();
@@ -224,7 +253,7 @@ export class PiaTurnHost {
       vaultToolsBound: thread.binding.isBound,
       vaultToolsReadForeign: thread.binding.noteForeign,
       vaultToolsForeign: thread.binding.foreign,
-      onToolCall: (name: string, argsJson: string) => this.onTool(thread, name, argsJson, provider, { mayReadPrivate, project: project.project }),
+      onToolCall: (name: string, argsJson: string, signal?: AbortSignal) => this.onTool(thread, name, argsJson, provider, { mayReadPrivate, project: project.project, ...(signal === undefined ? {} : { signal }) }),
     };
     try {
       return await recorded(this.ports, { vaultId, thread: thread.id, contextWindow, assembly: assembly.manifest, options }, () => this.ports.chat(assembly.prompt.messages, options));
