@@ -194,6 +194,8 @@ export const IPC_CHANNELS = {
   toolsStatus: 'tools:status',
   toolsReconnect: 'tools:reconnect',
   webTabsClear: 'web-tabs:clear',
+  blockedSitesState: 'blocked-sites:state',
+  blockedSitesOpen: 'blocked-sites:open',
   toolsApprovalRequest: 'tools:approval-request',
   toolsApprovalDecision: 'tools:approval-decision',
   toolsApprovalWithdrawn: 'tools:approval-withdrawn',

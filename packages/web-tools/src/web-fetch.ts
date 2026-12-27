@@ -1,7 +1,8 @@
 import TurndownService from 'turndown';
 import { TOOL_RESULT_MAX_CHARS, type ToolSpec } from '../../../shared/llm';
-import type { PlainResult } from '../../../shared/plugin-api/web-tabs';
+import type { PlainResult, SiteRefusal } from '../../../shared/plugin-api/web-tabs';
 import { fetchBound } from './bound-fetch';
+import { addressesIn, linksOf } from './page-links';
 import { SiteGate } from './site-gate';
 
 export { defaultLookup, isLocalName, isPrivateAddress } from './address-guard';
@@ -118,6 +119,10 @@ async function readCapped(response: Response): Promise<string> {
 export interface FetchedPage {
   readonly text: string;
   readonly lacking: PlainResult | null;
+  /** The addresses the page names, its own first; absent where none was read. */
+  readonly links?: readonly string[];
+  /** Why the decision about sites kept a hop closed. */
+  readonly refusal?: SiteRefusal;
 }
 
 const enough = (text: string): FetchedPage => ({ text, lacking: null });
@@ -151,12 +156,13 @@ async function pageText(response: Response, current: URL, maxChars: unknown): Pr
     return { text: `Error: ${current.href} answered ${response.status} ${response.statusText}`.trim(), lacking: GONE.has(response.status) ? null : 'refused' };
   }
   const type = response.headers.get('content-type') ?? '';
-  const text = renderFetched(type, await readCapped(response));
+  const body = await readCapped(response);
+  const text = renderFetched(type, body);
   if (text === null) {
     return enough(`Error: ${current.href} is not a text resource (${type}).`);
   }
   const little = /html/i.test(type) && text.replace(/^# .*/, '').trim().length < LITTLE_TEXT;
-  return { text: capText(text === '' ? '(empty page)' : text, maxChars), lacking: little ? 'no-text' : null };
+  return { text: capText(text === '' ? '(empty page)' : text, maxChars), lacking: little ? 'no-text' : null, links: [current.href, ...(/<a\s/i.test(body) ? linksOf(body, current.href) : []), ...addressesIn(text)] };
 }
 
 /** What one fetch runs with. */
@@ -174,7 +180,7 @@ async function fetchFollowing(url: URL, run: FetchRun): Promise<FetchedPage> {
   for (let redirects = 0; ; redirects++) {
     const ruling = await sites.check(current.href);
     if ('refused' in ruling) {
-      return enough(`Error: ${ruling.refused}`);
+      return { ...enough(`Error: ${ruling.refused}`), refusal: ruling };
     }
     const init: RequestInit = {
       redirect: 'manual',

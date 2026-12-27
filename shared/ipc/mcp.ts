@@ -44,6 +44,9 @@ export interface McpClientServerStatus {
   tools: string[];
 }
 
+/** The list of blocked sites as Settings shows it: how many sites it names, or why it closes everything. */
+export type BlockedSitesState = { readonly count: number } | { readonly fault: 'line'; readonly line: number; readonly text: string } | { readonly fault: 'gone' | 'unreadable' };
+
 /**
  * One external tool call waiting for the user (ADR-0063): pushed to the
  * renderer when the call's source is set to "ask". `source` is `'web'`
@@ -169,6 +172,10 @@ export interface McpIpc {
   getToolsStatus(): Promise<McpClientServerStatus[]>;
   /** Forgets what sites left in the Assistant's tabs and closes them (ADR-0177); false: the plugin with the tabs is off. */
   clearWebTabs(): Promise<boolean>;
+  /** What the owner's list of sites the Assistant never reads says now. */
+  getBlockedSites(): Promise<BlockedSitesState>;
+  /** Opens that list in the owner's program for text; false: it did not open. */
+  openBlockedSites(): Promise<boolean>;
 
   /** Drops and re-opens one external MCP server connection. */
   reconnectToolServer(id: string): Promise<McpClientServerStatus[]>;

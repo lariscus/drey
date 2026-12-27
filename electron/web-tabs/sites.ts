@@ -1,17 +1,17 @@
 import { createRequire } from 'node:module';
-import { SiteGate } from '../../packages/web-tools/src/index';
+import { SiteGate, type SiteGateDeps } from '../../packages/web-tools/src/index';
 import type { testSites, TEST_SITES_VARIABLE } from './test-sites';
 
 type TestSites = { readonly testSites: typeof testSites; readonly TEST_SITES_VARIABLE: typeof TEST_SITES_VARIABLE };
 
 /** The one decision about sites of this Drey. A test names sites it serves itself; a packaged Drey knows none. */
-export function siteGate(packaged: boolean, env: NodeJS.ProcessEnv = process.env, load: () => TestSites = loadTestSites): SiteGate {
+export function siteGate(packaged: boolean, deps: Omit<SiteGateDeps, 'testSite'>, env: NodeJS.ProcessEnv = process.env, load: () => TestSites = loadTestSites): SiteGate {
   if (packaged) {
-    return new SiteGate();
+    return new SiteGate(deps);
   }
   const { testSites: read, TEST_SITES_VARIABLE: variable } = load();
   const testSite = read(env[variable]);
-  return new SiteGate(testSite === undefined ? {} : { testSite });
+  return new SiteGate(testSite === undefined ? deps : { ...deps, testSite });
 }
 
 const loadTestSites = (): TestSites => createRequire(__filename)('./test-sites.js') as TestSites;

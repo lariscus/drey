@@ -3,10 +3,12 @@
  * almost no text, in a tab. The program says here what was read, from where and when; no word of it comes from the page
  * or from the model. Everything a page says goes to the model as text from others (ADR-0152).
  */
-import { capText, fetchWebPage, htmlToMarkdown, LITTLE_TEXT, parseFetchUrl, type FetchedPage } from '../../packages/web-tools/src/index';
+import { capText, fetchWebPage, htmlToMarkdown, linksOf, LITTLE_TEXT, parseFetchUrl, type FetchedPage } from '../../packages/web-tools/src/index';
 import type { ToolSpec } from '../../shared/llm';
 import type { PlainResult, SitePass, SitesCheck, WebTabChat, WebTabPage, WebTabRead } from '../../shared/plugin-api/web-tabs';
 import { failureWords } from './failure-words';
+import type { KnownAddresses } from './known-addresses';
+import { oneLine, shownAddress } from './shown-page';
 import type { WebTabs } from './web-tabs';
 
 export const WEB_NEEDS_YOU_TOOL_NAME = 'web_needs_you';
@@ -21,22 +23,15 @@ export const WEB_NEEDS_YOU_SPEC: ToolSpec = {
 
 const NO_PLUGIN =
   'The page may show more in a browser. Drey can open it in a tab when the "Web browser" plugin is on (Settings → Plugins). Tell the owner so if the page matters.';
-const TITLE_MAX = 200;
 
 export interface PageReadingDeps {
   readonly check: SitesCheck;
   readonly tabs: Pick<WebTabs, 'reader'>;
   readonly plain: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<FetchedPage>;
+  /** Hears of every address the model may open later. */
+  readonly known: Pick<KnownAddresses, 'add'>;
   readonly now?: () => Date;
 }
-
-/** An address without what stands behind `?` and `#`, which can hold keys. */
-function shownAddress(address: string): { readonly site: string; readonly address: string } {
-  const url = new URL(address);
-  return { site: url.host, address: `${url.origin}${url.pathname}` };
-}
-
-const oneLine = (title: string): string => title.replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
 
 export class PageReading {
   private readonly now: () => Date;
@@ -53,6 +48,13 @@ export class PageReading {
   /** Without `chat` nobody watches, so there is no tab: a comment thread, a review, another program. */
   async fetch(args: Record<string, unknown>, signal: AbortSignal | undefined, chat?: WebTabChat): Promise<string> {
     const plain = await this.deps.plain(args, signal);
+    if (chat !== undefined) {
+      this.deps.known.add(chat.chat, plain.links ?? []);
+      if (plain.refusal?.why === 'list') {
+        const { line } = plain.refusal;
+        chat.page({ site: '', address: '', title: '', state: 'no-list', ...(line === undefined ? {} : { line }) });
+      }
+    }
     if (plain.lacking === null || chat === undefined) {
       return plain.text;
     }
@@ -95,7 +97,7 @@ export class PageReading {
     if (read === undefined || read.kind === 'no-tab') {
       return null;
     }
-    return read.kind === 'page' ? this.textOf(read, maxChars, tell) : this.withoutText(read, page.address, tell);
+    return read.kind === 'page' ? this.textOf(read, chat, maxChars, tell) : this.withoutText(read, page.address, tell);
   }
 
   private withoutText(read: Exclude<WebTabRead, { kind: 'page' | 'no-tab' }>, address: string, tell: (change: Partial<WebTabPage>) => void): string {
@@ -108,12 +110,13 @@ export class PageReading {
   }
 
   /** The site is asked for again here: a page can have gone elsewhere since it was opened. */
-  private async textOf(read: Extract<WebTabRead, { kind: 'page' }>, maxChars: unknown, tell: (change: Partial<WebTabPage>) => void): Promise<string> {
+  private async textOf(read: Extract<WebTabRead, { kind: 'page' }>, { chat }: WebTabChat, maxChars: unknown, tell: (change: Partial<WebTabPage>) => void): Promise<string> {
     const ruling = await this.deps.check(read.url);
     if ('refused' in ruling) {
       tell({ state: 'failed' });
       return `Error: ${ruling.refused}`;
     }
+    this.deps.known.add(chat, [new URL(read.url).href, ...linksOf(read.html, read.url)]);
     const title = oneLine(read.title);
     const where = shownAddress(read.url);
     const body = htmlToMarkdown(read.html);

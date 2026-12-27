@@ -4,6 +4,7 @@ import type { ConfigChange } from '../shared/config/config-change';
 import { contextBridge, ipcRenderer, IpcRendererEvent, webUtils } from 'electron';
 import {
   AppConfig,
+  BlockedSitesState,
   CaptureHotkeyStatus,
   CustomDictionary,
   DreyApi,
@@ -446,6 +447,8 @@ const dreyApi: DreyApi = {
     ipcRenderer.invoke(IPC_CHANNELS.mcpWriteDecision, id, approved),
   getToolsStatus: (): Promise<McpClientServerStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.toolsStatus),
   clearWebTabs: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.webTabsClear),
+  getBlockedSites: (): Promise<BlockedSitesState> => ipcRenderer.invoke(IPC_CHANNELS.blockedSitesState),
+  openBlockedSites: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.blockedSitesOpen),
   reconnectToolServer: (id: string): Promise<McpClientServerStatus[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.toolsReconnect, id),
   onToolApprovalRequest: (listener: (request: ToolApprovalRequest) => void): (() => void) => {

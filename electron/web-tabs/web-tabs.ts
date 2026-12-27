@@ -1,4 +1,4 @@
-import type { MainWebTabsApi, SitesCheck, WebTabAnswer, WebTabReader } from '../../shared/plugin-api/web-tabs';
+import type { MainWebTabsApi, SitesCheck, TabsCheck, WebTabAnswer, WebTabReader } from '../../shared/plugin-api/web-tabs';
 
 /** The one plugin whose tabs show web pages. */
 const OWNER = 'browser';
@@ -7,7 +7,10 @@ const OWNER = 'browser';
 export class WebTabs {
   private current: WebTabReader | null = null;
 
-  constructor(private readonly check: SitesCheck) {}
+  constructor(
+    private readonly check: SitesCheck,
+    private readonly checkTab: TabsCheck,
+  ) {}
 
   get reader(): WebTabReader | null {
     return this.current;
@@ -18,7 +21,7 @@ export class WebTabs {
     if (pluginId !== OWNER) {
       throw new Error(`ctx.webTabs.registerReader: only the plugin "${OWNER}" reads pages in tabs, not "${pluginId}"`);
     }
-    const reader = make(this.check);
+    const reader = make(this.check, this.checkTab);
     this.current = reader;
     return () => {
       if (this.current === reader) {

@@ -3,11 +3,11 @@ import { siteGate } from './sites';
 import { testSites } from './test-sites';
 import { WebTabs } from './web-tabs';
 
-const reader = () => ({ read: vi.fn(), answer: vi.fn(() => true), clear: vi.fn(async () => undefined) });
+const reader = () => ({ read: vi.fn(), answer: vi.fn(() => true), ownTabs: () => [], readOwn: async () => null, clear: vi.fn(async () => undefined) });
 
 describe('WebTabs', () => {
   it('takes a reader from the browser plugin and from no other, and lets go of it', async () => {
-    const tabs = new WebTabs(vi.fn());
+    const tabs = new WebTabs(vi.fn(), vi.fn());
     expect(() => tabs.register('stranger', () => reader())).toThrow('only the plugin "browser"');
     expect([tabs.reader, tabs.answer('n', 'continue'), await tabs.clear()]).toEqual([null, false, false]);
     const mine = reader();
@@ -30,9 +30,9 @@ describe('the sites of a test', () => {
 
   it('do not exist in a packaged Drey: it does not even load the file', async () => {
     const load = vi.fn(() => ({ testSites, TEST_SITES_VARIABLE: 'DREY_E2E_WEB_SITES' as const }));
-    expect(await siteGate(false, env, load).check('http://ferries.example:4001/')).toHaveProperty('pass');
+    expect(await siteGate(false, {}, env, load).check('http://ferries.example:4001/')).toHaveProperty('pass');
     load.mockClear();
-    const closed = siteGate(true, env, load);
+    const closed = siteGate(true, {}, env, load);
     expect(load).not.toHaveBeenCalled();
     expect(await closed.check('http://127.0.0.1:4001/')).toMatchObject({ why: 'local' });
     expect(await closed.check('http://localhost:4001/')).toMatchObject({ why: 'local' });

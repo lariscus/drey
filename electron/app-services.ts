@@ -21,6 +21,10 @@ import type { ClosedToTools } from '../shared/vault-tools';
 import { isLinked, judgeOutside } from './access/outside-path';
 import { ReadPoint } from './access/read-point';
 import { AssistantToolbox, McpClientManager, createMcpClientManager } from './mcp-client';
+import { BlockedSitesFile } from './web-tabs/blocked-sites-file';
+import { dreyPorts } from './web-tabs/drey-ports';
+import { KnownAddresses } from './web-tabs/known-addresses';
+import { OwnTabs } from './web-tabs/own-tabs';
 import { PageReading, plainReading } from './web-tabs/page-reading';
 import { siteGate } from './web-tabs/sites';
 import { WebTabs } from './web-tabs/web-tabs';
@@ -49,7 +53,7 @@ import { logLine } from './logger';
 import { i18n } from '../shared/i18n';
 import { createSearchPart, PatternRunner, type SectionIndex } from './search';
 import { TopicPages } from './topic-page';
-import { DreyService } from './service';
+import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
 import { createGuides } from './guides';
@@ -97,6 +101,7 @@ export interface AppServices {
   readonly mcpHttp: McpHttpTransport;
   readonly mcpClients: McpClientManager;
   readonly webTabs: WebTabs;
+  readonly blockedSites: BlockedSitesFile;
   readonly pluginHost: PluginHost;
   readonly pluginInstaller: PluginInstaller;
   readonly spellcheck: SpellcheckService;
@@ -319,13 +324,22 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     repositories: (mayReadPrivate = false): RepoRef[] => readPoint.repositories(mayReadPrivate),
   };
   // The one decision about sites, for plain reading and for the Assistant's tabs.
-  const sites = siteGate(app.isPackaged);
-  const webTabs = new WebTabs((address) => sites.check(address));
+  const blockedSites = new BlockedSitesFile(app.getPath('userData'));
+  const sites = siteGate(app.isPackaged, {
+    blocked: () => blockedSites.list(),
+    dreyPorts: () => dreyPorts(serviceHomeOf(), [mcpHttp.activePort]),
+  });
+  const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address));
+  const known = new KnownAddresses();
   const assistantToolbox = new AssistantToolbox(
     () => appConfig.get(),
     mcpClients,
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
-    new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites) }),
+    {
+      pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites), known }),
+      own: new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs }),
+      known,
+    },
   );
   // The plugin-tool seam on the MCP server (SDK 1.29, M85): plugins
   // register providers at activation; the server lists and routes them
@@ -576,6 +590,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     mcpHttp,
     mcpClients,
     webTabs,
+    blockedSites,
     pluginHost: host,
     pluginInstaller,
     spellcheck,

@@ -549,7 +549,8 @@ export interface MainChatOptions {
   /**
    * SDK 1.246 (ADR-0177): the owner sees the conversation of this call, so a page that `web_fetch` cannot read plainly
    * may open in a tab of the Assistant's, and the model may ask for him there (`web_needs_you`). Absent: no page opens a
-   * tab. `page` hears what becomes of each; the page of a call is told between the call's `start` and `end`.
+   * tab. The model may also list and read the web pages he has open himself (ADR-0183); `typed` answers with the messages he
+   * wrote, for only addresses in them are open to it after that. `page` hears what becomes of each; the page of a call is told between the call's `start` and `end`.
    */
   readonly webTabs?: WebTabChat;
   /**

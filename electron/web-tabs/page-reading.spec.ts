@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FetchedPage } from '../../packages/web-tools/src/index';
 import type { SitePass, WebTabOrder, WebTabPage, WebTabRead } from '../../shared/plugin-api/web-tabs';
+import { KnownAddresses } from './known-addresses';
 import { PageReading } from './page-reading';
 
 const URL_ASKED = 'https://ferries.example/fares?key=secret';
@@ -19,15 +20,19 @@ function world(plain: FetchedPage, read: WebTabRead | null = null, more: { close
     }),
     answer: () => true,
     clear: async () => undefined,
+    ownTabs: () => [],
+    readOwn: async () => null,
   };
+  const known = new KnownAddresses();
   const reading = new PageReading({
     check: async (url) => (url.includes(more.closed ?? '\n') ? { refused: `${url} is closed`, why: 'local' } : { pass: { url, addresses: [] } as unknown as SitePass }),
     tabs: { reader: read === null ? null : reader },
     plain: async () => plain,
+    known,
     now: () => new Date('2026-12-26T13:32:00Z'),
   });
-  const chat = { chat: 'chats/a.md', page: (one: WebTabPage) => void told.push(one) };
-  return { reading, reader, told, orders, chat, fetch: (withChat = true) => reading.fetch({ url: URL_ASKED }, undefined, withChat ? chat : undefined) };
+  const chat = { chat: 'chats/a.md', page: (one: WebTabPage) => void told.push(one), typed: () => [] };
+  return { known, reading, reader, told, orders, chat, fetch: (withChat = true) => reading.fetch({ url: URL_ASKED }, undefined, withChat ? chat : undefined) };
 }
 
 describe('PageReading', () => {
@@ -65,6 +70,17 @@ describe('PageReading', () => {
     const w = world(NONE, page(LONG, 'https://router.example/'), { closed: 'router' });
     expect(await w.fetch()).toBe('Error: https://router.example/ is closed');
     expect(w.told.at(-1)?.state).toBe('failed');
+  });
+
+  it('remembers the links of a page it opened, and none of one it did not get', async () => {
+    const link = '<a href="/timetable?day=3">Timetable</a>';
+    const w = world(NONE, page(`<body><p>${LONG}</p>${link}</body>`));
+    await w.fetch();
+    expect(w.known.has('chats/a.md', 'https://ferries.example/timetable?day=3', [])).toBe(true);
+    expect(w.known.has('chats/a.md', 'https://ferries.example/timetable?day=4', [])).toBe(false);
+    const closed = world(NONE, page(`<body><p>${LONG}</p>${link}</body>`, 'https://router.example/'), { closed: 'router' });
+    await closed.fetch();
+    expect(closed.known.has('chats/a.md', 'https://router.example/timetable?day=3', [])).toBe(false);
   });
 
   it('makes no source of a page that says almost nothing', async () => {

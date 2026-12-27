@@ -46,6 +46,7 @@ import { registerPlantUmlHandlers } from './plantuml-handlers';
 import { registerBudgetHandlers } from './budget-handlers';
 import { registerServiceHandlers } from './service-handlers';
 import type { DreyService } from '../service';
+import type { BlockedSitesFile } from '../web-tabs/blocked-sites-file';
 import type { WebTabs } from '../web-tabs/web-tabs';
 import { registerConversationHandlers } from './conversation-handlers';
 import type { ConversationChats, ConversationTurns } from '../conversation';
@@ -97,6 +98,7 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   mcpWriteBridge: McpWriteBridge;
   mcpClients: McpClientManager;
   webTabs: Pick<WebTabs, 'clear'>;
+  blockedSites: Pick<BlockedSitesFile, 'state' | 'open'>;
   toolApprovalBridge: ToolApprovalBridge;
   openDocsBridge: OpenDocsBridge;
   syncMcpClients: () => void;

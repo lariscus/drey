@@ -8,6 +8,7 @@ import type { MainPluginContext } from '../../shared/plugin-api';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
+import { WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
 import { WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
 import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
@@ -261,6 +262,8 @@ const DREY_NAMES: ReadonlySet<string> = new Set([
   WEB_FETCH_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME,
   WEB_NEEDS_YOU_TOOL_NAME,
+  WEB_TABS_LIST_TOOL_NAME,
+  WEB_TAB_READ_TOOL_NAME,
   GUIDE_READ_TOOL,
 ]);
 
@@ -369,7 +372,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       if (refusal !== null) {
         return refusal;
       }
-      const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, callSignal, options?.webTabs);
+      const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources() });
       await reads.add(source === undefined ? [] : [source]);
       return text;
     }

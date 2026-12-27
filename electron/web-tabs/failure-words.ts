@@ -1,6 +1,8 @@
 /** Why a page did not load in a tab, for the model (English prompt text; the tab says it to the owner in its own words). */
 const WORDS: Readonly<Record<string, string>> = {
   local: 'the address is of this computer or its network, which the Assistant does not reach.',
+  blocked: 'this site is closed.',
+  list: "the owner's list of blocked sites cannot be used, so no page is read.",
   gate: "Drey's check of addresses for these tabs did not run, so nothing was loaded.",
   proxy: 'this network reaches the web through a proxy, which the Assistant\'s tabs do not use yet.',
   late: 'the site did not answer within 30 seconds.',
