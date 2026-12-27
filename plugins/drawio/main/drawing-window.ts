@@ -80,41 +80,48 @@ async function serve(request: Request): Promise<Response> {
   return new Response('Not found', { status: 404, headers });
 }
 
-let prepared: Session | null = null;
+/** Nobody listens there. A page can open connections the session is not asked about (WebRTC), and these go by the proxy. */
+const NOWHERE = { mode: 'fixed_servers', proxyRules: 'http://127.0.0.1:9', proxyBypassRules: '<-loopback>' } as const;
 
-function drawingSession(): Session {
+let prepared: { readonly own: Session; readonly closed: Promise<void> } | null = null;
+
+/** The session, and when its way out is closed: no page is loaded before. */
+function drawingSession(): { readonly own: Session; readonly closed: Promise<void> } {
   if (prepared === null) {
-    prepared = session.fromPartition(PARTITION);
-    prepared.protocol.handle('plugin', serve);
-    prepared.webRequest.onBeforeRequest(({ url }, answer) => answer({ cancel: !(url.startsWith(`${ORIGIN}/`) || /^(data|blob):/.test(url)) }));
-    prepared.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
-    prepared.setPermissionCheckHandler(() => false);
-    prepared.on('will-download', (event) => event.preventDefault());
+    const own = session.fromPartition(PARTITION);
+    own.protocol.handle('plugin', serve);
+    own.webRequest.onBeforeRequest(({ url }, answer) => answer({ cancel: !(url.startsWith(`${ORIGIN}/`) || /^(data|blob):/.test(url)) }));
+    own.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
+    own.setPermissionCheckHandler(() => false);
+    own.on('will-download', (event) => event.preventDefault());
+    prepared = { own, closed: own.setProxy(NOWHERE) };
   }
   return prepared;
 }
 
 /** One job in a window of its own, which is gone afterwards, also when `signal` ends the wait. */
 export async function drawInWindow(job: PageJob, signal: AbortSignal): Promise<PageAnswer> {
+  const { own, closed } = drawingSession();
   const window = new BrowserWindow({
     show: false,
     width: 1200,
     height: 800,
     skipTaskbar: true,
-    webPreferences: { session: drawingSession(), sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, backgroundThrottling: false, spellcheck: false },
+    webPreferences: { session: own, sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, backgroundThrottling: false, spellcheck: false },
   });
   const { webContents } = window;
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   webContents.on('will-navigate', (event) => event.preventDefault());
   webContents.setAudioMuted(true);
+  webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   try {
     return await new Promise<PageAnswer>((resolve, reject) => {
       const stop = (): void => reject(new Error('the drawing took too long'));
       signal.addEventListener('abort', stop, { once: true });
       webContents.once('render-process-gone', () => reject(new Error('the drawing window ended')));
       window.once('closed', () => reject(new Error('the drawing window was closed')));
-      void window
-        .loadURL(`${ORIGIN}/drawing`)
+      void closed
+        .then(() => window.loadURL(`${ORIGIN}/drawing`))
         .then(() => webContents.executeJavaScript(`window.dreyDraw(${JSON.stringify(job)})`, true) as Promise<PageAnswer>)
         .then(resolve, reject);
     });

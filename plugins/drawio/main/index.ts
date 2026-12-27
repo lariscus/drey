@@ -12,7 +12,10 @@ const plugin: MainPluginModule = {
     const hasEditor = (): boolean => existsSync(path.join(__dirname, '..', 'webapp', 'index.html'));
     const made = new DrawingMaker(drawInWindow, hasEditor);
     maker = made;
-    ctx.drawings.registerEngine(made);
+    // Without the editor there is nothing to offer: a drawing can neither be made nor drawn.
+    if (hasEditor()) {
+      ctx.drawings.registerEngine(made);
+    }
     ctx.ipc.handle('hasEditor', hasEditor);
     ctx.ipc.handle('fromMermaid', (payload) => {
       const source = (payload as { source?: unknown } | null)?.source;

@@ -12,6 +12,11 @@ function decoded(data: string): string {
   return Buffer.from(data.slice(data.indexOf(',') + 1), 'base64').toString('utf-8');
 }
 
+/** The font rules draw.io writes for a shape's `fontSource`: a picture that names a web address would ask for it wherever it is opened. */
+function withoutWebFonts(svg: string): string {
+  return svg.replace(/<style\b[^>]*>[^<]*<\/style>/g, (style) => (/@import|url\(\s*["']?\s*(?!data:|#)[^"'\s]/i.test(style) ? '' : style));
+}
+
 /** The engine behind `ctx.drawings`: one drawing at a time, each in a window of its own, with a limit. */
 export class DrawingMaker implements DrawingEngine {
   private last: Promise<unknown> = Promise.resolve();
@@ -29,7 +34,7 @@ export class DrawingMaker implements DrawingEngine {
     }
     const answer = await this.inTurn({ kind: 'mermaid', source, format: 'svg' }, signal);
     if (answer.ok) {
-      return { svg: decoded(answer.data) };
+      return { svg: withoutWebFonts(decoded(answer.data)) };
     }
     if (answer.reason === 'mermaid') {
       return { mistake: answer.detail ?? '' };
@@ -42,7 +47,7 @@ export class DrawingMaker implements DrawingEngine {
     if (!answer.ok) {
       throw new Error('the editor drew no picture');
     }
-    return format === 'png' ? answer.data : decoded(answer.data);
+    return format === 'png' ? answer.data : withoutWebFonts(decoded(answer.data));
   }
 
   /** Ends what runs and what waits. */
