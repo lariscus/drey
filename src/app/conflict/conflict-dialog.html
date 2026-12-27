@@ -26,7 +26,7 @@
         @if (segment.kind === 'context') {
           @if (folded(i, segment)) {
             <button type="button" class="fold" (click)="unfold(i)">
-              ⋯ {{ segment.lines.length }} unchanged lines: show
+              ⋯ Show {{ segment.lines.length }} unchanged lines
             </button>
           } @else {
             <div class="row context">
