@@ -1,7 +1,6 @@
 {
   "tags.settings.label": "Tags",
   "tags.settings.hint": "Tag roles, colors, rename and merge",
-  "tags.settings.description": "Rename and merge workspace tags, set role prefixes, and choose colors by prefix.",
   "tags.settings.indexing": "Reading notes…",
   "tags.settings.rename_unread": "Could not be read, so not renamed: {vaults}.",
   "tags.settings.section.rename": "Rename and merge",

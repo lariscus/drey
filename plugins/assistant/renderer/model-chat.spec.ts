@@ -268,7 +268,7 @@ describe('the running turn, the notice and the error (req-943)', () => {
 
   it('an empty chat keeps its own line beside a notice, and the notice keeps its dismiss (review of req-943)', () => {
     const empty = modelChatWorld({ turns: [] }).entries()[0];
-    expect(empty?.kind === 'notice' ? empty.text : null).toBe('Start a chat. Attach a note or file to give it context.');
+    expect(empty?.kind === 'notice' ? empty.text : null).toBe('Attach a note or file to give the chat context.');
     const w = modelChatWorld({ turns: [], notice: 'Restarted.' });
     expect(keys(w.entries())).toEqual(['empty', 'notice']);
     const notice = w.entries()[1];

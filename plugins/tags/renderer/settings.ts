@@ -41,7 +41,6 @@ export function registerTagsSettingsPage(api: DreyPluginApi): void {
     id: 'tags',
     label: api.i18n.t('tags.settings.label'),
     hint: api.i18n.t('tags.settings.hint'),
-    description: api.i18n.t('tags.settings.description'),
     sections: [
       { id: 'rename', label: api.i18n.t('tags.settings.section.rename') },
       { id: 'roles', label: api.i18n.t('tags.settings.section.roles') },
