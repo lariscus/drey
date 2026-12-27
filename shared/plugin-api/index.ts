@@ -149,6 +149,7 @@ export type {
   DocumentRouteSaveResult,
   MainChatOptions,
   MainPluginContext,
+  TakeCertificateRequest,
   MainPluginModule,
   NoteSavedEvent,
   SaveHook,

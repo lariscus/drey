@@ -75,7 +75,7 @@ const plugin: MainPluginModule = {
       isOwn: (page) => manager.ownPages().some(([, own]) => own === page),
       show: (question) => ctx.ipc.emit('certificate', question),
     });
-    certificates.listen();
+    ctx.app.answerClientCertificates((request) => certificates.take(request));
     ctx.ipc.handle('certificate-open', () => certificates.open);
     ctx.ipc.handle('certificate-answer', (payload) => {
       const { id, choice } = (payload ?? {}) as Partial<CertificateAnswer>;

@@ -55,6 +55,14 @@ test('a certificate goes only to the site he chose it for, and an Enter sends no
   await question.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(async () => (await sent(electronApp)).at(-1)).toBe('members.ferries.example:8443 Robin Keller, Harbour Club');
 
+  // A picture or a frame asks from elsewhere; the tab goes on before he answers.
+  await siteAsks(electronApp, 'pictures.example:443');
+  await expect(question).toContainText('The tab shows https://members.ferries.example:443.');
+  await shoot(electronApp, 'certificate-question-other-site');
+  await electronApp.evaluate(({ session, webContents }) => webContents.getAllWebContents().find((one) => one.session === session.fromPartition('persist:webtab'))!.loadURL('https://members.ferries.example/next'));
+  await expect(question).toHaveCount(0);
+  expect((await sent(electronApp)).at(-1)).toBe('pictures.example:443 none');
+
   // A window that is loaded anew shows the question that stands open.
   await siteAsks(electronApp, 'other.example:443');
   await expect(question).toContainText('https://other.example:443');

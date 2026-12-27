@@ -15,6 +15,7 @@
   "browser.failed.local": "{host} is on this computer or its network. The Assistant does not open such addresses.",
   "browser.certificate.title": "Send a certificate?",
   "browser.certificate.why": "This site asks who you are. A certificate tells it your name. Your answer holds for this site until you close Drey.",
+  "browser.certificate.page": "The tab shows {page}. The request comes from something in that page, or from a page it leads to.",
   "browser.certificate.list": "Your certificates",
   "browser.certificate.facts": "from {issuer}, valid until {until, date, medium}",
   "browser.certificate.none": "Send none",

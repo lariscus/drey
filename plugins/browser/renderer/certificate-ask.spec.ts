@@ -4,7 +4,7 @@ import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { CertificateAnswer, CertificateQuestion } from '../shared/certificate.js';
 import { CertificateAsk } from './certificate-ask.js';
 
-const question = (id = 'q'): CertificateQuestion => ({ id, site: 'https://tax.example:443', choices: [{ name: 'Robin Keller', issuer: 'Test Office', until: 0 }, { name: 'Robin at\u202e work', issuer: 'Test Office', until: 0 }] });
+const question = (id = 'q', page: string | null = null): CertificateQuestion => ({ id, site: 'https://tax.example:443', page, choices: [{ name: 'Robin Keller', issuer: 'Test Office', until: 0 }, { name: 'Robin at\u202e work', issuer: 'Test Office', until: 0 }] });
 let answers: CertificateAnswer[];
 let ask: CertificateAsk;
 const buttons = (): HTMLButtonElement[] => [...document.querySelectorAll('button')];
@@ -34,6 +34,14 @@ describe('the question for a certificate', () => {
     document.querySelectorAll('input')[1]!.click();
     buttons()[1]!.click();
     expect([answers, document.body.childElementCount]).toEqual([[{ id: 'q', choice: 1 }], 0]);
+  });
+
+  it('says which page the tab shows where another site asks', () => {
+    ask.show(question());
+    expect(document.body.textContent).not.toContain('browser.certificate.page');
+    ask.show(question('r', 'https://news.example:443'));
+    expect(document.body.textContent).toContain('browser.certificate.page');
+    ask.show(null);
   });
 
   it('is answered with none by Escape and by the button', () => {

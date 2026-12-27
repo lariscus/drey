@@ -17,7 +17,7 @@ import type { ConversationPrivacy } from '../conversation/conversation-privacy';
 import type { ConversationTitles } from '../conversation/conversation-title';
 import type { ResponderImpl } from '../conversation/responder';
 /* eslint-enable drey/module-barrel */
-import type { BrowserWindow } from 'electron';
+import type { BrowserWindow, Certificate, WebContents } from 'electron';
 import type {
   ChatAttachment,
   ChatMessage,
@@ -712,6 +712,18 @@ export interface RepoToolsTurn {
 }
 
 /**
+ * SDK 1.246: a site asks a page for a certificate of the owner's. True takes the question over: `send` must be called once
+ * then, without a certificate for none.
+ */
+export type TakeCertificateRequest = (request: {
+  readonly page: WebContents;
+  /** The host and port that ask. */
+  readonly url: string;
+  readonly list: readonly Certificate[];
+  readonly send: (certificate?: Certificate) => void;
+}) => boolean;
+
+/**
  * The context handed to a plugin's main entry. Everything is scoped to the
  * activating plugin: `ipc.handle` registers into that plugin's method
  * allowlist, `config` reads that plugin's own config file, `log` prefixes
@@ -733,6 +745,11 @@ export interface MainPluginContext {
     pickFile(options: PickFileOptions): Promise<readonly string[]>;
     /** A question in a system dialog. Answers the place of the pressed button in `buttons`. */
     ask(options: AskOptions): Promise<number>;
+    /**
+     * SDK 1.246: takes over the question of a site for a certificate of the owner's. What is not taken gets none. Only the
+     * plugin with the id `browser` may.
+     */
+    answerClientCertificates(take: TakeCertificateRequest): Unsubscribe;
     /** Drey quits, before any `deactivate`. Nobody waits for what it does behind its first `await`. */
     onWillQuit(cb: () => void): Unsubscribe;
     /**

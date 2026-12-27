@@ -51,7 +51,7 @@ export class CertificateAsk {
     this.close = this.api.ui.showModal((box) => this.fill(box, question, finish), { onClose });
   }
 
-  private fill(box: HTMLElement, { site, choices }: CertificateQuestion, finish: (choice: number | null) => void): void {
+  private fill(box: HTMLElement, { site, page, choices }: CertificateQuestion, finish: (choice: number | null) => void): void {
     const t = this.api.i18n.t.bind(this.api.i18n);
     box.classList.add('drey-browser-certificate');
     box.setAttribute('role', 'dialog');
@@ -76,7 +76,9 @@ export class CertificateAsk {
     const actions = document.createElement('div');
     actions.className = 'drey-browser-certificate-actions';
     actions.append(none, send);
-    box.append(title, asks, why, list, actions);
+    const where = page === null ? [] : [document.createElement('p')];
+    where.forEach((line) => (line.textContent = t('browser.certificate.page', { page: visibleLine(page ?? '') })));
+    box.append(title, asks, ...where, why, list, actions);
     queueMicrotask(() => none.focus());
   }
 

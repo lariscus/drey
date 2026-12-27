@@ -23,6 +23,7 @@ import { ReadPoint } from './access/read-point';
 import { AssistantToolbox, McpClientManager, createMcpClientManager } from './mcp-client';
 import { BlockedSitesFile } from './web-tabs/blocked-sites-file';
 import { dreyPorts } from './web-tabs/drey-ports';
+import type { ClientCertificateDoor } from './client-certificates';
 import { KnownAddresses } from './web-tabs/known-addresses';
 import { OwnTabs } from './web-tabs/own-tabs';
 import { PageReading, plainReading } from './web-tabs/page-reading';
@@ -75,6 +76,8 @@ export interface AppServicesDeps {
   readonly onPluginActivated: NonNullable<PluginHostDeps['onPluginActivated']>;
   /** SDK 1.179: whether the external-file gate served the file read-only this session (no turn takes it). */
   readonly servedReadOnly: (absolutePath: string) => boolean;
+  /** Who answers a site that asks for a certificate of the owner's. */
+  readonly certificates: Pick<ClientCertificateDoor, 'register'>;
 }
 
 /** Every long-lived object of the main process, built once at startup. */
@@ -461,6 +464,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     registerVaultAt,
     assistantToolbox,
     webTabs,
+    certificates: deps.certificates,
     repoTools,
     readPoint,
     // req-812: the owner's Confirm on Pia's *Rename note* card — the base's vault_move, his click its approval.

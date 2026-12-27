@@ -13,6 +13,7 @@ import {
 } from './app-paths';
 import { registerPrivilegedSchemes, registerProtocolHandlers } from './app-protocols';
 import { buildAppServices, syncMcpHttpTransport, type AppServices } from './app-services';
+import { ClientCertificateDoor } from './client-certificates';
 import { CaptureHotkey } from './capture-hotkey';
 import { DayEntryWriter, QuickCapture, slipTags } from './quick-capture';
 import { pinChromiumLanguage } from './chromium-language';
@@ -258,6 +259,9 @@ const allowMultiInstance = process.env['DREY_MULTI_INSTANCE'] === '1';
 if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
   app.quit();
 } else {
+  // Before any window and any request, and whether or not a plugin comes to answer.
+  const certificates = new ClientCertificateDoor();
+  certificates.listen();
   installMainProcessLogging((err) => reportMainProcessError(err, mainWindow.current));
   // The launch's own files (`drey.exe notes.md`, an Explorer double-click on
   // a cold start); the renderer pulls them once it has finished starting.
@@ -375,6 +379,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       mcpWriteBridge,
       toolApprovalBridge,
       openDocsBridge,
+      certificates,
       servedReadOnly: (absolutePath) => externalFiles.servedReadOnly(absolutePath),
       onPluginActivated: ({ id, name, ok, ms, index, total }) => {
         liveReady.pluginActivated(id, ok);

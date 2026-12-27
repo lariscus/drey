@@ -55,6 +55,7 @@ import type { LlmClient, LlmTaskRegistry } from '../llm';
 import { IPC_CHANNELS, type PluginListing, type VaultRegistration } from '../../shared/ipc-api';
 import type { PluginMcpTools, VaultTools } from '../mcp';
 import type { AssistantToolbox } from '../mcp-client';
+import type { ClientCertificateDoor } from '../client-certificates';
 import type { WebTabs } from '../web-tabs/web-tabs';
 import type { RepoRef, RepoTools } from '../../shared/repo-tools';
 import { releasedRepoTools } from './released-repo-tools';
@@ -172,6 +173,8 @@ export interface PluginHostDeps {
   readonly assistantToolbox?: AssistantToolbox;
   /** SDK 1.246: who reads a page in a tab. */
   readonly webTabs?: WebTabs;
+  /** SDK 1.246: which question for a certificate the owner answers. */
+  readonly certificates?: Pick<ClientCertificateDoor, 'register'>;
   /**
    * The repository tools (req-611, SDK 1.111 `repoTools`): read-only reads over the open workspace's
    * repositories; `repositories()` names the ones on this device, none outside a workspace.
@@ -1181,6 +1184,7 @@ export class PluginHost {
       getMainWindow: () => this.deps.getMainWindow(),
       pickFile: (options) => this.dialogs.pickFile(options),
       ask: (options) => this.dialogs.ask(options),
+      answerClientCertificates: (take) => (this.deps.certificates === undefined ? () => undefined : track(this.deps.certificates.register(plugin.discovered.manifest.id, take))),
       onWillQuit: (cb) => {
         plugin.willQuitCallbacks.push(cb);
         return track(() => removeItem(plugin.willQuitCallbacks, cb));

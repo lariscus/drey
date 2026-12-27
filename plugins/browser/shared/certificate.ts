@@ -11,6 +11,8 @@ export interface CertificateQuestion {
   readonly id: string;
   /** Scheme, host and port of the site that asks. */
   readonly site: string;
+  /** The place the tab shows, when that is another than the site that asks; null otherwise. */
+  readonly page: string | null;
   readonly choices: readonly CertificateChoice[];
 }
 
