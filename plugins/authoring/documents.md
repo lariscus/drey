@@ -66,6 +66,7 @@ api.commands.register({
 - After a restart the host calls `restore` with what `serialize` gave. It must add the tab again with `addDoc`.
 - `favicon` and `statusText` are read again on document events and whenever your main side pushes an event.
 - **There is no dirty mark for your tabs.** A tab that edits something saves by itself, shortly after a change and when it is unmounted, and gives `flush()`: it writes what still waits in all tabs of the kind and answers how many could not. The host calls it before the window closes and before a workspace switch, waits a few seconds, and asks the user if the number is above zero. The tabs must stay usable. `plugins/drawio/renderer/embed-session.ts` shows the pattern.
+- Give such a kind `settle` too (SDK 1.253). A tool of the Assistant or of another program is about to change the file it names: write what waits of it, and answer true only if the file then holds everything your tabs show. On false, on a throw or after 15 seconds the tool changes nothing.
 - What your window part holds ends with a workspace switch, your main part goes on. `ui.registerLeaveGuard` is called before: hand over what goes on, or, if something would really be lost, ask the user and answer false to stay.
 - Pass `file` to `addDoc` when the tab shows a vault file, so that its comments are found.
 
@@ -75,7 +76,7 @@ api.commands.register({
 
 Without your plugin the files open as they always did. Prefer a format that is still readable then.
 
-Read and write such a file with `vault.readBinary` and `vault.writeBinary`. `vault.saveAsset` is for a new attachment beside a note, under a name the host picks. A write is silent; `announce: true` also refreshes the file tree and pictures of the file. Do not announce frequent writes, because each one reloads the tree.
+Read and write such a file with `vault.readBinary` and `vault.writeBinary`. `vault.saveAsset` is for a new attachment beside a note, under a name the host picks, or yours with `name` (SDK 1.253); a file that is there already is never overwritten. A write is silent; `announce: true` also refreshes the file tree and pictures of the file. Do not announce frequent writes, because each one reloads the tree.
 
 ## Claiming documents
 

@@ -1347,9 +1347,23 @@ The draw.io editor is part of Drey and works without a network.
   editor reaches no server: insert it as a file instead. Drey warns when you open
   such a diagram, since the picture saved after a change is without it.
 
+**From Mermaid to draw.io.** Point at a [Mermaid](#mermaid) drawing in a note
+and press *Edit as draw.io drawing*. Drey makes a draw.io file from it in the
+folder `attachments`, puts it in the same place and opens it, so that you can
+move each box and arrow. *Undo* in the note brings the Mermaid text back. What
+you changed in draw.io cannot be turned into Mermaid again. The button is grey
+when the text has a mistake or the note cannot be changed; its tooltip says why.
+
+**The Assistant and drawings.** Ask for a drawing "as draw.io" and the Assistant
+makes the file at once. In a drawing you have, it can rename, add, connect and
+remove boxes and arrows. Everything else stays where you put it. It cannot move
+boxes or change colors and shapes. The change is shown above the drawing: new
+and changed parts are green, removed ones pale red. *Before* shows the drawing
+as it was, the tick keeps the change, the cross brings the old drawing back.
+
 ![The draw.io editor tab](img/tab-drawio.png)
 
-### Mermaid
+### Mermaid {#mermaid}
 
 A code block with the language `mermaid` is drawn in the note. Nothing needs to
 be installed.

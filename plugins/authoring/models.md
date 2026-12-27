@@ -105,7 +105,7 @@ ctx.guides.register({
 - `vaultToolsFiles` adds single files, which can be changed even where the scope is empty. `live: true` writes into the open tab at once, unsaved and unasked: only for a file the user handed to this turn. Add `liveSeen`, so that a text the user typed meanwhile is not lost.
 - `vaultToolsExclude` leaves tools out. Do that rather than ask the model in the prompt not to use them.
 - `vaultToolsAuthor` signs comments and suggestions. Without it they carry the companion's name.
-- `onVaultChange` tells you what was changed.
+- `onVaultChange` tells you what was changed. For a draw.io drawing `places` counts its changed parts and `step` names the record that can restore it (SDK 1.253).
 - Tasks are not included. Offer `TASKS_LIST_SPEC` from `shared/tasks-list-tool` as a tool of yours and answer it with `runTasksList`.
 
 If a tool of your own writes into the vault, use `insideOnly`, `landingRefusal` and `confirmWrite` ([Reading and writing](main.md#reading-and-writing-vault-files)).

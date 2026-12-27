@@ -95,7 +95,7 @@ flowchart TB
 
 **A deleted or renamed file is not written again.** The tab would otherwise bring back a file you have just removed. A file counts as gone only if the system says that it does not exist and the vault itself can still be listed. A drive that is away is no deletion.
 
-**When the Assistant changes a diagram**, it writes the file, and the tab follows as with any other change. You can compare and undo that. This belongs to [Comments and suggested changes](../../../../capabilities/comments.md).
+**When the Assistant changes a diagram**, Drey first asks the tab to write what it holds (`settle` of the tab kind, which waits up to eight seconds for a picture that is on its way), and asks again right before its own write. If something of yours cannot be written, nothing is changed and the Assistant tells you. Then Drey writes the file, and the tab follows as with any other change. You can compare and undo that. This belongs to [Comments and suggested changes](../../../../capabilities/comments.md).
 
 ### You switch the theme
 
@@ -123,7 +123,7 @@ The editor takes light or dark only when it loads. So `followTheme` watches the 
 
 ## Where a change goes
 
-**A new version of draw.io:** change version and checksum in `drawio-version.json`, fetch it, and look at the list of what is left out in `scripts/fetch-drawio.mjs`. The end-to-end test notices when the editor asks for a file that is missing. It does not notice a new connection to the outside. Look at the network traffic yourself, as long as no policy prevents it.
+**A new version of draw.io:** change version and checksum in `drawio-version.json`, fetch it, and look at the list of what is left out in `scripts/fetch-drawio.mjs`. The end-to-end test notices when the editor asks for a file that is missing. It does not notice a new attempt to reach the outside; the policy of the page stops it.
 
 **Another format:** `DIAGRAM_SUFFIX`, with a function that reads the description out and one that puts it in. Without the second, a tab that closes too early loses the last change.
 

@@ -36,7 +36,7 @@ A plugin lives in up to two **parts**: one in the main process and one in the wi
 | `DreyPluginApi`, the interface object of the window part | Window part of each plugin | Documents, vaults, panels, commands, editor |
 | Call and event channels | Both parts of a plugin | A request from the window, news from main |
 | Save and change notices | Vault layer | Plugins react to a saved note or a changed vault |
-| Providers for search and tasks | Vault toolset, MCP server, Shell | Ask a plugin without knowing it |
+| Providers for search, tasks and drawings | Vault toolset, MCP server, Shell | Ask a plugin without knowing it |
 | Plugin list and packages | Shell settings page | Show state, install, remove |
 
 **Uses**

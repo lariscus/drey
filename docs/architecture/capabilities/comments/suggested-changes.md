@@ -182,7 +182,7 @@ sequenceDiagram
 
 ### Diagrams
 
-A diagram is a picture. Nobody can show a proposal inside its source text. So the Assistant writes it at once instead of proposing it, and the **way back** is kept. (You are asked first if writing is switched off, which can happen only with a diagram you attached, and if the conversation has read something private.) `recordDiagramChange` stores the version from before in the diagram's own comment file. If the Assistant writes several times before you decide, the oldest version stays, so there is one card and one way back.
+A diagram is a picture. Nobody can show a proposal inside its source text. So the Assistant writes it at once instead of proposing it, and the **way back** is kept. (You are asked first if writing is switched off, which can happen only with a diagram you attached, and if the conversation has read something private.) A draw.io drawing is changed by names ([Vault toolset](../../building-blocks/vault-toolset/README.md)), and `DiagramSketch` shows it as boxes and arrows with the difference in green and pale red, also when the file holds the page packed. `recordDiagramChange` stores the version from before in the diagram's own comment file. If the Assistant writes several times before you decide, the oldest version stays, so there is one card and one way back.
 
 You keep the change, or you restore the old version. Restoring works only while the file is exactly what the Assistant wrote (compared by a hash). If you or somebody else has drawn since, Drey shows both versions side by side, because restoring would erase that work.
 

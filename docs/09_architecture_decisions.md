@@ -90,6 +90,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0174](09_architecture_decisions/0174-a-requested-change-is-written-at-once.md) | A change the user asks for is written at once, and what a model finds by itself is proposed | Proposed |
 | [0175](09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md) | What a model should know of Drey and its plugins stands in guides it reads when it needs them | Proposed |
 | [0178](09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) | Drey fetches the speech program and its voices from a list it ships, when the user presses Install | Proposed |
+| [0184](09_architecture_decisions/0184-the-assistant-changes-drawings-by-names.md) | The Assistant changes a drawing by naming what changes, and Drey writes the file | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per
