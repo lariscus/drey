@@ -181,7 +181,7 @@ describe('VaultManager registry', () => {
     expect(readRegistry().vaults.map((v) => v.name)).toEqual(['Work', 'Private']);
 
     electronMock.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [a.toUpperCase()] });
-    await expect(manager.addVault()).rejects.toThrow('already registered as vault "Work"');
+    await expect(manager.addVault()).rejects.toThrow('already added as "Work"');
   });
 
   it('renames, activates and removes vaults, never touching the folders', () => {
@@ -215,7 +215,7 @@ describe('VaultManager registry', () => {
     expect(manager.getActiveVaultId()).toBe(added.id); // the first vault becomes active
     expect(readRegistry().vaults).toEqual([added]);
 
-    expect(() => manager.addVaultAt(path.join(tmp, 'DREY'))).toThrow('already registered as vault "drey"');
+    expect(() => manager.addVaultAt(path.join(tmp, 'DREY'))).toThrow('already added as "drey"');
 
     const second = manager.addVaultAt(vaultDir('drey-tickets'));
     expect(manager.getActiveVaultId()).toBe(added.id); // a later vault does not steal active
@@ -517,9 +517,9 @@ describe('VaultManager creating and deleting', () => {
 
   it('refuses to delete or rename the vault root', async () => {
     const { manager, a } = twoVaults();
-    await expect(manager.deleteEntry('', undefined, { trash: false })).rejects.toThrow('vault root');
-    await expect(manager.deleteEntry('.', undefined, { trash: false })).rejects.toThrow('vault root');
-    await expect(manager.renameEntry('', 'elsewhere')).rejects.toThrow('vault root');
+    await expect(manager.deleteEntry('', undefined, { trash: false })).rejects.toThrow('cannot be deleted');
+    await expect(manager.deleteEntry('.', undefined, { trash: false })).rejects.toThrow('cannot be deleted');
+    await expect(manager.renameEntry('', 'elsewhere')).rejects.toThrow('cannot be renamed');
     expect(fs.existsSync(a)).toBe(true);
   });
 });

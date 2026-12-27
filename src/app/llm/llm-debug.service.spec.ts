@@ -100,6 +100,6 @@ describe('LlmDebugService', () => {
   it('reports the missing bridge outside Electron', async () => {
     service = TestBed.inject(LlmDebugService);
     await service.start();
-    expect(service.error()).toContain('Not running inside Electron');
+    expect(service.error()).toContain('no request log outside the desktop app');
   });
 });

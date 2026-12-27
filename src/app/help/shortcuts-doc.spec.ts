@@ -41,7 +41,7 @@ describe('buildShortcutsMarkdown', () => {
     expect(md).toContain('| Mouse thing | Back mouse button |');
   });
 
-  it('prints an em dash for a command with no shortcut at all', () => {
+  it('prints None for a command with no shortcut at all', () => {
     const md = buildShortcutsMarkdown([cmd('bare', 'Bare command')], FIXED);
     expect(md).toContain('| Bare command | None |');
   });

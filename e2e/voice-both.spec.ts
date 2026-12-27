@@ -250,7 +250,7 @@ for (const { name, card, says } of COMPUTERS) {
     if (known) {
       await expect(row(page, 'both').getByRole('button', { name: 'Install' })).toBeDisabled();
     } else {
-      await expect(row(page, 'both').getByRole('button', { name: 'Try again' })).toBeEnabled();
+      await expect(row(page, 'both').getByRole('button', { name: 'Retry' })).toBeEnabled();
       await expect(row(page, 'voice.de').locator('select')).toBeDisabled();
     }
     await shoot(page, `03-${name}`, row(page, 'both'));

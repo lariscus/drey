@@ -52,7 +52,7 @@ export class McpBridgeService {
           request.mode === 'reply'
             ? this.i18n.t('confirm.reply_title')
             : request.origin === 'assistant'
-            ? 'Apply a change from the assistant'
+            ? 'Apply a change from the Assistant'
             : request.program
             ? this.i18n.t('confirm.program_title', { program: visibleLine(request.program) })
             : this.i18n.t('confirm.program_unnamed_title'),

@@ -54,6 +54,6 @@ describe('PlantUML IPC (req-654c)', () => {
   it('picks the jar with a .jar filter and returns the chosen path', async () => {
     expect(await handlers.get(IPC_CHANNELS.plantumlPick)!({}, 'jar')).toBe('C:\\tools\\plantuml.jar');
     expect(dialogCalls[0].filters).toEqual([{ name: 'plantuml.jar', extensions: ['jar'] }]);
-    expect(dialogCalls[0].title).toBe('Select plantuml.jar');
+    expect(dialogCalls[0].title).toBe('Choose plantuml.jar');
   });
 });

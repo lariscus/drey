@@ -34,7 +34,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     e('service.idle', i18n.t('settings.service.idle.name'), i18n.t('settings.service.idle.desc')),
     e('service.tray', i18n.t('settings.service.tray.name')),
     e('service.load.seats', i18n.t('settings.service.load.seats.name'), i18n.t('settings.service.load.seats.desc')),
-    e('service.load.low', i18n.t('settings.service.load.low.name'), i18n.t('settings.service.load.low.desc')),
+    e('service.load.low', i18n.t('settings.service.load.low.name')),
     e('service.load.quiet', i18n.t('settings.service.load.quiet.name'), i18n.t('settings.service.load.quiet.desc')),
     e('service.logs.level', i18n.t('settings.service.logs.level.name')),
     e('service.logs.folder', i18n.t('settings.service.logs.folder.name'), i18n.t('settings.service.logs.folder.desc')),

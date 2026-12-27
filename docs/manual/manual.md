@@ -115,7 +115,7 @@ Settings → [Workspace](#settings-workspace):
 | `daily/` | daily notes, in a folder per year and month |
 | `templates/` | your templates, `daily.md` for new daily notes, `entry.md` for the entry block |
 | `templates/prompts/` | skills and prompts for the Assistant |
-| `chats/` | conversations with the Assistant, one Markdown note each |
+| `chats/` | chats with the Assistant, one Markdown note each |
 | `attachments/` | pictures and files you paste or drop into a note; the folder is beside that note |
 | `.drafts/` | hidden: untitled tabs that were unsaved when Drey closed |
 | `.drey/` | the workspace's own file and settings |
@@ -361,17 +361,17 @@ carries a small lock.
   in a *Deny* folder, and only a trusted connection does in a *Private* one. A
   move out of a *Private* folder is always asked. What you do yourself is never
   restricted.
-- **A conversation that read something private stays private.** It continues only
+- **A chat that read something private stays private.** It continues only
   on a trusted connection, does not use the web or your MCP servers, and asks
   before it changes anything outside a *Private* folder.
 - **Text from others.** Saved web pages or mails can contain instructions that a
   model takes for yours. Mark such a folder with *Mark as text from others* in
   its right-click menu, or on the card *Text from others* of the workspace. Once
-  a conversation has read from it, from the web or from one of your MCP servers,
+  a chat has read from it, from the web or from one of your MCP servers,
   Drey asks before every change to your notes, even if you allowed writing
   without a question, and says what was read. It also asks before it hands work
   to Crew or changes a property in Blender, and shows the whole order. Suggestions are not asked, because
-  you accept them anyway. A new conversation starts without this.
+  you accept them anyway. A new chat starts without this.
   A single note that you move out of the folder loses the mark. Pictures that
   Blender renders are saved without the question, and what stands in the open
   Blender scene is not counted.
@@ -680,7 +680,7 @@ Accents make no difference: `cafe` also finds *Café*. Only a regular expression
 tells them apart. The quick switcher, the filter fields, the lists that open
 while you type and the search in a terminal compare the same way.
 
-`⋯` in the header has *Include chats*, to find conversations with the Assistant
+`⋯` in the header has *Include chats*, to find chats with the Assistant
 too, and *Export results to a note*.
 
 With the keyboard, `Down` goes from the field into the list and `Enter` opens
@@ -968,7 +968,7 @@ stands in the chat after all, use *Save as note*, or say *put it into a note*.
 ### What is asked first {#asked-first}
 
 Some changes are asked first: when *Notes* is set to *Read only*, when the
-conversation has read a private folder and the note lies outside it, and after
+chat has read a private folder and the note lies outside it, and after
 [text from others](#access). The result of an [errand](#errands) you started is not asked again.
 
 ### Errands in a note {#errands}
@@ -1172,7 +1172,7 @@ and a button stands under the answer: **Turn on Web and ask again** switches the
 globe on and sends the same question once more. The new answer takes the place of
 the old one, unless the old one already changed something: then it stays, and the
 new one follows below. If no search is set up, the button is **Set up web search**
-and opens this page. A conversation that has read private notes has no such button.
+and opens this page. A chat that has read private notes has no such button.
 
 **Pages that need a browser.** Some pages show their text only in a browser, or
 ask first whether you are a person. If the *Web browser* plugin is on, the
@@ -1579,8 +1579,8 @@ picture, its page, its author and its licence as far as the page names them, the
 *Insert* writes it; *Cancel* leaves the note as it is.
 
 - The picture is saved in `attachments` beside the note, at most 2,560 points long. Under it
-  stand the caption, the author, the page, the licence and the day.
-- Whether you may use a picture, Drey cannot say. *Licence not stated on the page* means that
+  stand the caption, the author, the page, the license and the day.
+- Whether you may use a picture, Drey cannot say. *License: Not stated on the page* means that
   the page names none, or that the Assistant found none.
 - PNG, JPEG, GIF (its first picture) and WebP can be inserted, SVG and AVIF cannot.
 - Undo in the note takes the picture out; its file stays in `attachments`.
@@ -1940,7 +1940,7 @@ line of the language says how much is fetched and how far it is. You can close
 the page meanwhile.
 
 - *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
-  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
+  on by itself: press *Continue* or *Retry*, or *Discard* to delete it.
 - *Remove* deletes a language, and the program with the last one. Uninstalling
   Drey deletes both.
 - The language of an answer decides which voice reads it. With one language
