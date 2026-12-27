@@ -46,7 +46,11 @@ export function composerFrame(api: ConversationPanelApi, parts: { readonly chips
   row.append(host);
   const meta = el('div', 'composer-meta');
   const spacer = el('span', 'meta-spacer');
-  meta.append(plus, parts.chips.tools, spacer, parts.model, ...(parts.strips === undefined ? [] : [parts.strips]), dictation.button, send);
+  // Two groups: where they do not fit beside each other the second goes below, so that the model keeps its name.
+  const [what, speak] = [el('div', 'meta-what'), el('div', 'meta-speak')];
+  what.append(plus, parts.chips.tools, spacer, parts.model);
+  speak.append(...(parts.strips === undefined ? [] : [parts.strips]), dictation.button, send);
+  meta.append(what, speak);
   const box = el('div', 'composer-box');
   box.append(parts.chips.row, row, dictation.line, meta);
   const composer = el('footer', 'assistant-composer');
