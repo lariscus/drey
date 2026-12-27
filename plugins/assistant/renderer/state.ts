@@ -209,7 +209,7 @@ export class AssistantState {
   /** The errand that his message `messageId`, or the one it answers, started; undefined for an ordinary question. */
   errandOf(messageId: string): ErrandStarted | undefined {
     const messages = this.messages();
-    const asked = messages.slice(0, messages.findIndex(({ id }) => id === messageId) + 1).findLast(({ role }) => role === 'user');
+    const asked = messages.slice(0, messages.findIndex(({ id }) => id === messageId) + 1).filter(({ role }) => role === 'user').at(-1);
     const kept = asked === undefined ? undefined : this.errands.get(this.errandKey(asked.id));
     return kept?.words === asked?.text ? kept?.errand : undefined;
   }
@@ -220,7 +220,7 @@ export class AssistantState {
 
   /** Keeps with his last message what it started; a message that never reached the chat has none. */
   private noteErrand(words: string, errand: ErrandStarted | undefined): void {
-    const last = this.messages().findLast(({ role }) => role === 'user');
+    const last = this.messages().filter(({ role }) => role === 'user').at(-1);
     if (last === undefined || last.text !== words) {
       return;
     }

@@ -27,7 +27,7 @@ async function start(options: WorldOptions = {}) {
   const sent = (index: number) => askOfTurn(w.started[index]!.turn);
   /** The Retry of the last answer. */
   const retry = async (): Promise<void> => {
-    w.entries().flatMap((entry) => ('actions' in entry ? (entry.actions ?? []) : [])).findLast(({ id }) => id === 'retry')!.run();
+    w.entries().flatMap((entry) => ('actions' in entry ? (entry.actions ?? []) : [])).filter(({ id }) => id === 'retry').at(-1)!.run();
     await settle();
   };
   return { ...w, press, sent, retry };

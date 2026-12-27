@@ -1,7 +1,7 @@
 /** The errands of a note in its head: how many there are, and each of them in full, to start one or all. */
 import type { MetaBarMenu } from '../../../../shared/plugin-api/renderer';
 import { placesOf, type ErrandPlace } from '../../../../shared/errands/place';
-import type { ErrandDoc, OpenErrands } from './open-errands.js';
+import type { ErrandDoc, OpenErrands, Reason } from './open-errands.js';
 
 export interface ErrandMenuPorts {
   t(key: 'assistant.errand.off' | 'assistant.errand.running' | 'assistant.errand.unsaved' | 'assistant.errand.start_all'): string;
@@ -46,7 +46,7 @@ export class ErrandMenu {
     }
   }
 
-  private menuOf(note: { readonly places: readonly ErrandPlace[]; readonly words: readonly string[]; readonly reasons: readonly ReturnType<OpenErrands['reason']>[]; readonly foreign: boolean }): MetaBarMenu {
+  private menuOf(note: { readonly places: readonly ErrandPlace[]; readonly words: readonly string[]; readonly reasons: readonly Reason[]; readonly foreign: boolean }): MetaBarMenu {
     const { places, words, reasons, foreign } = note;
     const { t, start } = this.ports;
     const ready = places.filter((_place, index) => reasons[index] === null);
