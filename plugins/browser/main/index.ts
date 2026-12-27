@@ -1,5 +1,7 @@
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
+import type { TabsCheck } from '../../../shared/plugin-api/web-tabs.js';
 import type {
+  BrowserAssistantArgs,
   BrowserCreateArgs,
   BrowserFindArgs,
   BrowserNavigateArgs,
@@ -9,9 +11,17 @@ import type {
   BrowserStopFindArgs,
   BrowserTabRef,
 } from '../shared/browser.js';
+import { isAssistantTab } from '../shared/browser.js';
+import { AssistantTabs } from './assistant/assistant-tabs.js';
 import { pageScripts } from './pointing/page-scripts.js';
+import type { CertificateAnswer } from '../shared/certificate.js';
+import { ClientCertificates } from './client-certificates.js';
+import { OwnPages } from './own-pages.js';
 import { Pointing } from './pointing/pointing.js';
 import { BrowserViewManager } from './view-manager.js';
+
+/** The sites the owner used himself in the Assistant's tabs (`assistant/used-sites.ts`), names only. */
+const USED_SITES = 'assistantUsedSites';
 
 /** Reads one string field out of an untrusted bridge payload. */
 function str(payload: unknown, field: string): string {
@@ -41,16 +51,67 @@ const plugin: MainPluginModule = {
     const manager = new BrowserViewManager(
       () => ctx.app.getMainWindow(),
       (event) => ctx.ipc.emit('event', event),
-      (url) => ctx.ipc.emit('open-tab', { url }),
+      (url, from) => ctx.ipc.emit('open-tab', { url, assistant: isAssistantTab(from) }),
       (key, params) => ctx.i18n.t(key, params),
     );
 
+    // Set by the registration below; until then nothing is let through.
+    let mayUse: TabsCheck = () => Promise.resolve({ refused: '', why: 'list' });
     const pointing = new Pointing({
+      closed: async (address) => {
+        // A page made by another belongs to that one's site.
+        const ruling = await mayUse(/^blob:/i.test(address) ? new URL(address).origin : address);
+        const why = 'refused' in ruling ? ruling.why : null;
+        return why === 'blocked' || why === 'list' || why === 'drey' ? why : null;
+      },
       pageOf: (tabId) => manager.pageOf(tabId),
       originOf: (tabId) => manager.originOf(tabId),
       scripts: pageScripts,
       send: (event) => ctx.ipc.emit('event', event),
       focusWindow: () => ctx.app.getMainWindow()?.webContents.focus(),
+    });
+
+    const certificates = new ClientCertificates({
+      isOwn: (page) => manager.ownPages().some(([, own]) => own === page),
+      show: (question) => ctx.ipc.emit('certificate', question),
+    });
+    ctx.app.answerClientCertificates((request) => certificates.take(request));
+    ctx.ipc.handle('certificate-open', () => certificates.open);
+    ctx.ipc.handle('certificate-answer', (payload) => {
+      const { id, choice } = (payload ?? {}) as Partial<CertificateAnswer>;
+      certificates.answer({ id: String(id), choice: typeof choice === 'number' ? choice : null });
+    });
+
+    let assistant: AssistantTabs | null = null;
+    const own = new OwnPages({ pages: () => manager.ownPages() });
+    ctx.webTabs.registerReader((sites, tabs) => {
+      mayUse = tabs;
+      const its = new AssistantTabs(sites, {
+        openTab: (tabId) => {
+          manager.create(tabId, null);
+          const page = manager.pageOf(tabId);
+          if (page !== undefined) {
+            ctx.ipc.emit('assistant-tab', { tabId });
+          }
+          return page;
+        },
+        closeTab: (tabId) => {
+          manager.destroy(tabId);
+          ctx.ipc.emit('close-tab', { tabId });
+        },
+        state: (tabId, state, awaited) => ctx.ipc.emit('event', { tabId, kind: 'assistant', state, ...(awaited === undefined ? {} : { awaited }) }),
+        failed: (tabId, url, reason) => ctx.ipc.emit('event', { tabId, kind: 'failed', url, reason }),
+        free: (tabId) => pointing.over(tabId),
+      }, { get: () => ctx.config.get(USED_SITES), set: (used) => ctx.config.set(USED_SITES, used) });
+      assistant = its;
+      manager.useStore(isAssistantTab, its);
+      return {
+        read: (order, signal) => its.read(order, signal),
+        answer: (needId, answer) => its.answer(needId, answer),
+        clear: () => its.clear(),
+        ownTabs: () => own.ownTabs(),
+        readOwn: (id, pass) => own.readOwn(id, pass),
+      };
     });
 
     // The window arrives after activation (plugins activate first) -- bind
@@ -104,9 +165,21 @@ const plugin: MainPluginModule = {
     ctx.ipc.handle('point', (payload) => {
       const tabId = str(payload as BrowserPointArgs, 'tabId');
       if (bool(payload, 'on')) {
-        pointing.start(tabId);
+        // One of the two at a time: the Assistant's work and pointing.
+        if (assistant?.isAtWork(tabId) !== true) {
+          assistant?.usedByOwner(tabId);
+          void pointing.start(tabId);
+        }
       } else {
         pointing.stop(tabId);
+      }
+    });
+    ctx.ipc.handle('assistant', (payload) => {
+      const tabId = str(payload as BrowserAssistantArgs, 'tabId');
+      if (str(payload, 'action') === 'continue') {
+        assistant?.goOn(tabId);
+      } else if (str(payload, 'action') === 'stop') {
+        assistant?.stop(tabId);
       }
     });
     ctx.ipc.handle('find', (payload) => {

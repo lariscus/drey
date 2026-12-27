@@ -4,6 +4,7 @@
  * this keeps what is the Assistant's own: what rides a message (`message-parts.ts`, the shared chips), how that
  * becomes a turn and what its result means (`ask-preparer.ts`). Its ports are injected; no DOM.
  */
+import { liveCards } from './page-card.js';
 import type { AskRequest, AssistantOutcome, ErrandStarted } from '../shared/ask';
 import type { ChatAnswerMeta } from '../shared/chat-question.js';
 import type { CommentSuggestResult, ConversationMessage, ModelConversation, ModelConversationSpec, ModelTurnParts, TurnRequest } from '../../../shared/plugin-api/renderer';
@@ -101,6 +102,7 @@ export class AssistantState {
       prepare: (ask) => this.preparer.prepare(ask),
       landed: (result) => this.preparer.landed(result),
       cards: ports.turnCards,
+      liveCards,
     });
     this.offs = [shared.subscribe(notify), this.conversation.subscribe(notify)];
   }

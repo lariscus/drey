@@ -84,7 +84,7 @@ function inACall(): readonly Offered[] {
     readPoint: { access: () => undefined },
     repoTools: { tools: new RepoTools({} as RepoHost), repositories: () => [{ name: 'game', root: 'C:/game' }] },
     conversationTools,
-    assistantToolbox: new AssistantToolbox(() => config, { tools: () => [] , toolSpecs: () => [], specs: () => [] } as never, async () => false as never),
+    assistantToolbox: new AssistantToolbox(() => config, { tools: () => [] , toolSpecs: () => [], specs: () => [] } as never, async () => false as never, { pages: { fetch: async () => '', askOwner: async () => '', hasTabs: false } } as never),
   } as unknown as ToolDeps;
   const options = { tools: own, vaultTools: true, vaultToolsScope: ['v'], repoTools: true, toolGroups: 'all' as const, externalTools: true };
   return callTools(deps, options, { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } }).merged;

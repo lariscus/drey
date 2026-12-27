@@ -110,6 +110,7 @@
     "mermaid": "^11.17.2",
     "node-pty": "1.1.0",
     "nspell": "^2.1.5",
+    "playwright-core": "1.63.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "turndown": "^7.2.4",

@@ -1,8 +1,9 @@
+import type { MessageKey } from '../../../shared/i18n';
 import type { PluginI18nApi } from '../../../shared/plugin-api/renderer';
 import type { BrowserLoadFailure } from '../shared/browser.js';
 
 /** The host of an address, or the address itself when it has none. */
-function hostOf(url: string): string {
+export function hostOf(url: string): string {
   try {
     return new URL(url).host || url;
   } catch {
@@ -23,10 +24,23 @@ function mayServeHttpOnly(url: string): boolean {
   }
 }
 
+/** Why a page of the Assistant's tabs did not load: Drey's own words for it (`main/assistant/`). */
+const OWN_REASONS: Readonly<Record<string, MessageKey>> = {
+  local: 'browser.failed.local',
+  blocked: 'browser.failed.blocked',
+  list: 'browser.failed.list',
+  gate: 'browser.failed.gate',
+  proxy: 'browser.failed.proxy',
+};
+
 /** Why a page did not load, in one sentence (Chromium names the reason `ERR_...`). */
 export function loadFailureText(i18n: Pick<PluginI18nApi, 't'>, failure: BrowserLoadFailure): string {
   const host = hostOf(failure.url);
   const { reason } = failure;
+  const own = OWN_REASONS[reason];
+  if (own !== undefined) {
+    return i18n.t(own, { host });
+  }
   if (reason === 'ERR_INTERNET_DISCONNECTED') {
     return i18n.t('browser.failed.offline');
   }

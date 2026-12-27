@@ -34,7 +34,9 @@ import {
   neverReadBy,
   neverReadRefusal,
   placeUnreadable,
+  OWN_TABS_SOURCE,
   recordsForeign,
+  recordsOwnTabs,
   type VaultAccess,
 } from '../../shared/vault-tools';
 import { entryExistsIn } from '../mcp';
@@ -95,14 +97,17 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: { readonly vaultId?
   return { closed: null, private: isRecord(judged, path) || isRecord(judged, real) || fromPrivate(access, vaultId, real), ...(foreign === null ? {} : { foreign }) };
 }
 
-/** The folder with text from others the file lies in, by its name or where it really lies, or the record of a conversation that read some; a record that cannot be read just now counts as one. */
+/** The folder with text from others the file lies in, by its name or where it really lies, or the record of a conversation that read some. A record that cannot be read just now counts as one, and one that read the owner's own tabs is named so, whatever else is true of it. */
 async function foreignSourceOf({ vaultManager }: JudgeReadDeps, { access, vaultId, name, chatsDir }: Judged, { path, real }: { readonly path: string; readonly real: string }): Promise<string | null> {
+  const record = isConversationRecord(real, chatsDir) ? await vaultManager.readFile(path, vaultId).then(({ content }) => content, () => null) : '';
+  if (record === null || recordsOwnTabs(record)) {
+    return OWN_TABS_SOURCE;
+  }
   const folder = foreignFolderOf(access, vaultId, path) ?? foreignFolderOf(access, vaultId, real);
   if (folder !== null) {
     return foreignLabel(name, folder);
   }
-  const told = isConversationRecord(real, chatsDir) && (await vaultManager.readFile(path, vaultId).then(({ content }) => recordsForeign(content), () => true));
-  return told ? foreignLabel(name, real) : null;
+  return recordsForeign(record) ? foreignLabel(name, real) : null;
 }
 
 /** What one file is judged by: the reader's lists and the vault it lies in. */

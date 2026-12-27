@@ -17,6 +17,7 @@ function fixture(messages: readonly ConversationMessage[], extra: Partial<Conver
   const rendererListeners = new Set<() => void>();
   let entries: readonly TranscriptEntry[] = [];
   let renders = 0;
+  const element = document.createElement('div');
   const acted: [string, string][] = [];
   const opened: string[] = [];
   let busy = false;
@@ -64,7 +65,7 @@ function fixture(messages: readonly ConversationMessage[], extra: Partial<Conver
       icon: () => document.createElement('span'),
       state: () => document.createElement('p'),
       createTranscript: () => ({
-        element: document.createElement('div'),
+        element,
         update: (next: readonly TranscriptEntry[]) => {
           renders += 1;
           entries = next;
@@ -85,6 +86,7 @@ function fixture(messages: readonly ConversationMessage[], extra: Partial<Conver
   const view = createTargetThread(api, targets, visibility);
   return {
     view,
+    element,
     entries: () => {
       view.render();
       return entries;
@@ -115,6 +117,14 @@ function fixture(messages: readonly ConversationMessage[], extra: Partial<Conver
 
 const find = <K extends TranscriptEntry['kind']>(entries: readonly TranscriptEntry[], kind: K): Extract<TranscriptEntry, { kind: K }>[] =>
   entries.filter((entry): entry is Extract<TranscriptEntry, { kind: K }> => entry.kind === kind);
+
+describe('the links of a thread', () => {
+  it.each([[true, true], [undefined, false]])('are drawn with their whole address where a message says so (%s)', (fullAddresses, full) => {
+    const f = fixture([{ id: 'a', role: 'agent', text: 'x', ...(fullAddresses === undefined ? {} : { fullAddresses }) }]);
+    f.entries();
+    expect(f.element.classList.contains('is-full-addresses')).toBe(full);
+  });
+});
 
 describe('the message seam on the base host (req-941)', () => {
   it("draws the owner's images, a vault image opening its tab, and his message's buttons through the target", () => {

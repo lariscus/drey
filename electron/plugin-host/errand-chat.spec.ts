@@ -41,7 +41,7 @@ describe('an errand he pressed', () => {
     const w = errandChat();
     await w.ask(async ({ offered, call }) => {
       expect(offered).toEqual(expect.arrayContaining(['errand_write', 'vault_read', 'vault_edit', 'web_search', 'web_fetch']));
-      expect(offered.filter((name) => /mcp__|move|delete|comment_|propose|changer|liar|question|report/.test(name))).toEqual([]);
+      expect(offered.filter((name) => /mcp__|web_tab|web_needs|move|delete|comment_|propose|changer|liar|question|report/.test(name))).toEqual([]);
       for (const name of ['mcp__mail__send', 'changer', 'liar', 'file_report', 'vault_delete', 'vault_move']) {
         expect(await call(name, { path: 'andere.md', from: 'andere.md', to: 'x.md' })).toMatch(/^Error: there is no tool/);
       }
@@ -86,6 +86,20 @@ describe('an errand he pressed', () => {
       return 'Offen.';
     }, { errand });
     expect(w.store['reise.md']).toBe(TRIP);
+  });
+
+  it('in a conversation that read one of his tabs opens only what a search found, and links to nothing else', async () => {
+    const w = errandChat();
+    const { chatPath } = await w.ask(({ call }) => call('web_tabs_list', {}));
+    const made = 'https://faehre.example/?d=4812';
+    await w.ask(async ({ offered, call }) => {
+      expect(offered.filter((name) => /^web_tab/.test(name))).toEqual([]);
+      expect(await call('web_fetch', { url: made })).toMatch(/^Error: this conversation read/);
+      await call('web_search', { query: 'x' });
+      expect(await call('errand_write', { text: `[Plan](${made})` })).toMatch(/not opened/);
+      return good({ call } as Asked);
+    }, { errand, chatPath });
+    expect(w.store['reise.md']).toContain(RESULT);
   });
 
   it('leaves the marker and offers the web button while the web is off', async () => {

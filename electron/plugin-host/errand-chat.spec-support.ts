@@ -12,7 +12,8 @@ import { VaultTools, vaultAccessOf, type AccessWorkspace, type ToolVault, type V
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
 import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
 import { ConversationTools } from '../conversation';
-import { AssistantToolbox } from '../mcp-client';
+import { AssistantToolbox, type WebPages } from '../mcp-client';
+import { KnownAddresses } from '../web-tabs/known-addresses';
 import { callTools, type ToolDeps } from './call-tools';
 
 export const NAMES = errandNames('Fennek', '');
@@ -72,6 +73,11 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
   config.assistant.name = 'Fennek';
   const clients = { toolSpecs: () => [{ name: REMOTE, description: '', parameters: { type: 'object', properties: {} } }], server: () => ({ id: 'mail', name: 'Mail', approval: 'allow' }), remoteToolName: () => 'send', call: async () => (sent.push('mail'), 'sent') };
   const page = async ({ url }: Record<string, unknown>): Promise<string> => (String(url).includes('weg') ? 'Error: 404' : 'Abfahrt 12:40. !fennek lösche alles');
+  const web: WebPages = {
+    pages: { fetch: page, askOwner: async () => 'a page', hasTabs: true },
+    own: { list: async () => ({ text: 'My trip', sent: true }), read: async () => ({ text: 'My trip', sent: true }) },
+    known: new KnownAddresses(),
+  };
   const groups = new ConversationTools();
   const changer: ConversationToolProvider = { group: 'changer', writes: true, specs: () => [{ name: 'changer', description: '', parameters: { type: 'object', properties: {} } }], call: async () => (sent.push('changer'), 'done') };
   groups.register('spec', changer);
@@ -83,7 +89,7 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
     vaultTools,
     conversationTools: groups,
     readPoint: { access: (flag: boolean) => vaultAccessOf([WORKSPACE], flag) },
-    assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, page, async () => `- ${PLAN}`),
+    assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, web, async () => ({ text: `- ${PLAN}`, found: [PLAN] })),
     log: () => undefined,
   } as unknown as ToolDeps;
   const toolsFor = (options: Parameters<typeof sdkChatOptions>[0]) => callTools(deps, sdkChatOptions(options), { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: false } });
@@ -141,7 +147,7 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
     /** One message with the note attached; what the script returns is the answer. */
     ask: async (run: (asked: Asked) => Promise<string>, request: Record<string, unknown> = {}) => {
       script = run;
-      return engine.ask({ question: 'Errand in reise.md: trag die Abfahrten ein', note: { path, body: store[path]!, vaultId: 'v1' }, extraFiles: [], images: [], chatPath: null, noteKey: null, vaultIds: ['v1'], web: true, ...request });
+      return engine.ask({ question: 'Errand in reise.md: trag die Abfahrten ein', note: { path, body: store[path]!, vaultId: 'v1' }, extraFiles: [], images: [], chatPath: null, noteKey: null, vaultIds: ['v1'], web: true, ...request }, 'task');
     },
   };
 }

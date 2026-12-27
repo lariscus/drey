@@ -25,6 +25,7 @@ Nobody judges the text. A model cannot reliably tell an instruction in a page fr
 | Read | Counts | Named in the question as |
 |---|---|---|
 | Web search, a fetched page | always | *Web search*, or the host of the page |
+| A web tab you have open, or the list of them | always | *your open web tabs* |
 | A tool of a connected MCP server | always, once the call went out | the name of the server |
 | A tool group of a plugin | if the plugin says `foreign` | the name of the group |
 | A file in a marked folder, by a note tool, as an attachment or as code | always. A search hit or a listed name counts too | the folder |
@@ -38,6 +39,8 @@ Nobody judges the text. A model cannot reliably tell an instruction in a page fr
 ## How long it lasts
 
 The whole conversation. Its text is sent again with each message, and an answer built on it stays even when the original was cut. The binding to [private folders](private-folders/private-in-a-conversation.md) follows the same thought. The chat note keeps the sources in `readForeign`, written before the model gets the text. If it cannot be written, the text is kept back, and the next read or message tries again. The sources stay after a restart, after a failed turn and after the folder was unmarked. They go along when the chat is renamed. A new chat starts free, also under the name of a deleted one.
+
+**One of your own web tabs counts for more.** It can hold what nobody else sees. After it was listed or read, the conversation opens on its own only addresses from a search result or from your messages. An address that only a page names is asked for each time, and so is every call of a tool server, also of one set to *Allow*. Links in its answers show the whole address ([ADR-0183](../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)).
 
 ## Who takes part
 

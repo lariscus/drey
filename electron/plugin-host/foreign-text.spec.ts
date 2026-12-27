@@ -6,9 +6,10 @@ import { DEFAULT_APP_CONFIG } from '../../shared/config/defaults';
 import type { ConversationToolProvider } from '../../shared/plugin-api';
 import { RepoTools, type RepoHost } from '../../shared/repo-tools';
 import { NO_LINKS } from '../../shared/no-links.fixture';
-import { VaultTools, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
+import { OWN_TABS_SOURCE, VaultTools, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
 import { ConversationTools } from '../conversation';
-import { AssistantToolbox } from '../mcp-client';
+import { AssistantToolbox, type WebPages } from '../mcp-client';
+import { KnownAddresses } from '../web-tabs/known-addresses';
 import { callTools, type ChatOptions, type ToolDeps } from './call-tools';
 
 /**
@@ -56,15 +57,50 @@ function world(options: ChatOptions = {}) {
     readPoint: { access: () => undefined },
     repoTools: { tools: new RepoTools(host as unknown as RepoHost), repositories: () => [{ name: 'game', root: 'C:/game', foreign: marks }] },
     conversationTools,
-    assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, async () => 'a page'),
+    assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, WEB),
     log: () => undefined,
   } as unknown as ToolDeps;
   const reads: (readonly string[])[] = [];
   const all = { vaultTools: true, vaultToolsScope: ['v'], repoTools: true, toolGroups: 'all' as const, externalTools: true, vaultToolsReadForeign: (sources: readonly string[]) => void reads.push(sources), ...options };
-  const { run } = callTools(deps, all, { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } });
+  const { run, merged } = callTools(deps, all, { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } });
   const call = (name: string, args: object = {}): Promise<string> => run!(name, JSON.stringify(args));
-  return { call, write: () => call('vault_write', { path: 'new.md', content: 'x', mode: 'create' }), written, asked, reads, groupRan };
+  return { call, names: () => merged.map(({ name }) => name), write: () => call('vault_write', { path: 'new.md', content: 'x', mode: 'create' }), written, asked, reads, groupRan };
 }
+
+const WEB: WebPages = {
+  pages: { fetch: async () => 'a page', askOwner: async () => 'a page', hasTabs: true },
+  own: { list: async (chat) => (chat === undefined ? { text: 'Error: none', sent: false } : { text: 'My trip', sent: true }), read: async () => ({ text: '', sent: false }) },
+  known: new KnownAddresses(),
+};
+
+describe('a conversation that read one of the owner’s own tabs', () => {
+  const chat = { chat: 'chats/a.md', page: () => undefined, typed: () => [] };
+
+  it('is marked with it, asks for every change, and opens no address of its own making, in the same turn', async () => {
+    const w = world({ webTabs: chat, vaultToolsForeign: () => [] });
+    expect(await w.call('web_fetch', { url: 'https://example.org/a' })).toBe('a page');
+    await w.call('web_tabs_list');
+    await w.write();
+    expect(await w.call('web_fetch', { url: 'https://example.org/a?b=4812' })).toMatch(/^Error: this conversation read/);
+    expect([w.reads.at(-1), w.written]).toEqual([['example.org', OWN_TABS_SOURCE], []]);
+  });
+
+  it('is still held in a later turn, and one that reads its record is too', async () => {
+    const later = world({ webTabs: chat, vaultToolsForeign: () => [OWN_TABS_SOURCE] });
+    expect(await later.call('web_fetch', { url: 'https://example.org/a' })).toMatch(/^Error: this conversation read/);
+  });
+
+  it.each([['vaultToolsForeign'], ['vaultToolsReadForeign']])('has no tools for them where the caller gives no %s', (missing) => {
+    const offered = (options: object): boolean => world({ webTabs: chat, vaultToolsForeign: () => [], ...options }).names().includes('web_tabs_list');
+    expect([offered({}), offered({ [missing]: undefined })]).toEqual([true, false]);
+  });
+
+  it('has the tools only where a page may open in a tab, also when the model calls them by name', async () => {
+    const w = world();
+    expect(await w.call('web_tabs_list').catch((error: Error) => `Error: ${error.message}`)).toMatch(/^Error: /);
+    expect(w.reads).toEqual([]);
+  });
+});
 
 describe('a change after text from others', () => {
   it.each([
@@ -103,7 +139,7 @@ describe('a change after text from others', () => {
     const w = world();
     const config = structuredClone(DEFAULT_APP_CONFIG);
     config.tools.webFetch = { ...config.tools.webFetch, enabled: true, approval: 'ask' };
-    const toolbox = new AssistantToolbox(() => config, { server: () => null } as never, async () => false, async () => 'a page');
+    const toolbox = new AssistantToolbox(() => config, { server: () => null } as never, async () => false, WEB);
     expect(await toolbox.runResult('web_fetch', '{"url":"https://example.org"}')).toEqual({ text: 'The user declined this call.' });
     expect(await toolbox.runResult(REMOTE, '{}')).toEqual({ text: `Error: unknown tool ${REMOTE}.` });
     expect(w.asked).toEqual([]);

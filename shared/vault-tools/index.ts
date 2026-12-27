@@ -53,4 +53,5 @@ export { denyListsOver, neverReadBy, neverReadRefusal } from './never-read';
 export { strictestInNotes } from './notes-region';
 export { piaAround, placedSources, shutFoldersOf } from './shut-folders';
 export { raceSignal } from './write-context';
-export { FOREIGN_SOURCES_MAX, foreignFolderOf, foreignFoldersIn, foreignLabel, foreignRightsOf, foreignWithin, nobodyToAsk, recordsForeign, withForeignSources } from './foreign';
+export { OWN_TABS_SOURCE } from '../web-tab-tools';
+export { FOREIGN_SOURCES_MAX, foreignFolderOf, foreignFoldersIn, foreignLabel, foreignRightsOf, foreignWithin, nobodyToAsk, recordsForeign, recordsOwnTabs, withForeignSources } from './foreign';
