@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACHMENT_PATH_MAX, attachmentKey, attachmentPath, IMAGE_DATA_MAX_BYTES, IMAGE_DATA_MAX_COUNT, IMAGE_DATA_TOTAL_BYTES, isImageData, parseTurnAttachment, parseTurnAttachments, sortTurnAttachments } from './attachments';
+import { ATTACHMENT_PATH_MAX, attachmentKey, attachmentPath, IMAGE_DATA_MAX_BYTES, IMAGE_DATA_MAX_COUNT, IMAGE_DATA_TOTAL_BYTES, isImageData, parseTurnAttachment, parseTurnAttachments, sortTurnAttachments, type TurnAttachment } from './attachments';
 import { deskTurn, remoteTurn, scopedTurn } from './remote-turn';
+import { selectionBlock } from './context';
 import type { TurnRequest } from './responder';
 import { attachedText } from './target-responder';
 
@@ -102,5 +103,11 @@ describe('turn attachments (req-944, SDK 1.169)', () => {
       'ATTACHED FILE a.md — read-only reference.\nInhalt',
       'ATTACHED IMAGE p.png — an image in the vault.',
     ]);
+  });
+
+  it('names the vault of each file, by which its place is judged again later', () => {
+    const attached: TurnAttachment[] = [{ kind: 'file', path: 'a.md', vaultId: 'v1', text: 'Inhalt' }, { kind: 'image', path: 'p.png', vaultId: 'v1' }];
+    expect(attachedText(attached)).toBe('ATTACHED FILE v1:a.md — read-only reference.\nInhalt\n\nATTACHED IMAGE v1:p.png — an image in the vault.');
+    expect(selectionBlock('one', 'a.md', 'v1').text).toMatch(/^SELECTION in v1:a\.md — /);
   });
 });
