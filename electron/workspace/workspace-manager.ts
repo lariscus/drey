@@ -1,6 +1,7 @@
 import { dialog, shell } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import type { NewWorkspaceOrigin, PrepareWorkspace } from '../../shared/plugin-api/workspace-types';
 import {
   DEFAULT_CHATS_DIR,
   WORKSPACE_COLORS,
@@ -145,19 +146,19 @@ export class WorkspaceManager {
     this.knownNotes = read;
   }
 
-  private readonly preparations = new Set<(mainFolder: string) => Promise<void>>();
+  private readonly preparations = new Set<PrepareWorkspace>();
 
   /** Has `prepare` run in the main folder of every new workspace, before its definition is written; a rejection is the answer of `create`. */
-  prepareWith(prepare: (mainFolder: string) => Promise<void>): () => void {
+  prepareWith(prepare: PrepareWorkspace): () => void {
     this.preparations.add(prepare);
     return () => void this.preparations.delete(prepare);
   }
 
   /** The first preparation's refusal, or null when the folder is ready. */
-  private async prepared(mainFolder: string): Promise<string | null> {
+  private async prepared(mainFolder: string, origin: NewWorkspaceOrigin): Promise<string | null> {
     try {
       for (const prepare of this.preparations) {
-        await prepare(mainFolder);
+        await prepare(mainFolder, origin);
       }
       return null;
     } catch (error) {
@@ -249,7 +250,8 @@ export class WorkspaceManager {
     }
   }
 
-  async create(request: NewWorkspaceRequest): Promise<NewWorkspaceResult> {
+  /** `origin` comes from the caller in main, never with the window's request. */
+  async create(request: NewWorkspaceRequest, origin: NewWorkspaceOrigin = { byNewPlugin: false }): Promise<NewWorkspaceResult> {
     if (this.loadProblem !== null) {
       return { ok: false, error: UNREAD_LIST };
     }
@@ -295,7 +297,7 @@ export class WorkspaceManager {
       purpose: request.purpose?.trim() ?? '',
     };
     await fs.promises.mkdir(mainFolder, { recursive: true });
-    const failed = (await this.initRepositories(made.map((r) => r.folder))) ?? (await this.prepared(mainFolder));
+    const failed = (await this.initRepositories(made.map((r) => r.folder))) ?? (await this.prepared(mainFolder, origin));
     if (failed !== null) {
       return { ok: false, error: failed };
     }

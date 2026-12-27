@@ -10,6 +10,7 @@
  * continues), to namespace what plugins can register, and to give every
  * plugin a lifecycle (activate/deactivate + will-quit).
  */
+import type { PrepareWorkspace } from '../../shared/plugin-api/workspace-types';
 import type { NoteHistoryPlace } from '../../packages/workspace/src/note-history/note-history-store';
 import { pathToFileURL } from 'node:url';
 import * as path from 'node:path';
@@ -214,7 +215,7 @@ export interface PluginHostDeps {
   /** `ctx.vault.newWorkspacesIn` (SDK 1.103, req-526): this device's *New workspaces in*, null before the first workspace. */
   readonly newWorkspacesIn?: () => string | null;
   /** `ctx.vault.onNewWorkspaceFolder` (SDK 1.212): what runs in the folder of a workspace being made; absent = this host makes none. */
-  readonly prepareNewWorkspaces?: (prepare: (mainFolder: string) => Promise<void>) => Unsubscribe;
+  readonly prepareNewWorkspaces?: (prepare: PrepareWorkspace) => Unsubscribe;
   /** `ctx.vault.historyPlace` (SDK 1.178, ADR-0060): the note history's folder and limits. */
   readonly noteHistoryPlace?: () => NoteHistoryPlace;
   /** `ctx.vault.moveNote` (SDK 1.140, req-812): the owner's confirmed rename of Pia's card, through the base's `vault_move`. */

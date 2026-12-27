@@ -56,7 +56,7 @@ import type { PluginServiceApi } from './plugin-service';
 import type { NotesAccess, NotesFolderReader, NotesFolders } from './service-part';
 import type { AskForPicture } from './web-pictures';
 import type { MainWebTabsApi, WebTabChat } from './web-tabs';
-import type { NoteHistoryPlace, RegisteredWorkspace } from './workspace-types';
+import type { NoteHistoryPlace, PrepareWorkspace, RegisteredWorkspace } from './workspace-types';
 
 /**
  * What a plugin gets as `api.i18n` (renderer) and `ctx.i18n` (main) since
@@ -858,9 +858,10 @@ export interface MainPluginContext {
      * SDK 1.212: `prepare` runs while *New workspace* makes a workspace, once its main folder is there and before
      * anything says it is a workspace: the place for a file or a rule of the plugin's own in that folder. When it
      * rejects, no workspace is made and the dialog shows the message, so say it in the owner's words. Not asked for
-     * a workspace that is opened, nor for one made while the plugin is off.
+     * a workspace that is opened, nor for one made while the plugin is off. SDK 1.266: `origin.byNewPlugin` says
+     * whether *New plugin…* makes it; the folder of any other new workspace may hold files of somebody else.
      */
-    onNewWorkspaceFolder(prepare: (mainFolder: string) => Promise<void>): Unsubscribe;
+    onNewWorkspaceFolder(prepare: PrepareWorkspace): Unsubscribe;
     /**
      * The note history's folder and its limits now (SDK 1.178, ADR-0060): what the tickets plugin
      * hands Drey Service, which keeps a version of every text a phone's save replaces there and takes the save lock

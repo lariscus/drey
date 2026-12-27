@@ -135,8 +135,9 @@
  * 1.264 (ADR-0197): `ctx.plugins` hands Drey a plugin package to install, which Drey asks the user about, and says
  * what is installed and whether a restart waits.
  * 1.265: `ctx.vault.confirmWrite` takes a `signal` that takes the question back, and rejects when the user was not asked or gave no answer.
+ * 1.266: `ctx.vault.onNewWorkspaceFolder` tells `prepare` whether *New plugin…* makes the workspace (`NewWorkspaceOrigin`).
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 265 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 266 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

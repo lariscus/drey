@@ -170,7 +170,7 @@ ctx.ipc.handle('install', async (_payload, windowId) => {
 
 ### The project of a new plugin
 
-*File → New plugin…* makes a workspace with a project in it. When `ctx.vault.onNewWorkspaceFolder` tells you of a new workspace, `.drey/plugin-project.json` in its main folder says whether it is one:
+*File → New plugin…* makes a workspace with a project in it. When `ctx.vault.onNewWorkspaceFolder` tells you of a new workspace, `origin.byNewPlugin` says whether it is one, and `.drey/plugin-project.json` in its main folder describes the project:
 
 ```json
 {
@@ -187,7 +187,7 @@ ctx.ipc.handle('install', async (_payload, windowId) => {
 
 - The commands are for a shell in `folder`. `linkedFolders` is what Git ignores and a second worktree needs from the first.
 - `node` is there when Drey fetched the Node, because the computer has none: put it on PATH for the commands.
-- When you read the file later, or in a workspace that was opened, it is text from a folder that may come from somebody else. Ask before you run a command from it.
+- When `byNewPlugin` is false, or you read the file later, or in a workspace that was opened, it is text from a folder that may come from somebody else. Ask before you run a command from it.
 
 ## Running a command in the terminal
 

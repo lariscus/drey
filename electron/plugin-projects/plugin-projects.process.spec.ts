@@ -18,7 +18,7 @@ vi.mock('electron', () => ({}));
 let root: string;
 let workspacesIn: string;
 let kit: FakeDevKit;
-let created: { request: NewWorkspaceRequest; about: string }[];
+let created: { request: NewWorkspaceRequest; made: unknown; about: string }[];
 let answer: NewWorkspaceResult;
 let forgotten: string[];
 
@@ -32,8 +32,8 @@ function projects(over: Partial<PluginProjectsDeps> = {}): PluginProjects {
     git: new WorkspaceGit(() => Promise.resolve('git')),
     workspaces: {
       state: () => ({ enabled: true, workspaces: [{ name: 'Cookbook' }], activeId: null, newWorkspacesIn: workspacesIn }) as never,
-      create: (request) => {
-        created.push({ request, about: readFileSync(path.join(request.mainFolder!, '.drey', 'plugin-project.json'), 'utf8') });
+      create: (request, made) => {
+        created.push({ request, made, about: readFileSync(path.join(request.mainFolder!, '.drey', 'plugin-project.json'), 'utf8') });
         return Promise.resolve(answer);
       },
       forget: (id) => (forgotten.push(id), undefined as never),
@@ -109,6 +109,7 @@ describe('a new plugin', () => {
     const main = path.join(workspacesIn, 'Revisit');
     const project = path.join(main, 'revisit');
     expect(created[0]!.request).toMatchObject({ name: 'Revisit', mainFolder: main, existingFolder: true, folders: [project] });
+    expect(created[0]!.made).toEqual({ byNewPlugin: true });
     expect(JSON.parse(created[0]!.about)).toEqual({ id: 'revisit', name: 'Revisit', folder: 'revisit', check: 'npm run check', launch: 'npm run try', package: 'npm run package', linkedFolders: ['node_modules', '.drey-kit', '.drey-docs'] });
     const git = (...args: string[]): string => execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();
     expect([git('log', '--format=%s'), git('status', '--porcelain'), git('branch', '--show-current')]).toEqual(['Initial commit', '', 'main']);
