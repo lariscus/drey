@@ -107,6 +107,22 @@ describe('pointing at an element', () => {
     vi.useRealTimers();
   });
 
+  it('offers a receiver first in the list, and a note on its way keeps the one it went to', async () => {
+    const chat = { id: 'assistant.chat', label: 'Assistant, in a new chat' };
+    const open = { id: 'assistant.open-chat', label: 'This chat: Train and ferry' };
+    receivers = [chat];
+    pointing.reduce({ tabId: TAB, kind: 'picked', picked: { element: ELEMENT, picture: null, still: null } });
+    pointing.write(TAB, 'Make it larger');
+    const select = host.querySelector<HTMLSelectElement>('.drey-browser-note-receiver')!;
+    expect([select.value, select.disabled]).toEqual([chat.id, true]);
+    const sent = pointing.send(TAB);
+    receivers = [open, chat];
+    await sent;
+    expect([select.value, select.disabled]).toEqual([chat.id, false]);
+    pointing.reduce({ tabId: TAB, kind: 'picked', picked: { element: { ...ELEMENT }, picture: null, still: null } });
+    expect(host.querySelector<HTMLSelectElement>('.drey-browser-note-receiver')!.selectedOptions[0]!.text).toBe(open.label);
+  });
+
   it('puts the note in the place of the page, sets what the page says as text only, and keeps his words when nobody took it', async () => {
     receivers = [{ id: 'assistant.chat', label: 'Assistant' }];
     pointing.reduce({ tabId: TAB, kind: 'picked', picked: { element: ELEMENT, picture: null, still: null } });
@@ -115,7 +131,7 @@ describe('pointing at an element', () => {
     pointing.write(TAB, 'Make it larger');
     await pointing.send(TAB);
     expect(host.querySelector('textarea')!.value).toBe('Make it larger');
-    expect(host.querySelector('.drey-browser-note-failure')!.textContent).toBe('Assistant did not take the note. Try again.');
+    expect(host.querySelector('.drey-browser-note-failure')!.textContent).toBe('The note was not taken. Try again.');
     pointing.close(TAB);
     expect(shown).toBe(true);
   });

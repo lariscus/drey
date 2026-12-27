@@ -101,6 +101,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0186](09_architecture_decisions/0186-the-assistant-may-send-a-model-a-picture.md) | The Assistant may send a model a picture, drawn anew by a window of its own | Proposed |
 | [0187](09_architecture_decisions/0187-one-voice-for-both-languages-runs-in-a-program-of-dreys-own.md) | One voice reads German and English with a program of Drey's own, over pipes and on the graphics card | Proposed |
 | [0190](09_architecture_decisions/0190-a-picture-of-the-web-goes-into-a-note-as-a-copy-drey-draws.md) | A picture of the web goes into a note as a copy Drey draws, by the owner's press | Proposed |
+| [0191](09_architecture_decisions/0191-a-note-about-an-element-may-go-into-the-open-chat.md) | A note about an element of a web page may go into the open chat | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

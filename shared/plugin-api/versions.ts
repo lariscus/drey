@@ -126,8 +126,9 @@
  * 1.256: `TerminalOptions.onFileLink` (`TerminalFileLink`): a file and line named in a terminal's output is a link.
  * 1.257 (ADR-0141): `MainChatOptions.vaultToolsWorkedIn` names the vault a call worked in, for the caller's record. `ctx.vault.judgeRead` takes `of`: a name or a folder is judged where the caller holds no text of one file.
  * 1.258 (ADR-0190): a picture of a web page goes into a note: `MainChatOptions.askForPicture` shows it to the owner first (`WebPictureQuestion`), and `TurnStep` with the phase `picture` and `RunningTool.picture` bring the question to the window.
+ * 1.259 (ADR-0191): `ElementNoteReceiver.offered` and `onChange`: a receiver that is there only at times, such as the chat that is open.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 258 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 259 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

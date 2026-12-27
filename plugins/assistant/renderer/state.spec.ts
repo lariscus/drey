@@ -251,6 +251,16 @@ describe('assistant plugin state — chat-first asks (ADR-0048)', () => {
     expect([h.asks.length, h.state.error()]).toEqual([0, 'three at most']);
   });
 
+  it('a message from elsewhere takes no skill that waits in the composer, only the draft tried in its chat', async () => {
+    const h = setup();
+    const chip = (name: string) => ({ vaultId: 'v', path: `${name}/SKILL.md`, name });
+    h.state.parts.skills.pick(chip('waits'));
+    h.state.parts.skills.tryHere({ ...chip('tried'), draft: true });
+    expect(await h.state.ask('Larger', { apart: true })).toBe(true);
+    expect(h.asks[0]?.skills?.map(({ path }) => path)).toEqual(['tried/SKILL.md']);
+    expect(h.state.parts.skills.all().map(({ name }) => name)).toEqual(['tried', 'waits']);
+  });
+
   it('a chat whose draft is tried no more says so when it is opened, and is quiet while it is', async () => {
     const h = setup();
     const chip = { vaultId: 'v', path: 'r/SKILL.md', name: 'Reports', draft: true as const };

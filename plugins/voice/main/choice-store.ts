@@ -37,6 +37,7 @@ const NONE: Choice = { program: null, model: null, own: 'none', voices: { de: nu
 export class ChoiceStore {
   readonly folder: string;
   private choice: Promise<Choice>;
+  private writing: Promise<unknown> = Promise.resolve();
 
   constructor(userRoot: string) {
     this.folder = path.join(userRoot, 'voice');
@@ -59,10 +60,19 @@ export class ChoiceStore {
     await after;
   }
 
-  /** Writes a file of the plugin's own; answers its place. */
-  async write(name: string, text: string): Promise<string> {
+  /** Writes a file of the plugin's own, one after the other; answers its place. */
+  write(name: string, text: string): Promise<string> {
+    const written = this.writing.then(() => this.put(path.join(this.folder, name), text));
+    this.writing = written.catch(() => undefined);
+    return written;
+  }
+
+  /** The same text is left alone: a program may be reading it. */
+  private async put(file: string, text: string): Promise<string> {
+    if ((await readFile(file, 'utf8').catch(() => null)) === text) {
+      return file;
+    }
     await mkdir(this.folder, { recursive: true });
-    const file = path.join(this.folder, name);
     await writeFile(`${file}.tmp`, text, 'utf8');
     await rename(`${file}.tmp`, file);
     return file;
