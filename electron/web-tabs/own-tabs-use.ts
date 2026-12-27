@@ -3,10 +3,11 @@
  * What still needs a card, and what his own press stops, is decided where the page is (`plugins/browser`); here is
  * decided whether the tab may be used at all, and what of the page goes on to the model.
  */
-import { capText, htmlToMarkdown, isLocalName, isPrivateAddress } from '../../packages/web-tools/src/index';
+import { capText, htmlToMarkdown } from '../../packages/web-tools/src/index';
 import type { ToolSpec } from '../../shared/llm';
 import type { OwnTab, TabRelease, TabsCheck, WebTabChat, WebTabPage, WebTabRead } from '../../shared/plugin-api/web-tabs';
 import { WEB_TAB_USE_TOOL_NAME } from '../../shared/web-tab-tools';
+import { isHisNumber, isOfNetwork } from './near-computers';
 import { EMPTY, type OwnTabs, type OwnTabsAnswer, refused, titleOf } from './own-tabs';
 import { controlsWords, didWords, USE_PARAMETERS, useOf } from './page-tools';
 import type { ReadTabs } from './read-tabs';
@@ -169,15 +170,6 @@ export class OwnTabsUse {
     const parts = [did === undefined ? '' : didWords(did), `The owner's tab ${shownAddress(read.url).address}`, controlsWords(controls, WEB_TAB_USE_TOOL_NAME), capText(text === '' ? '(no text)' : text, undefined)];
     return { text: parts.filter((part) => part !== '').join('\n\n'), sent: true };
   }
-}
-
-/** A private number: what answers there cannot be changed by a name server. */
-const isHisNumber = ({ hostname }: URL): boolean => /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\.[\d.]+$|^\[f[cd][\da-f]{2}:/.test(hostname);
-
-/** Another computer at hand, or a name of this one that is no app's: a router, a storage. */
-function isOfNetwork({ hostname }: URL): boolean {
-  const host = hostname.replace(/^\[|\]$/g, '');
-  return isPrivateAddress(host) || (!/^[\d.]+$|:/.test(host) && isLocalName(host));
 }
 
 function turnOf({ typed }: WebTabChat): string {

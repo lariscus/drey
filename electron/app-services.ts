@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { app, type BrowserWindow } from 'electron';
+import { app, type BrowserWindow, powerMonitor } from 'electron';
 import * as path from 'node:path';
 import { CommentDocumentRegistry } from '../shared/comment-documents';
 import { companionSignature, sameAuthor } from '../shared/review';
@@ -375,6 +375,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     dreyPorts: () => dreyPorts(serviceHomeOf(), [mcpHttp.activePort]),
   });
   const releases = new TabReleases();
+  powerMonitor.on('resume', () => releases.networkOver());
   const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address), releases);
   const reads = new ReadTabs();
   const ownTabs = new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs, reads });

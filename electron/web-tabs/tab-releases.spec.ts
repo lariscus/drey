@@ -69,6 +69,20 @@ describe('a release', () => {
     expect(releases.find({ ...lan, tab: '2' })).toBeUndefined();
   });
 
+  it('for a number of his network ends once this computer is in another one, or woke up; no other does', () => {
+    let network = 'WLAN 192.168.1.7';
+    const releases = new TabReleases(() => network);
+    const lan = { ...one, site: 'http://192.168.1.20:4300' };
+    const web = releases.give({ ...one, tab: '2' });
+    const first = releases.give(lan);
+    expect(releases.find(lan)).toBe(first);
+    network = 'WLAN 192.168.1.9';
+    expect([releases.find(lan), first.over.aborted]).toEqual([undefined, true]);
+    const again = releases.give(lan);
+    releases.networkOver();
+    expect([again.over.aborted, web.over.aborted]).toEqual([true, false]);
+  });
+
   it('ends with its chat, or with the folder of chats, and with no other', () => {
     const releases = new TabReleases();
     const given = ['chats/a.md', 'chats/old/b.md', 'chats/a.md2'].map((chat, at) => releases.give({ ...one, chat, tab: String(at) }));

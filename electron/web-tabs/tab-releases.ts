@@ -3,6 +3,7 @@
  * issued here and is answered once. It lies in memory, so none outlives Drey.
  */
 import { randomUUID } from 'node:crypto';
+import { isHisNumber, networkNow } from './near-computers';
 import type { TabRelease, TabReleaseAsk, WebTabAnswer, WebTabNeed } from '../../shared/plugin-api/web-tabs';
 
 /** For which conversation, tab and origin. `app`: an app of his own. `everyTab`: every tab at this origin, on this computer only. */
@@ -16,9 +17,15 @@ export interface ReleaseFor {
 
 export class TabReleases {
   private readonly held = new Set<TabRelease>();
+  /** Those for a number of his network, with the networks this computer was in. */
+  private readonly numbers = new Map<TabRelease, string>();
   private readonly open = new Map<string, { readonly network: boolean; readonly answer: (answer: WebTabAnswer) => void }>();
 
+  /** `network`: which networks this computer is in now. */
+  constructor(private readonly network: () => string = networkNow) {}
+
   find({ chat, tab, site }: Pick<ReleaseFor, 'chat' | 'tab' | 'site'>): TabRelease | undefined {
+    this.leaveOtherNetwork();
     return [...this.held].find((one) => one.chat === chat && one.site === site && (one.tab === null || one.tab === tab));
   }
 
@@ -55,6 +62,16 @@ export class TabReleases {
     [...this.held].filter((one) => one.tab === tab || one.site === site).forEach((one) => one.end());
   }
 
+  /** The computer woke up, perhaps elsewhere: behind a number of his network another computer can stand now. */
+  networkOver(): void {
+    this.numbers.forEach((_network, one) => one.end());
+  }
+
+  private leaveOtherNetwork(): void {
+    const now = this.numbers.size === 0 ? '' : this.network();
+    [...this.numbers].filter(([, network]) => network !== now).forEach(([one]) => one.end());
+  }
+
   /** The chat, or the folder of chats, at `place` is no more, or he stopped its answer. */
   chatOver(place: string): void {
     [...this.held].filter(({ chat }) => chat === place || chat.startsWith(`${place}/`)).forEach((one) => one.end());
@@ -76,10 +93,14 @@ export class TabReleases {
       over: over.signal,
       end: () => {
         this.held.delete(release);
+        this.numbers.delete(release);
         over.abort();
       },
     }) as unknown as TabRelease;
     this.held.add(release);
+    if (isHisNumber(new URL(site))) {
+      this.numbers.set(release, this.network());
+    }
     return release;
   }
 }
