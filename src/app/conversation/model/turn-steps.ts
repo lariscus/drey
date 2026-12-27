@@ -7,6 +7,8 @@ import {
   hiddenWriteEntries,
 } from '../../../../shared/conversation';
 import type { ConversationCard, ConversationStepEntry, ConversationSteps, TranscriptTool } from '../../../../shared/plugin-api/renderer';
+import { readsOwnTabs } from '../../../../shared/web-tab-tools';
+import { pageRows } from './page-steps';
 import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepSubject, stepVerb, type Translate } from '../host';
 
 /** A failed vault tool call goes back to the model as `Error: …` (ADR-0071). */
@@ -77,6 +79,12 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
     if (result?.kind === 'result') {
       paired.add(resultIndex);
     }
+    const page = turn.meta.pages?.find((one) => one.call === i);
+    if (page !== undefined) {
+      const last = callTool(t, entry, result?.kind === 'result' ? result.content : undefined);
+      inside.push(...pageRows(t, page, { args: entry.arguments, state: last.state, detail: last.detail }).map((tool) => ({ tool })));
+      return;
+    }
     const card = cards[i];
     inside.push(card !== undefined ? { card } : { tool: callTool(t, entry, result?.kind === 'result' ? result.content : undefined) });
   });
@@ -92,9 +100,12 @@ export function streamSteps(t: Translate, streaming: StreamingTurn): Conversatio
   if (streaming.tools.length === 0) {
     return null;
   }
-  const tools = streaming.tools.map((tool): TranscriptTool => {
+  const tools = streaming.tools.flatMap((tool): TranscriptTool[] => {
+    if (tool.page !== undefined) {
+      return pageRows(t, tool.page, { args: tool.argsJson, state: tool.state });
+    }
     const target = stepSubject(tool.name, tool.argsJson);
-    return { name: stepVerb(t, tool.name), icon: stepIcon(tool.name), state: tool.state, ...(target !== '' ? { target } : {}) };
+    return [{ name: stepVerb(t, tool.name), icon: stepIcon(tool.name), state: tool.state, ...(target !== '' ? { target } : {}) }];
   });
   return { label: stepSummary(t, streaming.tools.map((tool) => tool.name)), tools };
 }

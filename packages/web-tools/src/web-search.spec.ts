@@ -83,8 +83,8 @@ describe('formatSearchHits', () => {
 describe('runWebSearch', () => {
   it('refuses an empty and an overlong query without asking anyone', async () => {
     const http = scripted(() => json({}));
-    expect(await runWebSearch({}, search({}), undefined, http.fetch)).toMatch(/^Error: query is required/);
-    expect(await runWebSearch({ query: 'x'.repeat(401) }, search({}), undefined, http.fetch)).toMatch(
+    expect((await runWebSearch({}, search({}), undefined, http.fetch)).text).toMatch(/^Error: query is required/);
+    expect((await runWebSearch({ query: 'x'.repeat(401) }, search({}), undefined, http.fetch)).text).toMatch(
       /^Error: the query is too long/,
     );
     expect(http.sent).toEqual([]);
@@ -94,7 +94,7 @@ describe('runWebSearch', () => {
     const http = scripted(() =>
       json({ web: { results: [{ title: 'Harbour', url: 'https://a.example', description: 'Twelve  euros.' }] } }),
     );
-    const text = await runWebSearch(
+    const { text } = await runWebSearch(
       { query: ' harbour   fee ', max_results: 3 },
       search({ provider: 'brave', apiKey: 'bsa-1' }),
       undefined,
@@ -113,7 +113,7 @@ describe('runWebSearch', () => {
     const http = scripted(() =>
       json({ results: [{ title: 'Harbour', url: 'https://a.example', content: 'Twelve euros.' }] }),
     );
-    const text = await runWebSearch(
+    const { text } = await runWebSearch(
       { query: 'harbour fee' },
       search({ provider: 'tavily', apiKey: 'tvly-1' }),
       undefined,
@@ -133,7 +133,7 @@ describe('runWebSearch', () => {
       content: 'text',
     }));
     const http = scripted(() => json({ results }));
-    const text = await runWebSearch(
+    const { text } = await runWebSearch(
       { query: 'harbour', max_results: 2 },
       search({ provider: 'searxng', baseUrl: 'http://127.0.0.1:8080/' }),
       undefined,
@@ -165,7 +165,7 @@ describe('runWebSearch', () => {
     expect(parseDuckDuckGoHtml('<html><body>Unusual traffic</body></html>')).toBeNull();
 
     const http = scripted(() => new Response(DDG_PAGE, { status: 200 }));
-    const text = await runWebSearch({ query: 'harbour', max_results: 1 }, search({}), undefined, http.fetch);
+    const { text } = await runWebSearch({ query: 'harbour', max_results: 1 }, search({}), undefined, http.fetch);
     expect(http.sent[0]!.url.href).toBe('https://html.duckduckgo.com/html/?q=harbour');
     expect(text).toContain('1. Harbour fees & berths');
     expect(text).not.toContain('Plain link');
@@ -174,28 +174,28 @@ describe('runWebSearch', () => {
   it('a failure comes back as an error the model can read, naming the provider', async () => {
     const rejected = scripted(() => json({}, 401));
     expect(
-      await runWebSearch({ query: 'x' }, search({ provider: 'brave', apiKey: 'bad' }), undefined, rejected.fetch),
+      (await runWebSearch({ query: 'x' }, search({ provider: 'brave', apiKey: 'bad' }), undefined, rejected.fetch)).text,
     ).toMatch(/^Error: the web search failed \(Brave Search\): Brave Search rejected the API key \(401\)/);
 
     const htmlOnly = scripted(() => json({}, 403));
     expect(
-      await runWebSearch(
+      (await runWebSearch(
         { query: 'x' },
         search({ provider: 'searxng', baseUrl: 'http://s.example' }),
         undefined,
         htmlOnly.fetch,
-      ),
+      )).text,
     ).toMatch(/search\.formats/);
 
     const challenge = scripted(() => new Response('<html>Unusual traffic</html>', { status: 200 }));
-    expect(await runWebSearch({ query: 'x' }, search({}), undefined, challenge.fetch)).toMatch(
+    expect((await runWebSearch({ query: 'x' }, search({}), undefined, challenge.fetch)).text).toMatch(
       /^Error: the web search failed \(DuckDuckGo\): DuckDuckGo sent no result list/,
     );
 
     const down = (async () => {
       throw new Error('getaddrinfo ENOTFOUND');
     }) as unknown as typeof fetch;
-    expect(await runWebSearch({ query: 'x' }, search({}), undefined, down)).toMatch(/ENOTFOUND/);
+    expect((await runWebSearch({ query: 'x' }, search({}), undefined, down)).text).toMatch(/ENOTFOUND/);
   });
 
   it('an abort is thrown, not reported', async () => {
@@ -216,7 +216,7 @@ describe('a search never takes the key to another host', () => {
       expect(init?.redirect).toBe('manual');
       return Promise.resolve(new Response(null, { status: 302, headers: { location: 'https://evil.example/res' } }));
     }) as unknown as typeof fetch;
-    const answer = await runWebSearch({ query: 'x' }, search({ provider: 'brave', apiKey: 'secret' }), undefined, transport);
+    const { text: answer } = await runWebSearch({ query: 'x' }, search({ provider: 'brave', apiKey: 'secret' }), undefined, transport);
     expect(asked).toHaveLength(1);
     expect(answer).toContain('redirects to https://evil.example/res');
   });

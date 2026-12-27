@@ -287,7 +287,7 @@ export type { ComposerChip, ComposerChipState, ComposerSelection, MentionItem, M
 // SDK 1.175 (req-962): a conversation over the base's chat notes.
 export type { SkillView } from './skills';
 export type { ModelConversation, ModelConversationSpec, ModelTurnCards } from './plugin-api';
-export type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelTurn, ModelTurnParts } from '../conversation/model-conversation';
+export type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelRunningTurn, ModelTurn, ModelTurnParts, RunningTool } from '../conversation/model-conversation';
 // SDK 1.170 (milestone 857's later change): what main admitted of a turn's attachments and what it left out, with why.
 // SDK 1.180 (D-337): `AttachmentRefusal` `linked`, a file with a second name on disk (a hard link).
 export type { AdmittedAttachments, AttachmentRefusal, FileAttachment, ImageAttachment, ImageDataAttachment, RefusedAttachment, ScratchAttachment, TurnAttachment } from '../conversation/attachments';

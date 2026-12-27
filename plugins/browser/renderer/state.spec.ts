@@ -33,10 +33,12 @@ describe('browser plugin store', () => {
       find: rec('find'),
       stopFind: rec('stopFind'),
       point: rec('point'),
+      assistant: rec('assistant'),
     };
     const links: BrowserStoreLinks = {
       newTabTitle: 'New tab',
-      openDoc: (tabId) => docs.push(tabId),
+      openDoc: (tabId, quietly) => docs.push(quietly ? `${tabId} quietly` : tabId),
+      closeDoc: (tabId) => docs.push(`${tabId} closed`),
       renameDoc: (tabId, title) => renamed.push({ tabId, title }),
     };
     store = createBrowserStore(ports, links);
@@ -169,5 +171,35 @@ describe('browser plugin store', () => {
     const event: BrowserEvent = { tabId: 'browser://9', kind: 'loading', loading: true };
     store.reduce(event);
     expect(store.tabState('browser://9')).toBeUndefined();
+  });
+
+  describe("the Assistant's tabs", () => {
+    it('takes a tab main made, without making its page again and without coming to the front', () => {
+      store.showAssistantTab('browser://assistant-a1');
+      expect(docs).toEqual(['browser://assistant-a1 quietly']);
+      expect(callsNamed('create')).toEqual([]);
+      expect(store.tabState('browser://assistant-a1')?.assistant).toBe('quiet');
+      store.reduce({ tabId: 'browser://assistant-a1', kind: 'assistant', state: 'waiting' });
+      expect(store.tabState('browser://assistant-a1')?.assistant).toBe('waiting');
+    });
+
+    it('takes no other tab under that name, and none twice', () => {
+      store.showAssistantTab('browser://9');
+      store.showAssistantTab('browser://assistant-a1');
+      store.showAssistantTab('browser://assistant-a1');
+      expect(docs).toEqual(['browser://assistant-a1 quietly']);
+    });
+
+    it('opens what he pressed there in the same store', () => {
+      store.openAssistantTab('https://ferries.example/timetable');
+      expect(callsNamed('create')).toEqual([{ tabId: expect.stringMatching(/^browser:\/\/assistant-/), url: 'https://ferries.example/timetable' }]);
+    });
+
+    it('comes back as such a tab after a restart, and leaves the numbers of his own alone', () => {
+      store.restoreTab('browser://assistant-a1', 'https://ferries.example/', 'Ferries');
+      store.openTab();
+      expect(store.tabState('browser://assistant-a1')?.assistant).toBe('quiet');
+      expect(store.tabState('browser://1')?.assistant).toBeNull();
+    });
   });
 });

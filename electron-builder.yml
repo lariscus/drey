@@ -97,6 +97,17 @@ files:
   - '!**/node_modules/node-pty/prebuilds/*/winpty*'
   - '!**/node_modules/node-pty/lib/**/*.test.js'
   - '!**/node_modules/node-pty/lib/**/*.map'
+  # playwright-core (ADR-0177): the part that drives a page Drey hands it. Out: its trace viewer and recorder, its
+  # command line tools, the scripts that install browsers, the types. Drey downloads and starts no browser with it.
+  - '!**/node_modules/playwright-core/lib/vite/**'
+  - '!**/node_modules/playwright-core/lib/tools/**'
+  - '!**/node_modules/playwright-core/lib/xdg-open'
+  - '!**/node_modules/playwright-core/lib/webp_codec.wasm'
+  - '!**/node_modules/playwright-core/bin/**'
+  - '!**/node_modules/playwright-core/types/**'
+  - '!**/node_modules/playwright-core/cli.js'
+  # The sites a test serves itself under invented names: a shipped Drey has no such file.
+  - '!dist-electron/electron/web-tabs/test-sites.js'
   # The reader of code: electron-builder leaves every `.d.ts` out of the main file set, and the
   # reader needs those of the language. It stays last: an entry with `from` ends the list above,
   # and an exclusion after it no longer holds for the files before it.

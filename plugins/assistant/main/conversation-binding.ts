@@ -7,7 +7,7 @@
  * failed or was cut from the note leaves it.
  * What a turn carries and what its earlier turns carried is judged at the read point by real path (`ReadJudge`).
  */
-import { HAND_OVER_BOUND, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
+import { HAND_OVER_BOUND, OWN_TABS_SOURCE, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
 import type { AskRequest } from '../shared/ask';
 import type { ChatNoteAttachment, ChatNoteTurn, ChatNoteView } from '../shared/chat-note.js';
 import type { ErrandRefusalKey } from './errand-turn';
@@ -142,9 +142,12 @@ export async function bindTurn(input: BindTurnInput): Promise<TurnBinding> {
   const carried = await judgeCarried(request, input.judge, activeVaultId, mayReadPrivate);
   const readPrivate = unreadable && mayReadPrivate ? carriesVaultFile(request) : carried.some((verdict) => verdict.private);
   // Marks that cannot be read say nothing about a file, so what is carried then counts by its own name.
-  const foreign = unreadable ? carriedFiles(request, activeVaultId).map(({ path }) => path) : foreignOf(carried);
+  const foreign = unreadable ? withOwnTabs(carriedFiles(request, activeVaultId).map(({ path }) => path)) : foreignOf(carried);
   return { refusal: null, request, held, readPrivate: held.private || readPrivate, foreign: [...held.foreign, ...foreign, ...(request.foreign ?? [])] };
 }
+
+/** Nor whether one of them is the record of a conversation that read the owner's tabs. */
+const withOwnTabs = (paths: readonly string[]): readonly string[] => (paths.length === 0 ? paths : [...paths, OWN_TABS_SOURCE]);
 
 /**
  * req-817 (decision 8): the ask without the files the lists close to this reader — the attached note, the

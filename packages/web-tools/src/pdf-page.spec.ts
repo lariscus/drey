@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { PdfReader, PdfWindow } from '../../../shared/pdf-text';
-import { runWebFetchBy } from './web-fetch';
+import { SiteGate } from './site-gate';
+import { fetchWebPage } from './web-fetch';
 
 const URL_OF_PAPER = 'https://papers.example/a.pdf';
-const lookup = async (): Promise<{ address: string }[]> => [{ address: '93.184.216.34' }];
+const sites = new SiteGate({ lookup: async () => [{ address: '93.184.216.34' }] });
 
 /** `web_fetch` of a server that answers `body` with `headers`; `read`: the bytes and windows the reader got. */
 function fetching(body: BodyInit, headers: Record<string, string>, status = 200) {
@@ -15,7 +16,7 @@ function fetching(body: BodyInit, headers: Record<string, string>, status = 200)
     },
   };
   const answer = (args: Record<string, unknown> = {}, pdfs: PdfReader | undefined = reader): Promise<string> =>
-    runWebFetchBy({ url: URL_OF_PAPER, ...args }, undefined, { fetchFn: (async () => new Response(body, { status, headers })) as typeof fetch, lookup, pdfs });
+    fetchWebPage({ url: URL_OF_PAPER, ...args }, undefined, { fetchFn: (async () => new Response(body, { status, headers })) as typeof fetch, sites, pdfs }).then(({ text }) => text);
   return { answer, read };
 }
 
@@ -41,6 +42,6 @@ describe('web_fetch of a PDF', () => {
     const refused = fetching('x', { 'content-type': 'application/pdf' }, 403);
     expect(await refused.answer()).toContain('answered 403');
     expect([...large.read, ...grows.read, ...refused.read]).toEqual([]);
-    expect(await runWebFetchBy({ url: URL_OF_PAPER }, undefined, { fetchFn: (async () => new Response('x', { headers: { 'content-type': 'application/pdf' } })) as typeof fetch, lookup })).toContain('is not a text resource');
+    expect((await fetchWebPage({ url: URL_OF_PAPER }, undefined, { fetchFn: (async () => new Response('x', { headers: { 'content-type': 'application/pdf' } })) as typeof fetch, sites })).text).toContain('is not a text resource');
   });
 });

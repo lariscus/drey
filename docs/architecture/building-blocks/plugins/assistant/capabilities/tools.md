@@ -31,6 +31,8 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `template_list`, `template_read`, `template_write`, `template_delete` | your templates, in the active vault. If another project was opened during the turn, they answer an error | the group is on in Settings |
 | Code: `repo_list`, `repo_grep`, `repo_read`, `git_log` | read the repositories of the workspace | the workspace has one. They can only read |
 | Web: `web_search`, `web_fetch`, and tools of servers you have connected, named `mcp__` with the server's name | everything outside | you have switched them on in Settings **and** the **Web** button is on for this question |
+| `web_needs_you` | asks you to do something in the page that `web_fetch` opened in a tab last, and waits | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
+| `web_tabs_list`, `web_tab_read` | list the web pages you have open, and read one. Sites on your list of blocked sites are left out | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `question` | puts a question to you as a card with answers to tick | in the chat panel |
 | `errand_write` | puts the result of an [errand](../../../../capabilities/errands.md) in place of its marker, once | only in the turn of an errand you started |
 | `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |
@@ -133,6 +135,12 @@ The instructions hold one line for each guide: its id, and for which task to rea
 A plugin registers its guide with `ctx.guides`, and it goes when the plugin is switched off. `GuideRegistry` in the core keeps the list and the limits: a line of 120 characters, a list of 1,200, a text of 12,000, and five seconds to make it. A guide that fails answers with an error, and the turn goes on.
 
 A guide reaches every model, so it names nothing from a folder that is private, denied or marked as text from others. `openTags` therefore lists a tag, or a further prefix the user colored, only if it stands in at least one note that everybody may read. For the same reason, reading a guide binds no chat. What you typed yourself, such as the description of a prefix, stands in a block marked as data.
+
+### A page in a tab
+
+`web_fetch` fetches plainly first. If an error, a refusal or almost no text comes back, `PageReading` in the core has the page opened in a tab of the [Browser](../../browser/README.md#the-assistants-tabs), and the model gets the text from there. If the page asks for a person, the call waits, and `liveCards` draws a card under the running answer. The card of a finished answer never waits. What happened to a page (`WebTabPage`) stands in the rows of the step, and with the finished turn in the chat note. The line under the answer comes from there, not from the model.
+
+A review, an answer to a comment and Pia's turns get no tab, because nobody there would see it.
 
 ### Skills
 
@@ -251,5 +259,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 - [One set of tools and one loop](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
 - [Groups of tools and the Web button](../../../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)
 - [One place decides who may read](../../../../../09_architecture_decisions/0141-one-read-point.md)
+- [Your own web tabs are read without a question, except the sites on your list](../../../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)
+- [A page that needs a browser is read in a tab](../../../../../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md)
 - [Guides a model reads when it needs them](../../../../../09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md)
 - [A requested change is written at once](../../../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)

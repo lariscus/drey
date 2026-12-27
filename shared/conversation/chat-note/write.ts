@@ -133,7 +133,8 @@ export function serializeTurn(turn: ChatNoteTurn, name?: string): string {
   const by = turn.role === 'user' || isKnownSpeaker(speaker) ? undefined : speaker;
   const metaEntries = [['by', by] as const, ...Object.entries(turn.meta), ['attachmentVaults', attachmentVaultsOf(turn.attachments)] as const].filter(([, v]) => v !== undefined);
   if (metaEntries.length > 0) {
-    out.push(`<!-- drey: ${JSON.stringify(Object.fromEntries(metaEntries))} -->`);
+    // A page's title may hold what ends a comment; written as an escape it reads back the same.
+    out.push(`<!-- drey: ${JSON.stringify(Object.fromEntries(metaEntries)).replace(/-->/g, '--\\u003e')} -->`);
   }
   // FOUR backticks (like the `document` fence): thinking tends to carry
   // code fences of its own, and they must not close this one early.
