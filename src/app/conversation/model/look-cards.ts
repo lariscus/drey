@@ -18,7 +18,7 @@ export function notSent({ name, arguments: given }: Call, result: string | undef
   if (model !== null) {
     return { why: 'blind', file: path, model };
   }
-  return isAccessRefusal(result) && result.includes(' is private:') ? { why: 'private', file: path } : null;
+  return isAccessRefusal(result) && result.includes(' is private:') ? { why: 'private', file: path } : null; // i18n-ignore: the refusal of a tool, not text on screen
 }
 
 /** One box per file the turn did not get to see, between its steps and its answer. */

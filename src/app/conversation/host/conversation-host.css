@@ -1150,7 +1150,7 @@ input.assistant-picker-input {
 
 .not-sent > svg {
   flex: none;
-  margin-top: 2px;
+  margin-top: 2px; /* guard: a 16 px icon in the middle of the first line's 20 px */
 }
 
 .not-sent-body {

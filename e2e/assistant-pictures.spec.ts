@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { openAssistant } from './fixtures/assistant-head';
-import { expect, test, type Page } from './fixtures/drey';
+import { expect, test, vaultDirOf, type Page } from './fixtures/drey';
 import { sizeWindow } from './fixtures/fidelity-desk';
 import { FAXED_BLACK, scanPdf, writtenPage } from './fixtures/scan-pdf';
 import { lastOf, ScriptedModel, type ModelRequest } from './fixtures/scripted-model';
@@ -85,7 +85,7 @@ test.beforeEach(async ({ vaultDir }) => {
     fs.mkdirSync(path.dirname(path.join(vaultDir, file)), { recursive: true });
     fs.writeFileSync(path.join(vaultDir, file), PNG);
   }
-  fs.mkdirSync(path.join(vaultDir, 'papers'));
+  fs.mkdirSync(path.join(vaultDir, 'papers'), { recursive: true });
   fs.writeFileSync(path.join(vaultDir, LEASE), scanPdf([writtenPage(14), FAXED_BLACK, ...Array.from({ length: 17 }, (_, index) => writtenPage(4 + index % 13))]));
   model.requests.length = 0;
   model.answered.length = 0;
@@ -189,13 +189,22 @@ test('a model that reads the digits wrong gets nothing, and the box leads to ano
   await shot(page, 'cannot-look-menu');
 });
 
-test.describe('a private folder', () => {
-  test.beforeEach(({ vaultDir }) => {
-    fs.mkdirSync(path.join(vaultDir, '.drey'), { recursive: true });
-    fs.writeFileSync(path.join(vaultDir, '.drey', 'workspace.md'), '---\nid: notes\nname: Notes\npia:\n  private:\n    - main/Health\n---\n');
-  });
+/** The vault as a workspace that says which folder is private, there before Drey starts. */
+const inWorkspace = test.extend({
+  userDataDir: async ({ userDataDir }, use, testInfo) => {
+    const mainFolder = vaultDirOf(testInfo);
+    fs.mkdirSync(path.join(mainFolder, '.drey'), { recursive: true });
+    fs.writeFileSync(path.join(mainFolder, '.drey', 'workspace.md'), '---\nid: notes\nname: Notes\npia:\n  folders:\n    main/Health: private\n---\n');
+    const file = { version: 2, newWorkspacesIn: path.dirname(mainFolder), workspaces: [{ id: 'notes', name: 'Notes', mainFolder, definitionIn: 'main', paths: {} }], activeWorkspaceId: 'notes', ids: {} };
+    fs.writeFileSync(path.join(userDataDir, 'workspace-config.json'), JSON.stringify(file));
+    await use(userDataDir);
+  },
+});
 
-  test('sends no picture to a model without that right, and asks it nothing', async ({ page, electronApp }) => {
+inWorkspace.describe('a private folder', () => {
+  inWorkspace.use({ seedVault: null });
+
+  inWorkspace('sends no picture to a model without that right, and asks it nothing', async ({ page, electronApp }) => {
     await sizeWindow(electronApp);
     await openAssistant(page);
     await ask(page, 'What does the letter from the clinic say?');

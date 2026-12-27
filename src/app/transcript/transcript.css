@@ -521,7 +521,7 @@ details[open] > summary > .tx-think-preview {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: var(--space-1) 0 var(--space-2) calc(14px + var(--space-2) + var(--space-1));
+  margin: var(--space-1) 0 var(--space-2) calc(14px + var(--space-2) + var(--space-1)); /* guard: past the step's 14 px icon and its gap */
 }
 
 .tx-shown:empty {
