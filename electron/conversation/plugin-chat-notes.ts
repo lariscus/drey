@@ -26,6 +26,7 @@ function refusingChatNotes(pluginId: string): ChatNoteStore {
     discardNew: refuse,
     markPrivate: refuse,
     markForeign: refuse,
+    settleReport: refuse,
     setTitle: refuse,
   };
 }

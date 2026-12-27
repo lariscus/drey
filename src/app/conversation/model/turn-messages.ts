@@ -110,7 +110,7 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
   return {
     role: 'agent',
     text,
-    ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' })] } : {}),
+    ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' }), ...cards.actions] } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
     cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under],

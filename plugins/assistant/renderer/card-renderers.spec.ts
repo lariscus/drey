@@ -6,6 +6,7 @@ import { createQuestionCard } from '../../../libs/cards/src/question-card';
 import { i18n } from '../../../shared/i18n';
 import type { ConversationCard, ConversationCardContext, ConversationCardDrawn, ConversationCardRenderer, DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { assistantCardRenderers, CARD_RENDERER, MODEL_CHAT } from './card-renderers';
+import { ReportCards } from './report-card';
 
 /**
  * req-942 (SDK 1.167): the Assistant's own rows as card renderers — each draws what its own thread draws, from the
@@ -34,7 +35,7 @@ function setup() {
       viewProposals: { keep: (view: { label: string }) => (kept.push(view.label), Promise.resolve({ ok: true })) },
     },
   } as unknown as DreyPluginApi;
-  const renderers = new Map(assistantCardRenderers(api, { searchReady: () => search.ready, refreshWeb: async () => undefined, subscribe: () => () => undefined }).map((renderer) => [renderer.id, renderer]));
+  const renderers = new Map(assistantCardRenderers(api, { searchReady: () => search.ready, refreshWeb: async () => undefined, subscribe: () => () => undefined }, new ReportCards(api)).map((renderer) => [renderer.id, renderer]));
   const acted: [string, string | undefined, string][] = [];
   let busy = false;
   let redraws = 0;

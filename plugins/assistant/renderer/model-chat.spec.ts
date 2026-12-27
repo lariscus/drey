@@ -60,15 +60,15 @@ describe('the press below an answer that lacked the web', () => {
 describe('the question cards of a turn (req-810, on the seam since req-943)', () => {
   it('stand under the answer that asked, and the Send under the last card while no message of his follows', () => {
     const w = modelChatWorld({ turns: [chatTurn('user', 'Go on.'), chatTurn('assistant', 'Two things are open.', { meta: ASKED })] });
-    expect(skeleton(w.entries())).toEqual(['0', '1.text', '1.card0', '1.card1', '1.card2']);
+    expect(skeleton(w.entries())).toEqual(['0', '1.text', '1.card0', '1.card1', '1.card2', '1.card3']);
     expect(drawn(w.entry('1.card2')).querySelector('.question-send')).not.toBeNull();
   });
 
   it('close with his answer: the cards stay, the Send goes; and when he typed past them', () => {
     const answered = modelChatWorld({ turns: [chatTurn('assistant', 'Two things are open.', { meta: ASKED }), chatTurn('user', '> Platform', { meta: { answers: [{ q: QUESTIONS[0]!.q, ticks: [0] }] } })] });
-    expect(skeleton(answered.entries())).toEqual(['0.text', '0.card0', '0.card1', '1']);
+    expect(skeleton(answered.entries())).toEqual(['0.text', '0.card0', '0.card1', '0.card2', '1']);
     const past = modelChatWorld({ turns: [chatTurn('assistant', 'Two things are open.', { meta: ASKED }), chatTurn('user', 'Let us settle the platform first.')] });
-    expect(skeleton(past.entries())).toEqual(['0.text', '0.card0', '0.card1', '1']);
+    expect(skeleton(past.entries())).toEqual(['0.text', '0.card0', '0.card1', '0.card2', '1']);
     expect(drawn(past.entry('0.card1')).classList.contains('question-left')).toBe(true);
   });
 
@@ -116,7 +116,7 @@ const FULL = chatTurn('assistant', 'Done.', {
 describe('a full turn, in the order the thread drew it (req-943)', () => {
   it('chip, thinking, steps, written row, build card, reply, comments line', () => {
     const w = modelChatWorld({ turns: [FULL] });
-    expect(keys(w.entries())).toEqual(['0.ctx.card0', '0.think', '0.tools', '0.card0', 'card:0.build', '0.a.text', '0.a.card0']);
+    expect(keys(w.entries())).toEqual(['0.ctx.card0', '0.think', '0.tools', '0.card0', 'card:0.build', '0.a.text', '0.a.card0', '0.a.card1']);
     expect(drawn(w.entry('0.ctx.card0')).classList.contains('context-chip')).toBe(true);
     expect(drawn(w.entry('0.card0')).textContent).toContain('Plan');
     expect(drawn(w.entry('card:0.build'))).toBe(w.proposal);
@@ -173,7 +173,7 @@ describe("the chat's buttons go to the chat (req-943, `actOnMessage`)", () => {
   it('Replay takes his question back into the composer; Retry asks it again', async () => {
     const w = modelChatWorld({ turns });
     expect(actionsOf(w.entry('0')).map((a) => a.id)).toEqual(['replay', 'copy']);
-    expect(actionsOf(w.entry('1.text')).map((a) => a.id)).toEqual(['copy', 'retry', 'insert']);
+    expect(actionsOf(w.entry('1.text')).map((a) => a.id)).toEqual(['copy', 'retry', 'insert', 'save-note']);
     actionsOf(w.entry('0')).find((a) => a.id === 'replay')?.run();
     await vi.waitFor(() => expect(w.calls.restarted).toEqual(['What is open?']));
     actionsOf(w.entry('1.text')).find((a) => a.id === 'retry')?.run();
@@ -193,7 +193,7 @@ describe("the chat's buttons go to the chat (req-943, `actOnMessage`)", () => {
 
   it('every button rests while a turn runs, the copy aside', () => {
     const w = modelChatWorld({ turns, running: true });
-    expect(actionsOf(w.entry('1.text')).map((a) => [a.id, a.disabled === true])).toEqual([['copy', false], ['retry', true], ['insert', true]]);
+    expect(actionsOf(w.entry('1.text')).map((a) => [a.id, a.disabled === true])).toEqual([['copy', false], ['retry', true], ['insert', true], ['save-note', true]]);
   });
 });
 
@@ -201,7 +201,7 @@ describe('the running turn, the notice and the error (req-943)', () => {
   it('his question and her stream stand under the keys the turns land with (D-106, D-109), without buttons', () => {
     const streaming = { taskId: 't', text: 'Half', reasoning: 'Thinking …', tools: [{ id: 'x', name: 'vault_read', argsJson: '{"path":"a.md"}', state: 'running' as const }] };
     const w = modelChatWorld({ turns: [chatTurn('user', 'Hi.'), chatTurn('assistant', 'Hello.')], pending: 'And now?', streaming, running: true });
-    expect(keys(w.entries())).toEqual(['0', '1.text', '2', '3.think', '3.tools', '3.text', 'working']);
+    expect(keys(w.entries())).toEqual(['0', '1.text', '1.card0', '2', '3.think', '3.tools', '3.text', 'working']);
     expect(actionsOf(w.entry('2'))).toEqual([]);
     const think = w.entry('3.think');
     expect(think?.kind === 'thinking' ? think.live : null).toBe(true);

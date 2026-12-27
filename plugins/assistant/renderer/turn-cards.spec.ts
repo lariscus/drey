@@ -9,10 +9,11 @@ import { turnMessages } from '../../../src/app/conversation/model/turn-messages'
 import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
 import { CARD_RENDERER } from './card-renderers';
 import { chatTurn } from './model-chat-fake';
+import { REPORT_RENDERER } from './report-card';
 import { turnCards } from './turn-cards';
 
 const t = i18n.t.bind(i18n);
-const messagesOf = (...turns: ChatNoteTurn[]) => turnMessages(t, 'c', { turns }, turnCards);
+const messagesOf = (...turns: ChatNoteTurn[]) => turnMessages(t, 'c', { turns }, (turn) => turnCards(t, turn));
 const ids = (...turns: ChatNoteTurn[]): string[] => messagesOf(...turns).map((message) => message.id);
 
 describe("the Assistant's cards of a turn", () => {
@@ -21,7 +22,7 @@ describe("the Assistant's cards of a turn", () => {
     const tool: ChatToolEntry[] = [{ kind: 'call', id: 'c', name: 'vault_comment_add', arguments: { path: 'notes/b.md' } }, { kind: 'result', id: 'c', content: 'Opened' }];
     const [his, hers] = messagesOf(chatTurn('user', 'Hi.', { meta } as never), chatTurn('assistant', 'Hello.', { meta, tool } as never));
     expect(his?.cards ?? []).toEqual([]);
-    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, CARD_RENDERER.left]);
+    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, CARD_RENDERER.left, REPORT_RENDERER]);
     expect(hers?.usage).toEqual({ input: 1, output: 2 });
   });
 
@@ -33,7 +34,7 @@ describe("the Assistant's cards of a turn", () => {
     expect(web(chatTurn('user', 'When?'), chatTurn('assistant', 'At noon.'))).toEqual([]);
     const keep = (turn: ChatNoteTurn): unknown => web(chatTurn('user', 'When?'), turn)[0]?.render?.data;
     expect(keep(lacked([call('vault_read'), call('needs_web')]))).toEqual({ keep: false });
-    for (const did of [lacked([call('vault_edit')]), lacked([call('a_new_tool')]), lacked([{ kind: 'edit', path: 'a.md', applied: true }]), lacked([], { build: { ticket: 'T-1' } })]) {
+    for (const did of [lacked([call('vault_edit')]), lacked([call('a_new_tool')]), lacked([{ kind: 'edit', path: 'a.md', applied: true }]), lacked([{ kind: 'report', id: 'r', vault: 'v', path: 'a.md', text: 'T', state: 'open' }]), lacked([], { build: { ticket: 'T-1' } })]) {
       expect(keep(did)).toEqual({ keep: true });
     }
   });
