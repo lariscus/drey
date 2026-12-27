@@ -6,11 +6,12 @@
  * edits out.
  */
 import { sameAuthor } from './companion-author';
+import { keepPlaces } from './change-parts';
 import { MrsfComment, MrsfPlace, isSuggestion, placesOf, type ChangePlace } from './mrsf-types';
 import { MrsfSidecar } from './mrsf-sidecar';
 import { actsOn, contextOf, heldFor, locatePlaces, recordedNear, type HeldSpan, type Span } from './place-fit';
 import { reanchor } from './reanchor';
-import { atPlace, meetChanges, overlaps, spansOf, type Met, type Place, type Standing } from './change-meet';
+import { atPlace, meetChanges, overlaps, type Met, type Place, type Standing } from './change-meet';
 import type { ProposedChange } from './suggestions';
 import { lineStarts, spanOf } from './text-positions';
 import { mrsfTimestamp, newCommentId } from './sidecar-path';
@@ -64,48 +65,12 @@ function anchorOf(base: string, place: Place): AnchorFields {
   return { ...spanOf(base, place.from, place.to), selected_text: base.slice(place.from, place.to), x_drey_before: context.before, x_drey_after: context.after };
 }
 
-/** A place as an entry of `x_drey_places`. */
-const furtherOf = (base: string, place: Place): MrsfPlace => ({
+/** A place as an entry of `x_drey_places` or `x_drey_wordings`. */
+export const furtherOf = (base: string, place: Place): MrsfPlace => ({
   ...anchorOf(base, place),
   x_drey_proposed: place.proposed,
   ...(place.insertAfter ? { x_drey_insert: 'after' as const } : {}),
 });
-
-/** A change's places as recorded: the comment's own anchor first, then `x_drey_places`. */
-function recordsOf(comment: MrsfComment): MrsfPlace[] {
-  const { selected_text, anchored_text, line, end_line, start_column, end_column, x_drey_insert, x_drey_before, x_drey_after } = comment;
-  const fields = { selected_text, anchored_text, line, end_line, start_column, end_column, x_drey_insert, x_drey_before, x_drey_after };
-  const first = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
-  return [{ ...first, x_drey_proposed: comment.x_drey_proposed ?? '' }, ...(comment.x_drey_places ?? [])];
-}
-
-/**
- * Keeps the places `keep` (indices, in order) of the suggestion `comment` (req-830, R4: what an ask's change keeps),
- * **as they are recorded**: the first is the comment itself, every one after it an entry of `x_drey_places`. A kept
- * place is never recorded anew (D-281): its words, line fields and context stay, so the editor's carried position
- * still belongs to it after the reload. The id, the author, the thread, the reason and the timestamp stay.
- */
-function keepPlaces(sidecar: MrsfSidecar, comment: MrsfComment, keep: readonly number[]): void {
-  const records = recordsOf(comment);
-  const [first, ...rest] = keep.map((i) => records[i]!);
-  if (first === undefined) {
-    sidecar.remove(comment.id);
-    return;
-  }
-  sidecar.update(comment.id, {
-    selected_text: first.selected_text ?? null,
-    anchored_text: first.anchored_text ?? null,
-    line: first.line ?? null,
-    end_line: first.end_line ?? null,
-    start_column: first.start_column ?? null,
-    end_column: first.end_column ?? null,
-    x_drey_proposed: first.x_drey_proposed,
-    x_drey_insert: first.x_drey_insert ?? null,
-    x_drey_before: first.x_drey_before ?? null,
-    x_drey_after: first.x_drey_after ?? null,
-    x_drey_places: rest.length > 0 ? rest : null,
-  });
-}
 
 /**
  * The open changes not by `author` that `changes` would act on — the ones a reviewer must not propose against
@@ -117,11 +82,7 @@ export function suggestionsInTheWay(
   changes: readonly ProposedChange[],
   options: { readonly author: string; readonly editor?: EditorPlaces },
 ): MrsfComment[] {
-  const mine = changes.map((change) => actsOn(change));
-  return openChanges(sidecar, base, options.editor)
-    .filter((standing) => standing.at !== null && !sameAuthor(standing.comment.author, options.author))
-    .filter((standing) => mine.some((span) => spansOf(standing).some((theirs) => overlaps(span, theirs))))
-    .map((standing) => standing.comment);
+  return meetChanges(openChanges(sidecar, base, options.editor), changes, options.author, base).others.map(({ standing }) => standing.comment);
 }
 
 /**
@@ -272,6 +233,7 @@ export function writeChange(
     open.filter((standing) => !ask.has(standing.comment.id)),
     fresh,
     options.author,
+    base,
   );
   if (meeting.others.length > 0) {
     return { ...NOTHING, heldBy: heldOf(meeting.others, base) };

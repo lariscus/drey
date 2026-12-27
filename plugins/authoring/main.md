@@ -94,6 +94,7 @@ Paths are relative to a vault, with forward slashes. Without `vaultId` a call me
 
 - `rewrite` is the safe one. It keeps the line ends, notices when the file changed in between and tries once more; `conflict` means that nothing was written. A read followed by a write overwrites whatever came between.
 - Prefer the open tab where there is one: `openTab` gives its text and whether it is dirty. `unsavedTabs()` lists all open files with unsaved text. Ask it right before a command rewrites many files, and stop on null: nobody could answer then.
+- A model that gets a note's text does not see what is proposed beside it. `ctx.vault.waitingProposals(path, { vaultId, text })` says it in a few lines, or `null`. Ask `judgeRead` for the note's comment file first, with the same reader.
 - `confirmWrite` writes nothing. Set `mode: 'create'` for a new file, so that the dialog does not speak of overwriting, `mode: 'reply'` for words added to a comment thread, and `vaultId` so that the dialog names the vault.
 - **A write that a model asked for** passes `insideOnly: true`: it is refused when the file would really land outside the vault, all links followed. Ask `landingRefusal` before you show the change to the user; it answers the sentence for the model. More on this in [Models and tools](models.md#private-folders).
 - Some members of `ctx.vault` and `ctx.conversations` are marked optional. They are always there in Drey; the mark is for test doubles.

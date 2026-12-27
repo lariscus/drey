@@ -10,7 +10,7 @@ import { LoggingErrorHandler } from './services/log.service';
 import { PluginHostService } from './plugin-host';
 import { registerCommentsEditor } from './comments';
 import { registerChanges } from './changes';
-import { registerChangesView } from './changes-view';
+import { registerChangesView, registerProposals } from './changes-view';
 import { WorkspaceService } from './workspace';
 
 /**
@@ -39,5 +39,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => registerChangesView()),
     // Which changes those are, and the line in the chat.
     provideAppInitializer(() => registerChanges()),
+    // What waits in the comment files for his word, in the text.
+    provideAppInitializer(() => registerProposals()),
   ],
 };

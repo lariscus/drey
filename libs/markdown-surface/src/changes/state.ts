@@ -70,11 +70,16 @@ export function visiblePlaces(shown: ShownChanges): readonly ChangedPlace[] {
 
 /** Whether a widget stands for the text at `span`. */
 export function drawnAsWidget(state: EditorState, span: TextSpan): boolean {
-  let found = false;
+  return drawnBlockAt(state, span) !== null;
+}
+
+/** The lines of the widget that stands for the text at `span`. */
+export function drawnBlockAt(state: EditorState, span: TextSpan): TextSpan | null {
+  let found: TextSpan | null = null;
   for (const set of state.facet(drawnBlocks) ?? []) {
     set.between(span.from, span.to, (from, to, value) => {
       if (value.spec['block'] === true && from <= span.from && to >= span.to && to > from) {
-        found = true;
+        found = { from, to };
         return false;
       }
       return undefined;
@@ -84,7 +89,7 @@ export function drawnAsWidget(state: EditorState, span: TextSpan): boolean {
 }
 
 /** What is typed at the edge of a stretch belongs to it; a point stays before what follows it. */
-function mapSpan<T extends TextSpan>(span: T, changes: ChangeDesc): T {
+export function mapSpan<T extends TextSpan>(span: T, changes: ChangeDesc): T {
   const from = changes.mapPos(span.from, span.from === span.to ? 1 : -1);
   return { ...span, from, to: Math.max(from, changes.mapPos(span.to, 1)) };
 }
@@ -95,7 +100,7 @@ function mapPiece(piece: WordPiece, changes: ChangeDesc): WordPiece {
   return { ...piece, from, to: Math.max(from, changes.mapPos(piece.to, -1)) };
 }
 
-function mapPlace(place: ChangedPlace, changes: ChangeDesc): ChangedPlace {
+export function mapPlace(place: ChangedPlace, changes: ChangeDesc): ChangedPlace {
   const { table } = place;
   const cell = (at: CellChange): CellChange => ({ ...mapSpan(at, changes), pieces: at.pieces?.map((piece) => mapPiece(piece, changes)) ?? null });
   return {

@@ -10,6 +10,7 @@
  * - an open change of **another author** it meets refuses the call: nothing is written, the owner is asked first.
  * Every place of the call goes into its own new change.
  */
+import { sameChange, type TextEdit } from '../change-blocks';
 import { sameAuthor } from './companion-author';
 import type { ChangePlace, MrsfComment } from './mrsf-types';
 import { actsOn, type Span } from './place-fit';
@@ -41,13 +42,6 @@ export function atPlace(standing: Standing, i: number): Place | undefined {
 /** Whether two acting spans meet (an end that touches counts). */
 export const overlaps = (a: readonly [number, number], b: readonly [number, number]): boolean => a[0] <= b[1] && b[0] <= a[1];
 
-/** The spans a standing change acts on — none when it cannot be placed. */
-export const spansOf = (standing: Standing): readonly (readonly [number, number])[] =>
-  standing.places.flatMap((_, i) => {
-    const place = atPlace(standing, i);
-    return place === undefined ? [] : [actsOn(place)];
-  });
-
 /** An open change the call meets, and which of its places the call's places act on. */
 export interface Met {
   readonly standing: Standing;
@@ -69,19 +63,31 @@ function nearPlace(standing: Standing, i: number): Place | undefined {
   return near === undefined || place === undefined ? undefined : { from: near.from, to: near.to, proposed: place.proposed, insertAfter: place.insertAfter };
 }
 
+const editOf = (place: Place): TextEdit => {
+  const [from, to] = actsOn(place);
+  return { from, to, insert: place.proposed };
+};
+
+/** Two insertions of one text with nothing but blank lines between their points. */
+function bringsTheSame(base: string | undefined, a: Place, b: Place): boolean {
+  const [one, other] = [editOf(a), editOf(b)];
+  return base !== undefined && one.from === one.to && other.from === other.to && one.insert.trim() === other.insert.trim() && sameChange(base, [one], [other]);
+}
+
 /**
  * The open changes among `open` that the call's `fresh` places meet, split by `author` (the rules above). A change of
  * the call's author that cannot be placed is met where it was last (D-285: asking again replaces it); another
- * author's only where it stands.
+ * author's only where it stands. In the text `base` a call also meets a change that puts in the same text at the same
+ * place, though blank lines lie between the two points: accepting both would put it there twice.
  */
-export function meetChanges(open: readonly Standing[], fresh: readonly Place[], author: string): Meeting {
+export function meetChanges(open: readonly Standing[], fresh: readonly Place[], author: string, base?: string): Meeting {
   const spans = fresh.map((place) => actsOn(place));
   const met = open.flatMap((standing): Met[] => {
     const own = sameAuthor(standing.comment.author, author);
     const touched = new Set(
       standing.places.flatMap((_, i) => {
         const theirs = atPlace(standing, i) ?? (own ? nearPlace(standing, i) : undefined);
-        return theirs !== undefined && spans.some((span) => overlaps(span, actsOn(theirs))) ? [i] : [];
+        return theirs !== undefined && fresh.some((place, at) => overlaps(spans[at]!, actsOn(theirs)) || bringsTheSame(base, place, theirs)) ? [i] : [];
       }),
     );
     return touched.size === 0 ? [] : [{ standing, touched }];

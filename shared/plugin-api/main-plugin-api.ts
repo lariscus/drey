@@ -974,6 +974,12 @@ export interface MainPluginContext {
      * the base — a plugin never reads a sidecar itself. 0 when the note has no comments, cannot carry them, or its sidecar cannot be read.
      */
     openCommentCount(notePath: string, opts?: VaultOpOptions): Promise<number>;
+    /**
+     * The proposals that wait beside a note (SDK 1.244), in words for a model that gets the note's text: how many, for
+     * which passages of `text`, and their old and new wording as data, cut short. `null`: none waits, or the comment
+     * file cannot be read. The caller judges the comment file for its reader (`judgeRead`) before it passes them on.
+     */
+    waitingProposals(notePath: string, opts: VaultOpOptions & { readonly text: string }): Promise<string | null>;
     /** Absolute path of a vault-relative asset, or null when it escapes the vault. */
     resolveAssetPath(relativePath: string, opts?: VaultOpOptions): string | null;
     onChanged(cb: (event: VaultChangeEvent) => void): Unsubscribe;
