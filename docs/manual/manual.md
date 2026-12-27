@@ -1792,7 +1792,7 @@ microphone:
 - **The pause** is set under *Listening*: 1.5 to 5 seconds, or *Only when I press
   Send*.
 - A grey button says what is missing: point at it.
-- The command *Talk with the chat, or end the conversation* does the same from anywhere
+- The command *Talk, or end the conversation* does the same from anywhere
   in the window; you can give it a key.
 
 The loudspeaker is on during a conversation and is afterwards as it was. A message goes

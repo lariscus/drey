@@ -101,7 +101,7 @@
   "voice.talk.stop": "End the conversation (Esc)",
   "voice.talk.missing": "Talk: {reason} Click to open the settings.",
   "voice.talk.refused": "Talk: {reason}",
-  "voice.talk.command": "Talk with the chat, or end the conversation",
+  "voice.talk.command": "Talk, or end the conversation",
   "voice.talk.works": "The microphone is off until the answer is here",
   "voice.talk.speaks": "Press the microphone to speak now",
   "voice.talk.decide": "Decide on the screen, then we go on",
