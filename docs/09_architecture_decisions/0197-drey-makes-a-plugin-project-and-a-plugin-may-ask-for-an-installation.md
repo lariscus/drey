@@ -71,13 +71,14 @@ outside* decided against C.
 **The installation**
 
 5. A plugin hands over the path of a package. Drey asks in a dialog of the system, which no page and
-   no window part of a plugin can press. It names the package, its version, who wants it and what it
-   replaces. *Cancel* is the default.
+   no window part of a plugin can press. It names the package, its version, its id, who wants it and
+   what it replaces. *Cancel* is the default. The window part of a plugin cannot go around the
+   question: the settings install only the file the user picked in the dialog of the system.
 6. The package is read once, before the question, and what was read is installed. An exchange of the
    file while the question stands changes nothing.
 7. A package is refused if a path leads outside, if two entries are one file on some system, if a
-   name means something else to Windows, or if it grows beyond the limit while it is unpacked. The
-   same holds for a file picked in the settings.
+   name has a colon, or if it grows beyond the limit while it is unpacked. The same holds for a file
+   picked in the settings.
 8. The plugin hears *installed*, *refused* or *failed* with the reason. It can ask which version is
    installed and whether a restart is waiting, and it can start Drey's own restart, which asks about
    unsaved text as ever.

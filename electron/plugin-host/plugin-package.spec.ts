@@ -41,9 +41,9 @@ function bomb(size: number, count: number): Buffer {
 }
 
 describe('a package from anywhere', () => {
-  it('is taken when it is an ordinary one', () => expect(read({ 'renderer/icons.v2/a b.js': '' })).toBe('taken'));
+  it.each(['renderer/icons.v2/a b.js', 'renderer/aux.js', 'renderer/icons/con.svg', 'main/a.'])('is taken with a file named %j', (name) => expect(read({ [name]: '' })).toBe('taken'));
 
-  it.each(['../a.js', 'main/../../a.js', '/a.js', 'C:/a.js', 'main/index.js:hidden', 'plugin.json.', 'plugin.json ', 'main/nul', 'main/COM1.js', 'main/a\nb.js'])('is refused for a file named %j', (name) => expect(read({ [name]: '' })).toMatch(/^unsafe-entry: /));
+  it.each(['../a.js', 'main/../../a.js', '/a.js', 'C:/a.js', 'main/index.js:hidden'])('is refused for a file named %j', (name) => expect(read({ [name]: '' })).toMatch(/^unsafe-entry: /));
 
   it.each(['PLUGIN.JSON', 'main\\index.js', 'Main/Index.js'])('is refused when %s comes a second time: one would be judged and the other installed', (name) => expect(read({ [name]: '{}' })).toBe(`unsafe-entry: The package contains "${name.replace('\\', '/')}" twice.`));
 

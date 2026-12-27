@@ -5,17 +5,11 @@ export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
 export const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
 
 /**
- * Names that Windows takes for something else: a stream of another file (`:`), the same file (a dot or a space at the
- * end), a device. No program that packs a plugin writes one.
- */
-// eslint-disable-next-line no-control-regex
-const OTHER_ON_WINDOWS = /[:\u0000-\u001f]|[. ]$|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
-
-/**
  * Archive-entry classification, stricter than `isSafeEntryPath` (which
  * governs manifest *references*): separators may be `/` or `\` (the
  * PowerShell interop wart), but a path must be plain and relative — no
- * absolute/drive forms, no `..`, no malformed `//`/`.` segments. Hidden
+ * absolute/drive forms, no `..`, no malformed `//`/`.` segments, no `:`,
+ * with which Windows would write into a hidden stream of another file. Hidden
  * files and Finder's `__MACOSX` tree are junk, not grounds to refuse — a
  * plugin package has no legitimate use for either. So are the Node
  * module-type markers older builds and tutorial revisions dropped next to
@@ -32,7 +26,7 @@ export function classifyArchivePath(name: string): 'ok' | 'junk' | 'unsafe' {
     return 'unsafe';
   }
   const segments = name.split(/[\\/]/);
-  if (segments.some((s) => s === '' || s === '.' || s === '..' || OTHER_ON_WINDOWS.test(s))) {
+  if (segments.some((s) => s === '' || s === '.' || s === '..' || s.includes(':'))) {
     return 'unsafe';
   }
   if (segments[0] === '__MACOSX' || segments.some((s) => s.startsWith('.'))) {
