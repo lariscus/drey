@@ -84,8 +84,10 @@ The size of the window comes from Settings. Without an entry, Drey assumes one f
 **Old results of tools go first.** They are most of a long chat, and most of them can be had again. A note you asked about this morning is then only a line: `[Left out to save room: what vault_read {"path":"crane.md"} answered. Call it again if you need it.]` The words of both sides stay.
 
 - It begins when three quarters of the room are full, and frees a quarter at a time. So the beginning of the conversation stays the same for many questions, and the provider can reuse its work. Each clearing costs one request without that.
-- Only a tool that says of itself that it reads and does nothing else (`ToolSpec.again`) is replaced by such a line. Of any other the first 500 characters stay, and nothing tells the model to call it again: the call may have sent something.
-- Results up to 800 characters stay. Those of the last turn stay while the whole fits, those of the round that runs always.
+- Only a tool that says of itself that it reads and does nothing else (`ToolSpec.again`) is replaced by such a line. Of any other the first 500 characters stay, and nothing tells the model to call it again: the call may have sent something. A web page counts among these, for fetching it leaves your computer again and may ask you again.
+- Results up to 800 characters stay. Those of the last turn stay while the whole fits, those of the round that runs always. A skill or a guide the model read stays whole until the answer that follows it is done.
+- Within one answer nothing is cleared for a result that does not fit even then. And when the model asks again for something that was cleared, it needs more at once than fits: nothing more is cleared, and the window ends the rounds. Otherwise two notes would push each other out until the rounds are used up.
+- What was cleared counts as not seen: a note is overwritten only after it was read again, and cleared pictures leave their places to others.
 - It happens only where the window is known: from your entry in Settings, or for Anthropic's models.
 - Where the thinking of the model goes back with its signature, nothing is shortened. The signature holds only while everything before it is unchanged, and the provider would refuse the request. Drey's own providers send no thinking back, Crew's engine does.
 
@@ -138,6 +140,7 @@ You ask, get an answer, change three sentences and ask again. The model can read
 | **Everything in memory can be built again from the note.** | A restart would change what the model knows. | `chat-engine-turns.spec.ts` and `engine.spec.ts` for the replay. For new state: *nothing* |
 | **Shorten old results before you leave out words, and only in what is sent.** | The chat would forget what you said to keep a page it can read again. | `context-assembler-results.spec.ts`, `loop-room-clearing.spec.ts`, `chat-engine-old-results.spec.ts` |
 | **Never tell the model to repeat a call that does something.** | It would send or change it twice. | `short-results.spec.ts`; `tool-files.spec.ts` names every tool that may be repeated |
+| **What the model no longer has, the tools must not take as given.** | It would overwrite a note it cannot see. | `direct-write.spec.ts`, `plugin-context.spec.ts` |
 | **Leave out whole turns, oldest first.** | Half a turn is refused by some providers and misleads the others. | `context-assembler.spec.ts` |
 | **A session goes on only if it has seen nothing that is closed now.** | It cannot forget. | `chat-engine-binding.spec.ts` |
 | **Never cut your last message.** | An answer to half a question is worse than none. | `context-assembler.spec.ts` |

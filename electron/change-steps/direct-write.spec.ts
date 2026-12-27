@@ -190,6 +190,25 @@ describe('a whole note overwritten', () => {
     await w.steps.undo({ ...at, range: await w.range() });
     expect(w.onDisk('trips.md')).toBe(`${NOTE}Mine.\n`);
   });
+
+  it('is refused again once the answer that showed it was cleared, unless the text also stands in the message or in the model\'s own call', async () => {
+    const w = opened();
+    const args = { path: 'trips.md' };
+    const ask = request();
+    await w.tools.call('vault_read', args, ask);
+    ask.given!.cleared(args);
+    expect(said(await w.tools.call('vault_write', overwrite, ask))).toContain('you have not seen all of trips.md');
+    await w.tools.call('vault_read', args, ask);
+    ask.given!.cleared({ path: 'other.md' });
+    expect((await w.tools.call('vault_write', overwrite, ask)).isError).not.toBe(true);
+    ask.given!.cleared(args);
+    expect((await w.tools.call('vault_write', { ...overwrite, content: NOTE }, ask)).isError).not.toBe(true);
+    const attached = request();
+    attached.given!.whole('v', 'trips.md', NOTE);
+    await w.tools.call('vault_read', args, attached);
+    attached.given!.cleared(args);
+    expect((await w.tools.call('vault_write', overwrite, attached)).isError).not.toBe(true);
+  });
 });
 
 describe('a passage by its name', () => {

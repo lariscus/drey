@@ -3,7 +3,7 @@
  * options, the merge of every tool set a call opts into, and the dispatcher that runs a name where it was offered
  * from. The reader of the call is its {@link CallReader} — decided once when the request starts (ADR-0141, M3).
  */
-import { type ChatAttachment, type ToolAnswer, type ToolSpec } from '../../shared/llm';
+import { type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
 import { LookRoom } from '../../shared/pictures';
 import { companionSignature } from '../../shared/review';
@@ -172,6 +172,8 @@ export interface CallTools {
   /** Null when the call offers no tool. */
   readonly run: ((name: string, argsJson: string, signal?: AbortSignal) => Promise<ToolAnswer>) | null;
   readonly maxToolRounds: number;
+  /** An answer no longer goes to the model: what it had given counts as not given. */
+  cleared(answer: ClearedAnswer): void;
   /** Another request of the call goes to the model. */
   nextRound(): void;
 }
@@ -239,6 +241,14 @@ function givenTexts(options: ChatOptions, activeVaultId: string | null): GivenTe
     }
   }
   return given;
+}
+
+/** Takes back what a cleared answer had given: the text of a note that was read, the places of pictures. */
+function forget({ call, pictures }: ClearedAnswer, given: GivenTexts | undefined, room: LookRoom): void {
+  room.cleared(pictures);
+  if (call?.function.name === 'vault_read') {
+    given?.cleared(JSON.parse(call.function.arguments) as Record<string, unknown>);
+  }
 }
 
 /** What a writing tool group answers in a bound conversation (ADR-0141 rule 3): its calls are not asked. */
@@ -414,10 +424,11 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
   const room = new LookRoom();
   const nextRound = (): void => room.nextRound();
   const vaultOptions = callVaultOptions(deps, options, call, { bound, foreign: reads.sources, room });
+  const cleared = (answer: ClearedAnswer): void => forget(answer, vaultOptions.given, room);
   const tools = offered(deps, options, reader, { options: vaultOptions, bound });
   const maxRounds = deps.appConfig.get().tools.maxRounds;
   if (tools.merged.length === 0) {
-    return { merged: tools.merged, run: null, maxToolRounds: maxRounds, nextRound };
+    return { merged: tools.merged, run: null, maxToolRounds: maxRounds, cleared, nextRound };
   }
   const run = async (name: string, argsJson: string, callSignal?: AbortSignal): Promise<ToolAnswer> => {
     if (call.closing?.() === true) {
@@ -462,5 +473,5 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
     }
     return Promise.resolve(`Error: there is no tool "${name}" in this call.`);
   };
-  return { merged: tools.merged, run, maxToolRounds: options?.maxToolRounds ?? maxRounds, nextRound };
+  return { merged: tools.merged, run, maxToolRounds: options?.maxToolRounds ?? maxRounds, cleared, nextRound };
 }

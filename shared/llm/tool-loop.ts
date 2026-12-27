@@ -28,7 +28,8 @@
  */
 import { cancelledError, isAbortError, isSignalAborted } from '../abort';
 import { TOOL_RESULT_HEAD_MAX, type AnthropicReplayBlock, type ChatAttachment, type ChatMessage, type ChatToolCall, type LlmChatResult, type LlmUsage, type ToolCallEvent, type ToolSpec } from './llm';
-import { LoopRoom, NO_ROOM, type ContextRoom } from './loop-room';
+import { cutText } from './cut-with-blocks';
+import { type ClearedAnswer, LoopRoom, NO_ROOM, type ContextRoom } from './loop-room';
 import { withPartial } from './partial-result';
 import { parseTextToolCalls } from './text-tool-calls';
 import { answerPictures, answerText, picturesTurn, type ToolAnswer } from './tool-pictures';
@@ -49,6 +50,8 @@ export interface ToolLoopOptions {
   maxToolRounds?: number;
   /** The model's context window, where it is known; absent: the loop does not look. */
   room?: ContextRoom;
+  /** An answer of this loop no longer goes to the model whole (`LoopRoom`): the host forgets that the model has it. */
+  onCleared?: (cleared: ClearedAnswer) => void;
   /**
    * Tools whose answer ends the turn (req-677): when one of them answers without `Error:`, its result
    * is the turn's text, word for word — the model gets no round to add to it. For a tool whose answer
@@ -174,7 +177,7 @@ export function capResult(result: string, around = 0): string {
     return result;
   }
   const kept = Math.max(0, TOOL_RESULT_MAX_CHARS - CUT_LINE_ROOM - around);
-  return `${result.slice(0, kept)}\n[… cut after ${kept} of ${result.length} characters — narrow the call (a smaller range, a more specific query) to see the rest]`;
+  return `${cutText(result, kept)}\n[… cut after ${kept} of ${result.length} characters — narrow the call (a smaller range, a more specific query) to see the rest]`;
 }
 
 function isValidJson(text: string): boolean {
@@ -274,7 +277,7 @@ export async function runToolLoop(
   const convo: ChatMessage[] = [...messages];
   const toolTrace: ChatMessage[] = [];
   const usage: LlmUsage = {};
-  const room = new LoopRoom(options.room, convo, options.tools ?? []);
+  const room = new LoopRoom(options.room, convo, options);
   let mode: ToolMode = specs.size > 0 && options.onToolCall !== undefined ? 'tools' : 'plain';
   let toolsDropped = false;
   let budgetExhausted = false;
@@ -379,7 +382,7 @@ export async function runToolLoop(
         const answer = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runCall(call, specs, options);
         const result = answerText(answer);
         const pictures = answerPictures(answer);
-        const toolTurn: ChatMessage = { role: 'tool', tool_call_id: call.id, content: room.full ? result : room.take(result, pictures.length) };
+        const toolTurn: ChatMessage = { role: 'tool', tool_call_id: call.id, content: room.full ? result : room.take(call, result, pictures.length) };
         shown.push(...(room.full ? [] : pictures));
         convo.push(toolTurn);
         toolTrace.push(toolTurn);

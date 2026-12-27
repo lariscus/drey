@@ -15,7 +15,6 @@ export const WEB_PICTURE_SPEC: ToolSpec = {
   description:
     'Look at one picture of a web page that web_fetch opened in this conversation. Without `picture` it lists the pictures of the page. You see the picture in this turn only, and what you ' +
     'read off it can be wrong. The answer also quotes what the page says about its author and licence.',
-  again: true,
   parameters: {
     type: 'object',
     properties: {

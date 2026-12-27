@@ -206,6 +206,19 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
     });
   });
 
+  it('takes back what a cleared answer had given: the text of a read, and the places of its pictures', async () => {
+    const h = harness();
+    await h.llm.chat([], { vaultTools: true });
+    const { given } = h.offered[0]!;
+    given!.asked({ path: 'a.md' }, 'active', 'a.md');
+    given!.part('active', 'a.md', 'One.', 1, 1);
+    const call = (name: string) => ({ id: 'c', type: 'function' as const, function: { name, arguments: '{"path":"a.md"}' } });
+    h.sent[0]!.onCleared!({ call: call('vault_comments'), pictures: 0 });
+    expect(given!.text('active', 'a.md')).toBe('One.');
+    h.sent[0]!.onCleared!({ call: call('vault_read'), pictures: 0 });
+    expect(given!.text('active', 'a.md')).toBeUndefined();
+  });
+
   it('does not run an external tool the call did not opt into', async () => {
     const h = harness();
 

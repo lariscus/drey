@@ -18,7 +18,6 @@ export const OWN_TABS_SPECS: readonly ToolSpec[] = [
     description:
       'List the web pages the owner has open in tabs, each with a name for web_tab_read, its title and its address. Use it only when the question is ' +
       'about a page he has open. The names hold until the next list.',
-    again: true,
     parameters: { type: 'object', properties: {} },
   },
   {

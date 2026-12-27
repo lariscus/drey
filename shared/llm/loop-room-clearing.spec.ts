@@ -83,6 +83,60 @@ describe('the rounds of one answer in a known window (req-608)', () => {
     expect(contents(sent.at(-1)!).some((content) => content.startsWith('[Left out'))).toBe(false);
   });
 
+  it('clear nothing for an answer that does not fit even then: what stood stays for the last request', async () => {
+    const sizes: Record<string, number> = { 'n1.md': 2000, 'n2.md': 2000, 'n3.md': 2000, 'n4.md': 19_000 };
+    const onToolCall = async (_name: string, args: string): Promise<string> => 'x'.repeat(sizes[(JSON.parse(args) as { path: string }).path]!);
+    const { sent, result } = await run(4, { room: { contextTokens: 8192, replyTokens: 16_384 }, onToolCall });
+    expect(result.toolBudgetExhausted).toBe(true);
+    expect(contents(sent.at(-1)!).map((content) => content.length === 2000)).toEqual([true, true, true, false]);
+  });
+
+  it.each([[12_000, 'both stand there in the end'], [17_000, 'the window ends the answer as before']])('stop clearing once a cleared answer is asked for again: two notes of %i characters, %s', async (size) => {
+    const sent: ChatMessage[][] = [];
+    const onToolCall = vi.fn(async (_name: string, args: string) => `${args}${'x'.repeat(size)}`);
+    const onCleared = vi.fn();
+    const result = await runToolLoop([{ role: 'user', content: 'Compare the two.' }], { tools: [{ ...TOOLS[0]!, description: 'd'.repeat(18_000) }], maxToolRounds: 50, onToolCall, onCleared, room: { contextTokens: 32_768, replyTokens: 16_384 } }, {
+      emptyReply: (message) => new Error(message),
+      request: async (convo, mode) => {
+        sent.push([...convo]);
+        const missing = ['a.md', 'b.md'].find((path) => !contents(convo).some((content) => content.startsWith(`{"path":"${path}"}x`)));
+        return mode === 'closing' || missing === undefined ? DONE : asks('read', missing);
+      },
+    });
+    expect(onToolCall).toHaveBeenCalledTimes(3);
+    expect(onCleared).toHaveBeenCalledTimes(1);
+    expect(contents(sent.at(-1)!)[1]).toMatch(/^\{"path":"b\.md"\}x/);
+    expect(result.toolBudgetExhausted === true).toBe(size === 17_000);
+    expect(contents(sent.at(-1)!)[2]!.endsWith('x')).toBe(size === 12_000);
+  });
+
+  it('tell the host which answers of theirs are gone, and how many pictures; not those of earlier turns', async () => {
+    const onCleared = vi.fn();
+    const history: ChatMessage[] = [{ role: 'user', content: 'Before.' }, { role: 'assistant', content: null, tool_calls: asks('read', 'old.md').toolCalls }, { role: 'tool', tool_call_id: 'id-old.md', content: 'o'.repeat(3000) }, { role: 'assistant', content: 'Read.' }];
+    await run(12, { onCleared }, { history });
+    const names = onCleared.mock.calls.map(([{ call }]) => (call as { function: { arguments: string } }).function.arguments);
+    expect(names.slice(0, 2)).toEqual(['{"path":"n1.md"}', '{"path":"n2.md"}']);
+    onCleared.mockClear();
+    await run(12, { onCleared, onToolCall: async () => ({ text: 'Shown.', pictures: [{ kind: 'image' as const, mediaType: 'image/jpeg', base64: 'QUJD' }] }) });
+    expect(onCleared).toHaveBeenCalledWith({ call: null, pictures: 1 });
+  });
+
+  it('say nothing of a cleared answer that stands there a second time', async () => {
+    const onCleared = vi.fn();
+    await runToolLoop([{ role: 'user', content: 'Read.' }], { tools: TOOLS, maxToolRounds: 50, onCleared, onToolCall: async () => 'x'.repeat(8000), room: { contextTokens: 12_000, replyTokens: 1000 } }, {
+      emptyReply: (message) => new Error(message),
+      request: async (convo) => (contents(convo).length === 3 ? DONE : asks('read', ['a.md', 'a.md', 'b.md'][contents(convo).length]!)),
+    });
+    expect(onCleared).not.toHaveBeenCalled();
+  });
+
+  it('keep an instruction for the running answer whole', async () => {
+    const guide: ToolSpec = { ...TOOLS[0]!, name: 'guide', again: 'later' };
+    const { sent } = await run(30, { tools: [...TOOLS, guide] }, { history: [{ role: 'assistant', content: null, tool_calls: asks('guide', 'g').toolCalls }, { role: 'tool', tool_call_id: 'id-g', content: 'g'.repeat(3000) }] });
+    expect(contents(sent.at(-1)!)[0]).toBe('g'.repeat(3000));
+    expect(contents(sent.at(-1)!)[1]).toMatch(/^\[Left out/);
+  });
+
   it('are not touched in a window that is not known', async () => {
     const onToolCall = vi.fn(async () => 'x'.repeat(20_000));
     const { sent } = await run(40, { onToolCall, room: undefined });

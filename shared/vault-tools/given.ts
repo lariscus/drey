@@ -9,16 +9,20 @@ interface Given {
   readonly text: string;
   /** The last line of the stretch from the first line on that was given. */
   readonly seenTo: number;
+  /** It stands in the message or in the model's own call, so it stays when the answer of a read is cleared. */
+  readonly stands: boolean;
 }
 
 const lineCount = (text: string): number => text.split('\n').length;
 
 export class GivenTexts {
   private readonly texts = new Map<string, Given>();
+  /** Which text a read answered with, by how the call named it. */
+  private readonly reads = new Map<string, string>();
 
   /** The text as a whole: the attached note, the model's own version. */
   whole(vaultId: string, path: string, text: string): void {
-    this.texts.set(keyOf(vaultId, path), { text, seenTo: lineCount(text) });
+    this.texts.set(keyOf(vaultId, path), { text, seenTo: lineCount(text), stands: true });
   }
 
   /** Lines `from` to `to` of a text; parts of one unchanged text add up. */
@@ -27,7 +31,20 @@ export class GivenTexts {
     const seen = before?.text === text ? before.seenTo : 0;
     // The empty piece after the last line break is no line that is shown.
     const end = text.endsWith('\n') && to === lineCount(text) - 1 ? to + 1 : to;
-    this.texts.set(keyOf(vaultId, path), { text, seenTo: from <= seen + 1 ? Math.max(seen, end) : seen });
+    this.texts.set(keyOf(vaultId, path), { text, seenTo: from <= seen + 1 ? Math.max(seen, end) : seen, stands: before?.text === text && before.stands });
+  }
+
+  /** A read with `args` answers with this text. */
+  asked(args: Readonly<Record<string, unknown>>, vaultId: string, path: string): void {
+    this.reads.set(askedAs(args), keyOf(vaultId, path));
+  }
+
+  /** The answer of the read with `args` no longer goes to the model: unless the text also stands elsewhere, it was not given. */
+  cleared(args: Readonly<Record<string, unknown>>): void {
+    const key = this.reads.get(askedAs(args));
+    if (key !== undefined && this.texts.get(key)?.stands === false) {
+      this.texts.delete(key);
+    }
   }
 
   /**
@@ -39,7 +56,7 @@ export class GivenTexts {
     if (given !== undefined) {
       // The model's own change, made to the text it has.
       const { text } = takeBack(given.text, { before: after, after: before });
-      this.texts.set(keyOf(vaultId, path), { text, seenTo: seenAfter(given, text) });
+      this.texts.set(keyOf(vaultId, path), { text, seenTo: seenAfter(given, text), stands: given.stands });
     }
   }
 
@@ -56,8 +73,10 @@ export class GivenTexts {
 
 const keyOf = (vaultId: string, path: string): string => `${vaultId}\n${path}`;
 
+const askedAs = ({ path, vault }: Readonly<Record<string, unknown>>): string => JSON.stringify([path, vault ?? null]);
+
 /** The last line that was given, in the text the change made: as many more or fewer as it added or removed above that line. */
-function seenAfter({ text, seenTo }: Given, changed: string): number {
+function seenAfter({ text, seenTo }: Pick<Given, 'text' | 'seenTo'>, changed: string): number {
   const [old, now] = [text.split('\n'), changed.split('\n')];
   const shorter = Math.min(old.length, now.length);
   let above = 0;

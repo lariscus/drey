@@ -5,7 +5,7 @@
  * oldest results go first, a quarter of the room at a time. The amount stays the same while the conversation grows by a
  * quarter, and with it the beginning a provider's prompt cache knows.
  */
-import { cutWithBlocks } from './cut-with-blocks';
+import { cutText, cutWithBlocks } from './cut-with-blocks';
 import type { ChatMessage, ToolSpec } from './llm';
 
 /** A result up to this length always stays: a line in its place would save next to nothing. */
@@ -22,7 +22,10 @@ const REST = '[The rest of this answer is left out to save room. What the call d
 const PICTURES = '[The pictures of the tool answers above are left out to save room. Call the tool again if you need them.]';
 
 /** The tools whose answer the model gets again by the same call, by name. */
-export const againOf = (tools: readonly ToolSpec[]): ReadonlySet<string> => new Set(tools.filter((tool) => tool.again === true).map(({ name }) => name));
+export const againOf = (tools: readonly ToolSpec[]): ReadonlySet<string> => new Set(tools.filter((tool) => tool.again !== undefined).map(({ name }) => name));
+
+/** Those of them whose answer the running answer follows: it stays whole there. */
+export const keptOf = (tools: readonly ToolSpec[]): ReadonlySet<string> => new Set(tools.filter((tool) => tool.again === 'later').map(({ name }) => name));
 
 /** How much of `size` goes, where `full` is all the room there is. */
 export function tokensToClear(size: number, full: number): number {
@@ -40,15 +43,15 @@ function shortOf(content: string, call: Call | undefined, again: ReadonlySet<str
     return `${cutWithBlocks(content, HEAD)}\n${REST}`;
   }
   const args = call.args.replace(/\s+/g, ' ');
-  return `[Left out to save room: what ${call.name} ${args.length > ARGS ? `${args.slice(0, ARGS)}…` : args} answered. Call it again if you need it.]`;
+  return `[Left out to save room: what ${call.name} ${args.length > ARGS ? `${cutText(args, ARGS)}…` : args} answered. Call it again if you need it.]`;
 }
 
 /**
  * The messages of `messages` that can be sent shorter, by their index, oldest first: long tool results, and the pictures
- * of a round. Never the words of either side. Nothing at all where a turn goes back with its thinking (`replay_content`):
+ * of a round. Never the words of either side, nor what the tools of `kept` answered. Nothing at all where a turn goes back with its thinking (`replay_content`):
  * the signature of a thinking block holds only while every message before it is unchanged.
  */
-export function shortResults(messages: readonly ChatMessage[], again: ReadonlySet<string>): ReadonlyMap<number, ChatMessage> {
+export function shortResults(messages: readonly ChatMessage[], again: ReadonlySet<string>, kept: ReadonlySet<string> = new Set()): ReadonlyMap<number, ChatMessage> {
   const short = new Map<number, ChatMessage>();
   if (messages.some((message) => message.replay_content !== undefined)) {
     return short;
@@ -61,7 +64,10 @@ export function shortResults(messages: readonly ChatMessage[], again: ReadonlySe
       round = (message.tool_calls ?? []).map((call) => call.function.name);
       message.tool_calls?.forEach((call) => calls.set(call.id, { name: call.function.name, args: call.function.arguments }));
     } else if (message.role === 'tool' && (message.content ?? '').length > STAYS) {
-      short.set(at, { ...message, content: shortOf(message.content!, calls.get(message.tool_call_id ?? ''), again) });
+      const call = calls.get(message.tool_call_id ?? '');
+      if (call === undefined || !kept.has(call.name)) {
+        short.set(at, { ...message, content: shortOf(message.content!, call, again) });
+      }
     } else if (message.pictures !== undefined && round.length > 0 && round.every((name) => again.has(name))) {
       short.set(at, { role: message.role, content: PICTURES });
     }

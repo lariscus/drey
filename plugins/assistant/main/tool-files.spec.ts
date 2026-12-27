@@ -40,8 +40,11 @@ describe('what a tool entry holds of files', () => {
   it('may be fetched again only where the tool reads: a new one that says `again` is named here', () => {
     const root = path.resolve(__dirname, '../../..').replace(/\\/g, '/');
     const texts = ROOTS.flatMap((dir) => sources(`${root}/${dir}`)).map((file) => readFileSync(file, 'utf-8'));
-    const named = texts.flatMap((text) => [...text.matchAll(/\bname: ([\w.']+),(?:(?!\bname: )[\s\S]){0,3000}?\bagain: true,/g)].map(([, name]) => name!));
-    expect(named.sort()).toEqual(["'template_list'", "'template_read'", 'GIT_LOG', 'GUIDE_READ_TOOL', 'REPO_GREP', 'REPO_LIST', 'REPO_READ', 'SKILL_READ_TOOL', 'TASKS_LIST_TOOL_NAME', 'TOOL.propsGet', 'TOOL.sceneInfo', 'WEB_FETCH_TOOL_NAME', 'WEB_PICTURE_TOOL_NAME', 'WEB_SEARCH_TOOL_NAME', 'WEB_TABS_LIST_TOOL_NAME']);
+    const named = texts.flatMap((text) => [...text.matchAll(/\bname: ([\w.']+),(?:(?!\bname: )[\s\S]){0,3000}?\bagain: (?:true|'later'),/g)].map(([, name]) => name!));
+    // Nothing of the web: such a call leaves the computer again, and may ask him again.
+    expect(named.sort()).toEqual(["'template_list'", "'template_read'", 'GIT_LOG', 'GUIDE_READ_TOOL', 'REPO_GREP', 'REPO_LIST', 'REPO_READ', 'SKILL_READ_TOOL', 'TASKS_LIST_TOOL_NAME', 'TOOL.propsGet', 'TOOL.sceneInfo']);
+    const later = texts.flatMap((text) => [...text.matchAll(/\bname: ([\w.']+),(?:(?!\bname: )[\s\S]){0,3000}?\bagain: 'later',/g)].map(([, name]) => name!));
+    expect(later.sort()).toEqual(['GUIDE_READ_TOOL', 'SKILL_READ_TOOL']);
   });
 
   it('a drawing holds the text of its file, and a new one also that of the note it was made for', () => {

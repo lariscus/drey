@@ -113,7 +113,7 @@ describe('chat-replay — the post-hoc tasks_list pair', () => {
   });
 
   it('caps the note through the replayed-result rule', async () => {
-    const long = 'x'.repeat(REPLAY_RESULT_MAX_CHARS + 100);
+    const long = `${'x'.repeat(REPLAY_RESULT_MAX_CHARS - 1)}\u{1F600}${'x'.repeat(100)}`;
     const { messages } = await buildReplayMessages(
       [
         turn({
@@ -130,6 +130,7 @@ describe('chat-replay — the post-hoc tasks_list pair', () => {
 
     const content = messages[0]?.content ?? '';
     expect(content).toContain('shortened in the history');
+    expect(content).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
     expect(content.length).toBeLessThan(REPLAY_RESULT_MAX_CHARS + 400);
   });
 

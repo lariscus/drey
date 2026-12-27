@@ -15,6 +15,7 @@ import type { LlmConnection, LlmEndpoint } from '../../shared/app-config';
 import type { LlmProviderId } from '../../shared/app-config';
 import {
   ChatAttachment,
+  ClearedAnswer,
   ContextRoom,
   EffortLevel,
   LlmCapabilities,
@@ -52,6 +53,8 @@ export interface LlmChatOptions {
   maxToolRounds?: number;
   /** The model's context window, where it is known: the tool loop ends before it (`ToolLoopOptions.room`). */
   room?: ContextRoom;
+  /** An answer of the loop no longer goes to the model (`ToolLoopOptions.onCleared`). */
+  onCleared?: (cleared: ClearedAnswer) => void;
   /** req-677: tools whose answer ends the turn as its text (`ToolLoopOptions.finalTools`). */
   finalTools?: readonly string[];
   /** Progress of the tool loop: one `start` and one `end` per tool call. */

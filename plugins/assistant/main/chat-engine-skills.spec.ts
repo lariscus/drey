@@ -69,12 +69,12 @@ function harness(shelf: GivenSkill[], { tools = true, trusted = true, reads = []
 }
 
 describe('the skills of a message', () => {
-  it('name and line go along, and the text whenever the model reads it, for an earlier read may be cleared by then; the answer says which once', async () => {
+  it('name and line go along, and the text once the model reads it; the answer says which', async () => {
     const { engine, calls, note } = harness([skill('Reports')], { reads: ['Reports', 'Reports', 'Nothing'] });
     const { chatPath } = await engine.ask(ask());
     expect(calls[0]).toMatchObject({ offered: true, system: expect.stringContaining('- Reports: line of Reports') });
     expect(calls[0]!.system).not.toContain('How to write');
-    expect(calls[0]!.answers).toEqual(['How to write Reports.', 'How to write Reports.', expect.stringContaining('Error: there is no skill "Nothing"')]);
+    expect(calls[0]!.answers).toEqual(['How to write Reports.', expect.stringContaining('already have'), expect.stringContaining('Error: there is no skill "Nothing"')]);
     expect(note(chatPath).turns.map(({ meta }) => meta.skills?.map(({ name }) => name))).toEqual([undefined, ['Reports']]);
   });
 

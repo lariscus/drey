@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from './llm';
 import { shortResults, tokensToClear } from './short-results';
+import { capResult } from './tool-loop';
 import { untrustedBlock } from './untrusted-block';
 
 const AGAIN = new Set(['vault_read', 'web_fetch', 'vault_look']);
@@ -30,6 +31,14 @@ describe('shortResults', () => {
   it('closes a marked block whose end it leaves out', () => {
     const content = shortResults([asks(['c1', 'web_page_open']), answers('c1', untrustedBlock('web', 'https://example.org', long))], AGAIN).get(1)?.content ?? '';
     expect(content).toMatch(/^<untrusted [^]*<\/untrusted>\n\[/);
+  });
+
+  it('never cuts a character in two', () => {
+    const cut = shortResults([asks(['c1', 'web_page_use']), answers('c1', `${'x'.repeat(499)}\u{1F600}${long}`)], AGAIN).get(1)!.content!;
+    expect(cut).toMatch(/^x{499}\n/);
+    const line = shortResults([asks(['c1', 'vault_read', `${'x'.repeat(199)}\u{1F600}${long}`]), answers('c1', long)], AGAIN).get(1)!.content!;
+    expect(line).toMatch(/x{199}…/);
+    expect(capResult(`${'x'.repeat(19_799)}\u{1F600}${long}`)).toMatch(/^x{19799}\n/);
   });
 
   it('leaves words, short results and what it shortened itself as they are', () => {

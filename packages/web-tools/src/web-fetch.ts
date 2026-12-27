@@ -23,7 +23,6 @@ export const WEB_FETCH_SPEC: ToolSpec = {
     'Markdown. Use it to read a page a search result or the owner pointed at. It does not ' +
     'search; it reads exactly the URL given. It refuses addresses of the local network ' +
     'and the machine itself.',
-  again: true,
   parameters: {
     type: 'object',
     properties: {
