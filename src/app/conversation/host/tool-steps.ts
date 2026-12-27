@@ -29,6 +29,7 @@ const ICONS: Readonly<Record<string, string>> = {
   vault_look: 'eye',
   [WEB_PICTURE_TOOL_NAME]: 'eye',
   vault_insert_picture: 'image',
+  __offered_picture: 'image',
   vault_list: 'list',
   __sought: 'search',
   __suggested: 'pencil',
@@ -67,6 +68,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_look: 'conversation.step.verb.looked_at',
   [WEB_PICTURE_TOOL_NAME]: 'conversation.step.verb.looked_at',
   vault_insert_picture: 'conversation.step.verb.inserted_picture',
+  __offered_picture: 'conversation.step.verb.inserted_picture',
   vault_list: 'conversation.step.verb.listed',
   __sought: 'conversation.step.verb.looked_for',
   vault_edit: 'conversation.step.verb.edited',
@@ -104,6 +106,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_look: 'conversation.step.summary.vault_look',
   [WEB_PICTURE_TOOL_NAME]: 'conversation.step.summary.web_picture',
   vault_insert_picture: 'conversation.step.summary.insert_picture',
+  __offered_picture: 'conversation.step.summary.offered_picture',
   vault_list: 'conversation.step.summary.vault_list',
   __sought: 'conversation.step.summary.looked_for',
   vault_edit: 'conversation.step.summary.vault_edit',
@@ -172,6 +175,10 @@ function webPicture(rawArgs: unknown): string {
 export function stepKind(name: string, result: string | undefined, rawArgs?: unknown): string {
   if (name === 'vault_list' && soughtName(rawArgs) !== null) {
     return '__sought';
+  }
+  // It is in the note once he pressed Insert, and not when he cancelled.
+  if (name === 'vault_insert_picture' && (result === undefined || /^Error:/.test(result))) {
+    return '__offered_picture';
   }
   return (name === 'vault_propose' || name === 'vault_edit' || name === 'vault_write') && result !== undefined && SUGGESTED.test(result) ? '__suggested' : name;
 }
