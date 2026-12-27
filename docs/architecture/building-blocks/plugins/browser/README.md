@@ -240,13 +240,13 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 ##### INV-BROWSER-07 A tab of the owner's is used only while his release holds there
 
-**The rule:** The Assistant opens, fills in and presses in a tab of his only with a release for this chat, this tab and this origin, or for an app of his own on this computer. On a foreign site everything but a link that names no action is asked first. A step that leads to another origin is stopped before the request goes out, and ends the release. His own press, key or scroll pauses the work.
+**The rule:** The Assistant opens, fills in and presses in a tab of his only with a release for this chat, this tab and this origin, or for an app of his own on this computer. On a foreign site everything but a link that names no action is asked first. A step that leads to another origin is stopped before the request goes out, however often the page tries, and ends the release. His own press, key or scroll pauses the work.
 
 **Why:** He is signed in there, so a press acts in his name, and a page can hold orders for the model.
 
-**How:** `TabReleases` in the core makes a release only from his answer to a card it issued. `OwnWorkTabs` compares its origin with the committed address before every step, and stops `will-navigate` and `will-redirect` to elsewhere as long as he did nothing in the page since the last step. `own-rule.ts` alone says what goes without a question. `OwnTabsUse` asks `SiteGate` before the card, after it and before the text goes on.
+**How:** `TabReleases` in the core makes a release only from his answer to a card it issued. `OwnWorkTabs` compares its origin with the committed address before every step, and its `Leash` stops `will-navigate`, `will-redirect` and new windows to elsewhere as long as he did nothing in the page since the last step, also when the release is over. `shown-control.ts` says what the model hears of a field. `own-rule.ts` alone says what goes without a question. `OwnTabsUse` asks `SiteGate` before the card, after it and before the text goes on.
 
-**Held by:** `tab-releases.spec.ts`, `own-tabs-use.spec.ts`, `own-work.spec.ts`, `own-rule.spec.ts` and, in the real app, `e2e/assistant-uses-tab.spec.ts`.
+**Held by:** `tab-releases.spec.ts`, `own-tabs-use.spec.ts`, `release-ends.spec.ts`, `own-work.spec.ts`, `own-rule.spec.ts`, `link-words.spec.ts`, `shown-control.spec.ts` and, in the real app, `e2e/assistant-uses-tab.spec.ts`.
 
 ##### INV-BROWSER-05 A blocked site is never read
 

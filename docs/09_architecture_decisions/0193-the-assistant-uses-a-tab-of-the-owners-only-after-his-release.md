@@ -49,16 +49,17 @@ A.
 3. It holds for one chat, one tab and one origin: scheme, name and port. For an app on this computer it holds for every tab at that origin. That is only `localhost`, `127.0.0.1` and `[::1]`.
    These are different addresses: a release for one is none for the others. Drey's own local pages and the sites on his list can never be released.
 4. An address in his network is read, but not used.
-5. **On a foreign site** a link opens without a question if it stands on the page, stays on the site and neither its text nor its address names an action, such as *cancel* or *sign out*, in English or German.
+5. **On a foreign site** a link opens without a question if it stands on the page, stays on the site and no link to that address says an action, in its words or in the address, such as *cancel* or *sign out*, in English or German. A link without words is asked about.
    It is opened by its address, so no script of the page hears a press. Everything else shows the card of [ADR-0189](0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md): each field, each button, and an address the model made up.
    There is no search without a question.
-6. **In an app of his own** nothing is asked, except: a form that goes to another site or holds a file, and everything filled in, and every address the model made up, once this chat read a tab of another site.
-7. The rule in 5 and 6 stands in one file, `own-rule.ts`.
-8. Passwords, codes, payment details and file fields stay closed everywhere. Of other fields the model is told what stands in them, because it needs that to work with the page.
+6. **In an app of his own** nothing is asked, except: a form that goes to another site or holds a file, and everything, a press too, once this chat read a tab of another site: a page can draw a keyboard.
+7. The rule in 5 and 6 stands in one file, `own-rule.ts`; the words of an action in `link-words.ts`.
+8. Passwords, codes, keys, payment details and file fields stay closed everywhere. Of other fields the model is told a choice, a date, a short number, and a text that he or the Assistant filled in since the release.
+   Of every other text it hears only *filled in*, and the same of what looks like a card number, an IBAN or a key, whatever the field is called.
 9. His own press, key or scroll in the page, and his use of the toolbar, pause the work before the next letter or press, also between two steps of one answer. *Continue*, or his next message, lets it go on.
-10. If a step of the Assistant leads to another origin, by a link, a script or a redirect, also to another port, the request is stopped before it goes out and the release ends. Only a site the card named, and he agreed to, may be reached.
+10. If a step of the Assistant leads to another origin, by a link, a script or a redirect, also to another port, the request is stopped before it goes out and the release ends. The next tries are stopped too, until he uses the page himself, also when the release is over. Only a site the card named, and he agreed to, may be reached.
     A window the page opens then does not become a tab: a page of the same site loads in this one.
-11. It ends with *Stop*, with a page of another site in the tab, when the tab closes, when another chat gets the tab, and with Drey. That of an app ends with *Stop*, another chat or Drey: it survives a reload and a closed tab.
+11. It ends with *Stop*, in the toolbar or in the chat, with a page of another site in the tab, when the tab closes, when another chat gets the tab, when its chat is deleted, renamed or moved, and with Drey. That of an app does not end with the page or the tab: it survives a reload and a closed tab.
 12. The toolbar says *Assistant may use this tab* as long as the release stands.
 
 ## Consequences
@@ -68,6 +69,8 @@ A.
 - In an app of his own a wrong press can delete data. The card says so in bold.
 - Another program that takes the port of the app while the release stands gets its rights. A release therefore never outlives Drey.
 - Two pages of one origin are not told apart, such as two users of one host.
-- Listing the tabs does not count as reading one, though titles can say something. What another chat read is not known to this one.
+- Listing the tabs does not count as reading one, though titles can say something. The record of another chat that read a tab counts as a tab of another site.
+- An app that signs in at another address, or uses two ports, costs a release each time it comes back.
+- A model that has to change a text of the page cannot see it first, unless he or the Assistant wrote it.
 - A page can send by itself, by a script, what was typed or pressed. Only its pages, not its requests, are stopped at another origin.
 - Extends [ADR-0183](0183-the-assistant-reads-the-owners-own-web-tabs.md) and [ADR-0189](0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md).

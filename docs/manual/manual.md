@@ -1215,12 +1215,15 @@ release, for this chat and this tab. On a web site it then opens links on its ow
 and shows a card before it fills in or presses anything. In an app of your own on
 this computer (`localhost`) it does everything without asking, also delete, in
 every tab at that address. If the chat read a tab of another site, it asks there
-too before it fills something in. What stands in the fields goes to the provider
-as well, except passwords and payment details, which it never enters.
+too before it fills in or presses anything. It never enters passwords, keys or
+payment details. Of other fields the provider gets choices, dates, short numbers and
+what you or the Assistant filled in since your release. An app that signs you in at
+another address, or uses two ports, asks for a new release each time.
 
 The toolbar shows *Assistant may use this tab* while the release holds. If you
 click, type or scroll in the page, it stops until you press **Continue** or write
-the next message. The square ends the release, and so does a page of another site.
+the next message. The square ends the release, and so does **Stop** in the chat or a
+page of another site.
 
 After that, this chat opens only addresses that a search found or you wrote. It asks
 before it opens a linked page, calls an MCP tool or changes a note. Links in its
