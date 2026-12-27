@@ -57,6 +57,14 @@ export type TabsCheck = (address: string) => Promise<TabRuling>;
  */
 export type WebTabNeedKind = 'check' | 'sign-in' | 'refused' | 'taken' | 'asked' | 'signed-in' | 'send';
 
+/** Something a form sends that is no field to see. `ticked`: a box; else `value` is what is sent. `mark`: it says nothing to a person, and a long one is cut. */
+export interface PageBeside {
+  readonly label: string;
+  readonly value: string;
+  readonly ticked?: true;
+  readonly mark?: true;
+}
+
 /** What would be typed and pressed, before anything of it is (SDK 1.255, ADR-0189). */
 export interface PageSend {
   /** Every field of the form. `typed`: the Assistant fills it in; else `value` is what stands there now, '' for nothing. */
@@ -67,8 +75,8 @@ export interface PageSend {
   readonly buttonName?: string;
   /** Where the form goes, when that is not the site of the page. */
   readonly to?: string;
-  /** What the form sends besides those fields. `ticked`: a box; else `value` is what is sent. `hidden`: values that say nothing to a person. */
-  readonly also?: { readonly named: readonly { readonly label: string; readonly value: string; readonly ticked?: true }[]; readonly hidden: number; readonly hiddenChanged: number };
+  /** What the form sends besides those fields. */
+  readonly also?: readonly PageBeside[];
 }
 
 /** A field or button of a page, as a model sees it. What stands in a field for text is not told. */
@@ -83,7 +91,7 @@ export interface PageControl {
 }
 
 export interface UnaskedSearches {
-  /** Whether the owner wrote these words himself. */
+  /** Whether the owner wrote these words himself, in this order. */
   own(words: string): boolean;
   /** Takes one of the few that his message allows; false: they are used up. */
   take(): boolean;

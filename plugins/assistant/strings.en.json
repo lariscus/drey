@@ -164,7 +164,6 @@
   "assistant.page.also": "Also sent",
   "assistant.page.ticked": "{label} (ticked)",
   "assistant.page.hidden": "{count, plural, one {# hidden value} other {# hidden values}}",
-  "assistant.page.hidden_changed": "{count, plural, one {# hidden value} other {# hidden values}}, {changed} changed since the page loaded",
   "assistant.page.button": "Button",
   "assistant.page.button_named": "{button}, but it calls itself {name}",
   "assistant.page.goes_to": "Goes to",

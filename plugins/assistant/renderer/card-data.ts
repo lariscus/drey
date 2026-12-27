@@ -5,7 +5,7 @@
  * guard; a view's layout is checked and clamped again by the host when it is kept (`viewProposals.keep`).
  */
 import type { ConversationCard, SdkTaskRecord } from '../../../shared/plugin-api/renderer';
-import type { PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
+import type { PageBeside, PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import type { ChatAnswerMeta, ChatContextEntry, ChatContextStatus, ChatQuestionMeta, ChatViewMeta } from '../shared/chat-note.js';
 import type { CardState } from './chat-questions.js';
 import type { LeftBeside } from './comment-count.js';
@@ -79,11 +79,10 @@ const isAnswer = (value: unknown): value is ChatAnswerMeta =>
   isObject(value) && isString(value['q']) && Array.isArray(value['ticks']) && value['ticks'].every(isIndex) && (value['own'] === undefined || isString(value['own']));
 const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked', 'signed-in', 'send']);
 const isField = (value: unknown): value is PageSend['fields'][number] => isObject(value) && isString(value['label']) && isString(value['value']) && typeof value['typed'] === 'boolean';
-const isAlso = (value: unknown): value is PageSend['also'] =>
-  value === undefined || (isObject(value) && listOf(value['named'], (one): one is { label: string; value: string } => isObject(one) && isString(one['label']) && isString(one['value'])) && typeof value['hidden'] === 'number' && typeof value['hiddenChanged'] === 'number');
+const isBeside = (value: unknown): value is PageBeside => isObject(value) && isString(value['label']) && isString(value['value']);
 const isTextOrNone = (value: unknown): boolean => value === undefined || isString(value);
 const isSend = (value: unknown): value is PageSend =>
-  isObject(value) && listOf(value['fields'], isField) && (value['button'] === null || isString(value['button'])) && isTextOrNone(value['buttonName']) && isTextOrNone(value['to']) && isAlso(value['also']);
+  isObject(value) && listOf(value['fields'], isField) && (value['button'] === null || isString(value['button'])) && isTextOrNone(value['buttonName']) && isTextOrNone(value['to']) && (value['also'] === undefined || listOf(value['also'], isBeside));
 const CARD_STATES = new Set(['open', 'answered', 'closed']);
 
 /** Each renderer's check: the data as its shape, or null where it is not. */

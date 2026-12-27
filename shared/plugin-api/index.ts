@@ -33,7 +33,7 @@ export type {
 
 export type { ConversationToolProvider } from './conversation-tools';
 // SDK 1.246 (ADR-0177): a page the Assistant reads in a tab.
-export type { ClosedReason, MainWebTabsApi, OwnTab, OwnTabText, PageControl, PageDid, PageFault, PageSend, PlainResult, SitePass, SiteRefusal, SiteRuling, SitesCheck, TabPass, TabRuling, TabsCheck, UnaskedSearches, WebTabAnswer, WebTabChat, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabPage, WebTabRead, WebTabReader, WebTabUse } from './web-tabs';
+export type { ClosedReason, MainWebTabsApi, OwnTab, OwnTabText, PageBeside, PageControl, PageDid, PageFault, PageSend, PlainResult, SitePass, SiteRefusal, SiteRuling, SitesCheck, TabPass, TabRuling, TabsCheck, UnaskedSearches, WebTabAnswer, WebTabChat, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabPage, WebTabRead, WebTabReader, WebTabUse } from './web-tabs';
 export type { GuideEntry, GuideRequest, PluginGuide } from './guides';
 export type { FilingFolder, FilingPlace, FilingReads, FilingResult, FilingState, FilingStep, NoteFilingApi } from './note-filing';
 export type { GivenSkill, PluginSkills, SkillReader } from './skills';

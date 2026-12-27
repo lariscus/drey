@@ -5,7 +5,7 @@
  */
 import type { MessageKey } from '../../../shared/i18n';
 import type { ConversationCard, ConversationCardRenderer, DreyPluginApi, ModelRunningTurn } from '../../../shared/plugin-api/renderer';
-import type { PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
+import type { PageBeside, PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import { cardData, type PageCardData } from './card-data.js';
 import { el } from './dom.js';
 
@@ -36,11 +36,22 @@ function sendTitle({ fields, button }: PageSend): MessageKey {
   return button === null ? 'assistant.page.fill' : fields.some((field) => field.typed) ? 'assistant.page.send' : 'assistant.page.press';
 }
 
-/** "Insurance 49 euro (ticked) · 3 hidden values": what the form sends that is no field to see. */
-function alsoWords(t: Translate, { named, hidden, hiddenChanged }: NonNullable<PageSend['also']>): string {
-  const said = named.map(({ label, value, ticked }) => (ticked === true ? t('assistant.page.ticked', { label: nameOf(t, label) }) : `${nameOf(t, label)} ${value}`));
-  const counted = hidden === 0 ? [] : [t(hiddenChanged === 0 ? 'assistant.page.hidden' : 'assistant.page.hidden_changed', { count: hidden, changed: hiddenChanged })];
-  return [...said, ...counted].join(' · ');
+/** So many lines stand on the card; the rest, and what says nothing to a person, unfold. */
+const BESIDES_MOST = 5;
+
+/** What the form sends that is no field to see, a line each. */
+function alsoList(t: Translate, also: readonly PageBeside[]): HTMLElement {
+  const read = also.filter(({ mark }) => mark !== true);
+  const lineOf = ({ label, value, ticked }: PageBeside): HTMLElement => el('div', '', ticked === true ? t('assistant.page.ticked', { label: nameOf(t, label) }) : `${nameOf(t, label)}: ${value}`);
+  const box = el('dd', 'page-send-given');
+  box.append(...read.slice(0, BESIDES_MOST).map(lineOf));
+  const rest = [...read.slice(BESIDES_MOST), ...also.filter(({ mark }) => mark === true)];
+  if (rest.length > 0) {
+    const fold = el('details', 'page-send-rest');
+    fold.append(el('summary', '', t('assistant.page.hidden', { count: rest.length })), ...rest.map(lineOf));
+    box.append(fold);
+  }
+  return box;
 }
 
 const nameOf = (t: Translate, label: string): string => (label === '' ? t('assistant.page.no_name') : label);
@@ -59,7 +70,7 @@ function sendRows(t: Translate, { fields, button, buttonName, also, to }: PageSe
     row(nameOf(t, field.label), valueOf(t, field), field.typed);
   }
   if (also !== undefined) {
-    row(t('assistant.page.also'), alsoWords(t, also), also.named.length > 0);
+    list.append(el('dt', '', t('assistant.page.also')), alsoList(t, also));
   }
   if (button !== null) {
     row(t('assistant.page.button'), buttonName === undefined ? nameOf(t, button) : t('assistant.page.button_named', { button, name: buttonName }), true);

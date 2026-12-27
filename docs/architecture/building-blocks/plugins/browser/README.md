@@ -234,7 +234,7 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 **Why:** Many pages send each letter at once, a form can book and pay, and a page can change while he reads the question.
 
-**How:** `planOf` refuses secret fields, a field named twice and what the card cannot show. `isSame` compares the page after the yes with the one before, `isFilled` the form right before the press. The page's `Guard` swallows a press that would reach another element, and frames take none. `isSearch` judges from the page, never from what the model says about it, and `UnaskedCount` allows three searches for each message of his. `PostedForms` stops a form that is posted by a press nobody was asked about. *Continue* in the toolbar does not count as a yes.
+**How:** `planOf` refuses secret fields, a field named twice and what the card cannot show. `isSame` compares the page after the yes with the one before, `isFilled` the form and its hidden values right before the press. The page's `Guard` swallows a press that would reach another element, and frames take none. `isSearch` judges from the page, never from what the model says about it, and `UnaskedCount` allows three searches for each message of his. `PostedForms` stops a form that is posted by a press nobody was asked about. *Continue* in the toolbar does not count as a yes.
 
 **Held by:** `form-rule.spec.ts`, `page-use.spec.ts`, `using.spec.ts` beside them and in `page/`, `unasked-searches.spec.ts`, and `e2e/assistant-uses-page.spec.ts` with a page that changes its button, slides another one or a frame under the mouse and posts what looks like a search.
 
