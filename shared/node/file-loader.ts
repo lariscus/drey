@@ -7,8 +7,23 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, rm, stat, truncate, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
-import { mayFetch, type ListedFile } from './voice-list';
 import type { AskWeb, WebAnswer } from './web-request';
+
+/** A file Drey may fetch: its address names a fixed version, and its size and SHA-256 are part of Drey. */
+export interface ListedFile {
+  readonly url: string;
+  readonly bytes: number;
+  readonly sha256: string;
+}
+
+/** Whether a file may be fetched from this address: https alone, a listed host (with a leading dot every host under it), no port and no sign-in of its own. */
+export function mayFetch(address: string, hosts: readonly string[]): boolean {
+  const url = URL.parse(address);
+  if (url === null || url.protocol !== 'https:' || url.port !== '' || url.username !== '' || url.password !== '') {
+    return false;
+  }
+  return hosts.some((host) => (host.startsWith('.') ? url.hostname.endsWith(host) : url.hostname === host));
+}
 
 /**
  * Why a file could not be loaded: its host cannot be reached or says nothing any more, it does not give the file (it

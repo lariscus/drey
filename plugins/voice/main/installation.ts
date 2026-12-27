@@ -5,7 +5,7 @@
  */
 import { mkdir, statfs } from 'node:fs/promises';
 import type { InstallEnd, InstallFault, InstallState } from '../shared/voice-setup';
-import { LoadError, type FileLoader } from './file-loader';
+import { LoadError, type FileLoader } from '../../../shared/node/file-loader';
 import { faultOf, NoRoom, ofProgram, Refused, SPARE, type ProgramFault } from './install-faults';
 import { OneDrey } from './one-drey';
 import { SetFiles, type ListedSet } from './set-files';

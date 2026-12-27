@@ -260,7 +260,7 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 | The words go through standard input, never onto the command line or into a file. | Other programs can read a command line. | `voice-service.process.spec.ts` |
 | The voice for both languages has no port, a small environment and no log, and does not outlive Drey. | Whoever could reach it could speak in the owner's voice. | `both-voice.process.spec.ts`; the port: *nothing* |
 | The window never names the program to start, nor an address or a file to load. | A mistake in the window could otherwise start anything. | *nothing* |
-| Only listed files from listed hosts are loaded, over `https`, and a file with another checksum is deleted. | A server, a redirect or a proxy could otherwise choose what runs here. | `file-loader.spec.ts` |
+| Only listed files from listed hosts are loaded, over `https`, and a file with another checksum is deleted. | A server, a redirect or a proxy could otherwise choose what runs here. | `shared/node/file-loader.spec.ts` |
 | The voice for both languages is offered only with a complete list: fixed addresses, sizes and checksums. | A list with a gap would load a file nobody looked at. | `both-installation.process.spec.ts` |
 | No installed program starts before every file is checked, and its checksum is checked again in each run of Drey. | Half an installation, or a program somebody exchanged, would run. | `languages.spec.ts`, `both-installation.process.spec.ts` |
 | The microphone is closed at every end of a dictation, and never opened before the recognition is ready. | An open microphone nobody knows of is the worst this plugin could do. | `listening.spec.ts` |

@@ -7,7 +7,7 @@ import { BothReader } from '../plugins/voice/main/both/both-reader';
 import { BothVoice } from '../plugins/voice/main/both/both-voice';
 import type { VoiceDevice } from '../plugins/voice/main/both/devices';
 import { ChoiceStore } from '../plugins/voice/main/choice-store';
-import { FileLoader } from '../plugins/voice/main/file-loader';
+import { FileLoader } from '../shared/node/file-loader';
 import { unpack } from '../plugins/voice/main/unpack/unpack';
 import type { CardCheck } from '../plugins/voice/shared/voice-setup';
 import { bothFiles, bothListOf } from './both-files';

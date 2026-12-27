@@ -7,7 +7,7 @@ import { fakeInstall, VoiceHosts } from '../../../test-support/voice-hosts';
 import { ChoiceStore } from './choice-store';
 import { BothComputer } from '../../../test-support/both-computer';
 import { noRecognition } from '../../../test-support/voice-setup';
-import { FileLoader } from './file-loader';
+import { FileLoader } from '../../../shared/node/file-loader';
 import { Languages } from './languages';
 import { SpeechProgram } from './speech-program';
 import type { VoiceList } from './voice-list';

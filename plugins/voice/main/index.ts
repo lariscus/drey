@@ -1,4 +1,4 @@
-import { powerMonitor } from 'electron';
+import { net, powerMonitor } from 'electron';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
 import { LISTENING_LANGUAGES, SEND_PAUSES, type ListenAnswer } from '../shared/listening';
 import { MAX_SPOKEN, type SoundChunk, type SpeakRequest, type SpeakResult } from '../shared/voice';
@@ -9,7 +9,8 @@ import { BothVoice } from './both/both-voice';
 import { listDevices } from './both/devices';
 import { checkCards } from './both/registry-cards';
 import { ChoiceStore } from './choice-store';
-import { FileLoader } from './file-loader';
+import { FileLoader } from '../../../shared/node/file-loader';
+import { webOf } from '../../../shared/node/web-request';
 import { Languages } from './languages';
 import { Floor } from './listening/floor';
 import { heardSound, ListeningService } from './listening/listening-service';
@@ -23,7 +24,6 @@ import { unpackInThread } from './unpack/unpack-thread';
 import { installableOn, VOICE_LIST } from './voice-list';
 import { VoicePlaces, voiceRoot } from './voice-places';
 import { VoiceService } from './voice-service';
-import { askWeb } from './web-request';
 
 /**
  * The voice plugin's main side: it alone loads the files, starts the speech program, and hands its sound to the window
@@ -58,6 +58,7 @@ function openVoice(ctx: MainPluginContext): OpenVoice {
   const recognizer = new Recognizer(startRecognizer);
   const teller = new Teller(async () => ctx.ipc.emit('setup', await voice.setup(false)));
   const changed = (): void => teller.tell();
+  const askWeb = webOf(net);
   const root = voiceRoot(process.env);
   const languages = new Languages({
     list: VOICE_LIST,

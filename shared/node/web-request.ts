@@ -2,7 +2,7 @@
  * One request to the web, by the network stack of Electron: it takes the proxy of the system, as Drey's own update does.
  * It carries no cookie and no sign-in, and keeps nothing in the cache. A redirect is told, never followed.
  */
-import { net } from 'electron';
+import type { Net } from 'electron';
 
 export interface WebAnswer {
   readonly status: number;
@@ -25,7 +25,8 @@ async function* nothing(): AsyncIterable<Uint8Array> {
 const numberOf = (value: string | null): number | null => (value !== null && /^\d+$/.test(value) ? Number(value) : null);
 const first = (value: string | string[] | undefined): string | null => (Array.isArray(value) ? value[0] : value) ?? null;
 
-export const askWeb: AskWeb = (url, headers, signal) =>
+/** `net` of Electron: the module itself exists only in its main process. */
+export const webOf = (net: Pick<Net, 'request'>): AskWeb => (url, headers, signal) =>
   new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const request = net.request({ url, headers: { ...headers }, redirect: 'manual', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
