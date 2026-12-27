@@ -9,7 +9,7 @@ import { BothVoice } from './both-voice';
 import { listDevices } from './devices';
 import type { VoiceLimits } from './running-voice';
 
-const LIMITS: VoiceLimits = { loadMs: 20_000, silentMs: 400, stopMs: 400, goneMs: 5_000 };
+const LIMITS: VoiceLimits = { loadMs: 20_000, firstMs: 400, silentMs: 400, stopMs: 400, goneMs: 5_000 };
 const never = new AbortController().signal;
 
 let root: string;
@@ -132,6 +132,12 @@ describe('a program that', () => {
     expect(sound).toHaveLength(heard);
     expect(await says('Weiter.')).toEqual({ kind: 'said' });
     expect([gone(0), fake.children.length]).toEqual([true, 2]);
+  });
+
+  it('is slow with its first sentence is waited for, and not with a later one', async () => {
+    open({ firstMs: 20_000, silentMs: 10 });
+    expect(await says('slowly')).toEqual({ kind: 'said' });
+    expect(await says('slowly')).toEqual({ kind: 'failed', why: 'silent' });
   });
 
   it.each(['refuse', 'mute'])('cannot say a sentence (%s) is not started anew', async (way) => {

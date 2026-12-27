@@ -2001,7 +2001,8 @@ the page meanwhile.
 **German and English in one voice.** This voice reads German, English and sentences
 with both. It needs an NVIDIA or AMD graphics card with 6 GB of memory of its own;
 its line says when yours does not fit. The processor needs AVX2, as most
-since 2015 have; Drey sees that only after the download. *Install* fetches 2.4 GB and tests the card with a sentence.
+since 2015 have; Drey sees that only after the download. *Install* fetches 2.4 GB and tests the card with a
+sentence, which can take a minute.
 
 - After that it reads both languages. Under *Reading aloud* you can choose another
   voice for each language.

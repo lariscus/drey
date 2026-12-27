@@ -153,7 +153,7 @@ test('it is installed, goes on after a stop, reads both languages, gives way whe
       await expect(row(page, key).locator('select')).toHaveValue('both:anna');
       await expect(row(page, key).locator('option')).toHaveText(['Anna', 'Anna (both languages)']);
     }
-    await expect.poll(texts).toHaveLength(3); // measured, then two sentences to be heard
+    await expect.poll(texts).toHaveLength(4); // measured with two, then two sentences to be heard
     await expect(row(page, 'voice.de').getByRole('button', { name: 'Try it', exact: true })).toBeVisible({ timeout: 20_000 });
     expect(fs.readdirSync(path.join(folder, 'both', '1')).sort()).toEqual([both.codec.name, both.talker.name, 'anna.spk', 'drey-voice.exe'].sort());
     expect(fs.existsSync(path.join(folder, 'loading', 'both'))).toBe(false);

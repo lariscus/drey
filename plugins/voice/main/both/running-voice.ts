@@ -9,7 +9,12 @@ import type { VoiceChild } from './spawn-voice';
 export interface VoiceLimits {
   /** Until the model is loaded: a cold disk and a virus scanner that reads 2.4 GB first. */
   readonly loadMs: number;
-  /** Without a sign while it speaks. */
+  /**
+   * Without a sign in the first sentence of a run. The graphics card gets its programs then; the driver keeps them, so it
+   * is quick until the driver or drey-voice is another one. A fast computer took 10 s to the first sound.
+   */
+  readonly firstMs: number;
+  /** Without a sign in every other one. */
   readonly silentMs: number;
   /** From the word to stop until it has stopped; one step of the model takes less than a tenth of a second. */
   readonly stopMs: number;
@@ -17,7 +22,7 @@ export interface VoiceLimits {
   readonly goneMs: number;
 }
 
-export const VOICE_LIMITS: VoiceLimits = { loadMs: 90_000, silentMs: 15_000, stopMs: 3_000, goneMs: 5_000 };
+export const VOICE_LIMITS: VoiceLimits = { loadMs: 90_000, firstMs: 90_000, silentMs: 15_000, stopMs: 3_000, goneMs: 5_000 };
 
 interface Saying {
   readonly id: number;
@@ -36,6 +41,8 @@ export class RunningVoice {
   private isOver = false;
   private saying: Saying | null = null;
   private last = 0;
+  /** It has said a sentence to its end. */
+  private isWarm = false;
   private voice: Buffer | null = null;
   private watch: NodeJS.Timeout | null = null;
   private readonly frames = new FrameReader();
@@ -83,7 +90,7 @@ export class RunningVoice {
         resolve(result);
       };
       this.saying = { id, signal, onSound, done, sounded: false };
-      this.wait(this.limits.silentMs, 'silent');
+      this.wait(this.isWarm ? this.limits.silentMs : this.limits.firstMs, 'silent');
       this.useVoice(sentence.voice);
       const { text, language, temperature, seed } = sentence;
       this.tell({ id, text: Buffer.from(text, 'utf8').toString('utf8'), language, temperature, seed }); // half a character becomes a whole one
@@ -161,6 +168,7 @@ export class RunningVoice {
       }
       return true;
     }
+    this.isWarm ||= kind === 'end';
     saying.done(signal.aborted ? { kind: 'stopped' } : kind === 'end' && saying.sounded ? { kind: 'said' } : { kind: 'failed', why: 'refused' });
     return true;
   }
