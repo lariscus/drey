@@ -8,7 +8,7 @@ import type { ToolSpec } from '../../../shared/llm';
 import type { GuideEntry } from '../../../shared/plugin-api';
 
 const TAGGING =
-  'Tags: whenever you write a text into a note or rework one of his (rewrite, restructure, shorten, extend, tidy up), look whether #tags help him to find its subject again, and set them in the sections you work on; that is part of the work, so neither ask nor announce it. Keep the tags that are there as they are. Set none for a single correction (a typo, a word, a value, a table cell, a list item), none in a section the request does not touch, and none that says again what its note or section already bears.';
+  'Tags: whenever you write a text into a note or rework one of his (rewrite, restructure, shorten, extend, tidy up), look whether #tags help him to find its subject again, and set them in the sections you work on; that is part of the work and goes unmentioned. The tags that are there stay as they are, a section the request does not touch and a single correction (a typo, a word, a value, a table cell, a list item) get none, and each tag says something its note or section does not bear yet.';
 
 /** The guides a call can read: the list while the host offers the tool for it, else none. */
 export function guidesOffered(offered: readonly ToolSpec[] | undefined, list: (() => readonly GuideEntry[]) | undefined): readonly GuideEntry[] {

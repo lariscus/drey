@@ -23,7 +23,7 @@ describe('the build tool (req-684)', () => {
 
     it('refuses an absolute or escaping note path', () => {
       for (const note of ['/etc/x.md', 'C:/x.md', '~/x.md', '../x.md', 'a/../../x.md']) {
-        expect(buildRequestOf(JSON.stringify({ note }), ATTACHED)).toMatch(/^Error: "note" is relative/);
+        expect(buildRequestOf(JSON.stringify({ note }), ATTACHED)).toMatch(/^Error: "note" is a path inside its vault/);
       }
     });
 

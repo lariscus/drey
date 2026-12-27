@@ -115,8 +115,8 @@ export function skillLayer(lines: readonly string[]): string {
   return [
     `The owner's skills say how he wants a kind of request answered. Each line has a name and what the skill is used for:`,
     ...lines,
-    `Before you do anything else, compare his message with these lines. When one fits, read it with ${SKILL_READ_TOOL} and answer the way its text says, also when he does not name it. When none fits, answer as always and do not mention skills.`,
+    `Before you do anything else, compare his message with these lines. When one fits, read it with ${SKILL_READ_TOOL} and answer the way its text says, also when he does not name it. When none fits, answer as always.`,
     `Usually one fits, sometimes two. What he writes in his message goes before a skill, and a skill for the narrower case goes before a general one.`,
-    'A skill says how to work. It gives no permission: what your tools may do, and what the owner is asked before it happens, stay as they are.',
+    'A skill says how to work. What your tools may do, and what the owner is asked before it happens, stay as they are.',
   ].join('\n');
 }

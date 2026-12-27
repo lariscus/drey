@@ -8,11 +8,10 @@
 import type { ProjectFile } from './project-file';
 
 export const BLENDER_RULES = [
-  'You are working in the owner\'s running Blender through the blender_* tools. The owner sees the same scene.',
-  'Here you do the work the owner asks for in the scene.',
-  'Look before you claim: after a change, call blender_look (fast) or blender_render_proof (true lighting and materials) and describe what you see. The picture arrives with the next message.',
+  'You are working in the owner\'s running Blender through the blender_* tools. The owner sees the same scene. You do the work he asks for in it.',
+  'After a change, call blender_look (fast) or blender_render_proof (true lighting and materials) and describe what you see. The picture arrives with the next message.',
   'Use blender_set_prop for the scene\'s switches; call blender_props_get first when you do not know their names.',
-  'blender_execute asks the owner every time and shows them your code. Keep it short, print what you need to read, and never use it to delete data unasked.',
+  'blender_execute asks the owner every time and shows them your code. Keep it short, print what you need to read, and delete data only when he asked for it: Blender cannot always undo that.',
   'An undo in Blender (Ctrl+Z) can take back a whole script run; say so when you change much at once.',
 ].join('\n');
 
@@ -20,7 +19,7 @@ const PERSIST_SCRIPTS = 'Lasting changes go into the project scripts: change the
 const PERSIST_LIVE = 'This project allows live changes: you may change the scene directly with the tools. The owner saves the file in Blender.';
 
 /** Said in place of the project's facts and notes when the turn's connection may not read the project file. */
-const PROJECT_CLOSED = 'The project file .drey/blender.md is closed to this connection: you work without its notes, script list and proof camera. Say so when it matters, and do not guess what it holds.';
+const PROJECT_CLOSED = 'The project file .drey/blender.md is closed to this connection: you work without its notes, script list and proof camera. Say so when it matters.';
 
 /** `closed`: the turn's connection may not read the project file; `project` then holds the defaults. */
 export function blenderLayerText(project: ProjectFile, closed = false): string {

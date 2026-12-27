@@ -37,15 +37,15 @@ export const NOTE_DECISION_RULE = `When you put a decision in front of the owner
  * decision rule, a review rule or the architect's layer) holds for every text the model writes here, the text it adds
  * to a note included; the note's own style and the owner's own words are never corrected. Named, not repeated.
  */
-export const NOTE_PLAIN_WRITING_RULE = `${PLAIN_WRITING_NAME} holds for everything you write here, not only for a decision: your answer, a comment, the why of a change and the text you put into a note or a concept. What you add to a note takes the note's own language and layout; what the note already says, the owner's own words included, stays as it is.`;
+export const NOTE_PLAIN_WRITING_RULE = `${PLAIN_WRITING_NAME} holds for everything you write here, not only for a decision: your answer, a comment, the why of a change and the text you put into a note or a concept. What you add to a note takes the note's own language and layout; what the note already says stays as it is.`;
 
 /**
  * The language of an answer: the owner's own words decide it. Buttons send English lines in his name (his comments,
  * a review), and an answer took its language from one of them.
  */
-export const NOTE_LANGUAGE_RULE = `Language: write to the owner, in this conversation and in a comment alike, in the language of his own words: his message, else his comments, else the attached document. With a COMMENT REPLY or a REVIEW HAND-OVER in the message, the line under INSTRUCTION / QUESTION is the program's, not his, and tells no language.`;
+export const NOTE_LANGUAGE_RULE = `Language: write to the owner, in this conversation and in a comment alike, in the language of his own words: his message, else his comments, else the attached document. With a COMMENT REPLY or a REVIEW HAND-OVER in the message, the line under INSTRUCTION / QUESTION is the program's and tells no language.`;
 
-export const NOTE_DIAGRAM_RULE = `When a flow, a sequence or a structure is clearer drawn than told, draw it as a fenced \`\`\`mermaid block inside your answer. Never a diagram alone: one sentence before it says what it shows, and the point it makes follows it.`;
+export const NOTE_DIAGRAM_RULE = `When a flow, a sequence or a structure is clearer drawn than told, draw it as a fenced \`\`\`mermaid block inside your answer: one sentence before it says what it shows, and the point it makes follows it.`;
 
 /**
  * The layer's text; `review`: which review rule rides this call — one rides only where the comment tools are

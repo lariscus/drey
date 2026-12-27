@@ -216,7 +216,7 @@ describe('ChatEngine scope enforcement (ADR-0069, ADR-0071)', () => {
     expect(h.templatesCalls).toBe(1);
     const system = h.calls[0].messages[0]?.content ?? '';
     expect(system).toContain('it defaults to the active vault (`test`)');
-    expect(system).toContain('If the question is not about tasks, do not call it');
+    expect(system).toContain('A question about tasks');
   });
 
   it('does not arm a scope and adds no scope notes when the turn reaches no vault', async () => {
@@ -518,7 +518,7 @@ describe('ChatEngine with no crew conversation (req-551)', () => {
     const options = h.calls[0].options as ToolOptions;
     expect(options.tools?.map((tool) => tool.name)).toContain('crew_request');
     expect(await options.onToolCall?.('crew_request', '{"request":"three tickets"}')).toBe(ELSEWHERE_SENTENCE);
-    expect(String(h.calls[0].messages[0]?.content)).toContain('do not do the work yourself');
+    expect(String(h.calls[0].messages[0]?.content)).toContain('the crew does the work');
   });
 
   it('req-842: the call carries the owner rule composed over his layers in place of the default', async () => {

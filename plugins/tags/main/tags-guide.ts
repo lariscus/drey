@@ -34,7 +34,7 @@ const WHICH = `## Which tag
 2. Is it a meeting, a person or a topic, use the prefix for it.
 3. Few and telling: one to three for a section. A tag has to help to find it again later.
 4. Look for tags whenever you write a text into a note or rework one, and set them in the sections you work on. None for a single correction, none in a section the request does not touch, none that says again what its note or section already bears.
-5. Keep the tags that are there when you rework a text: never drop, rename or respell one. Never rename a tag through many notes: the owner does that in Settings, Tags, which changes all of them at once.`;
+5. Keep the tags that are there when you rework a text, each spelled as it is. A tag used in many notes the owner renames himself in Settings, Tags, which changes all of them at once.`;
 
 const SHAPES: Readonly<Record<TagRoleId, (prefix: string) => string>> = {
   meeting: (p) => `- Meeting: #${p}/<meeting>, such as #${p}/weekly. Deeper is allowed: #${p}/website/weekly.`,

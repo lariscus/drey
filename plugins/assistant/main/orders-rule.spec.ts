@@ -33,7 +33,7 @@ describe('the rule for orders in a message', () => {
     for (const text of [prompt(), prompt({ mode: 'answer', document: undefined as never }), prompt({ document: undefined as never })]) {
       expect(text).not.toMatch(/read-only (reference|context)/);
       expect(text).toContain('you change one only when');
-      expect(text).toContain('have made every change he asked for, stop calling tools');
+      expect(text).toContain('have made every change he asked for, answer in prose');
     }
     expect(prompt()).not.toMatch(/answer only, change nothing|either asks a question/);
     expect(prompt()).toContain('say so in one sentence and answer what he asked besides');

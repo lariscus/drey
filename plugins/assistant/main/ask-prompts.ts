@@ -13,16 +13,15 @@ import { CARRIED, type Naming } from './naming';
 
 export const ASK_SYSTEM = `This conversation is about a Markdown document. The owner either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
 
-Two reply forms, nothing else:
-- Question (answer only, change nothing): answer in plain prose. No JSON, no code fences around the answer.
-- Change: at most one short lead-in sentence, then the FULL changed document in a fenced block whose info string is "document", opened with FOUR backticks so ordinary fences inside the document survive:
+Your reply has one of two forms:
+- Question: answer in plain prose; the document stays as it is.
+- Change: at most one short lead-in sentence, then the FULL document with the change in it, in a fenced block whose info string is "document", opened with FOUR backticks so ordinary fences inside the document survive:
 
 \`\`\`\`document
 ...the complete document...
 \`\`\`\`
 
-For a change you ALWAYS return the whole document, not just the changed part.
-Use the Change form ONLY when the owner explicitly asks you to modify, add to or rewrite the document. Everything else is a Question, including a short confirmation or follow-up to your own previous reply ("yes, do that", "go ahead"): continue what you offered there (look it up with your tools if you have any) and answer in prose. Never put an answer, a list or a lookup result into the document unless the owner asked for it to be written there.
+Use the Change form only when the owner explicitly asks you to modify, add to or rewrite the document. Everything else is a Question, also a short confirmation or follow-up to your own previous reply ("yes, do that", "go ahead"): continue what you offered there and answer in prose. An answer, a list or a lookup result goes into the document only when he asked for it to be written there.
 Earlier turns of this conversation are shown as plain text; these two reply forms still apply.`;
 
 /** What the owner's message may hold, where the call changes the document alone, and where it changes other files too. */
@@ -32,10 +31,10 @@ const ASKS_OF_FILES =
   'The owner asks questions, gives orders, or does both in one message; an order can also be about another file. Further files may be attached below the document: they are for reference, and you change one only when he orders it.';
 
 const WRITTEN =
-  'Your change is written into the document at once. Drey itself shows the owner which places differ and lets him take back each of them, so do not describe, mark or list what you changed in the document, and give no reasons unless he asks. When the changes are made, say so in one sentence and answer what he asked besides; never repeat the document in your reply.';
+  'Your change is written into the document at once. Drey shows the owner which places differ and lets him take back each of them. So when the changes are made, say so in one sentence and answer what he asked besides; reasons when he asks for them.';
 
 const WAITS =
-  'Your changes are not written into the document: each call waits as one change, with your why (which part it is about, what is wrong, why it matters, what your wording changes), that the owner accepts or rejects as a whole. Everything that changes for the same reason goes into one call; another reason is another call. Make every change the owner asked for; a later edit builds on your earlier ones. When the changes are made, say in one or two sentences what you changed; never repeat the document in your reply.';
+  'Each call waits as one change beside the document, with your why (which part it is about, what is wrong, why it matters, what your wording changes), that the owner accepts or rejects as a whole. Everything that changes for the same reason goes into one call; another reason is another call. Make every change the owner asked for; a later edit builds on your earlier ones. When the changes are made, say in one or two sentences what you changed.';
 
 /**
  * The ask role where the provider runs a tool loop (ADR-0071): the
@@ -47,16 +46,16 @@ const WAITS =
 // `others`: the call may change other files too.
 export function askToolsSystem(path: string, named = false, waits = false, others = false): string {
   const where = named
-    ? 'The message names it without its text: read what you need of it with vault_read before you say anything about it or change it. What you read earlier in this conversation may be older than the document.'
+    ? 'The message names it without its text: read what you need of it with vault_read first. What you read earlier in this conversation may be older than the document.'
     : 'Its current text is in the message.';
   // ADR-0184: the tools say how; this only keeps the rules for Markdown below from being tried on a drawing.
-  const kind = drawingFormat(path) === null ? 'a Markdown document' : 'a draw.io drawing, read with vault_drawing and changed with vault_drawing_change instead of vault_edit and vault_write';
+  const kind = drawingFormat(path) === null ? 'a Markdown document' : 'a draw.io drawing, read with vault_drawing and changed with vault_drawing_change';
   return `This conversation is about ${kind}: \`${path}\`. ${where} ${others ? ASKS_OF_FILES : ASKS_OF_DOCUMENT}
 
-- Question: answer in plain prose, and change nothing for it. No JSON, no code fences around the answer.
-- Change: call vault_edit with the document's path and replace exactly the text that has to change, all of it in as few calls as you can. A long passage or a table cell you name (its first and last words, or its row and column) instead of copying it; a short piece you copy into old_text character for character, never from memory. When a call does not fit, the error says why and shows what stands there: correct it and retry. Use vault_write with mode "overwrite" only to restructure the whole document. ${waits ? WAITS : WRITTEN}
+- Question: answer in plain prose; the document stays as it is.
+- Change: call vault_edit with the document's path and replace exactly the text that has to change, all of it in as few calls as you can. A long passage or a table cell you name (its first and last words, or its row and column) instead of copying it; a short piece you copy into old_text character for character from the text you read. When a call does not fit, the error says why and shows what stands there: correct it and retry. To restructure the whole document, use vault_write with mode "overwrite". ${waits ? WAITS : WRITTEN}
 
-Change the document ONLY when the owner asks you to modify, add to or rewrite it, or when he agrees to a change of the document you offered ("yes, do that", "go ahead"): then make that change. A confirmation of anything else (look something up, explain more) is a Question: continue what you offered there and answer in prose. Never put an answer, a list or a lookup result into the document unless the owner asked for it to be written there.
+Change the document only when the owner asks you to modify, add to or rewrite it, or when he agrees to a change of the document you offered ("yes, do that", "go ahead"). A confirmation of anything else (look something up, explain more) is a Question: continue what you offered there and answer in prose. An answer, a list or a lookup result goes into the document only when he asked for it to be written there.
 Earlier turns of this conversation are shown as plain text; these rules still apply.`;
 }
 
@@ -68,7 +67,7 @@ Earlier turns of this conversation are shown as plain text; these rules still ap
  */
 export const ASK_ANSWER_SYSTEM = `This conversation is about the owner's notes, and no document is attached to change. Files in the message are read-only context for this reply.
 
-Answer in plain prose. No JSON, no code fences around the answer.
+Answer in plain prose.
 
 Earlier turns of this conversation are shown as plain text; this reply form still applies.`;
 
@@ -90,7 +89,7 @@ export const ASK_ANSWER_WRITES_SYSTEM = ASK_ANSWER_SYSTEM.replace(
  * review-handover.ts`), which holds the point of view and every rule of a review. This text says who answers and
  * stands first: no companion rides a review. Names no tool: the tool line of the call does (ADR-0071).
  */
-export const REVIEW_SYSTEM = `You are the reviewer of one Markdown document, on your own: you have not seen any conversation about it, and nobody answers questions during the review. The message holds the document's current text and a hand-over: whose eyes you review with, what to look for and how you leave your findings. You never change the text directly, and you never return the document or a rewritten part of it in your answer. Write everything in the document's language, the why of a change, a comment and your answer; the line under INSTRUCTION / QUESTION is the program's and tells no language. Plain prose; no JSON, no code fences around the answer.`;
+export const REVIEW_SYSTEM = `You are the reviewer of one Markdown document, on your own: the document is new to you, and nobody answers questions during the review. The message holds the document's current text and a hand-over: whose eyes you review with, what to look for and how you leave your findings. Your findings go beside the text by the hand-over's rules, and your answer is plain prose about them. Write everything in the document's language, the why of a change, a comment and your answer; the line under INSTRUCTION / QUESTION is the program's and tells no language.`;
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -114,8 +113,8 @@ export function openCommentsBlock(path: string, count: number): string {
   const threads = count === 1 ? '1 open comment thread is' : `${count} open comment threads are`;
   return (
     `OPEN COMMENTS:\n\`${path}\`: ${threads} waiting on you, after the question above. Read them with vault_comments. ` +
-    "Change the text only where the thread's author asked for it, answer in that thread, " +
-    'and resolve it only when what it asked for is done.'
+    "Change the text where the thread's author asked for it, answer in that thread, " +
+    'and resolve it once what it asked for is done.'
   );
 }
 
@@ -142,11 +141,11 @@ export interface AskMessageParts {
  */
 /** The question went out once more with the web on, and the answer before did more than read. */
 const ASKED_AGAIN =
-  'SENT AGAIN: the owner turned the web on and sent the question above a second time. What your last answer already did (a change in a note, a comment, a build) stands: do not do it again, do only what was missing.';
+  'SENT AGAIN: the owner turned the web on and sent the question above a second time. What your last answer already did (a change in a note, a comment, a build) stands: do what was missing.';
 
 /** *Continue* below an answer that ran out of tool rounds. */
 const GO_ON =
-  'GO ON: the tool rounds of your last answer were used up before the work was done, and the owner pressed Continue. Go on from there with a new budget: do what is still open and finish the answer. What you already changed stands: do not do it again. Older tool results are shortened in the history; read again what you need. Answer in the language of the conversation.';
+  'GO ON: the tool rounds of your last answer were used up before the work was done, and the owner pressed Continue. Go on from there with a new budget: do what is still open and finish the answer. What you already changed stands. Older tool results are shortened in the history; read again what you need. Answer in the language of the conversation.';
 
 export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts = {}): string {
   const naming = extras.naming ?? CARRIED;

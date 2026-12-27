@@ -38,10 +38,10 @@ describe('the architect on a concept (req-844)', () => {
     expect(at.every((value) => value >= 0), 'every step is there').toBe(true);
     expect(at.every((value, index) => index === 0 || value > at[index - 1]!), "in the owner's order").toBe(true);
     expect(CONCEPT_START).toContain('The first answer holds steps 1 to 3 and the first questions of step 4');
-    expect(CONCEPT_START).toContain('Nothing goes into the note before the owner agreed to it');
-    expect(CONCEPT_START).toContain('each only where this call reaches it');
+    expect(CONCEPT_START).toContain('What goes into the note is what the owner agreed to');
+    expect(CONCEPT_START).toContain('each where this call reaches it');
     // req-815: a change of terms is carried through the note, never added beside the old words.
     expect(CONCEPT_START).toContain('search the whole note for the old term');
-    expect(CONCEPT_START).toContain('never add the new words as a block beside the old');
+    expect(CONCEPT_START).toContain('change every place in one call');
   });
 });

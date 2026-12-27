@@ -4,10 +4,10 @@ import { BLENDER_RULES, blenderLayerText } from './prompt';
 
 describe('the Blender layer of Pia’s turns', () => {
   it('req-664: tells her to do the work in the scene, whatever her identity says about the board', () => {
-    expect(BLENDER_RULES).toContain('Here you do the work the owner asks for in the scene');
+    expect(BLENDER_RULES).toContain('You do the work he asks for in it');
     // req-840: the patch for a stale copy of her identity is gone.
     expect(BLENDER_RULES).not.toContain('does not apply here');
-    expect(blenderLayerText(DEFAULT_PROJECT)).toContain('Here you do the work the owner asks for in the scene');
+    expect(blenderLayerText(DEFAULT_PROJECT)).toContain('You do the work he asks for in it');
   });
 
   it('says when the project file is closed to the connection, instead of leaving it out silently', () => {

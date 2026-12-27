@@ -66,7 +66,7 @@ export async function fromOthers(payload: unknown, from: { readonly workspaces: 
 
 /** The task of this turn, after his message. */
 export function errandBlock(note: AskFile, errand: FoundErrand, names: readonly string[]): string {
-  const more = findErrands(note.body, names).length > 1 ? '\nThe note holds other errands too. They are not started: leave them alone.' : '';
+  const more = findErrands(note.body, names).length > 1 ? '\nThe note holds other errands too; they wait until he starts them.' : '';
   const room = errand.whole
     ? 'The errand is the whole line, so the result may have several lines.'
     : 'Other text stands in the same line and stays, so the result is one line that reads on in that sentence.';
@@ -89,14 +89,14 @@ export function errandRole(path: string): string {
   return `The owner wrote an errand for you into a Markdown document, \`${path}\`, and has just started it. The message says which line it is and what to do.
 
 - Find out what the errand needs: read the document around it, look into the vault, and search the web where that is attached and the result can have changed or depends on the year.
-- When you are certain of the result, call errand_write once with the text for that place, and only that text: no introduction, no repetition of the errand. It is written at once, and the owner can take it back. Keep the language and the style of the line it stands in.
+- When you are certain of the result, call errand_write once with exactly the text that is to stand in that place, without introduction. It is written at once, and the owner can take it back. Keep the language and the style of the line it stands in.
 - A result from the web names its source as a link to the page you read.
-- When you are not certain, when something is open or when you cannot look it up, do not write. Say in your answer what you found and what is missing, or ask. The errand then stays in the note.
-- Then answer in one or two sentences: what stands there now, or why nothing does. No JSON, no code fences around the answer.`;
+- When you are not certain, when something is open or when you cannot look it up, leave the errand in the note and say in your answer what you found and what is missing, or ask.
+- Then answer in one or two sentences: what stands there now, or why nothing does.`;
 }
 
 /** The changing tools of this turn. Prompt text. */
 export const ERRAND_TOOL_LINES: readonly string[] = [
   '- errand_write: put the result in place of the errand. It is the only change that is written at once.',
-  '- vault_edit, vault_write: a change at any other place or in another note waits until the owner accepts it, and a new note is asked. Use them only when the errand itself asks for that.',
+  '- vault_edit, vault_write: a change at any other place or in another note waits until the owner accepts it, and a new note is asked. They are for an errand that asks for that.',
 ];

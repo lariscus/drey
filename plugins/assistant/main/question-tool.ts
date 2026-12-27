@@ -15,7 +15,7 @@ export const QUESTION_SPEC: ToolSpec = {
   name: QUESTION_TOOL_NAME,
   description:
     "Ask the owner one question whose answers you can name. It shows on a card under your answer: the answers to tick and room for the owner's own. " +
-    'The answers come with the next message, so ask every open question of this kind in this answer, one call each, and then end the turn: nothing waits for an answer inside it. ' +
+    'The answers come with the next message, so ask every open question of this kind in this answer, one call each, and then end the turn. ' +
     `At most ${QUESTIONS_MAX} cards in one answer. A question without answers to pick stays in your text.`,
   parameters: {
     type: 'object',

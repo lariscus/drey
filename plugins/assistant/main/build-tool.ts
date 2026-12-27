@@ -16,7 +16,7 @@ export const BUILD_SPEC: ToolSpec = {
   name: BUILD_TOOL_NAME,
   description:
     'Start building. Call it when the owner asks to build or implement something: the attached note, a note they name, or a plain order in their own words. ' +
-    'It hands the work to the crew and starts the analysis at once; the analysis only reads and ends in proposed tickets the owner accepts, so do not ask first and do not do the work yourself. ' +
+    'It hands the work to the crew and starts the analysis at once; the analysis only reads and ends in proposed tickets the owner accepts, so call it at once and leave the work to them. ' +
     'Leave both fields out to build the attached note. Its answer says what started or why nothing did; tell the owner that in one sentence.',
   parameters: {
     type: 'object',
@@ -51,7 +51,7 @@ export function buildRequestOf(argsJson: string, attached: { readonly vaultId: s
   const named = typeof args.note === 'string' ? args.note.trim().replaceAll('\\', '/') : '';
   if (named !== '') {
     if (/^([A-Za-z]:|\/|~)/.test(named) || named.split('/').includes('..')) {
-      return 'Error: "note" is relative to its vault: never absolute, never "..". Nothing was started.';
+      return 'Error: "note" is a path inside its vault, such as concepts/nuts.md. Nothing was started.';
     }
     return { kind: 'note', vaultId: attached?.vaultId ?? null, path: named };
   }

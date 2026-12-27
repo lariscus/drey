@@ -23,8 +23,8 @@ describe('webReachText: why the call has nothing of the web, and how the owner g
     for (const part of says) {
       expect(text).toContain(part);
     }
-    expect(text).toContain('Never say that Drey cannot search the web');
-    expect(text).toContain('you do not give from memory');
+    expect(text).toContain('Drey can search the web, whatever an earlier answer said');
+    expect(text).toContain('you leave open');
     // ADR-0071: a tool that is not attached is not named.
     expect(text).not.toMatch(/web_search|web_fetch|mcp__/);
   });
@@ -37,7 +37,7 @@ describe('webReachText: why the call has nothing of the web, and how the owner g
 describe('externalLine', () => {
   it('with a search, what can have changed is searched also when the model feels sure; the vault comes first for what is the owner\'s', () => {
     const line = externalLine(ALL);
-    expect(line).toContain('is searched, also when you feel sure of it, and never given from memory');
+    expect(line).toContain('is searched, never given from memory, also when you feel sure of it');
     expect(line).toContain('What the owner wrote, has or plans stands in the vault');
     expect(line).not.toContain('answer from the vault first when it can answer');
   });

@@ -103,7 +103,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     }
     // One answer is one step; the web is looked at only where the call reaches it (nothing leaves the machine unasked).
     expect(text).toContain('The first answer holds steps 1 to 3 and the first questions of step 4');
-    expect(CONCEPT_START).toContain('each only where this call reaches it');
+    expect(CONCEPT_START).toContain('each where this call reaches it');
     expect(CONCEPT_START).not.toMatch(/vault_|repo_|web_|crew_request|tasks_list/);
     expect(prompt({ action: 'review', concept: true })).not.toContain(CONCEPT_START_TITLE);
     expect(prompt({})).not.toContain(CONCEPT_START_TITLE);
@@ -188,9 +188,9 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     });
 
     expect(confirm).toContain('- vault_edit, vault_write, vault_move, vault_delete:');
-    expect(confirm).toContain('A change to an existing note is written at once, and the owner can take it back, so change only what he asked for. A new file, a move and a deletion are confirmed by the owner in a dialog.');
+    expect(confirm).toContain('A change to an existing note is written at once, and the owner can take it back. A new file, a move and a deletion are confirmed by the owner in a dialog.');
     expect(confirm).toContain(
-      'A template_write or template_delete applies immediately without confirmation',
+      'A template_write or template_delete applies immediately, without confirmation',
     );
     expect(auto).toContain('A new file or a move happens at once');
     expect(auto).toContain('A deletion is always confirmed by the owner.');
@@ -198,10 +198,10 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
 
   it('keeps the open document out of the changing tools while the fence protocol is in use', () => {
     expect(prompt({ tools: CONFIRM, scopeVaultIds: ['test'] })).toContain(
-      'Never use them on the DOCUMENT of this conversation',
+      'The DOCUMENT of this conversation is changed with the Change reply form',
     );
     expect(prompt({ mode: 'answer', tools: CONFIRM, scopeVaultIds: ['test'] })).not.toContain(
-      'Never use them on the DOCUMENT',
+      'The DOCUMENT of this conversation is changed',
     );
   });
 
@@ -236,9 +236,9 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     const withoutTools = prompt({ scopeVaultIds: ['test', 'docs'] });
 
     expect(withTools).toContain('The vault for this question: Docs (`docs`).');
-    expect(withTools).toContain('answered only from the vault tools, never');
-    expect(withoutTools).not.toContain('answered only from');
-    expect(withoutTools).toContain('means exactly these vaults and nothing else');
+    expect(withTools).toContain('is answered from the vault tools alone');
+    expect(withoutTools).not.toContain('is answered from the vault');
+    expect(withoutTools).toContain('means exactly these vaults');
   });
 
   it('is identical for every question of one chat: no retrieved text, the date at day precision', () => {
@@ -259,7 +259,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       expect(text).toContain('Your change is written into the document at once.');
       expect(text).toContain('- vault_propose: a change to an existing note that nobody asked for');
       const reply = prompt({ document: DOCUMENT, action: 'reply' });
-      expect(reply).toContain('each call waits as one change, with your why');
+      expect(reply).toContain('Each call waits as one change beside the document, with your why');
       expect(reply).not.toContain('vault_propose');
       expect(text).not.toContain('````document');
       expect(text).toContain(TOOL_RULES);
@@ -284,7 +284,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       const text = prompt({ document: DOCUMENT, tools: CONFIRM, scopeVaultIds: ['test'] });
 
       expect(text).toContain('- vault_list, vault_search');
-      expect(text).not.toContain('Never use them on the DOCUMENT');
+      expect(text).not.toContain('The DOCUMENT of this conversation is changed');
       expect(text).not.toContain('they reach only the document');
     });
 
@@ -356,7 +356,7 @@ describe('req-698 — a review pass', () => {
     expect(review).not.toContain('vault_write');
     expect(review).not.toContain('vault_comment_reply');
     expect(review).not.toContain('## The architect');
-    expect(review).not.toContain('Change form ONLY');
+    expect(review).not.toContain('Change form only');
   });
 
   it('without a tool loop a review pass names no tool and carries no review rule', () => {
@@ -388,7 +388,7 @@ describe('req-611 — the repository tools', () => {
     const text = prompt({ tools: { views: true } });
     expect(text).toContain('You can call these tools');
     expect(text).toContain('- propose_view: when the owner asks for a view');
-    expect(text).toContain('It never changes a view that exists');
+    expect(text).toContain('For a change to a view that exists, propose a new one');
     expect(prompt({ tools: {} })).not.toContain('propose_view');
   });
 

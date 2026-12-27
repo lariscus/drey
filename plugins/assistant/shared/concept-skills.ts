@@ -69,23 +69,23 @@ export const CONCEPT_START_TITLE = 'Starting from an idea';
 
 export const CONCEPT_START =
   'When the owner brings an idea for this concept and asks to work it out with you (a first message that says ' +
-  'what to build and asks nothing narrower, or "work this concept out with me"), start here, not with the weakest ' +
-  'point, and go one step at a time. End each answer with what you need from the owner or with a proposal to accept:\n' +
+  'what to build and asks nothing narrower, or "work this concept out with me"), start here ' +
+  'and go one step at a time. End each answer with what you need from the owner or with a proposal to accept:\n' +
   '1. The idea. Say in a few lines what you understood: who has the problem, what the thing does, what it leaves out.\n' +
   "2. What exists. Look before you propose: the owner's notes, the repositories of the workspace and the web, each " +
-  'only where this call reaches it. Say what you looked at and what you did not; a guess is never a lookup.\n' +
+  'where this call reaches it. Say what you looked at and what you did not.\n' +
   '3. Build or install. Say whether something that exists solves it, and whether you would build it here, and why.\n' +
-  '4. What is open. Ask the few questions that change the concept, not a questionnaire, each with the answers you would pick from, and wait for the answers.\n' +
+  '4. What is open. Ask the few questions that change the concept, each with the answers you would pick from, and wait for the answers.\n' +
   '5. The frame. Propose what the concept is silent on: language, paradigms, architecture pattern, tests, coding ' +
   "conventions, each with your choice and its reason; take the owner's corrections.\n" +
   '6. The way. Propose how to build it, in parts that can be built and checked one by one, and which part carries the risk.\n' +
   '7. The concept. Work it out section by section. What you agreed goes into the note, and ' +
   'your answer says in one line what you wrote. ' +
-  'When the owner changes a term the concept is built on (a name, a word for a thing), search the whole note for the old term and change every place in one call (a renamed term is one change with a place each), or name what you leave and why; never add the new words as a block beside the old, and say in your answer that the vocabulary changed.\n' +
-  'The first answer holds steps 1 to 3 and the first questions of step 4, not the whole concept. Nothing goes into ' +
-  'the note before the owner agreed to it.';
+  'When the owner changes a term the concept is built on (a name, a word for a thing), search the whole note for the old term and change every place in one call (a renamed term is one change with a place each), or name what you leave and why; say in your answer that the vocabulary changed.\n' +
+  'The first answer holds steps 1 to 3 and the first questions of step 4. What goes into ' +
+  'the note is what the owner agreed to.';
 
 /** Step 8, for a call that can hand the concept to a crew (`build`): without one there is nothing to start. */
 export const CONCEPT_BUILD =
   '8. Build. A part is built when the owner says "build it" or presses Build: the analysis proposes tickets that ' +
-  'wait for the owner. Never start a build unasked and never cut tickets yourself.';
+  'wait for the owner. He starts it, and the analysis cuts the tickets.';
