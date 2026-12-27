@@ -21,7 +21,7 @@ if (flag === '--take') writeFileSync('drey-version.json', '{}');
 else {
   mkdirSync(path.join(folder, 'tools'), { recursive: true });
   mkdirSync(path.join(folder, 'plugin'), { recursive: true });
-  execFileSync(${JSON.stringify(TAR)}, ['-xf', kit, '-C', process.env.TEMP]);
+  execFileSync(${JSON.stringify(TAR)}, ['-xf', kit], { cwd: process.env.TEMP });
   const from = path.join(process.env.TEMP, 'drey-dev-kit');
   for (const file of ['package.json', 'package-lock.json', '.gitignore']) cpSync(path.join(from, 'starter', file), path.join(folder, file));
   cpSync(path.join(from, 'use-drey.mjs'), path.join(folder, 'tools', 'use-drey.mjs'));
@@ -64,14 +64,16 @@ export class FakeDevKit {
     });
     const devDependencies = Object.fromEntries(entries.map(([name]) => [name, '1.0.0']));
     const lock = { name: 'new', version: '0.0.0', lockfileVersion: 3, requires: true, packages: { '': { name: 'new', version: '0.0.0', devDependencies }, ...Object.fromEntries(entries.map(([name, entry]) => [`node_modules/${name}`, entry])) } };
-    this.write('drey-dev-kit', {
+    const files = {
       'kit.json': JSON.stringify({ electron: '0.0.1' }),
       'use-drey.mjs': COMMAND,
       'starter/package.json': JSON.stringify({ name: 'new', version: '0.0.0', devDependencies }),
       'starter/package-lock.json': JSON.stringify(lock),
       'starter/.gitignore': 'node_modules/\n',
-    });
-    execFileSync(TAR, ['-czf', this.file, '-C', this.root, 'drey-dev-kit']);
+    };
+    this.write('drey-dev-kit', files);
+    // As the real one: a ustar archive of files, without entries for the folders.
+    execFileSync(TAR, ['--format=ustar', '-czf', this.file, '-C', this.root, ...Object.keys(files).map((name) => `drey-dev-kit/${name}`)]);
     return this;
   }
 

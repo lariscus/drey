@@ -1,14 +1,18 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { FileLoader } from '../../shared/node/file-loader';
 import { findOnPath, userEnvironment } from '../../shared/node/program-search';
+import { readZipEntries } from '../../shared/node/zip-entries';
+import { dropFolder, dropLeft, isRunning } from './folders';
 import { NODE_MAJOR, nodeAt, ownNode, type NodeProgram, type NodeRelease } from './plugin-tools';
-import { runProgram, TAR } from './run-program';
+import { runProgram } from './run-program';
 
 const run = promisify(execFile);
+/** A folder a release is unpacked in, `.unpack-<process>-<six signs>`: one that nobody works in any more can be told. */
+const UNPACK = '.unpack-';
 const ASK = 'console.log(JSON.stringify([process.versions.node, process.execPath]))';
 
 /** The Node on PATH with its npm, null when there is none that will do. */
@@ -58,16 +62,42 @@ export class NodeStore {
     const archive = path.join(this.tools, path.basename(release.url));
     await this.loader.load(release, `${archive}.part`, onBytes, signal);
     await mkdir(this.tools, { recursive: true });
-    const unpacked = await mkdtemp(path.join(this.tools, 'node-'));
+    const unpacked = await mkdtemp(path.join(this.tools, `${UNPACK}${process.pid}-`));
     try {
-      await runProgram(TAR, ['-xf', `${archive}.part`, '-C', unpacked], { cwd: this.tools, env: userEnvironment(), signal });
+      await unpack(`${archive}.part`, unpacked, signal);
       const folder = path.join(this.tools, release.folder);
       await rm(folder, { recursive: true, force: true });
       await rename(path.join(unpacked, release.folder), folder);
     } finally {
-      await rm(unpacked, { recursive: true, force: true });
+      await dropFolder(unpacked);
     }
     await rm(`${archive}.part`, { force: true });
     return ownNode(this.tools, release);
+  }
+
+  /** Deletes what a Drey left that was ended while it unpacked. */
+  async sweep(): Promise<void> {
+    for (const name of await readdir(this.tools).catch((): string[] => [])) {
+      const [prefix, pid] = /^\.unpack-(\d+)-/.exec(name) ?? [];
+      if (prefix !== undefined && !isRunning(Number(pid))) {
+        await dropLeft(path.join(this.tools, name), prefix);
+      }
+    }
+  }
+}
+
+/**
+ * Unpacks a release. The zip for Windows here, as the `tar` of Windows cannot enter a folder whose name has signs outside
+ * its code page; the archive for Linux, which has links in it, by the `tar` there, which knows no code page.
+ */
+async function unpack(archive: string, folder: string, signal: AbortSignal): Promise<void> {
+  if (!archive.endsWith('.zip.part')) {
+    return runProgram('tar', ['-xf', archive, '-C', folder], { cwd: folder, env: userEnvironment(), signal });
+  }
+  for (const { name, data } of readZipEntries(await readFile(archive))) {
+    signal.throwIfAborted();
+    const file = path.join(folder, name);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, data);
   }
 }

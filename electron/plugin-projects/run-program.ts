@@ -1,9 +1,5 @@
 import { spawn } from 'node:child_process';
-import path from 'node:path';
 import { killTree } from '../../shared/node/process-tree';
-
-/** Windows brings one that reads zip files too; one of Git's on PATH does not. */
-export const TAR = process.platform === 'win32' ? path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
 
 export interface RunOptions {
   readonly cwd: string;

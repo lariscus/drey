@@ -67,8 +67,9 @@ export class PluginProjects {
     clearTimeout(timer);
   }
 
-  /** Clears what a Drey left that was ended while it made a project. */
+  /** Clears what a Drey left that was ended while it made a project or fetched a Node. */
   async sweep(): Promise<void> {
+    await this.deps.nodes.sweep();
     const note = path.join(this.deps.tools, WORK_NOTE);
     const left = await readFile(note, 'utf8').then((text) => JSON.parse(text) as { readonly folder?: string; readonly pid: number }).catch(() => null);
     if (left !== null && this.running === null && !isRunning(left.pid)) {

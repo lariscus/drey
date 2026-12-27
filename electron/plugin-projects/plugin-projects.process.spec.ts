@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +78,16 @@ describe('a name for a new plugin', () => {
     mkdirSync(path.join(workspacesIn, 'Empty'));
     const problems = await Promise.all(['cookbook', 'Tags', 'Full', 'Empty', ''].map(async (name) => (await projects().look(name, null)).problem));
     expect(problems).toEqual(['The workspace Cookbook has this name.', 'Tags is already a plugin of this Drey.', 'Folder is not empty', null, null]);
+  });
+
+  it('is looked at again after a kit that could not be read', async () => {
+    const [good, { atime, mtime }] = [readFileSync(kit.file), statSync(kit.file)];
+    const write = (data: Buffer): void => (writeFileSync(kit.file, data), utimesSync(kit.file, atime, mtime));
+    const all = projects();
+    write(Buffer.alloc(good.length));
+    await expect(all.look('Revisit', null)).rejects.toThrow();
+    write(good);
+    expect((await all.look('Revisit', null)).problem).toBeNull();
   });
 
   it('is of no use without a dev kit, Git or a Node that Drey could fetch', async () => {

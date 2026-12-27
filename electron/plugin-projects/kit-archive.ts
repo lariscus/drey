@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
-import * as os from 'node:os';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { userEnvironment } from '../../shared/node/program-search';
-import { runProgram, TAR } from './run-program';
+import { promisify } from 'node:util';
+import { gunzip } from 'node:zlib';
+import { readTarEntries } from '../../shared/node/tar-entries';
 
 /** What Drey needs to know of its dev kit before it makes anything. */
 export interface KitFacts {
@@ -14,11 +14,11 @@ export interface KitFacts {
 }
 
 const TOP = 'drey-dev-kit';
-const PARTS = ['kit.json', 'starter/package-lock.json'];
+const COMMAND = 'use-drey.mjs';
 
 /** The dev kit that lies beside this Drey, an archive. A development version finds the one `npm run build:dev-kit` made. */
 export class KitArchive {
-  private read: { readonly state: string; readonly facts: Promise<KitFacts> } | null = null;
+  private known: { readonly state: string; readonly facts: KitFacts } | null = null;
 
   constructor(readonly file: string) {}
 
@@ -29,27 +29,34 @@ export class KitArchive {
   async facts(): Promise<KitFacts> {
     const { size, mtimeMs } = await stat(this.file);
     const state = `${size} ${mtimeMs}`;
-    if (this.read?.state !== state) {
-      this.read = { state, facts: this.unpacked(PARTS, async (folder) => {
-        const [kit, lock] = await Promise.all(PARTS.map((name) => readFile(path.join(folder, name), 'utf8')));
-        return { electron: (JSON.parse(kit!) as { electron: string }).electron, packages: createHash('sha256').update(lock!).digest('hex') };
-      }) };
+    if (this.known?.state !== state) {
+      const [kit, lock] = await this.read('kit.json', 'starter/package-lock.json');
+      const { electron } = JSON.parse(kit!.toString('utf8')) as { electron: string };
+      this.known = { state, facts: { electron, packages: createHash('sha256').update(lock!).digest('hex') } };
     }
-    return this.read.facts;
+    return this.known.facts;
   }
 
-  /** Gives `use` the kit's own command, `use-drey.mjs`. */
-  withCommand<T>(use: (file: string) => Promise<T>): Promise<T> {
-    return this.unpacked(['use-drey.mjs'], (folder) => use(path.join(folder, 'use-drey.mjs')));
+  /** Puts the kit's own command into `folder`; the answer is its file. */
+  async commandIn(folder: string): Promise<string> {
+    const [command] = await this.read(COMMAND);
+    const file = path.join(folder, COMMAND);
+    await writeFile(file, command!);
+    return file;
   }
 
-  private async unpacked<T>(names: readonly string[], use: (folder: string) => Promise<T>): Promise<T> {
-    const folder = await mkdtemp(path.join(os.tmpdir(), 'drey-kit-'));
-    try {
-      await runProgram(TAR, ['-xf', this.file, '-C', folder, ...names.map((name) => `${TOP}/${name}`)], { cwd: folder, env: userEnvironment(), signal: new AbortController().signal });
-      return await use(path.join(folder, TOP));
-    } finally {
-      await rm(folder, { recursive: true, force: true });
+  /** Here and not by the `tar` of Windows, which cannot enter a folder whose name has signs outside its code page. */
+  private async read(...names: readonly string[]): Promise<readonly Buffer[]> {
+    const files = new Map<string, Buffer>();
+    for (const { name, data } of readTarEntries(await promisify(gunzip)(await readFile(this.file)))) {
+      files.set(name, data);
     }
+    return names.map((name) => {
+      const data = files.get(`${TOP}/${name}`);
+      if (data === undefined) {
+        throw new Error(`${path.basename(this.file)} has no ${name}.`);
+      }
+      return data;
+    });
   }
 }

@@ -101,7 +101,7 @@ export class ProjectMaker {
     const temp = path.join(work, 'temp');
     const run = await this.runner(node, project, temp, signal);
     await mkdir(project, { recursive: true });
-    await kit.withCommand((command) => run([command, kit.file, '--new', project, '--id', wanted.id, '--name', wanted.name]));
+    await run([await kit.commandIn(temp), kit.file, '--new', project, '--id', wanted.id, '--name', wanted.name]);
     await this.packages(project, run, node, step(missing.packages));
     before += missing.packages;
     await run(['tools/use-drey.mjs', kit.file, '--take']);
