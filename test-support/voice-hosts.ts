@@ -68,7 +68,7 @@ export class VoiceHosts {
   readonly ask: AskWeb = (address, headers, signal) =>
     new Promise((resolve, reject) => {
       const sent = request({ host: '127.0.0.1', port: this.port, path: pathOf(address), headers: { ...headers }, signal, agent: false }, (answer) =>
-        resolve({ status: answer.statusCode!, location: answer.headers.location ?? null, range: answer.headers['content-range'] ?? null, body: untilCut(answer) }),
+        resolve({ status: answer.statusCode!, location: answer.headers.location ?? null, length: Number(answer.headers['content-length'] ?? NaN) || null, range: answer.headers['content-range'] ?? null, body: untilCut(answer) }),
       );
       sent.on('error', reject);
       sent.end();

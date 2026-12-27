@@ -2,11 +2,12 @@
  * Where the voice lies on this computer: a folder of the machine and not of the roaming profile, as it is large. A
  * language counts as installed when its folder has its final name; it is filled under another one.
  */
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm, rmdir } from 'node:fs/promises';
 import * as os from 'node:os';
 import path from 'node:path';
 import { renameWithRetry } from '../../../shared/node/held-files';
 import type { SpokenLanguage } from '../shared/spoken-words';
+import { LANGUAGES } from '../shared/voice-setup';
 import type { ListedFile, VoiceList } from './voice-list';
 
 /** `build/installer.nsh` names the Windows folder too, to remove it with Drey. */
@@ -16,16 +17,27 @@ export function voiceRoot(env: NodeJS.ProcessEnv, platform: string = process.pla
     : path.join(env['XDG_DATA_HOME'] || path.join(home, '.local', 'share'), 'drey', 'voice');
 }
 
+const drop = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true, maxRetries: 5 });
+const comingTo = (folder: string): string => `${folder}.coming`;
+const leavingFrom = (folder: string): string => `${folder}.leaving`;
+
 /** Gone at once under its name, so that half of it never counts as there; then deleted. */
 async function away(folder: string): Promise<void> {
-  const leaving = `${folder}.leaving`;
-  await rm(leaving, { recursive: true, force: true, maxRetries: 5 });
+  const leaving = leavingFrom(folder);
+  await drop(leaving);
   await renameWithRetry(folder, leaving).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') {
       throw error;
     }
   });
-  await rm(leaving, { recursive: true, force: true, maxRetries: 5 });
+  await drop(leaving);
+}
+
+/** What a crash left while a folder with this name came or went, and the folder above it where nothing else is in it. */
+async function sweep(folder: string): Promise<void> {
+  const above = path.dirname(folder);
+  await Promise.all([comingTo(folder), leavingFrom(folder), leavingFrom(above)].map(drop));
+  await rmdir(above).catch(() => undefined);
 }
 
 export class VoicePlaces {
@@ -58,16 +70,21 @@ export class VoicePlaces {
 
   /** Fills a folder under another name; it has its own when `fill` is through. */
   async make(folder: string, fill: (folder: string) => Promise<void>): Promise<void> {
-    const coming = `${folder}.coming`;
-    await rm(coming, { recursive: true, force: true, maxRetries: 5 });
+    const coming = comingTo(folder);
+    await drop(coming);
     await mkdir(coming, { recursive: true });
     await fill(coming);
     await away(folder);
     await renameWithRetry(coming, folder);
   }
 
+  /** Clears away what a crash left half done. Not while something is put in place. */
+  async sweep(): Promise<void> {
+    await Promise.all([this.programFolder, ...LANGUAGES.map((language) => this.language(language))].map(sweep));
+  }
+
   async discard(language: SpokenLanguage): Promise<void> {
-    await rm(this.loading(language), { recursive: true, force: true, maxRetries: 5 });
+    await drop(this.loading(language));
   }
 
   async removeLanguage(language: SpokenLanguage): Promise<void> {

@@ -60,6 +60,32 @@ it('ends the voice before a language is removed', async () => {
   expect(await service.setup()).toMatchObject({ fault: 'no_voice', languages: { de: { state: 'none' } } });
 });
 
+it('does not end the first start of the program when the other language is removed', async () => {
+  await service.install('de');
+  const { fits } = SpeechProgram.prototype;
+  const started = new Promise<void>((resolve) => {
+    vi.spyOn(SpeechProgram.prototype, 'fits').mockImplementation(function (this: SpeechProgram, ...args) {
+      const seen = fits.apply(this, args);
+      resolve();
+      return seen;
+    });
+  });
+  const install = service.install('en');
+  await started;
+  await service.remove('de');
+  expect(await install).toBe('installed');
+  vi.restoreAllMocks();
+});
+
+it('does not say that no voice is installed when the program is gone or another', async () => {
+  await service.install('de');
+  await writeFile(places.program, 'x');
+  expect(await service.setup()).toMatchObject({ fault: 'program_changed' });
+  await rm(places.program);
+  expect(await service.setup()).toMatchObject({ fault: 'program_missing' });
+  expect(await service.speak('Hallo.', 'de', () => undefined)).toEqual({ kind: 'fault', fault: 'program_missing' });
+});
+
 it('says that the program was refused when it no longer starts', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   await service.install('de');

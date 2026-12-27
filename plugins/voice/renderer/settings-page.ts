@@ -2,7 +2,7 @@
 /** Settings → Voice: the languages to install, how they are read, and the user's own files. */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { SpokenLanguage } from '../shared/spoken-words.js';
-import { readsOwn, type InstallEnd, type VoiceSetup } from '../shared/voice-setup.js';
+import { programFaultOf, readsOwn, type InstallEnd, type VoiceSetup } from '../shared/voice-setup.js';
 import type { LanguageAct } from './language-line.js';
 import { languagesCard } from './languages-card.js';
 import { ownFilesCard, ownFilesFold } from './own-files-card.js';
@@ -17,9 +17,17 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
   const failed = (error: unknown): void => void api.ui.toast({ text: error instanceof Error ? error.message : String(error), kind: 'error' });
   const ask = (method: string, payload?: unknown): void => void voice.look(() => api.backend.invoke(method, payload) as Promise<VoiceSetup>).catch(failed);
 
+  /** Asks the main side for a change of the files; says so when another Drey is at it. */
+  const change = async (method: LanguageAct, language: SpokenLanguage): Promise<InstallEnd> => {
+    const end = (await api.backend.invoke(method, language)) as InstallEnd;
+    if (end === 'busy') {
+      api.ui.toast({ text: t('voice.languages.busy') });
+    }
+    return end;
+  };
   /** When all is there it speaks a sentence, where one looks at the page, nothing else is read and no own files read this language; else a word says so. */
   const install = async (language: SpokenLanguage): Promise<void> => {
-    if (((await api.backend.invoke('install', language)) as InstallEnd) !== 'installed') {
+    if ((await change('install', language)) !== 'installed') {
       return;
     }
     await voice.look();
@@ -35,11 +43,11 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
     const message = t('voice.languages.remove.ask', { language: t(`voice.language.${language}`), size });
     if (await api.ui.confirm({ message, confirmLabel: t('voice.languages.remove'), danger: true })) {
       voice.stop();
-      await api.backend.invoke('remove', language);
+      await change('remove', language);
     }
   };
   const act = (what: LanguageAct, language: SpokenLanguage): void => {
-    const done = what === 'remove' ? remove(language) : what === 'cancel' || what === 'discard' ? api.backend.invoke(what, language) : install(language);
+    const done = what === 'remove' ? remove(language) : what === 'cancel' ? api.backend.invoke(what, language) : what === 'discard' ? change(what, language) : install(language);
     void done.catch(failed);
   };
 
@@ -103,7 +111,7 @@ function mountPage(api: DreyPluginApi, voice: Voice, body: HTMLElement, { ask, a
     own.hidden = unfolded !== true;
     fold.show(!own.hidden);
     const { de, en } = setup.languages;
-    const now = JSON.stringify([de.choices, de.voice, en.choices, en.voice, setup.speed, setup.own, setup.ownFault, setup.program, setup.model]);
+    const now = JSON.stringify([de.choices, de.voice, programFaultOf(de), en.choices, en.voice, programFaultOf(en), setup.speed, setup.own, setup.ownFault, setup.program, setup.model]);
     if (now !== drawn) {
       drawn = now;
       const card = readingCard(api, voice, setup, ask);

@@ -74,6 +74,21 @@ Var pid
   !insertmacro _CHECK_APP_RUNNING
 !macroend
 
+; By `rd` and not by `RMDir /r`, which goes into a linked folder and empties
+; it: `rd` takes the link alone. The command reads the path from the
+; environment itself, so no character of it means anything to the command.
+!macro dreyRemoveVoice
+  Push $0
+  ReadEnvStr $0 LOCALAPPDATA
+  ${if} $0 != ""
+    nsExec::Exec '"$SYSDIR\cmd.exe" /d /v:off /c rd /s /q "%LOCALAPPDATA%\Drey\voice"'
+    Pop $0
+    ReadEnvStr $0 LOCALAPPDATA
+    RMDir "$0\Drey"
+  ${endIf}
+  Pop $0
+!macroend
+
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DreyService"
@@ -83,11 +98,7 @@ Var pid
     ReadEnvStr $0 APPDATA
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey Service.lnk"
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey, last version that worked.lnk"
-    ReadEnvStr $0 LOCALAPPDATA
-    ${if} $0 != ""
-      RMDir /r "$0\Drey\voice"
-      RMDir "$0\Drey"
-    ${endIf}
     Pop $0
+    !insertmacro dreyRemoveVoice
   ${endIf}
 !macroend

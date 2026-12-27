@@ -16,10 +16,15 @@ export type FileKind = 'program' | 'model' | 'voice';
 /** Why an installation did not end; what is loaded stays, except a wrong file. */
 export type InstallFault =
   | { readonly kind: 'unreachable'; readonly host: string }
+  /** The host does not give the listed file: it is gone there, refused, or lies at a host that is not on the list. */
+  | { readonly kind: 'refused'; readonly host: string }
   | { readonly kind: 'wrong'; readonly file: FileKind }
   | { readonly kind: 'space'; readonly drive: string; readonly free: number; readonly needed: number }
   /** Every file is right, but the program does not start. */
-  | { readonly kind: 'blocked' };
+  | { readonly kind: 'blocked' }
+  /** The installed program is another file now, so it is not started; or it is gone. */
+  | { readonly kind: 'exchanged' }
+  | { readonly kind: 'missing' };
 
 export interface LanguageState {
   readonly state: 'none' | 'loading' | 'stopped' | 'installed';
@@ -60,5 +65,13 @@ export interface VoiceSetup {
   readonly fault: VoiceFault | null;
 }
 
-/** How an installation ended, for the window that asked for it. */
-export type InstallEnd = 'installed' | 'ended';
+/** Why an installed language cannot speak; null when it can, or is not installed. */
+export function programFaultOf({ state, fault }: LanguageState): VoiceFault | null {
+  if (state !== 'installed' || fault === null) {
+    return null;
+  }
+  return fault.kind === 'blocked' ? 'program_blocked' : fault.kind === 'exchanged' ? 'program_changed' : 'program_missing';
+}
+
+/** How a change ended, for the window that asked for it. `busy`: another Drey on this computer changes the voices. */
+export type InstallEnd = 'installed' | 'ended' | 'busy';

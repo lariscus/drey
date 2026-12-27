@@ -56,16 +56,17 @@ language, checks them and puts them in place.
    SHA-256. Nothing else says what is loaded, and a new list comes only with a new Drey.
 2. The main process alone fetches. The window names a language, never an address, a file or a place.
 3. Only `https`, and only the hosts of the list, checked anew at each redirect. No cookie and no
-   sign-in is sent. The requests take the network stack of Electron, and with it the proxy of the
-   system, as the update does.
+   sign-in is sent, and the names of the program and of the language are the same for everybody. The
+   requests take the network stack of Electron, and with it the proxy of the system, as the update
+   does.
 4. A file that grows beyond its size is ended. A file with another checksum is deleted. The archive
    is opened only after its checksum is right, one listed entry is taken from it, and no path of
    the archive is used.
 5. No program is started before every file of the language is checked. The checksum of the program
    is checked again before its first start in each run of Drey.
 6. A language is put together under another name and gets its own when it is complete. One language
-   is loaded at a time, for all windows together. What was loaded stays after a stop, and only a
-   press goes on with it.
+   is loaded at a time, for all windows together, and a second Drey on the computer waits. What was
+   loaded stays after a stop, and only a press goes on with it.
 7. The files lie with the computer, not in the roaming profile. Removing a language deletes them,
    and so does uninstalling Drey.
 8. Own files stay possible. Drey never writes, moves or deletes anything in their folders.
@@ -74,10 +75,10 @@ language, checks them and puts them in place.
 
 ## Consequences
 
-- On a press GitHub and Hugging Face see a request from this computer, with nothing of the user in
-  it.
+- On a press GitHub and Hugging Face see a request from the address of this computer, with nothing of
+  the user in it.
 - If a host moves its files or redirects to a host that is not on the list, *Install* fails until
-  the next Drey. Own files are the way out.
+  the next Drey, and the page says that the host does not give the file. Own files are the way out.
 - The program is not signed. A virus scanner or a rule of a company can refuse it. The page then
   says that it could not be started.
 - The checksum says that a file is the one that was listed, not that it is harmless. Whoever

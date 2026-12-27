@@ -9,6 +9,8 @@ import { renameWithRetry } from '../../../shared/node/held-files';
 import type { SpokenLanguage } from '../shared/spoken-words';
 import { LANGUAGES, type InstallEnd, type InstallFault, type LanguageState } from '../shared/voice-setup';
 import { hashOf, LoadError, sizeOf, type FileLoader } from './file-loader';
+import { faultOf, NoRoom, ofProgram, Refused, SPARE } from './install-faults';
+import { OneDrey } from './one-drey';
 import { unpackProgram } from './program-file';
 import { bytesOf, type ListedFile, type VoiceList } from './voice-list';
 import type { VoicePlaces } from './voice-places';
@@ -24,10 +26,6 @@ export interface LanguagesDeps {
   /** Free bytes where the voice lies. */
   free?(folder: string): Promise<number>;
 }
-
-/** A little more than the files, for what the disk needs beside them. */
-const SPARE = 3_000_000;
-const NO_SPACE: readonly unknown[] = ['ENOSPC', 'EDQUOT'];
 
 const freeIn = async (folder: string): Promise<number> => {
   const { bavail, bsize } = await statfs(folder);
@@ -48,7 +46,11 @@ export class Languages {
   /** Whether the program is the listed one, looked at once in each run of Drey. */
   private checked: Promise<boolean> | null = null;
 
-  constructor(private readonly deps: LanguagesDeps) {}
+  private readonly one: OneDrey;
+
+  constructor(private readonly deps: LanguagesDeps) {
+    this.one = new OneDrey(deps.places.root);
+  }
 
   async state(language: SpokenLanguage): Promise<LanguageState> {
     const { work } = this;
@@ -57,20 +59,22 @@ export class Languages {
     }
     const files = await this.missing(language, work !== null);
     const fault = this.faults.get(language) ?? null;
+    const refused = ofProgram(fault);
     if (files.length === 0) {
-      return this.told(language, 'installed', files, 0, fault);
-    }
-    if (await this.placed(language)) {
-      return this.told(language, 'installed', files, 0, { kind: 'blocked' }); // the program is gone
+      return this.told(language, 'installed', fault?.kind === 'exchanged' ? [this.deps.list.program.archive] : files, 0, refused ? fault : null);
     }
     const have = await this.have(language, files);
-    const why = fault?.kind === 'blocked' ? null : fault; // that was said of an installed one
+    if (await this.placed(language)) {
+      const kind = (await sizeOf(this.deps.places.program)) === 0 ? 'missing' : 'exchanged';
+      return this.told(language, 'installed', files, have, fault !== null && !refused ? fault : { kind });
+    }
+    const why = refused ? null : fault; // that was said of an installed one
     return this.told(language, have > 0 || why !== null ? 'stopped' : 'none', files, have, why);
   }
 
   /** What reads an answer; null while the language is not there or its program was refused. */
   async files(language: SpokenLanguage): Promise<{ readonly program: string; readonly folder: string } | null> {
-    if (this.faults.get(language)?.kind === 'blocked' || (await this.missing(language)).length > 0) {
+    if (ofProgram(this.faults.get(language) ?? null) || (await this.missing(language)).length > 0) {
       return null;
     }
     return { program: this.deps.places.program, folder: this.deps.places.language(language) };
@@ -81,19 +85,19 @@ export class Languages {
     this.checked ??= hashOf(this.deps.places.program).then((sha256) => sha256 === this.deps.list.program.sha256, () => false);
     const right = await this.checked;
     if (!right) {
-      this.refuse();
+      this.refuse('exchanged');
     }
     return right;
   }
 
-  /** The program was not started: a sentence failed, or it is not the listed one. */
-  refuse(): void {
+  /** The program does not start any more, or is not the listed one and was not started. */
+  refuse(kind: 'blocked' | 'exchanged'): void {
     this.checked = null;
-    LANGUAGES.forEach((language) => this.faults.set(language, { kind: 'blocked' }));
+    LANGUAGES.forEach((language) => this.faults.set(language, { kind }));
     this.deps.changed();
   }
 
-  /** Loads and installs, also what an earlier try left. One language at a time; another call meanwhile does nothing. */
+  /** Loads and installs, also what an earlier try left. One language at a time; another call meanwhile does nothing. `busy`: another Drey is at it. */
   async install(language: SpokenLanguage): Promise<InstallEnd> {
     if (this.work !== null) {
       return 'ended';
@@ -101,7 +105,7 @@ export class Languages {
     const work: Work = { language, stop: new AbortController(), files: [], have: 0, ended: Promise.resolve('ended') };
     this.work = work;
     this.faults.delete(language);
-    work.ended = this.through(work).finally(() => {
+    work.ended = this.one.during(() => this.through(work)).finally(() => {
       this.work = null;
       this.deps.changed();
     });
@@ -119,24 +123,26 @@ export class Languages {
     await this.work?.ended.catch(() => undefined);
   }
 
-  async discard(language: SpokenLanguage): Promise<void> {
-    if (this.work?.language !== language) {
-      this.faults.delete(language);
-      await this.deps.places.discard(language);
-      await this.dropUnusedProgram();
-      this.deps.changed();
-    }
+  async discard(language: SpokenLanguage): Promise<InstallEnd> {
+    return this.clear(language, () => this.deps.places.discard(language));
   }
 
   /** The caller has ended every sentence before. The program goes with the last language. */
-  async remove(language: SpokenLanguage): Promise<void> {
+  async remove(language: SpokenLanguage): Promise<InstallEnd> {
+    return this.clear(language, () => this.deps.places.removeLanguage(language));
+  }
+
+  private async clear(language: SpokenLanguage, drop: () => Promise<void>): Promise<InstallEnd> {
     if (this.work?.language === language) {
-      return;
+      return 'ended';
     }
     try {
-      await this.deps.places.removeLanguage(language);
-      this.faults.delete(language);
-      await this.dropUnusedProgram();
+      return await this.one.during<InstallEnd>(async () => {
+        await drop();
+        this.faults.delete(language);
+        await this.dropUnusedProgram();
+        return 'ended';
+      });
     } finally {
       this.deps.changed();
     }
@@ -145,6 +151,7 @@ export class Languages {
   private async through(work: Work): Promise<InstallEnd> {
     const { signal } = work.stop;
     try {
+      await this.deps.places.sweep();
       await this.dropWrongProgram();
       work.files = await this.missing(work.language);
       work.have = await this.have(work.language, work.files);
@@ -157,7 +164,7 @@ export class Languages {
       if (signal.aborted) {
         return 'ended';
       }
-      const fault = await this.faultOf(error, work);
+      const fault = await faultOf(error, this.deps.places.root, async () => ({ free: await this.free(), needed: bytesOf(work.files) - (await this.have(work.language, work.files)) + SPARE }));
       if (fault === null) {
         throw error;
       }
@@ -168,9 +175,12 @@ export class Languages {
   }
 
   private async dropUnusedProgram(): Promise<void> {
-    if (this.work === null && !(await this.deps.places.holdsLanguages())) {
-      this.checked = null;
-      await this.deps.places.removeProgram();
+    if (this.work === null) {
+      await this.deps.places.sweep();
+      if (!(await this.deps.places.holdsLanguages())) {
+        this.checked = null;
+        await this.deps.places.removeProgram();
+      }
     }
   }
 
@@ -220,39 +230,28 @@ export class Languages {
     }
     await places.discard(language);
     this.checked = null;
-    if (!(await this.trusted()) || !(await this.deps.starts(places.program, places.language(language)))) {
-      throw new Refused('the program could not be started');
+    if (!(await this.trusted())) {
+      throw new Refused({ kind: 'exchanged' });
+    }
+    if (!(await this.deps.starts(places.program, places.language(language)))) {
+      throw new Refused({ kind: 'blocked' });
     }
     // What was said of the program before is no longer true for the other language either.
-    [...this.faults].filter(([, fault]) => fault.kind === 'blocked').forEach(([other]) => this.faults.delete(other));
+    [...this.faults].filter(([, fault]) => ofProgram(fault)).forEach(([other]) => this.faults.delete(other));
   }
 
   private async room({ files, have }: Work): Promise<void> {
-    const { list, places, free = freeIn } = this.deps;
+    const { list, places } = this.deps;
     await mkdir(places.root, { recursive: true });
     const needed = bytesOf(files) - have + (files.includes(list.program.archive) ? list.program.bytes : 0) + SPARE;
-    const there = await free(places.root);
+    const there = await this.free();
     if (there < needed) {
       throw new NoRoom(there, needed);
     }
   }
 
-  private async faultOf(error: unknown, { language, files }: Work): Promise<InstallFault | null> {
-    if (error instanceof LoadError) {
-      return error.kind === 'wrong' ? { kind: 'wrong', file: error.file.kind } : { kind: 'unreachable', host: new URL(error.file.url).hostname };
-    }
-    if (error instanceof Refused) {
-      return { kind: 'blocked' };
-    }
-    const drive = path.parse(this.deps.places.root).root.replace(/[:\\/]+$/, '');
-    if (error instanceof NoRoom) {
-      return { kind: 'space', drive, free: error.there, needed: error.needed };
-    }
-    if (NO_SPACE.includes((error as NodeJS.ErrnoException).code)) {
-      const left = bytesOf(files) - (await this.have(language, files)) + SPARE;
-      return { kind: 'space', drive, free: await (this.deps.free ?? freeIn)(this.deps.places.root), needed: left };
-    }
-    return null;
+  private free(): Promise<number> {
+    return (this.deps.free ?? freeIn)(this.deps.places.root);
   }
 
   private told(language: SpokenLanguage, state: LanguageState['state'], files: readonly ListedFile[], have: number, fault: InstallFault | null): LanguageState {
@@ -283,16 +282,5 @@ export class Languages {
   private async have(language: SpokenLanguage, files: readonly ListedFile[]): Promise<number> {
     const sizes = await Promise.all(files.map(async (file) => Math.min(file.bytes, await sizeOf(this.deps.places.part(language, file)))));
     return sizes.reduce((sum, size) => sum + size, 0);
-  }
-}
-
-class Refused extends Error {}
-
-class NoRoom extends Error {
-  constructor(
-    readonly there: number,
-    readonly needed: number,
-  ) {
-    super(`${there} bytes are free, ${needed} are needed`);
   }
 }

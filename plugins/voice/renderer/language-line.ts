@@ -75,15 +75,20 @@ function textOf(i18n: I18n, { languages, own, takes }: VoiceSetup, language: Spo
   }
 }
 
-function faultText(i18n: I18n, fault: InstallFault, { have, total }: LanguageState): string {
+function faultText(i18n: I18n, fault: InstallFault, { have, total, program }: LanguageState): string {
   switch (fault.kind) {
     case 'unreachable':
       return have > 0 ? i18n.t('voice.languages.unreachable_kept', { host: fault.host, have: mega(have), total: mega(total) }) : i18n.t('voice.languages.unreachable', { host: fault.host });
+    case 'refused':
+      return i18n.t('voice.languages.refused', { host: fault.host });
     case 'wrong':
       return i18n.t('voice.languages.wrong', { file: fault.file });
     case 'space':
       return i18n.t('voice.languages.space', { drive: fault.drive, free: Math.floor(fault.free / MEGA), needed: Math.ceil(fault.needed / MEGA) });
     case 'blocked':
       return i18n.t('voice.languages.blocked');
+    case 'exchanged':
+    case 'missing':
+      return i18n.t(`voice.languages.${fault.kind}`, { program: mega(program) });
   }
 }

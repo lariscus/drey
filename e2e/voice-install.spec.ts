@@ -74,6 +74,18 @@ test('a language is installed with one press, goes on after a stop, speaks, and 
     expect(hosts.asked.some(({ headers }) => headers.cookie !== undefined || headers.authorization !== undefined)).toBe(false);
   });
 
+  await test.step('with another program in its place it does not speak, says so, and loads it again', async () => {
+    const program = path.join(folder, 'program', '3.3.0', 'pocket-tts.exe');
+    await expect(() => fs.writeFileSync(program, 'another')).toPass({ timeout: 20_000 }); // until the sample is said
+    await page.locator('.category', { hasText: 'Appearance' }).click();
+    await page.locator('.category', { hasText: 'Voice' }).click();
+    await expect(german.locator('.sc-desc')).toHaveText(/^The speech program is no longer the file Drey installed .* from github\.com\.$/);
+    await expect(row('voice.de').locator('select')).toHaveText('Cannot speak');
+    await expect(row('voice.de').locator('select')).toHaveAttribute('title', 'The speech program is no longer the file Drey installed.');
+    await press('Try again');
+    await expect(german.locator('.sc-desc')).toHaveText(/^Installed · /, { timeout: 30_000 });
+  });
+
   await test.step('removed, it leaves nothing on the disk', async () => {
     await press('Remove');
     await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();

@@ -4,7 +4,7 @@ import { isLanguage, OWN_USES, type InstallEnd, type VoiceSetup } from '../share
 import { ChoiceStore } from './choice-store';
 import { FileLoader } from './file-loader';
 import { Languages } from './languages';
-import { SpeechProgram } from './speech-program';
+import { FIRST_START_MS, SpeechProgram } from './speech-program';
 import { Teller } from './teller';
 import { installableOn, VOICE_LIST } from './voice-list';
 import { VoicePlaces, voiceRoot } from './voice-places';
@@ -35,7 +35,7 @@ function openVoice(ctx: MainPluginContext): { readonly voice: VoiceService; read
     list: VOICE_LIST,
     places: new VoicePlaces(voiceRoot(process.env), VOICE_LIST),
     loader: new FileLoader(askWeb, VOICE_LIST.hosts),
-    starts: (file, folder) => program.fits(file, folder),
+    starts: (file, folder) => program.fits(file, folder, FIRST_START_MS),
     changed: () => teller.tell(),
   });
   const voice = new VoiceService({ store: new ChoiceStore(ctx.app.userRoot), program, languages, list: VOICE_LIST, installable: installableOn(process.platform, process.arch) });
@@ -72,8 +72,8 @@ function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => 
 function handleLanguages(ctx: MainPluginContext, voice: VoiceService, languages: Languages): void {
   ctx.ipc.handle('install', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? voice.install(payload) : 'ended'));
   ctx.ipc.handle('cancel', () => languages.cancel());
-  ctx.ipc.handle('discard', async (payload) => (isLanguage(payload) ? languages.discard(payload) : undefined));
-  ctx.ipc.handle('remove', async (payload) => (isLanguage(payload) ? voice.remove(payload) : undefined));
+  ctx.ipc.handle('discard', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? languages.discard(payload) : 'ended'));
+  ctx.ipc.handle('remove', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? voice.remove(payload) : 'ended'));
 }
 
 let service: VoiceService | null = null;

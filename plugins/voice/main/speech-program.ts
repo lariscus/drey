@@ -23,6 +23,8 @@ const WAV_HEAD = 44;
 /** A program that is silent this long hangs. */
 const SILENCE_MS = 30_000;
 const CHECK_MS = 10_000;
+/** A virus scanner reads a program it has not seen before it lets it start. */
+export const FIRST_START_MS = 60_000;
 const ERROR_TAIL = 2_000;
 
 /**
@@ -51,17 +53,19 @@ const lastWords = (text: string): string => (text.trim().split(/\r?\n/).at(-1) ?
 
 export class SpeechProgram {
   private readonly running = new Map<Child, Promise<void>>();
+  /** The runs that say a sentence. */
+  private readonly speaking = new Set<Child>();
 
   constructor(private readonly silenceMs = SILENCE_MS) {}
 
   /** Whether `program` is a speech program this plugin can use: it explains the options it will be given. */
-  async fits(program: string, folder: string): Promise<boolean> {
+  async fits(program: string, folder: string, limit = CHECK_MS): Promise<boolean> {
     let help = '';
     const child = this.begin(program, folder, ['generate', '--help']);
     if (typeof child === 'string') {
       return false;
     }
-    const stop = setTimeout(() => child.kill(), CHECK_MS);
+    const stop = setTimeout(() => child.kill(), limit);
     child.stdin.end();
     child.stdout.on('data', (chunk: Buffer) => (help += chunk.toString('utf8')));
     await this.running.get(child);
@@ -78,6 +82,7 @@ export class SpeechProgram {
     if (typeof child === 'string') {
       return { kind: 'failed', words: child };
     }
+    this.speaking.add(child);
     const stop = (): void => void child.kill();
     signal.addEventListener('abort', stop, { once: true });
     const watch = setTimeout(stop, this.silenceMs);
@@ -97,6 +102,7 @@ export class SpeechProgram {
     child.on('error', (error) => (failure = error.message));
     child.stdin.end(text, 'utf8');
     await this.running.get(child);
+    this.speaking.delete(child);
     clearTimeout(watch);
     signal.removeEventListener('abort', stop);
     if (signal.aborted) {
@@ -108,7 +114,15 @@ export class SpeechProgram {
 
   /** Ends every run; resolves when they are gone. */
   async end(): Promise<void> {
-    const all = [...this.running];
+    await this.endRuns([...this.running]);
+  }
+
+  /** Ends what is said, and leaves a look at the program alone: that may be of another language. */
+  async endSpeech(): Promise<void> {
+    await this.endRuns([...this.running].filter(([child]) => this.speaking.has(child)));
+  }
+
+  private async endRuns(all: readonly (readonly [Child, Promise<void>])[]): Promise<void> {
     all.forEach(([child]) => child.kill());
     await Promise.all(all.map(([, gone]) => gone));
   }

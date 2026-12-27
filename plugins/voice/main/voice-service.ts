@@ -4,13 +4,13 @@
  */
 import type { SpokenLanguage } from '../shared/spoken-words';
 import { SPEEDS, type SpeakResult, type VoiceFault } from '../shared/voice';
-import { LANGUAGES, readsOwn, type InstallEnd, type LanguageSetup, type OwnUse, type VoiceChoice, type VoiceSetup } from '../shared/voice-setup';
+import { LANGUAGES, programFaultOf, readsOwn, type InstallEnd, type LanguageSetup, type LanguageState, type OwnUse, type VoiceChoice, type VoiceSetup } from '../shared/voice-setup';
 import { briskSound } from './brisk-sound';
 import type { Choice, ChoiceStore } from './choice-store';
 import type { Languages } from './languages';
 import { localDescription, voiceFile } from './model-folder';
 import { OwnFilesReader, type OwnFiles } from './own-files';
-import type { SpeechFiles, SpeechProgram } from './speech-program';
+import { FIRST_START_MS, type SpeechFiles, type SpeechProgram } from './speech-program';
 import { DESCRIPTIONS } from './voice-descriptions';
 import { bytesOf, type VoiceList } from './voice-list';
 
@@ -34,6 +34,8 @@ type Fault = { readonly kind: 'fault'; readonly fault: VoiceFault };
 
 const stopped: SpeakResult = { kind: 'stopped' };
 const other = (language: SpokenLanguage): SpokenLanguage => (language === 'de' ? 'en' : 'de');
+/** Why no installed language reads. */
+const unread = (states: readonly LanguageState[]): VoiceFault => states.map(programFaultOf).find((fault) => fault !== null) ?? 'no_voice';
 const chosen = (choices: readonly VoiceChoice[], wanted: string | null): string | null =>
   (choices.find(({ id }) => id === wanted) ?? choices.find(({ id }) => /anna/i.test(id)) ?? choices[0])?.id ?? null;
 
@@ -66,7 +68,7 @@ export class VoiceService {
       ownFault: asked ? own.fault : null,
       takes: { de: bytesOf(list.languages.de.files), en: bytesOf(list.languages.en.files), program: list.program.bytes },
       speed: choice.speed,
-      fault: reads ? null : asked && own.fault !== null ? own.fault : 'no_voice',
+      fault: reads ? null : asked && own.fault !== null ? own.fault : unread([de!, en!]),
     };
   }
 
@@ -98,9 +100,10 @@ export class VoiceService {
   }
 
   /** The voice ends first: Windows keeps the files of a program that runs. */
-  async remove(language: SpokenLanguage): Promise<void> {
-    await this.endSpeech();
-    await this.deps.languages.remove(language);
+  async remove(language: SpokenLanguage): Promise<InstallEnd> {
+    this.stop();
+    await this.deps.program.endSpeech();
+    return this.deps.languages.remove(language);
   }
 
   /** Says `text`; a sentence that is still said ends. A failure is looked into: its reason may be a missing file. */
@@ -134,11 +137,6 @@ export class VoiceService {
     await this.deps.program.end();
   }
 
-  private async endSpeech(): Promise<void> {
-    this.stop();
-    await this.deps.program.end();
-  }
-
   /** Own files read everything as soon as they fit, where nothing else can read. */
   private async useOwnFirst(): Promise<void> {
     const choice = await this.deps.store.get();
@@ -150,11 +148,11 @@ export class VoiceService {
 
   private async lookInto(result: SpeakResult, reader: Reader): Promise<SpeakResult | Fault> {
     if (!reader.own) {
-      if (await this.deps.program.fits(reader.files.program, reader.files.folder)) {
+      if (await this.deps.program.fits(reader.files.program, reader.files.folder, FIRST_START_MS)) {
         return result;
       }
-      this.deps.languages.refuse();
-      return { kind: 'fault', fault: 'program_blocked' };
+      this.deps.languages.refuse('blocked');
+      return { kind: 'fault', fault: await this.unread() };
     }
     await this.deps.store.set({ checked: null }).catch(() => undefined);
     this.ready = null;
@@ -168,7 +166,11 @@ export class VoiceService {
     if (first !== null) {
       return first;
     }
-    return (await this.readerOf(other(language), choice)) ?? { fault: 'no_voice' };
+    return (await this.readerOf(other(language), choice)) ?? { fault: await this.unread() };
+  }
+
+  private async unread(): Promise<VoiceFault> {
+    return unread(await Promise.all(LANGUAGES.map((language) => this.deps.languages.state(language))));
   }
 
   private async readerOf(language: SpokenLanguage, choice: Choice): Promise<Reader | { readonly fault: VoiceFault } | null> {
@@ -182,11 +184,8 @@ export class VoiceService {
     }
     const { languages, list, store } = this.deps;
     const found = await languages.files(language);
-    if (found === null) {
+    if (found === null || !(await languages.trusted())) {
       return null;
-    }
-    if (!(await languages.trusted())) {
-      return { fault: 'program_blocked' };
     }
     const listed = list.languages[language];
     const description = await store.write(`${listed.folder}.yaml`, localDescription(DESCRIPTIONS[language], found.folder).text);

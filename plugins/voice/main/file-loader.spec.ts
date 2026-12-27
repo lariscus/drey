@@ -55,11 +55,16 @@ describe('a listed file', () => {
     expect(await kept()).toBe(50_000);
   });
 
-  it('takes silence for a lost connection', async () => {
+  it('takes silence for no network, without another try', async () => {
     hosts.mishaps.push((res, data) => void res.writeHead(200, { 'content-length': data.length }).write(data.subarray(0, 1_000)));
+    await expect(load()).rejects.toMatchObject({ kind: 'silent' });
+    expect([ranges(), await kept()]).toEqual([[undefined], 1_000]);
+  });
+
+  it('says nothing of the user or the computer', async () => {
     await load();
-    expect(ranges()).toEqual([undefined, 'bytes=1000-']);
-    expect(await readFile(part)).toEqual(DATA);
+    const { 'user-agent': agent, 'accept-language': language, ...headers } = hosts.asked[0]!.headers;
+    expect([agent, language, Object.keys(headers).sort()]).toEqual(['Drey', 'en', ['accept-encoding', 'connection', 'host']]);
   });
 
   it('stops at once and goes on later', async () => {
@@ -110,10 +115,35 @@ describe('a file that is not the listed one', () => {
   });
 });
 
+describe('an answer that is not the file', () => {
+  const page = Buffer.from('<html>Sign in</html>');
+  it.each<[string, Mishap]>([
+    ['a page in its place', (res) => void res.writeHead(200, { 'content-length': page.length }).end(page)],
+    ['no such file', (res) => void res.writeHead(404).end(page)],
+    ['no permission', (res) => void res.writeHead(403).end(page)],
+  ])('is refused and changes nothing: %s', async (_what, mishap) => {
+    hosts.mishaps.push(cutAfter(50_000), mishap);
+    await expect(load()).rejects.toMatchObject({ kind: 'refused' });
+    expect([(await readFile(part)).equals(DATA.subarray(0, 50_000)), hosts.asked.length]).toEqual([true, 2]);
+  });
+
+  it('leaves nothing when it does not say how long it is', async () => {
+    hosts.mishaps.push((res) => void res.writeHead(200).end(page));
+    await expect(load()).rejects.toMatchObject({ kind: 'refused' });
+    expect(await kept()).toBe(0);
+  });
+
+  it('is asked for again when the server is only busy', async () => {
+    hosts.mishaps.push((res) => void res.writeHead(503).end());
+    await load();
+    expect(await readFile(part)).toEqual(DATA);
+  });
+});
+
 describe('where a file may come from', () => {
   it.each(['https://example.com/x', 'http://huggingface.co/x', 'https://huggingface.co.example.com/x', 'https://evilcdn.hf.co/x', 'file:///c:/x'])('is not %s, whoever sends there', async (address) => {
     hosts.mishaps.push(sendTo(address));
-    await expect(load()).rejects.toMatchObject({ kind: 'elsewhere' });
+    await expect(load()).rejects.toMatchObject({ kind: 'refused' });
     expect(hosts.asked).toHaveLength(1);
   });
 

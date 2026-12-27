@@ -8,6 +8,8 @@ export interface WebAnswer {
   readonly status: number;
   /** Where the server sends the request instead. */
   readonly location: string | null;
+  /** `Content-Length`; null when the answer does not say it. */
+  readonly length: number | null;
   /** `Content-Range` of a part. */
   readonly range: string | null;
   readonly body: AsyncIterable<Uint8Array>;
@@ -20,6 +22,7 @@ async function* nothing(): AsyncIterable<Uint8Array> {
   // A redirect has no body.
 }
 
+const numberOf = (value: string | null): number | null => (value !== null && /^\d+$/.test(value) ? Number(value) : null);
 const first = (value: string | string[] | undefined): string | null => (Array.isArray(value) ? value[0] : value) ?? null;
 
 export const askWeb: AskWeb = (url, headers, signal) =>
@@ -35,9 +38,12 @@ export const askWeb: AskWeb = (url, headers, signal) =>
     // Stays for the whole request: one that ends after its answer reports here once more.
     request.on('error', reject);
     request.on('redirect', (status, _method, location) => {
-      resolve({ status, location, range: null, body: nothing() });
+      resolve({ status, location, length: null, range: null, body: nothing() });
       request.abort();
     });
-    request.on('response', (answer) => resolve({ status: answer.statusCode, location: null, range: first(answer.headers['content-range']), body: answer as unknown as AsyncIterable<Uint8Array> }));
+    request.on('response', (answer) => {
+      const { 'content-length': length, 'content-range': range } = answer.headers;
+      resolve({ status: answer.statusCode, location: null, length: numberOf(first(length)), range: first(range), body: answer as unknown as AsyncIterable<Uint8Array> });
+    });
     request.end();
   });

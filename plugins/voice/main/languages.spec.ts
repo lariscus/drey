@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writePluginZip } from '../../../test-support/plugin-zip';
-import { cutAfter, fakeVoiceList, reset, VoiceHosts } from '../../../test-support/voice-hosts';
+import { cutAfter, fakeVoiceList, reset, sendTo, VoiceHosts } from '../../../test-support/voice-hosts';
 import { FileLoader } from './file-loader';
 import { Languages, type LanguagesDeps } from './languages';
+import { OneDrey } from './one-drey';
 import type { VoiceList } from './voice-list';
 import { VoicePlaces } from './voice-places';
 
@@ -141,17 +142,32 @@ describe('what goes wrong', () => {
     const languages = open();
     expect(await languages.trusted()).toBe(false);
     expect(await languages.files('de')).toBeNull();
-    expect((await languages.state('de')).fault).toEqual({ kind: 'blocked' });
+    expect(await languages.state('de')).toMatchObject({ state: 'installed', fault: { kind: 'exchanged' }, program: list.program.archive.bytes });
     expect((await languages.state('en')).fault).toBeNull();
     expect(await languages.install('de')).toBe('installed');
     expect([await readFile(places.program), await languages.trusted()]).toEqual([PROGRAM, true]);
   });
 
-  it('says that the program is gone, not the language', async () => {
+  it('says that the program is gone, then why it could not be loaded again', async () => {
     const languages = open();
     await languages.install('de');
     await rm(places.program);
-    expect(await languages.state('de')).toMatchObject({ state: 'installed', fault: { kind: 'blocked' } });
+    const gone = { state: 'installed', fault: { kind: 'missing' }, program: list.program.archive.bytes };
+    expect(await languages.state('de')).toMatchObject(gone);
+    hosts.mishaps.push(reset, reset);
+    expect(await languages.install('de')).toBe('ended');
+    expect(await languages.state('de')).toMatchObject({ state: 'installed', fault: { kind: 'unreachable', host: 'github.com' } });
+    // The other language brings the program: the reason is no longer true.
+    await languages.install('en');
+    expect((await languages.state('de')).fault).toBeNull();
+    expect(await languages.files('de')).not.toBeNull();
+  });
+
+  it('says another thing for a host that does not give the file than for no network', async () => {
+    hosts.mishaps.push(sendTo('https://example.com/x'));
+    const languages = open();
+    await languages.install('de');
+    expect((await languages.state('de')).fault).toEqual({ kind: 'refused', host: 'github.com' });
   });
 });
 
@@ -174,6 +190,33 @@ describe('a removal', () => {
     await languages.remove('de');
     expect(await install).toBe('installed');
     expect(await languages.files('en')).not.toBeNull();
+  });
+
+  it('clears away what a crash left half done, and so does an installation', async () => {
+    const crash = async (): Promise<void> => {
+      for (const folder of ['german/1.coming', 'german.leaving', 'english/1.leaving', 'program/3.3.0.coming', 'program.leaving']) {
+        await mkdir(path.join(places.root, folder), { recursive: true });
+        await writeFile(path.join(places.root, folder, 'half'), 'half');
+      }
+    };
+    const languages = open();
+    await crash();
+    await languages.install('de');
+    expect(await tree()).not.toContain('half');
+    await crash();
+    await languages.remove('de');
+    expect(await tree()).toEqual([]);
+    expect(await readdir(places.root)).not.toContain('program');
+  });
+
+  it('and an installation change nothing while another Drey is at it', async () => {
+    const languages = open();
+    await languages.install('de');
+    const before = await tree();
+    vi.spyOn(OneDrey.prototype, 'during').mockResolvedValue('busy');
+    expect([await languages.install('en'), await languages.remove('de'), await languages.discard('de')]).toEqual(['busy', 'busy', 'busy']);
+    expect(await tree()).toEqual(before);
+    expect(await languages.files('de')).not.toBeNull();
   });
 
   it('touches nothing beside its own folders', async () => {

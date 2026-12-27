@@ -1,18 +1,22 @@
 /**
  * Loads one listed file into a part file: from where the part ends, only from hosts of the list, never more bytes than
  * listed. A connection that is lost is taken up again a few times by itself; a file that is not the listed one is deleted.
+ * An answer that is no file at all, such as a page with an explanation, changes nothing.
  */
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, rm, stat, type FileHandle } from 'node:fs/promises';
+import { mkdir, open, rm, stat, truncate, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import { mayFetch, type ListedFile } from './voice-list';
 import type { AskWeb, WebAnswer } from './web-request';
 
-/** Why a file could not be loaded: its host cannot be reached or sends elsewhere, or it is not the file of the list. */
+/**
+ * Why a file could not be loaded: its host cannot be reached or says nothing any more, it does not give the file (it
+ * refuses, sends elsewhere or sends something else), or what came is not the file of the list.
+ */
 export class LoadError extends Error {
   constructor(
-    readonly kind: 'unreachable' | 'elsewhere' | 'wrong',
+    readonly kind: 'unreachable' | 'silent' | 'refused' | 'wrong',
     readonly file: ListedFile,
     why: string,
   ) {
@@ -23,12 +27,16 @@ export class LoadError extends Error {
 export interface LoaderTimes {
   /** The pauses before a lost connection is tried again; a new row of them after each byte that came. */
   readonly again: readonly number[];
-  /** This long without a byte is a lost connection. */
+  /** This long without a byte is no network: that is not tried again. */
   readonly silence: number;
 }
 
 const TIMES: LoaderTimes = { again: [1_000, 2_000, 4_000, 8_000], silence: 60_000 };
 const MOST_REDIRECTS = 5;
+/** The same words for everybody: Electron would name the versions of Drey and Windows and the user's language. */
+const WHO = { 'User-Agent': 'Drey', 'Accept-Language': 'en' };
+/** The server is only busy. */
+const passes = (status: number): boolean => status >= 500 || status === 408 || status === 429;
 
 export const sizeOf = (file: string): Promise<number> => stat(file).then((info) => info.size, () => 0);
 
@@ -52,14 +60,18 @@ const wait = (ms: number, signal: AbortSignal): Promise<void> =>
   });
 
 /** The signal of one request: it ends with `signal`, when nothing was heard for a while, and when the request is done with. */
-function whileHeard(signal: AbortSignal, silence: number): { readonly signal: AbortSignal; heard(): void; end(): void } {
+function whileHeard(signal: AbortSignal, silence: number): { readonly signal: AbortSignal; silent(): boolean; heard(): void; end(): void } {
   const quiet = new AbortController();
-  const timer = setTimeout(() => quiet.abort(new Error('no byte came')), silence);
+  let silent = false;
+  const timer = setTimeout(() => {
+    silent = true;
+    quiet.abort(new Error('no byte came'));
+  }, silence);
   const end = (): void => {
     clearTimeout(timer);
     quiet.abort();
   };
-  return { signal: AbortSignal.any([signal, quiet.signal]), heard: () => void timer.refresh(), end };
+  return { signal: AbortSignal.any([signal, quiet.signal]), silent: () => silent, heard: () => void timer.refresh(), end };
 }
 
 export class FileLoader {
@@ -115,7 +127,7 @@ export class FileLoader {
     const watch = whileHeard(outer, this.times.silence);
     try {
       // `identity`: packed bytes would have another place in the file than the ones a range names.
-      const headers = { 'Accept-Encoding': 'identity', ...(have > 0 ? { Range: `bytes=${have}-` } : {}) };
+      const headers = { ...WHO, 'Accept-Encoding': 'identity', ...(have > 0 ? { Range: `bytes=${have}-` } : {}) };
       const answer = await this.follow(file, headers, watch.signal);
       const from = startOf(answer, have, file);
       if (from === null) {
@@ -126,6 +138,8 @@ export class FileLoader {
         watch.heard();
         onProgress(bytes);
       });
+    } catch (error) {
+      throw watch.silent() ? new LoadError('silent', file, 'no byte came') : error;
     } finally {
       watch.end();
     }
@@ -136,7 +150,7 @@ export class FileLoader {
     let url = file.url;
     for (let hop = 0; hop <= MOST_REDIRECTS; hop++) {
       if (!mayFetch(url, this.hosts)) {
-        throw new LoadError('elsewhere', file, `sent to ${url}, which is not on the list`);
+        throw new LoadError('refused', file, `sent to ${url}, which is not on the list`);
       }
       const answer = await this.ask(url, headers, signal).catch((error: unknown) => {
         throw new LoadError('unreachable', file, String(error));
@@ -170,6 +184,10 @@ export class FileLoader {
       await out.close();
     }
     if (have < file.bytes) {
+      if (answer.status === 200 && answer.length === null) {
+        await truncate(part); // it ended in order, and was something else
+        throw new LoadError('refused', file, `${have} bytes instead of the file`);
+      }
       throw new LoadError('unreachable', file, 'the connection ended early');
     }
   }
@@ -177,7 +195,7 @@ export class FileLoader {
 
 /** Where the body belongs in the file; null = nowhere, the file begins anew. A refusal throws and leaves the part. */
 function startOf(answer: WebAnswer, have: number, file: ListedFile): number | null {
-  if (answer.status === 200) {
+  if (answer.status === 200 && (answer.length ?? file.bytes) === file.bytes) {
     return 0;
   }
   if (have > 0 && answer.status === 206) {
@@ -186,7 +204,7 @@ function startOf(answer: WebAnswer, have: number, file: ListedFile): number | nu
   if (have > 0 && answer.status === 416) {
     return null;
   }
-  throw new LoadError('unreachable', file, `answer ${answer.status}`);
+  throw new LoadError(passes(answer.status) ? 'unreachable' : 'refused', file, `answer ${answer.status}, ${answer.length} bytes`);
 }
 
 /** The body, whose loss is told apart from a disk that takes no more. */

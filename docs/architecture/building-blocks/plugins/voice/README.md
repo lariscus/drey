@@ -72,11 +72,11 @@ It says one sentence at a time; a new one ends the one before. For each language
 
 ### `Languages`: installing and removing
 
-It loads the files of the list (`VOICE_LIST`), one language at a time for all windows, and puts them in place when all are checked. What an installation left behind is read from the disk, so one that ended with Drey goes on like one that was stopped by hand. It starts the program once at the end, to see that the computer lets it run.
+It loads the files of the list (`VOICE_LIST`), one language at a time for all windows, and puts them in place when all are checked. What an installation left behind is read from the disk, so one that ended with Drey goes on like one that was stopped by hand. It starts the program once at the end, to see that the computer lets it run. An installed program that is gone or another file is named as that, and *Try again* loads it anew. `OneDrey` keeps a second Drey on the same computer out of the folder meanwhile.
 
 ### `FileLoader`
 
-It loads one file into a part file and goes on from where the part ends. A lost connection is tried again a few times with growing pauses. It checks the host at each redirect, the size while it loads and the checksum at the end. An answer that is not the part it asked for begins the file anew.
+It loads one file into a part file and goes on from where the part ends. A lost connection is tried again a few times with growing pauses. It checks the host at each redirect, the size while it loads and the checksum at the end. A minute without a byte counts as no network. An answer that is not the part it asked for begins the file anew; one that is no file at all, such as a page with an explanation, ends the attempt and leaves the part as it is.
 
 ### `SpeechProgram`
 
@@ -126,10 +126,12 @@ stateDiagram-v2
     None --> Loading: Install
     Loading --> Stopped: Cancel, no network, Drey ends
     Loading --> Stopped: a wrong file, deleted
+    Loading --> Stopped: the host does not give the file
     Stopped --> Loading: Continue, Try again
     Stopped --> None: Discard
     Loading --> Installed: every file checked, the program starts
     Loading --> Refused: the program does not start
+    Installed --> Refused: the program is gone or another
     Refused --> Loading: Try again
     Installed --> None: Remove
     Refused --> None: Remove
@@ -174,7 +176,7 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 ## Risks and technical debt
 
 - The options and the output of Pocket TTS are its own and can change with a version. A program without the expected options is refused; a change in the sound itself is not noticed.
-- If a host moves a file, *Install* fails until the next version of Drey.
+- If a host moves a file, *Install* fails until the next version of Drey. The page says that the host does not give the file.
 - A newer list is not offered as an update of what is installed. There is only one list so far.
 - *Install* works on Windows with an ordinary processor alone. Elsewhere it is grey, and own files work.
 - Voices of other programs cannot be used.

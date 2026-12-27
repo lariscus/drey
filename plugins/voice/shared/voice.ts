@@ -6,6 +6,8 @@ import type { SpokenLanguage } from './spoken-words';
 export type VoiceFault =
   | 'no_voice'
   | 'program_blocked'
+  | 'program_changed'
+  | 'program_missing'
   | 'no_program'
   | 'program_gone'
   | 'program_wrong'

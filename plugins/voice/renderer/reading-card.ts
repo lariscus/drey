@@ -2,8 +2,8 @@
 /** Settings → Voice → Reading aloud: the voice of each language, a sample of it, and the speed. */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { SpokenLanguage } from '../shared/spoken-words.js';
-import { NORMAL_SPEED, SPEEDS } from '../shared/voice.js';
-import { LANGUAGES, readsOwn, type VoiceSetup } from '../shared/voice-setup.js';
+import { NORMAL_SPEED, SPEEDS, type VoiceFault } from '../shared/voice.js';
+import { LANGUAGES, programFaultOf, readsOwn, type VoiceSetup } from '../shared/voice-setup.js';
 import type { Voice } from './voice.js';
 
 export type Ask = (method: string, payload?: unknown) => void;
@@ -15,15 +15,16 @@ export function readingCard(api: DreyPluginApi, voice: Voice, setup: VoiceSetup,
     const { choices, voice: speaks } = setup.languages[language];
     const row = card.row({ label: t(`voice.reading.${language}`), key: `voice.voice.${language}` });
     const off = speaks === null;
+    const fault = off ? faultIn(setup, language) : null;
     const select = row.select({
       value: speaks ?? '',
-      options: off ? [{ value: '', label: t('voice.reading.none') }] : choices.map(({ id, label }) => ({ value: id, label })),
+      options: off ? [{ value: '', label: t(fault === null ? 'voice.reading.none' : 'voice.reading.refused') }] : choices.map(({ id, label }) => ({ value: id, label })),
       disabled: off,
       onChange: (name) => ask('choose-voice', { language, voice: name }),
     });
     const button = row.button({ label: t('voice.settings.try'), disabled: off, onClick: () => (voice.trying === language ? voice.stop() : voice.tryIt(language)) });
     button.classList.add('voice-try');
-    select.title = button.title = off ? whyNot(api, setup, language) : '';
+    select.title = button.title = off ? t(fault === null ? 'voice.reading.first' : `voice.fault.${fault}`, { language: t(`voice.language.${language}`) }) : '';
     return { language, button };
   });
   card.row({ label: t('voice.settings.speed'), key: 'voice.speed' }).select({
@@ -36,8 +37,5 @@ export function readingCard(api: DreyPluginApi, voice: Voice, setup: VoiceSetup,
   return { element: card.element, follow };
 }
 
-function whyNot({ i18n }: DreyPluginApi, setup: VoiceSetup, language: SpokenLanguage): string {
-  return readsOwn(setup.own, language) && setup.ownFault !== null
-    ? i18n.t(`voice.fault.${setup.ownFault}`)
-    : i18n.t('voice.reading.first', { language: i18n.t(`voice.language.${language}`) });
-}
+/** What is wrong with what reads this language; null when nothing is there. */
+const faultIn = (setup: VoiceSetup, language: SpokenLanguage): VoiceFault | null => (readsOwn(setup.own, language) ? setup.ownFault : programFaultOf(setup.languages[language]));
