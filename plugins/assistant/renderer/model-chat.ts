@@ -12,6 +12,7 @@ import { SAVE_ACTION, type ReportCards } from './report-card.js';
 import type { AssistantState } from './state.js';
 import { LEFT_CARD } from './left-card.js';
 import { WEB_CARD } from './web-card.js';
+import { GO_ON_CARD } from './go-on-card.js';
 import type { PanelWork } from './work.js';
 
 /** The chat's id in its own controller (`card-renderers.ts`, whose renderers name it): never the switcher's model id. */
@@ -55,7 +56,7 @@ export type Restarted = (question: string, chat?: string) => void;
 /** The one place the chat's buttons and cards act: Replay, Retry, Insert, the questions' Send, a comments line's open. */
 export class ModelChatActions {
   constructor(
-    private readonly api: Pick<DreyPluginApi, 'documents'>,
+    private readonly api: Pick<DreyPluginApi, 'documents' | 'i18n'>,
     private readonly state: AssistantState,
     private readonly onRestarted: Restarted,
     private readonly reports: Pick<ReportCards, 'save'>,
@@ -103,6 +104,8 @@ export class ModelChatActions {
       await this.reread();
     } else if (actionId === 'web' && cardId.endsWith(WEB_CARD)) {
       await this.askWithWeb(cardId.slice(0, -WEB_CARD.length), value !== 'replace');
+    } else if (actionId === 'go-on' && cardId.endsWith(GO_ON_CARD)) {
+      await this.state.ask(this.api.i18n.t('assistant.go_on.button'), { goOn: true });
     } else if (actionId === 'answer' && value !== undefined && !this.state.asking()) {
       // req-810: the questions' Send goes the composer's way, the answers riding his turn.
       const { text, answers } = JSON.parse(value) as { text: string; answers: readonly ChatAnswerMeta[] };

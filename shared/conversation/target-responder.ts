@@ -76,7 +76,7 @@ async function chooseOnTarget(target: AdaptedTarget, choice: ModelChoice): Promi
  * text, for the file does not hold them.
  */
 export function attachedText(attachments: readonly TurnAttachment[], readable: readonly string[] = []): string {
-  const rides = ridesAlong(attachments.map((one) => (one.kind === 'file' && one.edited !== true && readable.includes(one.vaultId ?? '') && readableByName(one.path) ? (one.text ?? null) : null)));
+  const rides = ridesAlong(attachments.map((one) => (one.kind === 'file' && one.edited !== true && readable.includes(one.vaultId ?? '') && readableByName(one.path) ? (one.text ?? null) : null)), attachments.map((one) => ('path' in one ? one.path : '')));
   return attachments
     .map((attachment, index) => {
       if (attachment.kind === 'image-data') {

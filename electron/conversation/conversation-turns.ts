@@ -43,6 +43,8 @@ export class ConversationTurns {
   private readonly owners = new Map<string, string>();
   private readonly running = new Map<string, AbortController>();
   private readonly early: string[] = [];
+  /** The turns whose files are still being judged and read, by their id. */
+  private readonly gathering = new Map<string, AbortController>();
 
   /** `gate`: admits a window's attachments (req-944); without one none is admitted. */
   constructor(
@@ -121,13 +123,25 @@ export class ConversationTurns {
         error: `"${caller}" may not start a turn in a conversation of "${responderId}": it is another plugin's, and its responder does not name "${caller}" among its guests`,
       };
     }
+    const { turnId } = turn;
+    const gathering = new AbortController();
+    this.gathering.set(turnId, gathering);
+    try {
+      return await this.gatherAndRun(responderId, turn, sink, gathering.signal);
+    } finally {
+      this.gathering.delete(turnId);
+    }
+  }
+
+  /** `stopped`: Stop was pressed before the responder had the turn; it then starts aborted. */
+  private async gatherAndRun(responderId: string, turn: TurnRequest, sink: TurnSink, stopped: AbortSignal): Promise<TurnResult> {
     const { note, ...desk } = deskTurn(turn);
     const selections = (desk.blocks ?? []).some(isFileSelection);
     if (desk.attachments === undefined && note === undefined && !selections) {
       return this.run(responderId, desk, sink);
     }
     // Review round 4's sweep: judged for the model the turn picked, not Settings' model.
-    const picked: AdmitOptions = desk.model === undefined || desk.model === null ? {} : { model: desk.model };
+    const picked: AdmitOptions = { signal: stopped, ...(desk.model === undefined || desk.model === null ? {} : { model: desk.model }) };
     const { admitted, refused } = desk.attachments === undefined ? { admitted: undefined, refused: [] } : await this.admit(desk.attachments, picked);
     const noted = note === undefined ? null : await this.admitNote(note, picked);
     const judged = selections ? await this.judgeSelections(desk.blocks ?? [], note, noted, picked) : { blocks: desk.blocks, refused: [] };
@@ -276,6 +290,7 @@ export class ConversationTurns {
   cancel(turnId: string): boolean {
     const controller = this.running.get(turnId);
     if (controller === undefined) {
+      this.gathering.get(turnId)?.abort();
       this.early.push(turnId);
       if (this.early.length > EARLY_CANCEL_LIMIT) {
         this.early.shift();

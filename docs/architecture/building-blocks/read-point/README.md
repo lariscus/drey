@@ -82,7 +82,7 @@ A mark is a property of a folder on disk, not of a name. The functions around `p
 
 ### `ReadGate` and `DenyList`: files no model reads
 
-`ReadGate` refuses files by name, whatever the folder rules say. Its `DenyList` holds the built-in list of key and credential files and folders and the workspace's *Never read* list. The gate adds the binary file types that text readers skip. It also owns the rule for hard links (a second name of one file on disk): a model gets no such file, because the other name cannot be checked. A workspace can only add to the list.
+`ReadGate` refuses files by name, whatever the folder rules say. Its `DenyList` holds the built-in list of key and credential files and folders and the workspace's *Never read* list. The gate adds the binary file types that text readers skip. A PDF is one of them, except for the two readers that can give its text: the vault tools and `AttachmentGate`. It also owns the rule for hard links (a second name of one file on disk): a model gets no such file, because the other name cannot be checked. A workspace can only add to the list.
 
 ## Runtime view
 

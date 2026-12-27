@@ -66,6 +66,24 @@ describe('ConversationTurns (req-878)', () => {
     expect(await runB).toEqual({ text: 'still here' });
   });
 
+  it('Stop reaches the reading of what a turn carries, and the turn then ends as stopped', async () => {
+    const admitting: AbortSignal[] = [];
+    const slowGate = {
+      admit: (_attachments: unknown, options: { signal?: AbortSignal }) =>
+        new Promise((resolve) => {
+          admitting.push(options.signal!);
+          options.signal!.addEventListener('abort', () => resolve({ admitted: [], refused: [] }), { once: true });
+        }),
+    } as unknown as AttachmentGate;
+    const turns = new ConversationTurns(slowGate);
+    turns.register(waitingResponder().responder);
+    const running = turns.runDesk('echo', { ...turn('slow'), attachments: [{ kind: 'file', path: 'a.pdf' }] }, recordingSink().sink);
+    await Promise.resolve();
+    expect(admitting).toHaveLength(1);
+    turns.cancel('slow');
+    expect(await running).toMatchObject({ cancelled: true });
+  });
+
   it('a Stop that arrives before its turn starts it aborted', async () => {
     const turns = new ConversationTurns();
     const echo = waitingResponder();

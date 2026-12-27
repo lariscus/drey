@@ -155,6 +155,8 @@ export interface AskRequest {
   answers?: ChatAnswerMeta[];
   /** The question of the last answer once more, now with the web, while that answer stays: what it did must not be done twice. */
   again?: true;
+  /** The tool rounds of the last answer were used up, and the owner pressed *Continue*: the work goes on from there. */
+  goOn?: true;
 }
 
 /** req-878 (ADR-0133): the Assistant's model as a responder — the id its turn is registered under in main. */
@@ -270,6 +272,7 @@ export function parseAskPayload(payload: unknown): {
       ...(foreign.length > 0 ? { foreign } : {}),
       ...(answers !== undefined ? { answers } : {}),
       ...(shape['again'] === true ? { again: true as const } : {}),
+      ...(shape['goOn'] === true ? { goOn: true as const } : {}),
       ...(views !== undefined ? { views } : {}),
     },
     ...(typeof taskId === 'string' ? { taskId } : {}),

@@ -11,7 +11,7 @@ import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
 
-type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again'>;
+type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'goOn'>;
 
 export interface AskPreparerDeps {
   readonly ports: AssistantPorts;
@@ -38,7 +38,7 @@ export class AskPreparer {
     if (skipped.length > 0 && carried.note === null && extraFiles.length === 0 && carried.images.length === 0) {
       throw new Error('The attached files are no longer in the workspace.');
     }
-    const request = this.request(ask, { carried, extraFiles, answers: own.answers ?? [], again: own.again === true });
+    const request = this.request(ask, { carried, extraFiles, answers: own.answers ?? [], pressed: { ...(own.again === true ? { again: true } : {}), ...(own.goOn === true ? { goOn: true } : {}) } });
     if (ask.signal.aborted) {
       throw cancelledError(); // stopped meanwhile: another message may be on its way already
     }
@@ -84,7 +84,7 @@ export class AskPreparer {
       : partsOfTurn(ask.turn, parts.scratchFiles());
   }
 
-  private request(ask: ModelAsk, { carried, extraFiles, answers, again }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; answers: NonNullable<OwnData['answers']>; again: boolean }): AskRequest {
+  private request(ask: ModelAsk, { carried, extraFiles, answers, pressed }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; answers: NonNullable<OwnData['answers']>; pressed: Pick<AskRequest, 'again' | 'goOn'> }): AskRequest {
     const { ports, shared, chat, parts } = this.deps;
     const effort = ports.effort?.waiting(this.chatRef());
     const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
@@ -104,7 +104,7 @@ export class AskPreparer {
       ...(carried.selection !== null ? { selection: carried.selection, ...(carried.selectionIn === null ? {} : { selectionIn: carried.selectionIn }) } : {}),
       // req-810: what he answered from Pia's cards rides his turn; the message above is composed from it.
       ...(answers.length > 0 ? { answers: [...answers] } : {}),
-      ...(again ? { again: true as const } : {}),
+      ...pressed,
     };
   }
 }

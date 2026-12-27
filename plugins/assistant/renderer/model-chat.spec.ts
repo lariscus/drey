@@ -57,6 +57,21 @@ describe('the press below an answer that lacked the web', () => {
   });
 });
 
+describe('Continue below an answer whose tool rounds were used up', () => {
+  it('goes on from there with a question of its own, and stands below the last answer alone', async () => {
+    const spent = chatTurn('assistant', 'Three of nine papers read.', { meta: { roundsUsedUp: true } });
+    const w = modelChatWorld({ turns: [chatTurn('user', 'Compare the papers.'), spent] });
+    const row = w.entries().map((entry) => (entry.kind === 'custom' ? entry.render() : null)).find((node) => node?.classList.contains('go-on') || node?.querySelector('.go-on'));
+    row!.querySelector('button')!.click();
+    await vi.waitFor(() => expect(w.calls.ask).toEqual([['Continue', { goOn: true }]]));
+    expect(w.calls.restartFrom).toEqual([]);
+    const broken = modelChatWorld({ turns: [chatTurn('user', 'Compare the papers.'), chatTurn('assistant', 'It broke off.', { meta: { brokeOff: 'HTTP 500' } })] });
+    expect(broken.entries().map((entry) => (entry.kind === 'custom' ? entry.render().outerHTML : '')).join('')).toContain('The answer broke off: HTTP 500');
+    const older = modelChatWorld({ turns: [chatTurn('user', 'Compare the papers.'), spent, chatTurn('user', 'Later.')] });
+    expect(older.entries().some((entry) => entry.kind === 'custom' && entry.render().outerHTML.includes('go-on'))).toBe(false);
+  });
+});
+
 describe('the question cards of a turn (req-810, on the seam since req-943)', () => {
   it('stand under the answer that asked, and the Send under the last card while no message of his follows', () => {
     const w = modelChatWorld({ turns: [chatTurn('user', 'Go on.'), chatTurn('assistant', 'Two things are open.', { meta: ASKED })] });

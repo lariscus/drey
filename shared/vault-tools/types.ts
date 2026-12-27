@@ -8,6 +8,7 @@ import type { CommentDocuments } from '../comment-documents';
 import { isFolderRuleError } from './access-refusals';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { RenameLinksRequest, RenameLinksResult, VaultFileEntry, VaultStatus } from '../ipc-api';
+import type { PdfReader } from '../pdf-text';
 import type { SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
 import type { VaultAccess } from './access';
 import type { ClosedToTools } from './closed';
@@ -96,6 +97,11 @@ export interface ToolVault {
    */
   searchableNotes?(vaultId?: string): Promise<{ readonly paths: readonly string[]; readonly unread: readonly string[] }>;
   readFile(relativePath: string, vaultId?: string): Promise<{ content: string; modifiedMs: number }>;
+  /**
+   * The bytes of one file, null when it has more than `maxBytes`; rejects like {@link readFile}, also for a file with a
+   * second name on disk. Absent: this host reads text alone.
+   */
+  readBytes?(relativePath: string, vaultId: string, maxBytes: number): Promise<Uint8Array | null>;
   writeFile(
     relativePath: string,
     content: string,
@@ -179,6 +185,8 @@ export interface VaultToolDeps {
   getSearchProvider?: () => SectionSearchProvider | null;
   /** Runs a model's regular expression where one that does not come back can be stopped. Absent (Drey Service): in this process. */
   matchLines?: LineMatcher;
+  /** Reads the text of a PDF. Absent (Drey Service): `vault_read` says that a PDF is no text file. */
+  pdf?: PdfReader;
   /** The task index (the tasks plugin); `null` degrades `tasks_list`. */
   getTaskProvider: () => TaskQueryProvider | null;
   /** `mcp.yolo`: the write rule of a call that names none. `templates`: the folders no report is filed in. */

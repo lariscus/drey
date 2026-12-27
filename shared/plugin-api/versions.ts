@@ -115,8 +115,9 @@
  * 1.243 (ADR-0175): guides: `ctx.guides.register` lets a plugin say what a model should know of it (`PluginGuide`), read with the tool `guide_read` in a call with `MainChatOptions.guides` and on Drey's MCP server; `ctx.guides.list` gives the list for a prompt. `SectionSearchProvider.tagsByNote`: the tags of a vault note by note.
  * 1.244: `ctx.vault.waitingProposals`: the proposals that wait beside a note, in words for a model that gets the note's text.
  * 1.248: `ctx.vault.filing`: a text becomes a note where the owner says, a new one or a section at the end of the one that is there. `ConversationStore.settleReport` records in the chat what became of a report. `ModelTurnCards.actions`: a plugin's own buttons beside *Copy* on an answer.
+ * 1.249: `ctx.vault.saveAsset` takes a `name`: the file keeps it instead of one made from its bytes.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 248 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 249 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

@@ -628,7 +628,8 @@ export interface MainChatOptions {
    * How many rounds of tool calls this call may take. Absent: the user's
    * setting (`tools.maxRounds`, SDK 1.23). When the budget is used up the
    * model is asked once for its answer without tools and the result
-   * carries `toolBudgetExhausted`.
+   * carries `toolBudgetExhausted`; the same where the next round would
+   * outgrow the model's context window, if the user entered it.
    */
   readonly maxToolRounds?: number;
   /**
@@ -945,9 +946,10 @@ export interface MainPluginContext {
     /**
      * Stage binary bytes as a vault asset (the path of the editor's paste):
      * hash-named under `attachments/` beside `noteRelPath`, collisions
-     * suffixed. Returns the vault-relative path to reference.
+     * suffixed. `name` (SDK 1.249): the file keeps this name instead. Returns the path to reference, as the note
+     * names it.
      */
-    saveAsset(bytes: Uint8Array, ext: string, noteRelPath: string, opts?: VaultOpOptions): Promise<string>;
+    saveAsset(bytes: Uint8Array, ext: string, noteRelPath: string, opts?: VaultOpOptions & { readonly name?: string }): Promise<string>;
     list(opts?: VaultOpOptions): Promise<readonly VaultFileEntry[]>;
     /**
      * Flat walk of the vault's `.md` files, vault-relative and

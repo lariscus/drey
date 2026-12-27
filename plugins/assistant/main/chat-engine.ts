@@ -24,7 +24,7 @@ import type {
   LlmUsage,
   TurnManifest,
 } from '../../../shared/llm';
-import { calledToolsOf, manifestFor, manifestUsageOf } from '../../../shared/llm';
+import { calledToolsOf, manifestFor, manifestUsageOf, partialOf } from '../../../shared/llm';
 import { accessReach, nobodyToAsk, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
 import { connectionKey } from '../../../shared/config/connection-key';
 import { isLocalEndpoint } from '../../../shared/config/local-endpoint';
@@ -41,6 +41,7 @@ import { PrivateReads, TurnRead } from './private-reads.js';
 import { judgeOne, nameJudge, type ReadJudge } from './replay-access.js';
 import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
 import { pickPreviewStyle } from '../../../shared/text-diff';
+import { isPdfPath, PDF_NAMED } from '../../../shared/pdf-text';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
 import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
@@ -55,6 +56,7 @@ import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow,
   externalToolSources,
+  knownContextWindow,
   validContextWindows,
   type ExternalToolSources,
 } from '../../../shared/app-config';
@@ -84,7 +86,7 @@ import { lessonsBlock, type GivenLessons } from './lessons';
 import { buildNotePrompt, historyTurnsOf } from './note-prompt';
 import { TurnClock } from './turn-clock';
 import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
-import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_READ_TOOL, type Naming } from './naming';
+import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_READ_TOOL, withoutUnread, type Naming } from './naming';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
 import { defaultEffort, type EffortOccasion } from '../shared/effort.js';
@@ -325,6 +327,10 @@ export interface ChatAskResult {
 const NO_ANSWER_AFTER_TOOLS =
   'The model used tools but gave no answer. What it did is listed below: ask again, or rephrase the question.';
 
+/** The answer of a turn whose model failed after its tools had run; the error stands in its card. */
+const BROKE_OFF = 'The answer broke off after tools had run. What they did is listed with this answer.';
+const ERROR_MAX = 500;
+
 /** req-581: what the companion brings to a turn. */
 interface CompanionRide {
   /** Its layers, in prompt order; one that names a tool rides only a call that offers it (ADR-0071). */
@@ -345,6 +351,14 @@ const seedRide = (name: string): CompanionRide => ({ layers: [{ id: 'identity', 
 /** req-581: the model's context window the budget is taken from — the per-model setting, else the provider's default (the engine's rule). */
 function contextWindowOf(config: MainAppSettings): number {
   return validContextWindows(config.llm.contextWindows)[config.llm.model ?? ''] ?? defaultContextWindow(config.llm.provider);
+}
+
+/**
+ * What a prompt leaves free besides the reply where the tool loop ends at the window: a long chat that filled it would
+ * leave no room for a single tool's answer, however often he presses *Continue*.
+ */
+function toolRoomOf({ llm }: MainAppSettings, withTools: boolean): number {
+  return withTools ? Math.floor((knownContextWindow(llm, llm.model) ?? 0) / 4) : 0;
 }
 
 /**
@@ -840,6 +854,9 @@ export class ChatEngine {
     const outgoing = request.review === undefined ? request : { ...request, review: withLayeredPrompts(request.review, composed) };
     // What the call whose answer stands named instead of carrying: the model read it itself, or never saw it.
     let naming: Naming = CARRIED;
+    let sent = outgoing;
+    /** The PDFs this model cannot open: said under the answer like an image it does not take. */
+    let unread: readonly RefusedAttachment[] = [];
     // req-581: what the companion brings to this turn: its layers, or the seed identity where
     // no provider offers her. Read once per turn, so a retry sends what the first call sent.
     // A review pass is the reviewer's and a concept the architect's: whoever answers in the chats stays out of both.
@@ -1015,14 +1032,15 @@ export class ChatEngine {
       const offered = merged ?? ((callOptions as { tools?: readonly ToolSpec[] }).tools ?? []);
       const prompt = systemInput(withTools, merged);
       naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
+      ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming));
       const { label } = naming;
-      const userBody = `${buildAskUserMessage(outgoing, { changes, questions: questionsLine, naming })}${waiting}`;
+      const userBody = `${buildAskUserMessage(sent, { changes, questions: questionsLine, naming })}${waiting}`;
       const replay = useSession
         ? []
         : (
             await buildReplayMessages(
               view.turns,
-              (path, turn) => this.ports.readVaultText(path, held.vaultOf(turn, path)),
+              (path, turn) => (isPdfPath(path) ? Promise.resolve(PDF_NAMED) : this.ports.readVaultText(path, held.vaultOf(turn, path))),
               {
                 sent: this.sessions.sentMessages(chatPath, withTools),
                 ...(note !== null ? { documentPath: note.path } : {}),
@@ -1050,7 +1068,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
             : userBody,
         budget: {
           contextTokens: contextWindowOf(config),
-          maxOutputTokens: config.llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+          maxOutputTokens: (config.llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS) + toolRoomOf(config, withTools),
           tools: offered,
         },
       });
@@ -1080,7 +1098,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         resumed = resume;
         return await send(resume, withTools);
       } catch (err) {
-        if (resume && !isAbort(err)) {
+        if (resume && !isAbort(err) && partialOf(err) === null) {
           resumed = false;
           return send(false, withTools);
         }
@@ -1088,6 +1106,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       }
     };
     let result: LlmChatResult;
+    let brokeOff: string | undefined;
     try {
       result = await callOnce(canCall);
       // The endpoint refused the tools and answered without them — to a
@@ -1099,14 +1118,22 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       }
     } catch (err) {
       await read.settled();
-      if ((reports?.entries().length ?? 0) === 0) {
+      // A report is whole and stays, however the turn ended. What the tools did stays too, a change in a note as well, so
+      // the turn that says it stays with it. A question from a comment has no chat to go on in: there the error is the answer.
+      const reported = (reports?.entries().length ?? 0) > 0;
+      const partial = action === 'ask' && !isAbort(err) ? partialOf(err) : null;
+      if (partial === null && !reported) {
         await dropAsked();
         await writeManifest(new Date(), [], undefined);
         throw err;
       }
-      // The report is whole: stopped or failed, the turn keeps it, and only the words about it are missing.
-      this.ports.log?.(`chat ${chatPath}: the answer ended after its report: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      result = { text: REPORT_READY };
+      if (reported) {
+        this.ports.log?.(`chat ${chatPath}: the answer ended after its report: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+        result = { ...partial, text: REPORT_READY };
+      } else {
+        brokeOff = (err instanceof Error ? err.message : String(err)).slice(0, ERROR_MAX);
+        result = { ...partial, text: BROKE_OFF };
+      }
     }
     const durationMs = Date.now() - startedAt;
     await read.settled();
@@ -1268,6 +1295,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(viewProposed !== undefined ? { view: viewProposed } : {}),
         ...(questionsAsked.length > 0 ? { questions: questionsAsked } : {}),
         ...(needsWeb && webMissing() ? { needsWeb: true as const } : {}),
+        ...(result.toolBudgetExhausted === true ? { roundsUsedUp: true as const } : {}),
+        ...(brokeOff === undefined ? {} : { brokeOff }),
       },
       text:
         outcome.kind === 'answer'
@@ -1310,7 +1339,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // 6b · What the next turn needs of this one (req-349): the message as it was sent, but for the document's text
     // (req-674), which a past turn names in one line: one call carries the document once, in its newest message.
     this.sessions.record(chatPath, userTurnIndex, {
-      message: buildAskUserMessage(outgoing, { changes, documentInline: false, naming }),
+      message: buildAskUserMessage(sent, { changes, documentInline: false, naming }),
       naming: naming.files.some((name) => name !== null),
     });
     // The document's text reached the model: it rode the message, it was read, or the model's own changes made it.
@@ -1337,7 +1366,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // returns immediately, the announced title write lands a moment later
     // and the picker/head label pick it up through the change round. Any
     // failure keeps the question-derived title.
-    if (created && this.ports.titles !== undefined) {
+    if (created && brokeOff === undefined && this.ports.titles !== undefined) {
       const answerText = outcome.kind === 'answer' ? outcome.text : '';
       void this.ports.titles.afterFirstExchange({ store: this.store, id: chatPath, placeholder: view.meta.title, question: request.question, answer: answerText, readPrivate: boundNow() });
     }
@@ -1345,7 +1374,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     return {
       chatPath,
       outcome,
-      ...(images.refused.length > 0 ? { refused: images.refused } : {}),
+      ...(images.refused.length + unread.length > 0 ? { refused: [...images.refused, ...unread] } : {}),
       ...(failedAfter !== undefined ? { afterWrite: failedAfter } : {}),
       ...(words.held ? { held: true as const } : {}),
     };

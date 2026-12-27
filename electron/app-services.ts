@@ -8,6 +8,7 @@ import { ownerName } from './owner-name';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
 import { DailyNoteManager } from './daily-note';
+import { attachedPdfLine, PDF_MAX_BYTES } from '../shared/pdf-text';
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
@@ -19,6 +20,8 @@ import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, Vault
 import { noteMcpKeyUse } from './mcp-keys';
 import type { ClosedToTools } from '../shared/vault-tools';
 import { isLinked, judgeOutside } from './access/outside-path';
+import { PdfProcess } from './pdf-text/pdf-process';
+import { runWebFetchBy } from '../packages/web-tools/src/index';
 import { ReadPoint } from './access/read-point';
 import { AssistantToolbox, McpClientManager, createMcpClientManager } from './mcp-client';
 import { NoteManager } from './note-manager';
@@ -239,8 +242,11 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     changed: (note) => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.changeStepsChanged, { vaultId: note.vaultId, path: note.path }),
   });
   vaultManager.setFollower({ moved: (from, to) => changeSteps.rename(from, to), gone: (at) => changeSteps.forget(at) });
+  // A PDF is read in a program of its own, never here: it may be anybody's.
+  const pdfs = new PdfProcess(path.join(__dirname, 'pdf-text', 'pdf-program.js').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'));
   const vaultTools = new VaultTools({
     vault: toolVault,
+    pdf: pdfs,
     steps: changeSteps,
     matchLines: patterns.matchLines,
     closedToTools,
@@ -319,6 +325,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     () => appConfig.get(),
     mcpClients,
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
+    (args, signal) => runWebFetchBy(args, signal, { pdfs }),
   );
   // The plugin-tool seam on the MCP server (SDK 1.29, M85): plugins
   // register providers at activation; the server lists and routes them
@@ -381,6 +388,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     access: (mayReadPrivate) => readPoint.access(mayReadPrivate),
     realPath: (vaultId, path) => vaultManager.realPath(path, vaultId),
     readFile: async (vaultId, path) => (await vaultManager.readFile(path, vaultId, { singleLink: true })).content,
+    pdfLine: (vaultId, path, signal) => attachedPdfLine(pdfs, () => vaultManager.readBytes(path, vaultId, PDF_MAX_BYTES), signal),
     otherNames: async (vaultId, path) => {
       const absolute = vaultManager.resolveAssetPath(path, vaultId);
       return absolute === null || isLinked(absolute);

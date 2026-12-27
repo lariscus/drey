@@ -14,6 +14,7 @@ const STEPS = [
   ['scripts/bundle-preload.mjs'],
   ['scripts/bundle-service.mjs'],
   ['scripts/bundle-code-facts.mjs'],
+  ['scripts/bundle-pdf-program.mjs'],
   ['scripts/build-plugins.mjs'],
   [NG, 'build', 'service-window', '--configuration', 'production'],
 ];

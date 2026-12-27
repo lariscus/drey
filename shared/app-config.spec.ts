@@ -237,12 +237,12 @@ describe('normalizeAppConfig', () => {
       webFetch: { enabled: false, approval: 'ask' },
       webSearch: { enabled: false, provider: 'duckduckgo', apiKeys: {}, baseUrl: '', approval: 'ask' },
       servers: [],
-      maxRounds: 12,
+      maxRounds: 50,
     });
     // The round budget (ADR-0071) is clamped to its range; junk falls back.
     expect(normalizeAppConfig({ tools: { maxRounds: 0 } }).tools.maxRounds).toBe(1);
-    expect(normalizeAppConfig({ tools: { maxRounds: 999 } }).tools.maxRounds).toBe(50);
-    expect(normalizeAppConfig({ tools: { maxRounds: 'many' } }).tools.maxRounds).toBe(12);
+    expect(normalizeAppConfig({ tools: { maxRounds: 999 } }).tools.maxRounds).toBe(200);
+    expect(normalizeAppConfig({ tools: { maxRounds: 'many' } }).tools.maxRounds).toBe(50);
     // No `tools` key at all: what mcp.enabled / mcp.yolo meant for the assistant carries over.
     expect(normalizeAppConfig({ mcp: { enabled: true, yolo: true } }).tools.vault).toEqual({
       write: 'auto',
