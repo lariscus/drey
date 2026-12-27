@@ -9,7 +9,7 @@
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
 import { readsOwnTabs, WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
-import { WEB_PICTURE_TOOL_NAME } from '../../../../shared/web-picture-tool';
+import { PICTURE_NOT_SHOWN, WEB_PICTURE_TOOL_NAME } from '../../../../shared/web-picture-tool';
 import { pagesShown } from '../../../../shared/pdf-text';
 import { summarizeArguments } from '../../../../shared/conversation';
 
@@ -231,7 +231,7 @@ export function stepMeta(t: Translate, name: string, result: string | undefined)
     const open = /(?:—|:) (\d+) threads?/.exec(result);
     return open !== null ? t('conversation.step.open', { count: Number(open[1]) }) : /has no open comments/.test(result) ? t('conversation.step.open', { count: 0 }) : null;
   }
-  if (name === WEB_PICTURE_TOOL_NAME && result?.startsWith('Not shown to you: ') === true) {
+  if (name === WEB_PICTURE_TOOL_NAME && result?.startsWith(PICTURE_NOT_SHOWN) === true) {
     return t('conversation.step.not_sent');
   }
   const pages = result === undefined ? null : pdfPages(name, result);

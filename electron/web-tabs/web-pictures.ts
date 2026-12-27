@@ -6,7 +6,7 @@ import { fetchPicture, type PageContent, type PagePicture, type SiteGate } from 
 import type { ToolAnswer, ToolSpec } from '../../shared/llm';
 import { FAULTS, lookedLine, lookedUrl, NO_ROOM, type LookSession, type MadePicture, type PictureMaker } from '../../shared/pictures';
 import type { WebPicture } from '../../shared/vault-tools';
-import { WEB_PICTURE_TOOL_NAME } from '../../shared/web-picture-tool';
+import { PICTURE_NOT_SHOWN, WEB_PICTURE_TOOL_NAME } from '../../shared/web-picture-tool';
 import { OpenedPages, remember } from './opened-pages';
 import { oneLine } from './shown-page';
 
@@ -97,7 +97,7 @@ export class WebPictures {
         return held;
       }
       if (room === null) {
-        return `Not shown to you: ${sight?.kind === 'unknown' ? `it could not be found out whether ${look!.model} can see pictures (${sight.reason})` : `${look?.model ?? 'this model'} cannot see pictures`}. It was fetched and can be offered for a note, where the user sees it.${about(found)}`;
+        return `${PICTURE_NOT_SHOWN}${sight?.kind === 'unknown' ? `it could not be found out whether ${look!.model} can see pictures (${sight.reason})` : `${look?.model ?? 'this model'} cannot see pictures`}. It was fetched and can be offered for a note, where the user sees it.${about(found)}`;
       }
       const small = await this.deps.maker.picture(async () => bytesOf(held.made), signal);
       if (small.kind === 'failed') {

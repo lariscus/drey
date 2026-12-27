@@ -884,3 +884,11 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+
+.insert-picture-link:hover {
+  color: var(--text-heading);
+}
+
+.insert-picture-link:active {
+  color: var(--text-2);
+}
