@@ -94,7 +94,7 @@ Each of them has a file of its own that describes the tool for the model and for
 
 "Write me a report on local models" means a text to keep. In the chat it would be lost after a week. The model could write it with `vault_write`, but then it would choose the place alone, or you would have to approve a long text in a dialog.
 
-`file_report` separates the two. The model hands over the text with a folder, a name and one sentence why. The call writes nothing into the vault. `ReportDesk` keeps the report in the chat note, and a card under the answer asks you for the place. After your click `ReportFiling` takes the text from the chat note and has it written. That can be hours later, or after a restart: nothing waits in memory.
+`file_report` separates the two. The model hands over the text with a folder and a name. The call writes nothing into the vault. `ReportDesk` keeps the report in the chat note, and a card under the answer asks you for the place. After your click `ReportFiling` takes the text from the chat note and has it written. That can be hours later, or after a restart: nothing waits in memory.
 
 | Component | Decides | Does not decide |
 |---|---|---|

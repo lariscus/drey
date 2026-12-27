@@ -47,12 +47,11 @@ export class ReportForm {
     this.leave = buttonOf(t(model.answer ? 'assistant.report.cancel' : 'assistant.report.keep'), () => (model.answer ? model.shut() : void model.keep()));
     this.file = buttonOf('', () => void model.file());
     this.file.classList.add('primary');
-    const why = model.look?.why;
     const actions = el('div', 'view-card-actions');
     actions.append(this.leave, this.file);
     this.node.append(
       el('div', 'report-title', t('assistant.report.title')),
-      rowOf(t('assistant.report.folder'), this.folder, why === undefined ? null : el('p', 'report-note', why)),
+      rowOf(t('assistant.report.folder'), this.folder),
       rowOf(t('assistant.report.name'), this.name, this.nameNote),
       this.reads,
       this.problem,
@@ -111,10 +110,10 @@ function show(node: HTMLElement, text: string): void {
   node.hidden = text === '';
 }
 
-function rowOf(label: string, field: HTMLElement, note: HTMLElement | null): HTMLElement {
+function rowOf(label: string, field: HTMLElement, note?: HTMLElement): HTMLElement {
   const row = el('div', 'report-row');
   const cell = el('div', 'report-field');
-  cell.append(field, ...(note === null ? [] : [note]));
+  cell.append(field, ...(note === undefined ? [] : [note]));
   row.append(el('span', 'report-label', label), cell);
   return row;
 }

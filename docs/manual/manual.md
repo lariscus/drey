@@ -905,7 +905,7 @@ Ask for a report, an overview, a comparison or research, and the Assistant puts 
 into a note of its own. In the chat stands a short summary, and below it a small card asks where the
 note goes:
 
-- **Folder** holds the Assistant's suggestion with one sentence that says why. Click it for the other folders of
+- **Folder** holds the Assistant's suggestion. Click it for the other folders of
   your workspace; the field at the top of the list filters them. *new folder* marks one that is
   made with the note.
 - **Name** is yours to change. If a note of that name exists, the card says so, and the button becomes

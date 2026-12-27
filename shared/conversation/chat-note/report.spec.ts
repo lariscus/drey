@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { appendTurn, parseChatNote, settleReport, type ChatNoteTurn, type ChatToolEntry } from './index';
 
 const REPORT = '# Local models\n\nUp to 14B fits.\n\n```sh\nrun it\n```\n\n## Sources\n\n- [A](https://a.example)';
-const open: ChatToolEntry = { kind: 'report', id: 'r1', vault: 'v', path: 'Research/Local models.md', why: 'Two reports are there.', text: REPORT, state: 'open' };
+const open: ChatToolEntry = { kind: 'report', id: 'r1', vault: 'v', path: 'Research/Local models.md', text: REPORT, state: 'open' };
 
 const turn = (role: ChatNoteTurn['role'], text: string, tool: ChatToolEntry[] = []): ChatNoteTurn => ({ role, at: '2026-12-26T10:00:00', meta: {}, text, attachments: [], tool, context: [], contextStatus: null, start: 0 });
 

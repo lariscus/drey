@@ -26,7 +26,6 @@ const part = (heading: string): string => `## ${heading}\n\n${'A squirrel that p
 const LONG = `${part('What fits into 12 GB')}\n${part('Speed')}\n${part('Which to try first')}`;
 const REPORT = '# Local models for 12 GB\n\n#topic/ai\n\n## In short\n\nA model of 14B in four bits fits.\n\n## Speed\n\nMeasure it on your own card.';
 const SHORT = 'A model of 14B in four bits fits, with room for a long note.';
-const WHY = 'Two notes on models are in Research/AI already.';
 
 const CHAT = [
   '---', 'kind: chat', 'provider: openai-compat', 'model: scripted-model', 'title: "Local models"',
@@ -41,7 +40,7 @@ const handOver = (name: string, user: RegExp, file: string): ScriptedRule => ({
   name,
   when: { offers: 'file_report', user, test: (r) => r.messages.at(-1)?.role === 'user' },
   times: 1,
-  reply: { toolCalls: [{ name: 'file_report', args: { path: file, text: REPORT, why: WHY } }] },
+  reply: { toolCalls: [{ name: 'file_report', args: { path: file, text: REPORT } }] },
 });
 
 const model = new ScriptedModel([]);
@@ -139,7 +138,6 @@ test('a report asks where it goes, is written there, and joins an existing note 
   const card = await ask(page, panel, 'Write me a report on local models');
   await expect(card.locator('.report-folder-path')).toHaveText('Research/AI');
   await expect(card.locator('.report-name')).toHaveValue('Local models for 12 GB');
-  await expect(card).toContainText(WHY);
   await expect(card).toContainText('Text from others went into it: Web search.');
   await expect(card).not.toContainText('Measure it on your own card');
   expect(fs.existsSync(at('Research', 'AI', 'Local models for 12 GB.md'))).toBe(false);

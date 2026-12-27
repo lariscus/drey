@@ -117,7 +117,7 @@ export type ChatToolEntry =
 
 /**
  * An ASSISTANT turn: a report the owner decides the place of (`report.ts`). `open`: it waits, and `text` holds it;
- * `filed`: it is the note `path`; `kept`: it stands in the answer. `why`: the model's reason for the folder.
+ * `filed`: it is the note `path`; `kept`: it stands in the answer.
  */
 export interface ChatReportEntry {
   readonly kind: 'report';
@@ -125,7 +125,6 @@ export interface ChatReportEntry {
   readonly vault: string;
   readonly path: string;
   readonly state: 'open' | 'filed' | 'kept';
-  readonly why?: string;
   readonly text?: string;
 }
 

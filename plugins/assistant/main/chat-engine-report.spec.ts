@@ -8,7 +8,7 @@ import { ChatEngine, type ChatEnginePorts } from './chat-engine';
 
 /** A report in a turn: handed over, kept with the answer until the owner says where it goes, and never lost with the turn. */
 const REPORT = '# Models\n\nUp to 14B fits.';
-const CALL = JSON.stringify({ path: 'Research/Models.md', text: REPORT, why: 'Two are there.' });
+const CALL = JSON.stringify({ path: 'Research/Models.md', text: REPORT });
 const ask = (overrides: Partial<AskRequest> = {}): AskRequest => ({ question: 'Write a report on models.', note: null, extraFiles: [], images: [], chatPath: null, noteKey: null, vaultIds: ['v1'], web: false, ...overrides });
 const count = (text: string, what: string): number => text.split(what).length - 1;
 

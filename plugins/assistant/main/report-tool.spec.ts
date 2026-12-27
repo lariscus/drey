@@ -9,13 +9,13 @@ const desk = (state: (path: string) => FilingState = () => 'free', looked: strin
     vaults: [{ id: 'v1', name: 'Home', active: true }, { id: 'v2', name: 'Work', active: false }],
     turn: 'r',
   });
-const call = (path: string, extra: Record<string, unknown> = {}): string => JSON.stringify({ path, text: '# T\n\nBody.', why: 'Fits.', ...extra });
+const call = (path: string, extra: Record<string, unknown> = {}): string => JSON.stringify({ path, text: '# T\n\nBody.', ...extra });
 
 describe('file_report', () => {
   it('keeps the report for the card and writes nothing', async () => {
     const one = desk();
     expect(await one.run(call('Research/Models'))).toMatch(/^The report is handed over/);
-    expect(one.entries()).toEqual([{ kind: 'report', id: 'r-1', vault: 'v1', path: 'Research/Models.md', why: 'Fits.', text: '# T\n\nBody.', state: 'open' }]);
+    expect(one.entries()).toEqual([{ kind: 'report', id: 'r-1', vault: 'v1', path: 'Research/Models.md', text: '# T\n\nBody.', state: 'open' }]);
   });
 
   it('a name that is taken, a closed folder and a bad name are errors that name the next step', async () => {

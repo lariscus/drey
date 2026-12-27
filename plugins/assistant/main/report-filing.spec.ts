@@ -9,7 +9,7 @@ const TEXT = '# Models\n\nUp to 14B fits.';
 const LONG = '## Why oaks\n\nBecause.';
 const NOTHING = { private: false, foreign: [] };
 const turn = (role: ChatNoteTurn['role'], text: string, tool: ChatNoteTurn['tool'] = []): ChatNoteTurn => ({ role, at: '2026-12-26T10:00:00', meta: {}, text, attachments: [], tool, context: [], contextStatus: null, start: 0 });
-const report: ChatReportEntry = { kind: 'report', id: 'r-1', vault: 'v', path: 'Research/Models.md', why: 'Fits.', text: TEXT, state: 'open' };
+const report: ChatReportEntry = { kind: 'report', id: 'r-1', vault: 'v', path: 'Research/Models.md', text: TEXT, state: 'open' };
 
 async function world(notes: Record<string, string> = {}) {
   const files = new Map<string, string>();
@@ -46,7 +46,7 @@ describe('filing a report from its card', () => {
   it('shows the folder and the reason of the model, the folders, and what was read', async () => {
     const w = await world();
     w.reads.now = { mayReadPrivate: true, private: true, foreign: ['Web search'] };
-    expect(await w.desk().look(w.at, null)).toMatchObject({ place: { path: 'Research/Models.md' }, why: 'Fits.', private: true, foreign: ['Web search'], folders: [{ path: '' }, { path: 'Garden' }, { path: 'Research' }] });
+    expect(await w.desk().look(w.at, null)).toMatchObject({ place: { path: 'Research/Models.md' }, private: true, foreign: ['Web search'], folders: [{ path: '' }, { path: 'Garden' }, { path: 'Research' }] });
   });
 
   it('hours later, after a restart, the text goes where he says, and the chat keeps only the place', async () => {

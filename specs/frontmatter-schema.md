@@ -260,7 +260,7 @@ sections are heading texts, `""` for the text before the first heading). Where t
 text before is kept as a step (ADR-0174), the entry also carries `"vault"`, `"step"` (the step's id) and `"places"` (how
 many places the program counted), `sections` is empty, and there is one entry per changed note: the line under the answer
 that names the note and takes the step back. A report the model handed over with `file_report` is
-`{"report":{"id":…,"vault":…,"path":…,"why":…,"state":"open","text":…}}`: `path` is the place the model suggests, `text` the
+`{"report":{"id":…,"vault":…,"path":…,"state":"open","text":…}}`: `path` is the place the model suggests, `text` the
 report, which is nowhere else until the owner says where it goes. Filed, the line is rewritten to `"state":"filed"` with the
 note's `vault` and `path` and without `text`; kept in the chat, to `"state":"kept"`, and the text stands in the answer.
 An answer the owner saved as a note carries such a filed line too. The written entry

@@ -21,7 +21,6 @@ export interface ReportReads {
 export interface ReportLook extends ReportReads {
   readonly place: FilingPlace;
   readonly folders: readonly FilingFolder[];
-  readonly why?: string;
 }
 
 export type ReportFiled =

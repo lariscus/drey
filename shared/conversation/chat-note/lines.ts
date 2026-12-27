@@ -75,7 +75,7 @@ function parseReport(raw: unknown): ChatReportEntry | null {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
     return null;
   }
-  const { id, vault, path, state, why, text } = raw as Record<string, unknown>;
+  const { id, vault, path, state, text } = raw as Record<string, unknown>;
   if (typeof id !== 'string' || id === '' || typeof vault !== 'string' || typeof path !== 'string' || !REPORT_STATES.has(state)) {
     return null;
   }
@@ -83,7 +83,7 @@ function parseReport(raw: unknown): ChatReportEntry | null {
   if (open && (typeof text !== 'string' || text === '')) {
     return null;
   }
-  return { kind: 'report', id, vault, path, state: state as ChatReportEntry['state'], ...(open && typeof why === 'string' && why !== '' ? { why } : {}), ...(open ? { text: text as string } : {}) };
+  return { kind: 'report', id, vault, path, state: state as ChatReportEntry['state'], ...(open ? { text: text as string } : {}) };
 }
 
 /** Parses one ```drey-tool fence body line; null when it is not a tool line. */

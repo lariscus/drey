@@ -47,7 +47,7 @@ export class ReportFiling {
     const folders = await this.deps.filing.folders(reads);
     const { entry } = report;
     const place = entry === undefined ? await this.placeFor(report.text, near, folders, reads) : { vaultId: entry.vault, path: entry.path };
-    return place === null ? null : { ...told(reads), folders, place, ...(entry?.why === undefined ? {} : { why: entry.why }) };
+    return place === null ? null : { ...told(reads), folders, place };
   }
 
   async check(chat: string, place: FilingPlace): Promise<FilingState> {

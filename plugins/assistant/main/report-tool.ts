@@ -12,7 +12,6 @@ export const FILE_REPORT_TOOL = 'file_report';
 
 /** How many reports one answer may hand over. */
 export const REPORTS_MAX = 3;
-const WHY_MAX = 200;
 
 export const FILE_REPORT_SPEC: ToolSpec = {
   name: FILE_REPORT_TOOL,
@@ -24,10 +23,9 @@ export const FILE_REPORT_SPEC: ToolSpec = {
     properties: {
       path: { type: 'string', description: 'The path you suggest, inside the vault: an existing folder that fits and a file name, such as Research/Models/Local models.md. A folder that does not exist yet is made with the note.' },
       text: { type: 'string', description: 'The whole report in Markdown, with a title and its sources as links.' },
-      why: { type: 'string', description: "One short sentence in the owner's language: why it belongs in this folder." },
       vault: { type: 'string', description: 'The vault, when there are several; the active one otherwise.' },
     },
-    required: ['path', 'text', 'why'],
+    required: ['path', 'text'],
   },
 };
 
@@ -42,7 +40,7 @@ export interface ReportToolDeps {
 /** What stands in the chat's note in place of a text its report line holds already. */
 const TEXT_KEPT = '[the report, kept with this answer]';
 
-type Asked = { readonly place: FilingPlace; readonly text: string; readonly why: string };
+type Asked = { readonly place: FilingPlace; readonly text: string };
 
 const line = (value: unknown): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
 
@@ -100,13 +98,13 @@ export class ReportDesk {
   }
 
   /** Handed over; a second report for the same place is the better version of the first. */
-  private take({ place, text, why }: Asked): string {
+  private take({ place, text }: Asked): string {
     const at = this.reports.findIndex((one) => one.vault === place.vaultId && one.path.toLowerCase() === place.path.toLowerCase());
     if (at < 0 && this.reports.length >= REPORTS_MAX) {
       return `Error: this answer has handed over ${REPORTS_MAX} reports already. Nothing was handed over.`;
     }
     const id = at < 0 ? `${this.deps.turn}-${this.reports.length + 1}` : this.reports[at]!.id;
-    const entry: ChatReportEntry = { kind: 'report', id, vault: place.vaultId, path: place.path, ...(why === '' ? {} : { why }), text, state: 'open' };
+    const entry: ChatReportEntry = { kind: 'report', id, vault: place.vaultId, path: place.path, text, state: 'open' };
     this.reports.splice(at < 0 ? this.reports.length : at, 1, entry);
     return 'The report is handed over. Drey asks the owner under your answer where it goes, so do not ask him and do not say that it is filed. Now answer in at most five sentences with the main findings, without repeating the text.';
   }
@@ -121,7 +119,7 @@ export class ReportDesk {
       return 'Error: `text` is missing or empty: pass the whole report. Nothing was handed over.';
     }
     const place = this.placeOf(line(args['path']), line(args['vault']));
-    return typeof place === 'string' ? place : { place, text, why: line(args['why']).slice(0, WHY_MAX) };
+    return typeof place === 'string' ? place : { place, text };
   }
 
   /** The vault and the path a call names; a listing names a file as `id:path`, and a model copies that. */

@@ -8,7 +8,6 @@ import { ReportCards, reportCards, savable, saveCards } from './report-card';
 const t = (key: string, params?: Record<string, unknown>): string => (params === undefined ? key : `${key}:${JSON.stringify(params)}`);
 const LOOK: ReportLook = {
   place: { vaultId: 'v', path: 'Research/AI/Models.md' },
-  why: 'Two are there.',
   folders: ['', 'Garden', 'Research'].map((path) => ({ vaultId: 'v', vault: 'Notes', path })),
   private: false,
   foreign: ['Web search'],
@@ -52,11 +51,10 @@ const type = (words: string): void => {
 beforeEach(() => document.body.replaceChildren());
 
 describe('the question where a report goes', () => {
-  it('shows folder, reason, name, what was read and two buttons, and no text of the report', async () => {
+  it('shows folder, name, what was read and two buttons, and no text of the report', async () => {
     world(turnOf('In short.', [REPORT])).draw();
     await vi.waitFor(() => expect(name()?.value).toBe('Models'));
     expect(document.querySelector('.report-folder')?.textContent).toBe('Research/AIassistant.report.new_folder');
-    expect(visible('.report-note')).toEqual(['Two are there.']);
     expect(visible('.report-reads')).toEqual(['assistant.report.foreign:{"sources":"Web search"}']);
     expect(visible('.target-card-btn')).toEqual(['assistant.report.keep', 'assistant.report.create']);
     expect(document.body.textContent).not.toContain('SECRET TEXT');
