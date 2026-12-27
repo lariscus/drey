@@ -2,7 +2,7 @@
  * The one way from the Assistant's tabs to the web: a proxy inside Drey, on this computer only. Chromium decides about
  * the requests it tells Drey of and looks every name up again itself; a service worker's socket, WebRTC and WebTransport
  * it tells nobody of. So all of them have to come through here, where each connection is checked
- * (`SiteGate`, the rule of `web_fetch`) and then made to exactly the address that was checked.
+ * (`SiteGate`, the rule of `web_fetch`) and then made as `Onward` says.
  *
  * It answers only who has the password of this start. It keeps nothing, and what it refuses it does not explain.
  */
@@ -11,7 +11,7 @@ import * as http from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import type { SitesCheck } from '../../../../shared/plugin-api/web-tabs.js';
-import { connectTo } from './checked-connection.js';
+import type { Onward, Reached } from './onward.js';
 
 /** A page must not use up Drey's own process: so many connections, so large a head, so long without a byte. */
 export interface GateLimits {
@@ -25,6 +25,7 @@ const LIMITS: GateLimits = { connections: 128, headBytes: 32 * 1024, headMs: 10_
 
 export interface GateDeps {
   readonly check: SitesCheck;
+  readonly onward: Pick<Onward, 'reach' | 'asked'>;
   /** It is not there any more although nobody closed it. */
   readonly died: () => void;
   readonly limits?: Partial<GateLimits>;
@@ -117,19 +118,19 @@ export class NetworkGate {
     return said.length === this.expected.length && timingSafeEqual(said, this.expected);
   }
 
-  /** The connection to a site, or null where it stays closed or nobody answers. */
-  private async reach(address: string): Promise<Socket | null> {
+  /** The connection to a site; `closed` where nobody may go, `away` where nobody answers. */
+  private async reach(address: string, tunnel: boolean): Promise<Reached | 'closed' | 'away'> {
     const ruling = await this.deps.check(address);
     if ('refused' in ruling || this.closed) {
-      return null;
+      return 'closed';
     }
-    const socket = await connectTo(ruling.pass, this.limits.connectMs);
-    if (socket === null || this.closed) {
-      socket?.destroy();
-      return null;
+    const reached = await this.deps.onward.reach(ruling.pass, tunnel, this.limits.connectMs);
+    if (reached === null || this.closed) {
+      reached?.socket.destroy();
+      return 'away';
     }
-    this.keep(socket);
-    return socket;
+    this.keep(reached.socket);
+    return reached;
   }
 
   /** `https:` and every socket of a page: from here on the bytes go through unread. */
@@ -140,7 +141,8 @@ export class NetworkGate {
       client.end(lineOf('407 Proxy Authentication Required', ASKS));
       return;
     }
-    const site = await this.reach(`https://${request.url ?? ''}/`);
+    const reached = await this.reach(`https://${request.url ?? ''}/`, true);
+    const site = typeof reached === 'string' ? null : reached.socket;
     if (site === null || client.destroyed) {
       site?.destroy();
       client.end(lineOf('403 Forbidden'));
@@ -170,29 +172,46 @@ export class NetworkGate {
       response.writeHead(204).end();
       return;
     }
-    const site = await this.reach(address);
-    if (site === null || request.destroyed) {
-      site?.destroy();
+    await this.fetch(request, response);
+  }
+
+  private async fetch(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
+    const site = await this.reach(request.url ?? '', false);
+    if (site === 'away') {
+      response.destroy(); // an answer would look like one of the site
+      return;
+    }
+    if (site === 'closed' || request.destroyed) {
+      if (site !== 'closed') {
+        site.socket.destroy();
+      }
       response.writeHead(403, { connection: 'close' }).end();
       return;
     }
     this.forward(request, response, site);
   }
 
-  private forward(request: http.IncomingMessage, response: http.ServerResponse, site: Socket): void {
+  private forward(request: http.IncomingMessage, response: http.ServerResponse, { socket: site, proxy }: Reached): void {
     response.on('close', () => site.destroy());
     const url = new URL(request.url ?? '');
     const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) => !OWN_HEADS.has(name)));
     const asked = http.request({
       method: request.method,
-      path: `${url.pathname}${url.search}`,
+      path: `${proxy === null ? '' : url.origin}${url.pathname}${url.search}`,
       headers: { ...headers, host: url.host },
       setHost: false,
       maxHeaderSize: this.limits.headBytes * 2,
       createConnection: () => site,
     });
+    asked.on('socket', (socket) => socket.resume()); // a connection from the door comes paused
     asked.on('error', () => response.destroy());
+    const hasBody = 'content-length' in request.headers || 'transfer-encoding' in request.headers;
     asked.on('response', (answer) => {
+      if (proxy !== null && answer.statusCode === 407 && this.deps.onward.asked(proxy, url.href) && !hasBody) {
+        site.destroy();
+        void this.fetch(request, response).catch(() => response.destroy());
+        return;
+      }
       try {
         this.pass(answer, response);
       } catch {
@@ -200,7 +219,11 @@ export class NetworkGate {
       }
     });
     asked.on('upgrade', () => this.refuse(response, site));
-    request.pipe(asked);
+    if (hasBody) {
+      request.pipe(asked);
+    } else {
+      asked.end();
+    }
   }
 
   /** Throws where the site's head cannot be written. */

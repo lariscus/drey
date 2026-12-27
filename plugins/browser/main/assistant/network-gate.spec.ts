@@ -3,6 +3,7 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SiteGate } from '../../../../packages/web-tools/src/index';
 import { NetworkGate, type GateLimits } from './network-gate';
+import { Onward } from './onward';
 
 /** The proxy the Assistant's tabs go through (ADR-0177), asked over real sockets; every server stands on this computer. */
 
@@ -33,11 +34,14 @@ const sites = new SiteGate({
 
 async function gate(limits: Partial<GateLimits> = {}): Promise<{ gate: NetworkGate; died: ReturnType<typeof vi.fn>; key: string }> {
   const died = vi.fn();
-  const made = new NetworkGate({ check: (address) => sites.check(address), died, limits });
+  const made = new NetworkGate({ check: (address) => sites.check(address), onward, died, limits });
   await made.start();
   closing.push(() => made.close());
   return { gate: made, died, key: `Proxy-Authorization: Basic ${Buffer.from(`${made.username}:${made.password}`).toString('base64')}\r\n` };
 }
+
+/** A network without a proxy. */
+const onward = new Onward({ way: async () => ({ proxies: [], direct: true }), door: { tunnel: async () => 'unreachable', loggedIn: async () => 'unreachable' }, stopped: () => undefined });
 
 /** What the gate answers to these bytes, until it closes or `until` stands in the answer. */
 function said(port: number, bytes: string, until = '\0'): Promise<string> {
@@ -131,7 +135,7 @@ describe('NetworkGate: where it leads', () => {
     const { port } = await site();
     const answers = ['127.0.0.1', '10.0.0.7'];
     const check = vi.fn((address: string) => new SiteGate({ testSite: () => [answers.shift() ?? ''] }).check(address));
-    const made = new NetworkGate({ check, died: vi.fn() });
+    const made = new NetworkGate({ check, onward, died: vi.fn() });
     await made.start();
     closing.push(() => made.close());
     const key = `Proxy-Authorization: Basic ${Buffer.from(`${made.username}:${made.password}`).toString('base64')}\r\n`;

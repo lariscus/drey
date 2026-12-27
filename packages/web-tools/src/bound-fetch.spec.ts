@@ -122,6 +122,15 @@ describe('runWebFetch connects to the checked address', () => {
     expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, over(async () => [{ address: '10.0.0.1' }]))).toMatch(/local network/);
   });
 
+  it('reaches a name only the proxy of the network knows over that proxy alone', async () => {
+    leadTo(1);
+    const sites = new SiteGate({ lookup: async () => [], proxied: async () => true });
+    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, sites)).toMatch(/^Error: could not fetch/);
+    expect(sent).toEqual([]);
+    const throughProxy = async (): Promise<Response> => new Response('there', { headers: { 'content-type': 'text/plain' } });
+    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, throughProxy, sites)).toBe('there');
+  });
+
   it('fetches nothing for a name without an address', async () => {
     leadTo(1);
     expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, over(async () => []))).toMatch(/^Error: .*no address/);

@@ -127,8 +127,8 @@ to the text of a page.
   that this computer is not in, and a public address that is handed on into the network. They are public to the gate.
 - An address that leads on to a site he is signed in to is loaded before Drey knows where it leads. The question then
   comes before its text goes to the model. A sign-in without a key press and without a card, by a click alone, is missed.
-- A computer that reaches the web only through the proxy of a company gets no page in these tabs. The tab says so in one
-  sentence. To hand the connection on is open work.
+- Behind the proxy of a company the gate hands the connection on to it
+  ([ADR-0199](0199-drey-reaches-the-web-through-the-proxy-the-system-names.md)), which says what then stays open.
 - Programs of the same user can find the port of the gate. Without the password it is of no use to them.
 - Downloads, dialogs, permissions and new windows that nobody pressed for are closed in these tabs.
 - playwright-core becomes part of Drey, with a fixed version. Its trace viewer, its tools and everything that

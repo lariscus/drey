@@ -8,6 +8,7 @@ let userDataDir = '';
 vi.mock('electron', () => ({
   app: { getPath: () => userDataDir, getVersion: () => '0.0.0-test', getAppPath: () => userDataDir, hasSingleInstanceLock: () => true },
   net: {},
+  session: { defaultSession: { resolveProxy: async () => 'DIRECT' } },
   powerMonitor: { on: () => undefined },
   // The default cipher asks safeStorage first; without it the store keeps
   // secrets in plain text, which is what a throwaway dir wants anyway.

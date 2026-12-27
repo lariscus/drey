@@ -99,8 +99,9 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn' |
     if (closed === 'local' || closed === 'blocked' || closed === 'list') {
       return closed;
     }
-    if (await this.network.needsOtherProxy(url)) {
-      return 'proxy';
+    const stopped = this.network.stoppedAtProxy(url);
+    if (stopped !== null) {
+      return stopped === 'login' ? 'proxy-login' : 'proxy';
     }
     return closed === 'no-address' ? 'ERR_NAME_NOT_RESOLVED' : reason;
   }

@@ -12,7 +12,7 @@ declare const checked: unique symbol;
 
 /**
  * That a site may be opened, with the addresses its name was checked with: whoever connects takes one of these and looks
- * nothing up again. Only the core's one decision about sites makes one, so what demands a pass cannot be called without.
+ * nothing up again. Without an address only the proxy of the network knows the name, and only it may be asked. Only the core's one decision about sites makes one, so what demands a pass cannot be called without.
  */
 export interface SitePass {
   readonly [checked]: true;
