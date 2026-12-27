@@ -774,7 +774,7 @@ line.
   a local or OpenAI-compatible server a level is sent only once you pick one.
 - **The microphone** starts Windows voice typing (`Win+H`). Your Windows
   settings decide where the speech is recognized. The button exists on Windows
-  only.
+  only. With the plugin Voice, Drey can [listen itself](#dictating).
 
 While the answer is written, the send button becomes **Stop**; `Esc` in the
 field does the same. What you type and send meanwhile waits for its turn.
@@ -1767,8 +1767,10 @@ Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*
 
 ### Voice {#settings-voice}
 
-This page sets up [reading aloud](#voice). Press *Install* beside German, English or both,
-one after the other. Drey fetches the speech program Pocket TTS and the voice
+The page is there while the plugin *Voice* is on.
+
+**Reading aloud.** Press *Install* beside German, English or both, one after the
+other. Drey fetches the speech program Pocket TTS and the voice
 from github.com and huggingface.co, checks every file and speaks a sentence. The
 line of the language says how much is fetched and how far it is. You can close
 the page meanwhile.
@@ -1790,6 +1792,36 @@ the model, its tokenizer, its `.yaml` description (in the folder or beside it) a
 at least one voice, a `.safetensors` file. *Use own files for* says which answers
 they read. Drey changes nothing in these folders. If something is missing or does
 not fit, the page says what.
+
+**Speech recognition.** Press *Install* under *Listening*. Drey fetches 485 MB from
+registry.npmjs.org and github.com, checks and unpacks them, and starts the
+recognition once. It takes 707 MB on the disk. *Cancel*, *Continue*, *Discard* and
+*Remove* work as for a voice. *Spoken language* is *Automatic*; if words come out
+in the wrong language, choose German or English.
+
+### Dictating {#dictating}
+
+The **Voice** plugin can also write down what you say, in German or English, on
+your computer. Once the speech recognition is [installed](#settings-voice), the microphone
+in the message field is Drey's:
+
+- Press it and wait for *Listening…*. The first time that takes a few seconds.
+  A blue edge, a blue microphone and moving bars say that the microphone is on.
+- Your words appear where the caret stood while you speak. Nothing is sent by
+  itself.
+- Press the microphone again, press `Esc`, or type: the microphone goes off and
+  the last words still arrive. `Enter` sends the message with the last word.
+- The microphone also goes off after 60 seconds without a word, when you open
+  another chat or close the chat, minimize the window or lock the computer.
+- A grey microphone says why it cannot listen: point at it. A press tries again.
+- While you dictate, no answer is read aloud.
+- The command *Dictate into the chat, or stop dictating* does the same from
+  anywhere in the window; you can give it a key.
+
+The sound stays on your computer and is not saved. The words are like typed ones:
+until you send them they are kept as a draft, and with a model on the web they go
+there when you send them. While it listens, and for five minutes after, the
+recognition takes about 1 GB of memory.
 
 ### About and updates {#settings-about}
 

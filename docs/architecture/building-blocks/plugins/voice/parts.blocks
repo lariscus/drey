@@ -1,22 +1,29 @@
-above: Conversation core: the answer on screen, the composer | Shell: settings page, command
+above: Conversation core: the answer on screen, the message field | Shell: settings page, command
 Drey / Plugins / Voice
   In the window [entry]
     voiceButton: read aloud, stop, what is missing
-    Settings page: languages, voices, speed, own files
+    Settings page: languages, voices, recognition, own files
     --
     Voice: what is read, in which language, how far
     spokenPieces: Markdown as sentences
     --
     Speaker: one sentence after the other
     SoundQueue: plays without gaps, silent at once
+    --
+    Listening: one dictation, from press to last word
+    openMicrophone [guard]: open only while it listens
   --
   In the main process
     VoiceService: what reads a language, one sentence at a time
     Languages: installs and removes a language
+    Recognition: installs and removes the recognition
     --
     FileLoader [guard]: listed files, hosts and checksums
     SpeechProgram [guard]: one run per sentence, no network
     TrimSilence, Faster: no silence, said faster
     OwnFilesReader: the owner's program and model
     ChoiceStore [store]: own files, voices, speed
-below: Speech program: Pocket TTS | Installed languages, own files: model and voices | GitHub, Hugging Face: the listed files
+    --
+    ListeningService: sound of a window, words for it
+    Recognizer [guard]: the recognition in its own process
+below: Speech program: Pocket TTS | Speech recognition: sherpa-onnx, Nemotron | Installed files, own files: models and voices | GitHub, Hugging Face, npm: the listed files

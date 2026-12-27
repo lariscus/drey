@@ -10,7 +10,7 @@ You write a German note with an English paragraph in it. Both are checked, each 
 
 **When in doubt, nothing is underlined.** A wrong red line costs more trust than a missed mistake.
 
-**Dictation is Windows voice typing.** Drey neither hears nor records anything. It presses the two keys that you could press yourself, `Win+H`, and Windows types into the field that has the caret.
+**You choose who listens when you dictate.** As Drey comes, the microphone starts the voice typing of Windows: Drey presses the two keys that you could press yourself, `Win+H`, and Windows types into the field that has the caret. With the speech recognition of the plugin [Voice](../building-blocks/plugins/voice/README.md) installed, Drey listens itself, on your computer.
 
 ## Who takes part
 
@@ -81,9 +81,33 @@ All of it is in memory only. A request that fails is not remembered and is asked
 
 ## Dictation
 
-The message box of a chat has a microphone button on Windows. A click puts the caret into the box and asks the main process to press `Win+H`. From there on Windows owns it: its small dictation bar appears, and what you say arrives as typed text. Drey never receives the sound; whether a service outside your computer hears it is up to Windows. Nothing is sent to a model until you press Enter.
+The message box of a chat has a microphone button on Windows.
+
+**With Windows.** A click puts the caret into the box and asks the main process to press `Win+H`. From there on Windows owns it: its small dictation bar appears, and what you say arrives as typed text. Drey never receives the sound; whether a service outside your computer hears it is up to Windows. Nothing is sent to a model until you press Enter.
 
 If the key press cannot be made, a line in the message box says so. On other systems the button is not shown. A plugin can offer the same button (`api.dictation`). In a note you press `Win+H` yourself, with the same result.
+
+**With the plugin Voice.** A press opens the microphone as soon as the recognition is loaded. The words appear where the caret stood while you speak. Another press, `Esc` anywhere in the chat, or typing gives the microphone back; the last words still arrive. `Enter` sends the message once the last word is there.
+
+```mermaid
+sequenceDiagram
+    participant U as You
+    participant C as ComposerListening (base)
+    participant P as PagePermissions (main process)
+    participant V as Voice
+    U->>C: press the microphone
+    C->>P: somebody dictates
+    P-->>C: allowed, or Windows refuses
+    C->>V: start
+    V-->>C: state, loudness, words
+    C->>C: write the words into the field
+    U->>C: press again
+    C->>V: finish
+    C->>P: nobody dictates
+    V-->>C: the last words, the end
+```
+
+`ComposerListening` draws the state and writes the words. It keeps the place of the words while you type around them. When you go to another chat in the middle, late words go into the draft of the chat you said them in. `PagePermissions` lets the page of the main window open the microphone only between the two messages. The sound goes to a process on your computer that recognizes it, and is kept nowhere ([ADR-0182](../../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md)).
 
 The chat of Mission Control, Crew's web page, is different: it uses the speech recognition of your browser.
 
@@ -94,10 +118,13 @@ The chat of Mission Control, Crew's web page, is different: it uses the speech r
 | Only Drey's checker runs, Chromium's stays off | Two sets of red lines would contradict each other | *nothing* |
 | Words come from `collectWords`, not from the raw text | Markdown is not prose | `spellcheck.spec.ts` |
 | An answer for text that has changed is dropped | Its positions no longer fit | `spellcheck.spec.ts` |
-| Drey records no sound | Voice stays between you and your system | *nothing* |
+| Sound is never written to disk, and neither sound nor recognized words go into a log | What you say is nobody else's | *nothing* |
+| The microphone can be opened only while somebody dictates, and only by the main window's own page | Any other page or a mistake could otherwise listen | `page-permissions.spec.ts` |
 
 ## Where a change goes
 
 - Something else that must not be checked: `shared/spellcheck.ts`.
 - When and what the editor checks: `inlineSpellcheck`.
 - How a word is judged: `electron/spell-engine.ts`.
+- What the message field shows and writes while you dictate: `composer-listening.ts`.
+- What a page of Drey may ask of Chromium: `electron/page-permissions.ts`.

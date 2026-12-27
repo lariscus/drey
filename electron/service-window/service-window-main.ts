@@ -9,7 +9,7 @@
  * arguments to the first and exits with {@link HANDED_OVER_EXIT}. It leaves
  * when its service has gone, and when neither the icon nor the window is up.
  */
-import { app } from 'electron';
+import { app, session } from 'electron';
 import { existsSync, promises as fsp } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -32,6 +32,7 @@ import { SnapshotSource } from './snapshot-source';
 import { StatusIcons, dreyIconPath } from './status-icons';
 import { SystemNotices } from './system-notices';
 import { TrayController, type TrayDeps } from './tray-controller';
+import { refuseAll } from '../page-permissions';
 import { ServiceWindowController, windowPaths } from './window-controller';
 import { WindowIpc } from './window-ipc';
 
@@ -160,5 +161,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', (_event, argv) => process$.take(parseWindowArgs(argv)));
   // The window closing is not the end: the tray (and the service) go on.
   app.on('window-all-closed', () => undefined);
-  void app.whenReady().then(() => process$.start(args));
+  void app.whenReady().then(() => {
+    refuseAll(session.defaultSession);
+    process$.start(args);
+  });
 }

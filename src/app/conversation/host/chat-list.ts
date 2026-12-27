@@ -151,6 +151,7 @@ export function createChatList(api: DreyPluginApi, targets: TargetController, ho
 
   node.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      event.preventDefault();
       close();
     }
   });
