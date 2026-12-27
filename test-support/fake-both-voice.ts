@@ -28,7 +28,7 @@ if (args[0] === '--list') {
   out(wrong ? '{"devices":[{"name":1}]}' : JSON.stringify({ version: 'x', devices }) + '\\n');
   return;
 }
-const model = args[1];
+const model = path.basename(args[1]);
 let voice = null;
 let open = null;
 const last = (id) => out(frame(end, id));

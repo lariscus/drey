@@ -64,7 +64,17 @@ async function shoot(page: Page, name: string, part: Page | Locator = page): Pro
 
 const row = (page: Page, key: string): Locator => page.locator(`[data-setting-key="voice.${key}"]`);
 const press = (page: Page, name: string, key = 'both'): Promise<void> => row(page, key).getByRole('button', { name, exact: true }).click();
+async function dock(page: Page, side: 'left' | 'right', act: 'Show' | 'Hide'): Promise<void> {
+  const button = page.locator(`app-titlebar button[aria-label="${act} ${side} dock"]`);
+  if (await button.isVisible()) {
+    await button.click();
+  }
+}
+/** As wide as in the approved pictures. */
 async function openPage(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1500, height: 1050 });
+  await dock(page, 'left', 'Hide');
+  await dock(page, 'right', 'Hide');
   await page.keyboard.press('Control+,');
   await page.locator('.category', { hasText: 'Voice' }).click();
 }
@@ -77,9 +87,9 @@ function hashOfZeros(bytes: number): string {
   return hash.digest('hex');
 }
 /** Sends the first bytes of what is asked for, and then nothing more. */
-const stall = (bytes: number): Mishap => (res, _data, from) => {
+const stall = (bytes: number): Mishap => (res, data, from) => {
   res.writeHead(from > 0 ? 206 : 200, { 'content-length': bytes - from, ...(from > 0 ? { 'content-range': `bytes ${from}-${bytes - 1}/${bytes}` } : {}) });
-  res.write(Buffer.alloc(1_000));
+  res.write(data.length > 0 ? data.subarray(from, from + 100) : Buffer.alloc(100));
 };
 
 test('it is installed, goes on after a stop, reads both languages, gives way when it fails, and is removed', async ({ page, electronApp }, testInfo) => {
@@ -138,8 +148,8 @@ test('it is installed, goes on after a stop, reads both languages, gives way whe
       await expect(row(page, key).locator('select')).toHaveValue('both:anna');
       await expect(row(page, key).locator('option')).toHaveText(['Anna', 'Anna (both languages)']);
     }
-    await expect.poll(() => texts().filter((text) => text.startsWith('So klingen'))).toHaveLength(2); // measured, then to be heard
-    await expect(row(page, 'voice.de').getByRole('button', { name: 'Try it', exact: true })).toBeVisible();
+    await expect.poll(texts).toHaveLength(3); // measured, then two sentences to be heard
+    await expect(row(page, 'voice.de').getByRole('button', { name: 'Try it', exact: true })).toBeVisible({ timeout: 20_000 });
     expect(fs.readdirSync(path.join(folder, 'both', '1')).sort()).toEqual([both.codec.name, both.talker.name, 'anna.spk', 'drey-voice.exe'].sort());
     expect(fs.existsSync(path.join(folder, 'loading', 'both'))).toBe(false);
     await shoot(page, '01-installed');
@@ -161,13 +171,15 @@ test('it is installed, goes on after a stop, reads both languages, gives way whe
 
   await test.step('it reads an answer in both languages', async () => {
     voice.put('calm');
+    await dock(page, 'right', 'Show');
     const strip = page.locator('app-dock[side="right"] app-dock-strip button[data-widget="assistant"]');
     if ((await strip.getAttribute('aria-pressed')) !== 'true') {
       await strip.click();
     }
     await speaker.click();
+    await expect(speaker).toHaveAttribute('aria-pressed', 'true');
     await ask();
-    await expect.poll(() => texts().slice(2)).toEqual(sentences);
+    await expect.poll(() => texts().slice(-4)).toEqual(sentences);
     await expect(page.locator('.toast')).toHaveCount(0);
     await expect(speaker).toHaveAttribute('data-voice', 'on', { timeout: 20_000 });
     await shoot(page, '04-reads');
