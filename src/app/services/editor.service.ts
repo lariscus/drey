@@ -11,6 +11,7 @@ import { replaceLinks, type LinkReplacement } from '../../../shared/link-scan';
 import { VaultService } from '../vault';
 import { CARET_MEMORY_LIMIT, CaretMemory, CaretMemoryStore } from './caret-memory';
 import { ConfirmDialogService } from './confirm-dialog.service';
+import { DayDraftsService } from './day-drafts.service';
 import { DocDiskSyncService } from './doc-disk-sync.service';
 import { DocOpenService } from './doc-open.service';
 import { DocSaveService } from './doc-save.service';
@@ -70,6 +71,7 @@ export class EditorService {
   private readonly unsavedTabs = inject(UnsavedTabsService);
   private readonly store = inject(OpenDocsStore);
   private readonly opener = inject(DocOpenService);
+  private readonly dayDrafts = inject(DayDraftsService);
   private readonly saver = inject(DocSaveService);
   private readonly diskSync = inject(DocDiskSyncService);
 
@@ -484,7 +486,7 @@ export class EditorService {
     } else {
       await this.save({ key: doc.key });
     }
-    const saved = savedKey === null ? null : this.docFor(savedKey);
+    const saved = savedKey === null ? null : this.docFor(this.keyNow(savedKey));
     if (saved === null || isDirty(saved) || !(await this.settleBeside(saved))) {
       return false;
     }
@@ -787,7 +789,7 @@ export class EditorService {
       await this.saveAs(doc.key);
       return;
     }
-    await this.saver.saveToVault(doc, options);
+    await this.saver.saveToVault(isDirty(doc) && !doc.existsOnDisk ? await this.dayDrafts.settled(doc) : doc, options);
   }
 
   /**
@@ -850,7 +852,7 @@ export class EditorService {
     }
     if (target === doc.path && doc.vaultId === targetVault && !doc.askOnSave) {
       await this.save({ key: doc.key });
-      return doc.key;
+      return this.keyNow(doc.key);
     }
 
     if (!(await this.saver.writeCopy(doc, target, targetVault))) {
