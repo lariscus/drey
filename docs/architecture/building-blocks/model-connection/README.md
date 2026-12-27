@@ -198,6 +198,7 @@ The settings file itself belongs to the application's settings store, not to thi
 | A model request is not redirected to another address | The prompt and the key would follow to a server the owner never chose | [model-fetch.spec.ts](../../../../shared/llm/model-fetch.spec.ts), [redirects.spec.ts](../../../../electron/llm/providers/redirects.spec.ts) |
 | Secrets are sealed on disk where the operating system can | The settings file is readable | [config-secrets.spec.ts](../../../../electron/config-secrets.spec.ts) |
 | Web fetch refuses local addresses, also after a redirect, and connects to the address it checked | A model must not probe the owner's network ([INV-SYS-06](../../README.md#inv-sys-06-nothing-leaves-the-machine-unasked)) | [web-fetch-guard.spec.ts](../../../../packages/web-tools/src/web-fetch-guard.spec.ts), [bound-fetch.spec.ts](../../../../packages/web-tools/src/bound-fetch.spec.ts) |
+| After one of the owner's own tabs was read, only known addresses open, and a tool server asks at each call | What stood in the tab could leave in an address ([ADR-0183](../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)) | [own-tabs-rule.spec.ts](../../../../electron/mcp-client/own-tabs-rule.spec.ts), [foreign-text.spec.ts](../../../../electron/plugin-host/foreign-text.spec.ts) |
 | A source set to ask runs only after the owner's yes | Arguments can carry note text | [mcp-client.spec.ts](../../../../electron/mcp-client/mcp-client.spec.ts) |
 
 ## Architecture decisions

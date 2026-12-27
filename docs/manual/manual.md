@@ -1078,6 +1078,26 @@ typed or pressed **Continue**, it asks you once. A site that wants the sign-in i
 a window of the browser itself cannot be opened there. If your computer reaches the web only through a company proxy,
 these tabs stay empty and say so.
 
+**Your own web tabs.** While the globe is on, the Assistant can also read web
+pages you have open in Drey, when your question is about one: *I have our booking
+open, when do we have to be there?* It looks at the list of your tabs and reads the
+one it needs. The text goes to the provider of your model. Both steps are lines in
+the chat, and under the answer stands which tab was read. It changes nothing in your
+tab, and sees neither what you typed there nor passwords.
+
+After that, this chat opens only addresses that came from a search, from a page the
+Assistant opened, or from you. Tools of MCP servers ask you before each call, and
+so does every change of a note.
+
+**Blocked sites.** Enter here what the Assistant must never read, such as your bank:
+Settings → Assistant → **Blocked sites** → **Open file** opens a text file with one
+site per line. An entry also covers everything in front of it: `harborbank.example`
+closes `online.harborbank.example` too. Save the file, and it holds at once. The list
+is the only lock: a site that is not in it can be read. It holds for *Point at an
+element* and for the Assistant's own pages as well. If a line is not a site, or the
+file is gone, the Assistant reads no page and no tab until that is corrected;
+Settings names the line.
+
 ### MCP servers for the Assistant
 
 MCP is a common way to give a language model more tools. Under Settings →

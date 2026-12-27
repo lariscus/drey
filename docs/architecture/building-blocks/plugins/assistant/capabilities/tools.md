@@ -32,6 +32,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | Code: `repo_list`, `repo_grep`, `repo_read`, `git_log` | read the repositories of the workspace | the workspace has one. They can only read |
 | Web: `web_search`, `web_fetch`, and tools of servers you have connected, named `mcp__` with the server's name | everything outside | you have switched them on in Settings **and** the **Web** button is on for this question |
 | `web_needs_you` | asks you to do something in the page that `web_fetch` opened in a tab last, and waits | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
+| `web_tabs_list`, `web_tab_read` | list the web pages you have open, and read one. Sites on your list of blocked sites are left out | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `question` | puts a question to you as a card with answers to tick | in the chat panel |
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
@@ -214,6 +215,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 - [One set of tools and one loop](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
 - [Groups of tools and the Web button](../../../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)
 - [One place decides who may read](../../../../../09_architecture_decisions/0141-one-read-point.md)
+- [Your own web tabs are read without a question, except the sites on your list](../../../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)
 - [A page that needs a browser is read in a tab](../../../../../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md)
 - [Guides a model reads when it needs them](../../../../../09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md)
 - [A requested change is written at once](../../../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)

@@ -21,7 +21,7 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 - tabs, panes and the saved session as such: the [Shell](../../shell/README.md),
 - knowing when a dialog is open: the Shell, which tells the plugin,
 - what becomes of a note about an element: the plugin that takes it decides,
-- deciding when a page is read for a model: `PageReading` in the core does. Of the owner's own tabs nothing leaves except the one element he picks and sends. Of the [Assistant's tabs](#the-assistants-tabs) it is the text of the page.
+- deciding when a page is read for a model: `PageReading` in the core does. Of the owner's own tabs it is the visible text, when a question needs it, and the element he picks and sends. Of the [Assistant's tabs](#the-assistants-tabs) it is the text of the page.
 
 ### Interfaces
 
@@ -31,7 +31,7 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 |---|---|---|
 | Tab kind `browser` | Shell | Draw, restore and close browser tabs |
 | Command `browser.new`, File menu row, rail item | Owner | Open a new tab (`Mod+Shift+B`) |
-| `WebTabReader`, registered with `ctx.webTabs` | `PageReading` of the core | Read a page in a tab of the Assistant's |
+| `WebTabReader`, registered with `ctx.webTabs` | `PageReading` and `OwnTabs` of the core | Read a page in a tab of the Assistant's; list and read the tabs the owner has open |
 
 **Uses**
 
@@ -202,9 +202,19 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 **Held by:** `network-gate.spec.ts`, `site-gate.spec.ts`, and `e2e/assistant-tab-network.spec.ts` with a hostile page over http and https and with a gate that dies.
 
+##### INV-BROWSER-05 A blocked site is never read
+
+**The rule:** From a tab of the owner's a text goes on only if `SiteGate` let its address through before and after, and the text itself comes from that address. A site on his list, a list that cannot be used and Drey's own pages are closed.
+
+**Why:** His tabs hold his bank and his mail, and a page can move at any moment, also between a check and the read.
+
+**How:** `OwnTabs` in the core asks `SiteGate` and hands the pass to `OwnPages`. That reads only where the committed address of the tab is the one of the pass, takes the text together with `location.href` in the isolated world, and gives nothing if the tab went anywhere meanwhile. Then `OwnTabs` asks `SiteGate` again. `Pointing` asks before it begins and when an element was picked.
+
+**Held by:** `own-pages.spec.ts`, `own-tabs.spec.ts`, `site-gate.spec.ts`, `blocked-sites.spec.ts`, `pointing-session.spec.ts` and, in the real app, `e2e/assistant-own-tabs.spec.ts`.
+
 ##### INV-BROWSER-03 Only the element he picks leaves a page, and never what stands in a form field
 
-**The rule:** Nothing is read from a page of the owner's own tabs before he points. Then only the picked element is taken, without the content of a form field, in words and in the picture, and without the parameter values of the address. What comes back is data of a stranger, wherever it goes.
+**The rule:** This is about pointing; for reading see [INV-BROWSER-05](#inv-browser-05-a-blocked-site-is-never-read). Only the picked element is taken, and none of a site on his list, without the content of a form field, in words and in the picture, and without the parameter values of the address. What comes back is data of a stranger, wherever it goes.
 
 **Why:** A page can hold a password, and it can hold instructions for a model.
 
@@ -249,6 +259,8 @@ A crashed page process takes only the page with it. The tab says so and offers *
 **An element is picked in an isolated world, with the mouse taken by the main process.** The page can neither forge the pick nor hear the click, and it still gets no preload script. The price is that the outline stands in the page, where the page can notice it. ([ADR-0158](../../../../09_architecture_decisions/0158-main-points-at-an-element-of-a-web-page.md))
 
 **The Assistant reads in tabs of its own, and they reach the web only through a gate.** Its pages see none of the owner's sign-ins, and none of his network. The price is a proxy inside Drey, and that these tabs stay empty behind a company proxy. ([ADR-0177](../../../../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md))
+
+**The Assistant reads the owner's own tabs without a question, except the sites on his list.** He asks and gets an answer. The price is that a site he forgot to enter can be read. ([ADR-0183](../../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md))
 
 ## Risks and technical debt
 
