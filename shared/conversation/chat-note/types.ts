@@ -117,10 +117,12 @@ export type ChatNoteAttachment =
  * One persisted tool line inside a ```drey-tool fence — exactly one of
  * `call` / `result` / `edit` per line. `arguments` keeps whatever the
  * line parsed to (object when it was written readable, raw string
- * otherwise); replay stringifies it back for `ChatToolCall.function`.
+ * otherwise); replay stringifies it back for `ChatToolCall.function`. `vault` is the id of the one vault the call worked
+ * in; a call over several, one of a tool that knows no vault, and an older note have none. `folders`: where the files
+ * lie that the result speaks of without naming them.
  */
 export type ChatToolEntry =
-  | { kind: 'call'; id: string; name: string; arguments: unknown }
+  | { kind: 'call'; id: string; name: string; arguments: unknown; vault?: string; folders?: readonly string[] }
   | { kind: 'result'; id: string; content: string }
   | { kind: 'edit'; path: string; applied: boolean; after?: string }
   /**

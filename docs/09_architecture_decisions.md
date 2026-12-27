@@ -97,6 +97,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0182](09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md) | Drey listens with a recognition program in a process of its own, and the window gets the microphone only while somebody dictates | Proposed |
 | [0183](09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md) | The Assistant reads the web tabs the owner has open without asking, and a list in a file of his closes sites | Proposed |
 | [0184](09_architecture_decisions/0184-the-assistant-changes-drawings-by-names.md) | The Assistant changes a drawing by naming what changes, and Drey writes the file | Proposed |
+| [0185](09_architecture_decisions/0185-a-pause-sends-in-a-conversation-by-voice.md) | In a conversation by voice a plugin sends what stands in the message field, and never answers a card | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

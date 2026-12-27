@@ -27,18 +27,19 @@ export interface ChatComposerDeps {
 /** The attach menu's rows: the vault's files and images, files of this computer (req-875). */
 function sections({ api, state, lists }: ChatComposerDeps): readonly ComposerAttachSection[] {
   let place: Place | null = null;
-  const pick = (kind: 'files' | 'images') => (): void => {
-    if (place !== null) {
-      openFilePicker(api, state.parts, lists, { anchor: place.anchor, kind, above: place.above });
+  const pick = (kind: 'files' | 'images') => (): void | Promise<void> => {
+    const at = place;
+    if (at !== null) {
+      return new Promise((closed) => openFilePicker(api, state.parts, lists, { anchor: at.anchor, kind, above: at.above, closed }));
     }
   };
-  return attachSections(api, { vaultFiles: pick('files'), vaultImages: pick('images'), computerFiles: () => void state.attachExternal() }).map((section) => ({
+  return attachSections(api, { vaultFiles: pick('files'), vaultImages: pick('images'), computerFiles: () => state.attachExternal() }).map((section) => ({
     ...section,
     entries: section.entries.map((entry) => ({
       ...entry,
       run: (at: Place) => {
         place = at;
-        entry.run();
+        return entry.run();
       },
     })),
   }));

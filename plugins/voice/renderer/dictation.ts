@@ -2,6 +2,7 @@
 /** Puts the recognition behind the microphone of the message field, as long as it is installed. */
 import type { DictationSource, DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { HeardWord, ListenAnswer } from '../shared/listening.js';
+import type { Conversation } from './conversation.js';
 import { Listening, type ListeningWords } from './listening.js';
 import { openMicrophone } from './microphone.js';
 import type { Voice } from './voice.js';
@@ -16,7 +17,7 @@ const wordsOf = ({ i18n, ui }: DreyPluginApi): ListeningWords => ({
 });
 
 /** The returned function ends listening, and with it the microphone. */
-export function offerDictation(api: DreyPluginApi, voice: Voice): () => void {
+export function offerDictation(api: DreyPluginApi, voice: Voice, conversation: Conversation): () => void {
   const send = (method: string, payload: unknown): void => void api.backend.invoke(method, payload).catch(() => undefined);
   const listening = new Listening({
     open: openMicrophone,
@@ -41,20 +42,30 @@ export function offerDictation(api: DreyPluginApi, voice: Voice): () => void {
     start: (on) => {
       // The microphone would hear the voice.
       voice.hush(true);
-      return listening.start({ ...on, ended: (end) => (voice.hush(listening.open), on.ended(end)) });
+      const talk = conversation.heard();
+      return listening.start({
+        ...on,
+        words: (text) => (on.words(text), talk?.words(text)),
+        pause: (seconds) => talk?.pause(seconds),
+        ended: (end) => (voice.hush(listening.open), on.ended(end), talk?.ended(end)),
+      });
     },
   };
   api.conversations.registerDictation(source);
   api.backend.on('heard', (word) => listening.heard(word as HeardWord));
-  api.backend.on('away', () => listening.finish());
+  const away = (): void => {
+    conversation.end();
+    listening.finish();
+  };
+  api.backend.on('away', away);
   const hidden = (): void => {
     if (document.visibilityState === 'hidden') {
-      listening.finish();
+      away();
     }
   };
   document.addEventListener('visibilitychange', hidden);
   return () => {
     document.removeEventListener('visibilitychange', hidden);
-    listening.finish();
+    away();
   };
 }

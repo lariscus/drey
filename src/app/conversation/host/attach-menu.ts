@@ -4,7 +4,7 @@
  */
 import type { DreyPluginApi } from '../../../../shared/plugin-api/renderer';
 import { el, icon, isIconName, type IconName } from './dom';
-import { showAnchoredPicker } from './picker-frame';
+import { showAnchoredPicker, type AnchorPlacement } from './picker-frame';
 
 /** One row of the attach menu: what it is called, its glyph, and what a pick does. */
 export interface AttachEntry {
@@ -29,12 +29,12 @@ export interface AttachSection {
 let menuSeq = 0;
 
 /**
- * req-875 (owner 2026-12-12): the composer's attach menu, right above the composer (`above`; else the button) —
+ * req-875 (owner 2026-12-12): the composer's attach menu, right above the composer (`place.above`; else the button) —
  * its left edge on the attach button's, opening upward. Section heads, then rows of icon, name, optional quiet detail and shortcut. The arrow
  * keys move across all rows, Home and End jump, Enter or Space picks, Escape or Tab closes; focus returns to the
  * button. Returns the function that closes it.
  */
-export function openAttachMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: HTMLElement, sections: readonly AttachSection[], above?: HTMLElement): () => void {
+export function openAttachMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: HTMLElement, sections: readonly AttachSection[], place: Pick<AnchorPlacement, 'above' | 'closed'> = {}): () => void {
   const entries = sections.flatMap((section) => section.entries);
   const prefix = `assistant-attach-${++menuSeq}`;
   let activeIndex = 0;
@@ -118,8 +118,8 @@ export function openAttachMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: 
   });
 
   close = showAnchoredPicker(box, anchor, () => window.setTimeout(() => listBox.focus(), 0), {
+    ...place,
     edge: 'start',
-    above,
     holdOverlay: (element) => api.ui.holdOverlay(element),
   });
   return close;

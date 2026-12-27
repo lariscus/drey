@@ -125,6 +125,7 @@ export const E2E_BLOCKS = {
   'terminal.spec.ts': ['plugin:terminal'],
   'topic-page.spec.ts': ['base', 'plugin:tasks'],
   'undo.spec.ts': ['base'],
+  'voice-conversation.spec.ts': ['plugin:voice', 'plugin:assistant', 'base'],
   'voice-install.spec.ts': ['plugin:voice'],
   'voice-listening.spec.ts': ['plugin:voice', 'plugin:assistant', 'base'],
   'voice.spec.ts': ['plugin:voice', 'plugin:assistant', 'base'],

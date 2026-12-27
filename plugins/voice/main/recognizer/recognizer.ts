@@ -8,7 +8,8 @@ import type { RecognizerNotice } from './recognizer-words';
 
 export interface RunListener {
   ready(): void;
-  words(text: string): void;
+  /** `heard`: the seconds of sound that are worked through. */
+  words(text: string, heard: number): void;
   finished(text: string): void;
   /** `begun`: it had started before. */
   failed(begun: boolean): void;
@@ -129,7 +130,7 @@ export class Recognizer {
   private tell(notice: Exclude<RecognizerNotice, { readonly type: 'loaded' }>): void {
     const listener = this.runs.get(notice.run);
     if (notice.type === 'words') {
-      listener?.words(notice.text);
+      listener?.words(notice.text, notice.heard);
     } else {
       this.runs.delete(notice.run);
       this.closing.delete(notice.run);

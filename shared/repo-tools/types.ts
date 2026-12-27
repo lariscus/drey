@@ -10,6 +10,8 @@ import type { VaultRight } from '../vault-tools';
 export interface RepoRef {
   /** Its name in the workspace (`.drey/workspace.md`). */
   readonly name: string;
+  /** The id of the vault it is, as every source of a workspace is one. */
+  readonly vaultId?: string;
   /** The absolute folder of its working tree, forward slashes. */
   readonly root: string;
   /** The workspace's deny list (req-676): the built-in patterns plus its `deny:`; absent = the built-in list alone. */

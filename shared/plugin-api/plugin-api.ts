@@ -913,6 +913,11 @@ export interface ConversationCard {
    * (`api.conversations.registerCardRenderer`); `text` is what the host draws where no renderer of that id is registered.
    */
   readonly render?: ConversationCardRender;
+  /**
+   * SDK 1.254: whether the card waits for the user's answer. Of a card a renderer draws the host cannot see it: such a
+   * card asks unless it says `false`, and a conversation by voice waits beside it until his next message.
+   */
+  readonly asks?: boolean;
 }
 
 /**
@@ -1703,6 +1708,62 @@ export interface ConversationScreen {
    * words on this computer.
    */
   answer(): ScreenAnswer | null;
+  /** SDK 1.254: a spoken conversation in this chat. Only a strip of the place `composer` has it. */
+  readonly talk?: ScreenTalk;
+}
+
+/**
+ * SDK 1.254: what the chat on screen does. `question`: a card waits for the user's answer. `approval`: a dialog waits for
+ * him. `choosing`: he has a menu of the field open, or what it led to, such as the system's file dialog. None of them can
+ * be answered over `ScreenTalk`.
+ */
+export type ScreenState = 'idle' | 'working' | 'question' | 'approval' | 'choosing';
+
+/**
+ * SDK 1.254: a plugin holds a conversation in the message field: it says when the microphone goes on and when the message
+ * goes out. The host writes the words (`registerDictation`), sends what stands in the field, and draws all of it; the
+ * plugin never sees the field.
+ */
+export interface ScreenTalk {
+  /** `ConversationScreen.onChange` tells of a change. */
+  state(): ScreenState;
+  /** Why the microphone of the field did not open the last time, as a sentence; null: it did, or nobody asked. */
+  refused(): string | null;
+  /** Begins a conversation. One that runs in this chat is over. Without a press of the user's just before it is over at once. */
+  begin(on: TalkListener): Talk;
+}
+
+/** SDK 1.254: the plugin's side of a conversation that runs. After `over` its calls do nothing. */
+export interface Talk {
+  /** On: as if the user pressed the microphone. Off: what is still on its way is written down, and nothing is sent. */
+  listen(on: boolean): void;
+  /** Sends what stands in the field, as Enter does: with the microphone on, once its last word stands there. */
+  send(): void;
+  show(look: TalkLook): void;
+  /** The conversation is over. The microphone goes off, the words stay in the field. */
+  end(): void;
+}
+
+/** SDK 1.254: what the field shows of a conversation. */
+export interface TalkLook {
+  /** In the empty field while the microphone is off; null: its own words. */
+  readonly words: string | null;
+  /** How far the ring around Send is closed, 0 to 1. */
+  readonly ring: number;
+}
+
+/** SDK 1.254: what the user does in a conversation. */
+export interface TalkListener {
+  /** He pressed the microphone while it was off. */
+  pressed(): void;
+  /** He typed or clicked into his text. The microphone is off. */
+  typing(): void;
+  /** He sends while the microphone is on: the message goes with the last word. */
+  sending(): void;
+  /** A message went out, or waits behind the answer that is being written. */
+  sent(): void;
+  /** He ended it (Esc, the microphone), another chat is on screen, the chat was closed, or the microphone did not open. */
+  over(): void;
 }
 
 /** SDK 1.234: the answer on screen, its words alone: no thinking, no steps, no cards, nothing the user wrote. */
@@ -1818,8 +1879,11 @@ export interface ComposerAttachSection {
     readonly label: string;
     readonly detail?: string;
     readonly shortcut?: string;
-    /** `anchor`: the attach button; `above`: the composer box a list it opens stands over. */
-    run(place: { readonly anchor: HTMLElement; readonly above: HTMLElement }): void;
+    /**
+     * `anchor`: the attach button; `above`: the composer box a list it opens stands over. SDK 1.254: what opens something
+     * for the user to choose from answers a promise that ends with his choice.
+     */
+    run(place: { readonly anchor: HTMLElement; readonly above: HTMLElement }): unknown;
   }[];
 }
 

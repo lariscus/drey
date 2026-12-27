@@ -9,7 +9,7 @@ export const GO_ON_RENDERER = 'assistant.go-on';
 
 export function goOnCard(id: string, error?: string): ConversationCard {
   const data: GoOnData = error === undefined ? {} : { error };
-  return { id: `${id}${GO_ON_CARD}`, kind: 'card', text: '', render: { renderer: GO_ON_RENDERER, data } };
+  return { id: `${id}${GO_ON_CARD}`, kind: 'card', text: '', asks: false, render: { renderer: GO_ON_RENDERER, data } };
 }
 
 export function goOnCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, targets: readonly string[]): ConversationCardRenderer {

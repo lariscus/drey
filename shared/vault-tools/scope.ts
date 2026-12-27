@@ -34,6 +34,7 @@ export class ToolScope {
   readonly files: readonly ScopeFile[];
   private readonly registered: readonly ScopedVault[];
   private readonly activeId: string | null;
+  private readonly worked = new Set<string>();
   private privateLetThrough = false;
   private foreignLetThrough: readonly string[] = [];
 
@@ -120,9 +121,9 @@ export class ToolScope {
     const labelled = this.inScope.length > 1;
     if (typeof raw === 'string' && raw !== '' && raw !== 'all') {
       const named = this.byArgument(raw);
-      return named !== undefined ? { vaults: [named], labelled } : { error: this.notInScope(raw) };
+      return named !== undefined ? { vaults: this.working([named]), labelled } : { error: this.notInScope(raw) };
     }
-    return { vaults: [...this.inScope], labelled };
+    return { vaults: this.working([...this.inScope]), labelled };
   }
 
   /**
@@ -167,11 +168,22 @@ export class ToolScope {
       }
       const home = this.registered.find((entry) => entry.id === own.vaultId);
       if (home !== undefined) {
-        return { vault: home, path };
+        return { vault: this.working([home])[0]!, path };
       }
     }
     const vault = this.one(vaultArg);
-    return 'error' in vault ? vault : { vault, path };
+    return 'error' in vault ? vault : { vault: this.working([vault])[0]!, path };
+  }
+
+  private working(vaults: ScopedVault[]): ScopedVault[] {
+    vaults.forEach(({ id }) => this.worked.add(id));
+    return vaults;
+  }
+
+  /** The one vault this call worked in; null: several, or none. */
+  get workedIn(): string | null {
+    const [only] = this.worked;
+    return this.worked.size === 1 ? only! : null;
   }
 
   /** The rights this call carries. */

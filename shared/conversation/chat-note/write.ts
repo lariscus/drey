@@ -30,7 +30,7 @@ export function toolEntryLine(entry: ChatToolEntry): string {
   switch (entry.kind) {
     case 'call':
       return JSON.stringify({
-        call: { id: entry.id, name: entry.name, arguments: entry.arguments },
+        call: { id: entry.id, name: entry.name, arguments: entry.arguments, ...(entry.vault === undefined ? {} : { vault: entry.vault }), ...(entry.folders === undefined ? {} : { folders: entry.folders }) },
       });
     case 'result':
       return JSON.stringify({ result: { id: entry.id, content: entry.content } });
