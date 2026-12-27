@@ -15,6 +15,7 @@
  */
 export type { PluginStatus } from './versions';
 export { PLUGIN_API_VERSION } from './versions';
+export type { InstalledPlugin, PluginInstallAnswer, PluginInstallFailure } from './plugin-install';
 
 export type { CompanionLayer, CompanionLayersProvider, CompanionProposal, CompanionTurnView, EarlierLesson, LessonReader } from './companion';
 

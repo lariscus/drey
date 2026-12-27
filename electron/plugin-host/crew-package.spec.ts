@@ -49,7 +49,7 @@ function hostOver(extraRoot: string | null = null, ownsUserData = true): PluginH
     vaultManager: {},
     managedVaults: { clearPlugin },
     documentRoutes: { clearPlugin },
-    getMainWindow: () => null,
+    getMainWindow: () => null, pluginsFor: () => ({}),
     log: () => undefined,
   } as unknown as PluginHostDeps);
   hosts.push(host);

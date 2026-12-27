@@ -5,6 +5,13 @@ export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
 export const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
 
 /**
+ * Names that Windows takes for something else: a stream of another file (`:`), the same file (a dot or a space at the
+ * end), a device. No program that packs a plugin writes one.
+ */
+// eslint-disable-next-line no-control-regex
+const OTHER_ON_WINDOWS = /[:\u0000-\u001f]|[. ]$|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
+
+/**
  * Archive-entry classification, stricter than `isSafeEntryPath` (which
  * governs manifest *references*): separators may be `/` or `\` (the
  * PowerShell interop wart), but a path must be plain and relative — no
@@ -25,7 +32,7 @@ export function classifyArchivePath(name: string): 'ok' | 'junk' | 'unsafe' {
     return 'unsafe';
   }
   const segments = name.split(/[\\/]/);
-  if (segments.some((s) => s === '' || s === '.' || s === '..')) {
+  if (segments.some((s) => s === '' || s === '.' || s === '..' || OTHER_ON_WINDOWS.test(s))) {
     return 'unsafe';
   }
   if (segments[0] === '__MACOSX' || segments.some((s) => s.startsWith('.'))) {

@@ -25,7 +25,7 @@ import { QUIT_WAITS_MS, lastSteps } from './last-steps';
 import { endRunningClis } from './llm';
 import { QuitWait } from './quit-wait';
 import { installMainProcessLogging, logLine } from './logger';
-import { registerIpcHandlers, ExitBridge, McpWriteBridge, OpenDocsBridge, ToolApprovalBridge, registerLiveHandlers } from './ipc';
+import { registerIpcHandlers, ExitBridge, McpWriteBridge, OpenDocsBridge, ToolApprovalBridge, registerLiveHandlers, restartThrough } from './ipc';
 import { MainWindowHost } from './main-window';
 import { PagePermissions } from './page-permissions';
 import { watchSessionEnd } from './session-end';
@@ -380,8 +380,10 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     }
     watchSplash();
 
+    const restart = restartThrough((step) => mainWindow.quitThen(step));
     const built = buildAppServices({
       getMainWindow: () => mainWindow.current,
+      restart,
       quitToInstall: (step, nextService) => mainWindow.quitThen(step, () => askBeforeInstall(nextService)),
       mcpWriteBridge,
       toolApprovalBridge,
@@ -478,7 +480,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     registerIpcHandlers({
       getMainWindow: () => mainWindow.current,
       pagePermissions,
-      quitThen: (step) => mainWindow.quitThen(step),
+      restart,
       sessionBackups: built.sessionBackups,
       noteHistory: built.noteHistory,
       changeSteps: built.changeSteps,
@@ -526,6 +528,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       announceVaultChange: (changes) => vaultAnnouncer.announceExternal(changes),
       pluginHost,
       pluginInstaller: built.pluginInstaller,
+      pluginProjects: built.pluginProjects,
       updateService: built.updateService,
     });
     registerLiveHandlers(liveBuilds);

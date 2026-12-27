@@ -36,7 +36,7 @@ function hostWith(ids: readonly string[], activate: (id: string, ctx: MainPlugin
     fs.writeFileSync(path.join(dir, 'main.cjs'), `exports.default = { activate: (ctx) => globalThis.releaseParts(${JSON.stringify(id)}, ctx) };`);
   }
   return new PluginHost({
-    builtinRoot: path.join(root, 'plugins'), userRoot: path.join(root, 'user'), extraRoot: null, vaultManager: {}, webTabs, getMainWindow: () => null, log: () => undefined,
+    builtinRoot: path.join(root, 'plugins'), userRoot: path.join(root, 'user'), extraRoot: null, vaultManager: {}, webTabs, getMainWindow: () => null, pluginsFor: () => ({}), log: () => undefined,
     appConfig: { get: () => ({ plugins: { disabled: [], enabled: [] } }) }, managedVaults: { clearPlugin: () => undefined, mark: () => undefined }, documentRoutes: { clearPlugin: () => undefined, set: () => undefined, clearRoute: () => undefined },
   } as unknown as PluginHostDeps);
 }

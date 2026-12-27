@@ -46,6 +46,9 @@ import {
   WorkspaceAddRemoteResult,
   PluginIpcEventPayload,
   PluginInstallResult,
+  NewPluginLook,
+  NewPluginProgress,
+  NewPluginResult,
   PluginInService,
   PluginListing,
   PluginUninstallResult,
@@ -547,6 +550,15 @@ const dreyApi: DreyApi = {
     ipcRenderer.invoke(IPC_CHANNELS.pluginInstallPackage, zipPath),
   uninstallPlugin: (pluginId: string): Promise<PluginUninstallResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.pluginUninstall, pluginId),
+  isPluginChangePending: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.pluginChangePending),
+  lookAtNewPlugin: (name: string, parent: string | null): Promise<NewPluginLook> => ipcRenderer.invoke(IPC_CHANNELS.newPluginLook, name, parent),
+  createPlugin: (name: string, parent: string | null): Promise<NewPluginResult> => ipcRenderer.invoke(IPC_CHANNELS.newPluginCreate, name, parent),
+  stopNewPlugin: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.newPluginStop),
+  onNewPluginProgress: (listener: (progress: NewPluginProgress) => void): (() => void) => {
+    const wrapped = (_event: IpcRendererEvent, progress: NewPluginProgress): void => listener(progress);
+    ipcRenderer.on(IPC_CHANNELS.newPluginProgress, wrapped);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.newPluginProgress, wrapped);
+  },
   relaunchApp: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.appRelaunch),
   // The update system (milestone 82, ADR-0074). Everything runs in main;
   // the renderer triggers and displays. The status push keeps Settings →

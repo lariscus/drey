@@ -3,6 +3,7 @@
  * plugin channels (ADR-0044) and local plugin packages
  * (`shared/ipc-api.ts` is the barrel).
  */
+import type { PluginInstallFailure } from '../plugin-api/plugin-install';
 import type { PluginDescriptorForRenderer, PluginIpcEventPayload } from '../plugin-api/plugin-ipc';
 
 /**
@@ -20,16 +21,7 @@ export type PluginInstallResult =
     }
   | {
       readonly status: 'error';
-      readonly reason:
-        | 'not-a-zip'
-        | 'no-manifest'
-        | 'invalid-manifest'
-        | 'api-version'
-        | 'missing-entry'
-        | 'builtin-collision'
-        | 'unsafe-entry'
-        | 'too-large'
-        | 'io';
+      readonly reason: PluginInstallFailure;
       readonly message: string;
     };
 
@@ -92,6 +84,8 @@ export interface PluginsIpc {
   pickPluginPackage(): Promise<string | null>;
   installPluginPackage(zipPath: string): Promise<PluginInstallResult>;
   uninstallPlugin(pluginId: string): Promise<PluginUninstallResult>;
+  /** Whether a plugin was installed or removed since Drey started, by the user or on a plugin's request. */
+  isPluginChangePending(): Promise<boolean>;
   relaunchApp(): Promise<void>;
 
   /**

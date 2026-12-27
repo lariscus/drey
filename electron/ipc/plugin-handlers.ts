@@ -59,6 +59,8 @@ export function registerPluginHandlers(deps: IpcHandlerDeps): void {
     return installer.install(zipPath);
   });
 
+  ipcMain.handle(IPC_CHANNELS.pluginChangePending, () => installer.isWaiting());
+
   ipcMain.handle(IPC_CHANNELS.pluginUninstall, async (_event, pluginId: unknown) => {
     if (typeof pluginId !== 'string' || !PLUGIN_ID_PATTERN.test(pluginId)) {
       throw new Error('malformed plugin:uninstall payload');
