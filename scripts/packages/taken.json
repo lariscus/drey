@@ -277,6 +277,7 @@
   {"to":"shared/frontmatter.ts","names":["readFrontmatter","splitFrontmatter","touchUpdated","writeFrontmatter"],"runtime":true,"test":true},
   {"to":"shared/frontmatter.ts","names":["readFrontmatter","splitFrontmatter","touchUpdated"],"runtime":true,"test":false},
   {"to":"shared/frontmatter.ts","names":["splitFrontmatter"],"runtime":true,"test":false},
+  {"to":"shared/guides/index.ts","names":["GUIDE_READ_TOOL","guideBlock","guideReadSpec"],"runtime":true,"test":true},
   {"to":"shared/i18n/catalog.ts","names":["MessageKey"],"runtime":false,"test":false},
   {"to":"shared/i18n/index.ts","names":["Catalog","CurrencyRange","DEFAULT_LOCALE","DateStyle","I18n","I18nInstance","MessageKey","MessageParams","StandingNames","SupportedLocale","createI18n","loadCatalog","silentMissingKey","warnMissingKey"],"runtime":true,"test":false},
   {"to":"shared/i18n/index.ts","names":["Catalog","DEFAULT_LOCALE","I18nInstance","MissingKeyReporter","createI18n","loadCatalog"],"runtime":true,"test":false},

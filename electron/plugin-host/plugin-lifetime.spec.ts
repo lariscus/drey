@@ -220,6 +220,21 @@ describe('the life of a main part', () => {
     expect(guides.list()).toEqual([]);
   });
 
+  it('reads any guide for a tool loop a plugin runs itself, for the vaults it names, as the Assistant does (SDK 1.263)', async () => {
+    const guides = new GuideRegistry(() => undefined);
+    let ctx: Pick<MainPluginContext, 'guides'> | null = null;
+    const host = hostOf(
+      { first: { activate: (own) => void (ctx = own) }, second: { activate: (own) => void own.guides.register({ id: 'harbour', when: 'for a spec', text: ({ vaultIds, chapter }) => `${vaultIds.join()} ${chapter ?? '-'}` }) } },
+      undefined,
+      { guides },
+    );
+    await host.discoverAndActivate();
+    const read = (argsJson: string): Promise<string> => ctx!.guides.read({ argsJson, vaultIds: ['v1'] });
+    expect(await read('{"id":"harbour","chapter":"2"}')).toBe('v1 2');
+    expect(await read('{"id":"unknown"}')).toBe('Error: there is no guide "unknown". The guides:\n- harbour: for a spec');
+    await expect(ctx!.guides.read({ argsJson: '{"id":"harbour"}', vaultIds: [], signal: AbortSignal.abort() })).rejects.toThrow();
+  });
+
   it('keeps nothing of a registration the plugin let go of itself', async () => {
     let stop: () => void = () => undefined;
     const late = vi.fn();

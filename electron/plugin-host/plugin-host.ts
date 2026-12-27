@@ -1144,6 +1144,7 @@ export class PluginHost {
       guides: {
         register: (guide) => (this.deps.guides === undefined ? () => undefined : track(this.deps.guides.register(id, guide))),
         list: () => this.deps.guides?.list() ?? [],
+        read: ({ argsJson, vaultIds, signal }) => this.deps.guides?.read({ argsJson, vaultIds, ...(signal === undefined ? {} : { signal }) }) ?? Promise.resolve('Error: this Drey has no guides.'),
       },
       // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press.
       skills: this.deps.skills ?? NO_SKILLS,

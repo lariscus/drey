@@ -38,7 +38,7 @@ export type { ClosedReason, MainWebTabsApi, OwnTab, OwnTabText, PageBeside, Page
 // eslint-disable-next-line drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs)
 export type { WaitingPicture } from '../conversation/responder';
 export type { AskForPicture, WebPictureQuestion } from './web-pictures';
-export type { GuideEntry, GuideRequest, PluginGuide } from './guides';
+export type { GuideCall, GuideEntry, GuideRequest, PluginGuide } from './guides';
 export type { FilingFolder, FilingPlace, FilingReads, FilingResult, FilingState, FilingStep, NoteFilingApi } from './note-filing';
 export type { GivenSkill, PluginSkills, SkillReader } from './skills';
 
