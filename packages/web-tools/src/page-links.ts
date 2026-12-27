@@ -1,15 +1,9 @@
 /** The addresses a page or a text names, as whole addresses: what the model may open once it knows something of the owner's. */
+import { decoded } from './page-tags';
 
 const MOST = 5000;
 /** One tag at most this long: a page of unclosed tags must not cost a search to its end for each of them. */
 const HREF = /<(a|area|base)\b[^>]{0,4000}?\shref\s*=\s*(?:"([^"]{0,4000})"|'([^']{0,4000})'|([^\s"'>]{1,4000}))/gi;
-const NAMED: Readonly<Record<string, string>> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
-
-const decoded = (text: string): string =>
-  text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|quot|apos|lt|gt));/gi, (all, dec?: string, hex?: string, name?: string) => {
-    const code = dec === undefined ? parseInt(hex ?? '', 16) : Number(dec);
-    return name === undefined ? (code <= 0x10ffff ? String.fromCodePoint(code) : all) : NAMED[name.toLowerCase()]!;
-  });
 
 const isWeb = (address: string): boolean => /^https?:/i.test(address);
 
