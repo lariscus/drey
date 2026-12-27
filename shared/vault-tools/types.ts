@@ -220,6 +220,8 @@ export interface VaultToolDeps {
   openDocs?: OpenDocs;
   /** Keeps the text before a change of a note, so that the owner can see and undo it. Absent (Drey Service): nobody keeps it. */
   steps?: StepKeeper;
+  /** A call that had read text from others (ADR-0152) wrote this file: the line above a skill's draft says so. */
+  wroteAfterForeign?: (note: { readonly vaultId: string; readonly path: string }, sources: readonly string[]) => Promise<void>;
 }
 
 /**

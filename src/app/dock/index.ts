@@ -9,6 +9,7 @@ export { PanelHeaderActions, PanelHeaderActionsStore } from './panel-header-acti
 export { PanelTabService } from './panel-tab.service';
 export { FRAME_LAYOUT, presetDescription } from './preset-description';
 export type { DockLayout, PanelId, DockSide, SideDock, DockDragPayload, DockDropTarget } from './dock.service';
+export { FileOperationsService } from './panels/file-operations.service';
 export { WidgetRegistryService } from './widget-registry.service';
 export type { PanelHeaderMenuEntry } from './widget-registry.service';
 export { CORE_WIDGETS } from './widget-registry';

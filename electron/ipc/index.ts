@@ -13,6 +13,8 @@ import { DailyNoteManager } from '../daily-note';
 import { ExternalFileGate } from '../external-open';
 import type { ChangeSteps } from '../change-steps/change-steps';
 import { registerChangeStepsHandlers } from './change-steps-handlers';
+import type { SkillShelf } from '../skills';
+import { registerSkillsHandlers } from './skills-handlers';
 import { NoteHistoryStore } from '../../packages/workspace/src/note-history/note-history-store';
 import { LlmClient, LlmDebugLog, LlmTaskRegistry } from '../llm';
 import { McpHttpTransport } from '../mcp';
@@ -73,6 +75,8 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   noteHistory: NoteHistoryStore;
   /** What requests changed in the notes, until Done or Undo. */
   changeSteps: ChangeSteps;
+  /** The owner's skills and the versions he put into use. */
+  skills: SkillShelf;
   vaultManager: VaultManager;
   /** The workspaces (ADR-0116, req-494). */
   workspaces: WorkspaceManager;
@@ -146,6 +150,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   });
   registerReviewHandlers(deps);
   registerChangeStepsHandlers(deps);
+  registerSkillsHandlers(deps);
   registerPluginHandlers(deps);
   registerUpdateHandlers(deps);
 }

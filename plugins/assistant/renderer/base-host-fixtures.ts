@@ -24,6 +24,7 @@ import type {
   MetaBarMenu,
   PluginCommand,
   PluginWidgetContrib,
+  SkillView,
   SlashSource,
   TranscriptEntry,
   TurnRequest,
@@ -107,6 +108,8 @@ const VAULTS = [
 ];
 
 export interface WorldOptions {
+  /** The owner's skills, as the `/` menu lists them. */
+  readonly skills?: readonly SkillView[];
   /** The chats cannot be read, from the start on. */
   readonly unreadable?: boolean;
   readonly notes?: Readonly<Record<string, string>>;
@@ -148,6 +151,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   const selectListeners = new Set<(id: string, topic?: string, chat?: string | null) => void>();
   const commands = new Map<string, PluginCommand>();
   const revealed: string[] = [];
+  const slashSources: SlashSource[] = [];
   const drafts: ContextDraft[] = [];
   let widget: PluginWidgetContrib | null = null;
   let entries: readonly TranscriptEntry[] = [];
@@ -245,7 +249,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         cardRenderer: () => null,
         onCardRenderers: () => off,
         ...drawn?.conversations(pluginId),
-        registerSlashSource: (_source: SlashSource) => off,
+        registerSlashSource: (source: SlashSource) => (slashSources.push(source), off),
         slash: () => Promise.resolve([]),
         turnVaults: () => (held ?? Promise.resolve()).then(() => VAULTS.map((vault) => vault.id)),
         registerComposerChip: (one: Parameters<ComposerChipsService['registerChip']>[1]) => chips.registerChip(pluginId, one),
@@ -259,6 +263,7 @@ export function assistantWorld(options: WorldOptions = {}) {
           return conversation;
         },
       },
+      skills: { list: () => Promise.resolve(options.skills ?? []) },
       elementNotes: { registerReceiver: (one: ElementNoteReceiver) => (noteReceivers.push(one), off), receivers: () => [], onReceiversChange: () => off, send: () => Promise.resolve({ taken: false, reason: '' }), asText: elementNoteText },
     } as unknown as ConversationPanelApi;
     return api;
@@ -346,6 +351,7 @@ export function assistantWorld(options: WorldOptions = {}) {
     },
     notes,
     menus,
+    slashSources,
     confirmed,
     revealed,
     /** What a message to a target was gathered from. */

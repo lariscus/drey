@@ -62,6 +62,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     s('web', 'tools.web-search', i18n.t('settings.tools.web_search'), 'DuckDuckGo, SearXNG, search provider'),
     s('web', 'tools.web-fetch', i18n.t('settings.tools.web_fetch'), 'Read a page'),
     s('mcp-servers', 'tools.mcp', i18n.t('settings.assistant.section.mcp_servers'), 'Model Context Protocol, external servers'),
+    s('skills', 'assistant.skills', i18n.t('settings.skills.title'), 'Skill, prompt files, SKILL.md, by itself, the / menu'),
     s('default-prompts', 'prompts.defaults', i18n.t('settings.default_prompts.title'), 'Writing for you, senior architect, prompt layers, profile prompts, newer default'),
   ],
   mcp: [

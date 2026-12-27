@@ -7,8 +7,8 @@
 import type { ConversationComposer, ConversationTarget, ConversationThread, ConversationThreadMeta, DreyPluginApi, TurnAttachment } from '../../../shared/plugin-api/renderer';
 import { ASSISTANT_RESPONDER_ID, type ErrandStarted } from '../shared/ask.js';
 import { chatMetas } from './chat-metas.js';
-import { Listeners } from './listeners.js';
 import { headOnDocumentKey } from './head-speaker.js';
+import { Listeners } from './listeners.js';
 import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './model-chat.js';
 import type { ReportCards } from './report-card.js';
 import type { AssistantState } from './state.js';
@@ -29,13 +29,15 @@ export interface ChatTarget {
    * caller's.
    */
   startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean>;
+  /** A new chat about nothing yet, shown in the panel; false, and nothing happens, while a turn runs. */
+  startFresh(): Promise<boolean>;
   /**
    * An errand he pressed in a note (ADR-0176), sent as his message: into a new chat on that note, or into the chat of the
    * errand before it. It waits for a turn that runs. The chat it stands in, or null when it did not go out; the thread
    * says why, and nothing goes into the composer, for the errand still stands in the note.
    */
   runErrand(errand: ErrandToRun): Promise<string | null>;
-  /** Puts words that could not go out into the composer. */
+  /** Puts words into the composer: those that could not go out, or the beginning of a message. */
   giveBack(words: string): void;
   dispose(): void;
 }
@@ -71,8 +73,8 @@ class ModelChatTarget implements ChatTarget {
   private placedAs: ConversationThread | null = null;
   /** Counts the chats begun and opened: an answer that comes after the next one still names its own chat. */
   private moves = 0;
-  /** The work the next new chat binds to, and that chat's start. */
-  private next: PanelWork | null = null;
+  /** A new chat is asked for here, with the work it binds to (null: none), and that chat's start. */
+  private next: { readonly work: PanelWork | null } | null = null;
   private started: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: ChatTargetDeps) {
@@ -105,14 +107,7 @@ class ModelChatTarget implements ChatTarget {
       }
       return false;
     }
-    this.next = work;
-    this.deps.api.conversations.select(MODEL_CHAT, undefined, null);
-    if (this.next !== null) {
-      // No host took it (none is up yet): the chat is begun all the same, and shows once one draws it.
-      this.next = null;
-      this.started = this.begin(work);
-    }
-    await this.started;
+    await this.startAnew(work);
     if (opening === undefined) {
       return true;
     }
@@ -129,6 +124,14 @@ class ModelChatTarget implements ChatTarget {
       return false;
     }
     return true;
+  }
+
+  async startFresh(): Promise<boolean> {
+    if (this.deps.state.asking()) {
+      return false;
+    }
+    await this.startAnew(null);
+    return !this.deps.state.asking() && this.deps.state.activeChatPath() === null;
   }
 
   async runErrand({ work, words, errand, into }: ErrandToRun): Promise<string | null> {
@@ -220,6 +223,17 @@ class ModelChatTarget implements ChatTarget {
     };
   }
 
+  private async startAnew(work: PanelWork | null): Promise<void> {
+    this.next = { work };
+    this.deps.api.conversations.select(MODEL_CHAT, undefined, null);
+    if (this.next !== null) {
+      // No host took it (none is up yet): the chat is begun all the same, and shows once one draws it.
+      this.next = null;
+      this.started = this.begin(work);
+    }
+    await this.started;
+  }
+
   /** The chat on screen; the first read places today's newest chat (req-697), unless one is open or under way. */
   private async thread(): Promise<ConversationThread> {
     const { state, today } = this.deps;
@@ -236,7 +250,7 @@ class ModelChatTarget implements ChatTarget {
   }
 
   private async newThread(): Promise<ConversationThread> {
-    const work = this.next;
+    const work = this.next?.work ?? null;
     this.next = null;
     this.started = this.begin(work);
     const move = this.moves;

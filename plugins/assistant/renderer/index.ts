@@ -9,11 +9,11 @@ import { createChatComposer, createGuestParts } from './chat-composer.js';
 import { createChatTarget } from './chat-target.js';
 import { doorStrip } from './door.js';
 import { elementNoteReceiver } from './element-note.js';
-import { promptsSlashSource } from './prompt-slash.js';
-import { promptEntriesFrom } from './prompts.js';
+import { registerSkillCommands } from './skill-commands.js';
+import { skillsSlashSource } from './prompt-slash.js';
 import { createVaultFileCache } from './vault-files.js';
 import { askTurnParts, createAssistantTurns } from './assistant-turns.js';
-import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
+import { SKILLS_MAX, ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import { createThreadAnswers } from './thread-answer.js';
 import { registerReview } from './review.js';
 import { latestDocChat } from './doc-chat.js';
@@ -40,10 +40,9 @@ import { contentHash } from '../../../shared/review/diagram-change';
  * The Assistant plugin's renderer (ADR-0044): the assistant dock
  * chat. Since req-945 B2 the base host draws it (the panel `assistant`, the composer, the chat
  * list): this module registers the chat as a conversation target (`chat-target.ts`), its composer
- * parts (`chat-composer.ts`) and the door to the open document's chats. The Actions engine went with req-481 and the chat's
- * timeline switch with req-809: the plugin has no setting of its own. Since req-537 a prompt file starts from the
- * composer's `/` menu only (`prompt-slash.ts`). Since req-490 the open note's selection rides
- * the composer as a chip (`selection-changed`, SDK 1.86). The panel reuses the built-in widget id
+ * parts (`chat-composer.ts`) and the door to the open document's chats.
+ * A skill or a prompt file starts from the composer's `/` menu (`prompt-slash.ts`). Since req-490
+ * the open note's selection rides the composer as a chip (`selection-changed`, SDK 1.86). The panel reuses the built-in widget id
  * `assistant` so every persisted dock layout and the `widgets.disabled`
  * list survive the conversion (ADR-0044 rule 5).
  */
@@ -90,6 +89,10 @@ const plugin: PluginRendererModule = {
         }>,
 
       // -- shared -----------------------------------------------------------------
+      words: {
+        tooManySkills: api.i18n.t('assistant.skill.full', { count: SKILLS_MAX }),
+        tryEnded: (name) => api.i18n.t('assistant.skill.try_ended', { name }),
+      },
       describeRefused: (refused) => refusedNotice(refused, (key, params) => api.i18n.t(key, params)),
       readVaultFile: async (path) => {
         const open = api.documents.get(path);
@@ -144,21 +147,25 @@ const plugin: PluginRendererModule = {
     for (const renderer of assistantCardRenderers(api, shared, reports)) {
       api.conversations.registerCardRenderer(renderer);
     }
-    // req-881 (SDK 1.164): the prompts folder in the `/` menu, the active vault's; a chat's commands are the base host's.
     const files = createVaultFileCache(api, '.md', '.pdf');
-    api.conversations.registerSlashSource(
-      promptsSlashSource(api.i18n.t('assistant.prompt.section_prompts'), {
-        load: async () => {
-          const dir = (await api.appConfig.get()).templates.promptsDir;
-          const read = (path: string): Promise<string> => api.vault.readFile(path).then((file) => file.content);
-          return { dir, prompts: await promptEntriesFrom(await files.ensureLoaded(), read, dir) };
-        },
-        emptyLabel: (dir) => api.i18n.t('assistant.prompt.empty', { dir }),
-      }),
-    );
     // req-944 (SDK 1.169): the Web chip and the vault's notes and PDFs for `@`, on the base's composer seams.
     const offComposerSeams = registerComposerSeams(api, shared, files);
     const state = new AssistantState(ports, shared);
+    // req-881 (SDK 1.164): the skills and prompt files in the `/` menu; a chat's commands are the base host's.
+    api.conversations.registerSlashSource(
+      skillsSlashSource(api.i18n.t('assistant.skill.section'), {
+        load: () => api.skills.list(),
+        empty: api.i18n.t('assistant.skill.none'),
+        draft: api.i18n.t('assistant.skill.draft'),
+        tooLong: api.i18n.t('assistant.skill.too_long'),
+        responder: ASSISTANT_RESPONDER_ID,
+        pick: (chip) => {
+          if (!state.parts.skills.pick(chip)) {
+            state.say(api.i18n.t('assistant.skill.full', { count: SKILLS_MAX }));
+          }
+        },
+      }),
+    );
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
     const lists = { files, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
     const chat = createChatTarget({ api, state, reports, composer: createChatComposer({ api, state, shared, lists }) });
@@ -168,6 +175,7 @@ const plugin: PluginRendererModule = {
     registerErrands({ api, chat, chatsDir: () => shared.chatsDir() });
     // SDK 1.228 (ADR-0158): what he says about an element of a web page opens a chat of its own.
     api.elementNotes.registerReceiver(elementNoteReceiver({ api, state, chat, chatsDir: () => shared.chatsDir() }));
+    registerSkillCommands({ api, state, chat });
     teardown = () => {
       offComposerSeams();
       chat.dispose();

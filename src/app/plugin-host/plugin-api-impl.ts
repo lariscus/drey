@@ -482,6 +482,7 @@ export class PluginApiFactory {
         reviewProfiles: () => this.reviewRegistry.profiles(),
       },
       elementNotes: this.elementNotes.apiFor(pluginId, track),
+      skills: { list: () => window.dreyApi!.listSkills() },
       conversations: {
         registerTargets: (provider) => track(this.conversationTargets.register(pluginId, provider)),
         select: (targetId, topic, chat) => this.conversationTargets.select(targetId, topic, chat),

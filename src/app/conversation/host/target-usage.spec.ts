@@ -12,7 +12,8 @@ import { detailsButton, usageMarkdown } from './target-usage';
 
 const release = vi.fn();
 const holdOverlay = vi.fn(() => release);
-const api = { i18n, ui: { holdOverlay } } as unknown as DreyPluginApi;
+const open = vi.fn();
+const api = { i18n, ui: { holdOverlay, icon: () => document.createElement('i') }, documents: { open } } as unknown as DreyPluginApi;
 
 afterEach(() => {
   // An open card listens on the window: it is closed with each case, so no later spec of this worker meets it.
@@ -146,6 +147,14 @@ describe('the details button under a reply', () => {
 });
 
 describe('the card of an answer', () => {
+  it('names the skills the model had, also where nothing else was reported, and a press opens one', () => {
+    const skillFiles = [{ name: 'Reports', vaultId: 'v', path: 'templates/prompts/reports/SKILL.md' }];
+    const record = opened({ usage: undefined, skillFiles });
+    expect(record.querySelector('.usage-row')!.textContent).toBe('SkillReports');
+    record.querySelector<HTMLButtonElement>('.usage-skill')!.click();
+    expect(open).toHaveBeenCalledWith(skillFiles[0]!.path, undefined, { vaultId: 'v' });
+  });
+
   it('time, model once, duration and tokens, then cost, the context group, the window and the tools', () => {
     const record = opened({ at: AT, durationMs: 38_000, model: 'claude-sonnet-5-5' });
     expect(texts(record)).toEqual([

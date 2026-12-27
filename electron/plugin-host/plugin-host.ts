@@ -75,6 +75,7 @@ import type { BudgetService } from '../budget';
 import { pluginOfPart, type DreyService, type PluginOfPart } from '../service';
 import type { ChatNoteStore, ConversationTitles } from '../../shared/conversation';
 import type { GuideRegistry } from '../guides';
+import type { PluginSkills } from '../../shared/plugin-api/skills';
 import { registerToolGroup, type ConversationTools, type ConversationTurns, type TurnProject, chatNotesFor } from '../conversation';
 import {
   discoverPlugins,
@@ -231,6 +232,8 @@ export interface PluginHostDeps {
   readonly conversationTools?: ConversationTools;
   /** ADR-0175: the guides behind `ctx.guides` and `guide_read`; absent in specs. */
   readonly guides?: GuideRegistry;
+  /** ADR-0181: what a model may have of the owner's skills, behind `ctx.skills`; absent in specs. */
+  readonly skills?: PluginSkills;
   /**
    * The external-change announcer, as a lazy closure — plugin vault
    * writes that must reach the tree/index/open tabs go through it (the
@@ -260,6 +263,9 @@ export interface PluginHostDeps {
 }
 
 export { assistantVaultOptions } from './plugin-context';
+
+/** A host without skills. */
+const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined };
 
 export class PluginHost {
   private readonly discovered = new Map<string, DiscoveredPlugin>();
@@ -1109,6 +1115,8 @@ export class PluginHost {
         register: (guide) => (this.deps.guides === undefined ? () => undefined : track(this.deps.guides.register(id, guide))),
         list: () => this.deps.guides?.list() ?? [],
       },
+      // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press.
+      skills: this.deps.skills ?? NO_SKILLS,
       companion: {
         registerLayers: (provider) => plugin.guards.track(this.companion.registerLayers(provider, id)),
         layersProvider: () => this.companion.layersProvider(),

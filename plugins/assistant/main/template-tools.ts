@@ -93,6 +93,12 @@ export function resolveTemplate(
   return { path };
 }
 
+/** {@link resolveTemplate} as a place to judge; null: the name is refused. */
+export function templateAt(folders: { readonly dir?: string; readonly promptsDir?: string } | undefined, name: string): string | null {
+  const resolved = resolveTemplate(folders?.dir, name, folders?.promptsDir);
+  return 'path' in resolved ? resolved.path : null;
+}
+
 /** The sorted template paths a flat `.md` listing carries under the folder. */
 export function templatePathsInDir(
   templatesDir: string | undefined,

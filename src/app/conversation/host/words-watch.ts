@@ -31,7 +31,8 @@ export class ArrivingWords {
     const here = targets.activeId() === targetId;
     const key = chat === undefined ? (here ? conversationKeyOn(targets) : null) : conversationKeyOf(targetId, chat, '');
     if (key === null) {
-      this.waiting.set(targetId, before(this.waiting.get(targetId) ?? '', words).trim());
+      const waiting = this.waiting.get(targetId);
+      this.waiting.set(targetId, waiting === undefined ? words : before(waiting, words));
       return;
     }
     const text = before(words, drafts.text(key));

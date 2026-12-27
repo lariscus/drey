@@ -956,6 +956,11 @@ export class WorkspaceManager {
     return dayNoteElsewhere(this.catalog?.views ?? [], this.deviceFolders?.(), at);
   }
 
+  /** The prompts folder of the workspace whose main folder `vaultId` is, as its file names it; undefined: it names none. */
+  promptsDirOf(vaultId: string): string | undefined {
+    return this.catalog?.views.find((view) => view.sources[0]?.vaultId === vaultId)?.noteFolders.prompts;
+  }
+
   private activeNoteFolders(): NoteFoldersOfActive {
     return this.catalog?.views.find((view) => view.active)?.noteFolders ?? null;
   }

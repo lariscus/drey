@@ -265,6 +265,7 @@ function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav): 
         { id: 'tools', label: i18n.t('settings.assistant.section.tools') },
         { id: 'web', label: i18n.t('settings.assistant.section.web') },
         { id: 'mcp-servers', label: i18n.t('settings.assistant.section.mcp_servers') },
+        { id: 'skills', label: i18n.t('settings.skills.title') },
         { id: 'default-prompts', label: i18n.t('settings.default_prompts.title') },
       ],
     },

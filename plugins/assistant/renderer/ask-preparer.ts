@@ -5,10 +5,11 @@
  */
 import { cancelledError } from '../../../shared/abort';
 import type { ConversationRef, ModelAsk, ModelTurnParts, TurnResult } from '../../../shared/plugin-api/renderer';
-import type { AskRequest } from '../shared/ask';
+import { SKILLS_MAX, type AskRequest } from '../shared/ask';
 import { gatherFiles, partsOfTurn, type AskParts } from './ask-parts.js';
 import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
+import { askSkillsOf, type SkillChip } from './skill-chips.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
 
 type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'goOn' | 'errand'>;
@@ -28,12 +29,18 @@ export class AskPreparer {
   /** The chat the running turn went to and the effort level it carried. */
   private sentEffort: { readonly chat: Pick<ConversationRef, 'id' | 'newChat'>; readonly level: AskRequest['effort'] } | null = null;
 
+  /** The skills the running turn carried and its chat; given back when it does not land. */
+  private sentSkills: { readonly chat: Pick<ConversationRef, 'id' | 'newChat'>; readonly chips: readonly SkillChip[] } | null = null;
+
   constructor(private readonly deps: AskPreparerDeps) {}
 
   async prepare(ask: ModelAsk): Promise<{ parts: ModelTurnParts; notice?: string }> {
     const { ports, parts } = this.deps;
     const own = (ask.data ?? {}) as OwnData;
     const carried = this.carried(ask, own);
+    if (own.errand === undefined && parts.skills.all().length > SKILLS_MAX) {
+      throw new Error(ports.words.tooManySkills);
+    }
     const { extraFiles, skipped } = await gatherFiles(ports, carried);
     if (skipped.length > 0 && carried.note === null && extraFiles.length === 0 && carried.images.length === 0) {
       throw new Error('The attached files are no longer in the workspace.');
@@ -43,7 +50,9 @@ export class AskPreparer {
       throw cancelledError(); // stopped meanwhile: another message may be on its way already
     }
     if (own.errand === undefined) {
-      parts.sent(); // what waits in the composer is no part of an errand
+      // What waits in the composer is no part of an errand.
+      parts.sent();
+      this.sentSkills = { chat: this.chatRef(), chips: parts.skills.send() };
     }
     this.sentNote = carried.note;
     this.sentEffort = { chat: this.chatRef(), level: request.effort };
@@ -56,6 +65,10 @@ export class AskPreparer {
     const { ports, parts } = this.deps;
     const { outcome } = result.detail as AssistantTurnDetail;
     const note = this.sentNote;
+    if (this.sentSkills !== null && result.conversationId !== undefined) {
+      parts.skills.landed(this.sentSkills.chat, result.conversationId);
+    }
+    this.sentSkills = null;
     if (this.sentEffort !== null) {
       ports.effort?.carried(this.sentEffort.chat, this.sentEffort.level);
     }
@@ -71,6 +84,14 @@ export class AskPreparer {
       }
     }
     return {};
+  }
+
+  /** The question is over; one that was not answered gives its skills back with its words. */
+  ended(sent: boolean): void {
+    if (!sent && this.sentSkills !== null) {
+      this.deps.parts.skills.giveBack(this.sentSkills.chips);
+      this.sentSkills = null;
+    }
   }
 
   private chatRef(): Pick<ConversationRef, 'id' | 'newChat'> {
@@ -94,6 +115,7 @@ export class AskPreparer {
   private request(ask: ModelAsk, { carried, extraFiles, own }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; own: OwnData }): AskRequest {
     const { ports, shared, chat, parts } = this.deps;
     const effort = ports.effort?.waiting(this.chatRef());
+    const skills = own.errand === undefined ? askSkillsOf(parts.skills.all()) : [];
     const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
     return {
       question: ask.text,
@@ -114,6 +136,7 @@ export class AskPreparer {
       ...(own.again === true ? { again: true as const } : {}),
       ...(own.goOn === true ? { goOn: true as const } : {}),
       ...(own.errand === undefined ? {} : { errand: own.errand }),
+      ...(skills.length > 0 ? { skills } : {}),
     };
   }
 }

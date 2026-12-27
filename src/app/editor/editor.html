@@ -1,5 +1,5 @@
 <div class="chrome" #bar>
-  <span class="path" [class.capped]="stripPinned()" [title]="shownDoc()?.path ?? shownPath()">{{ shownDoc()?.path ?? shownPath() }}</span>
+  <span class="path" [class.capped]="stripPinned()" [class.skill]="shownSkill() !== null" [title]="shownDoc()?.path ?? shownPath()">@if (shownSkill(); as skill) {<span class="folders">{{ skill.folders }}</span>{{ skill.file }}} @else {{{ shownDoc()?.path ?? shownPath() }}}</span>
   @if (editor.isExternal(shownPath())) {
     <span
       class="external-note"
@@ -140,6 +140,10 @@
     </span>
   }
 </ng-template>
+
+@if (shownDoc(); as doc) {
+  <app-skill-line [docKey]="doc.key" />
+}
 
 @if (editor.error(); as error) {
   <p class="err">{{ error }}</p>

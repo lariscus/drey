@@ -1,0 +1,118 @@
+/* The list of the skills: name and line, version, switch, the two actions. */
+.skills {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 var(--fs-text) / 20px var(--font-sans);
+  text-align: left;
+}
+
+.skills :is(th, td) {
+  padding: var(--space-3) var(--space-4) var(--space-3) 0;
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+.skills thead :is(th, td) {
+  padding-block: var(--space-2);
+  color: var(--set-hint);
+  white-space: nowrap;
+}
+
+.skills tbody tr {
+  border-top: 1px solid var(--sc-line);
+}
+
+.name,
+.line,
+.left {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  color: var(--text-primary);
+}
+
+.line,
+.version {
+  color: var(--set-hint);
+}
+
+.version {
+  width: 168px;
+}
+
+.switch {
+  display: inline-flex;
+}
+
+.skills .acts {
+  padding-right: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.acts > button {
+  vertical-align: middle;
+}
+
+.outlined {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font: 400 var(--fs-text) / 20px var(--font-sans);
+}
+
+.outlined:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.outlined:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.outlined:disabled {
+  color: var(--text-4);
+}
+
+/* A narrow page: the version and the actions stand under the name. The heads name columns that are gone. */
+@container settings-page (max-width: 640px) {
+  .skills :is(tbody, tr, th, td) {
+    display: block;
+  }
+
+  .skills thead {
+    display: none;
+  }
+
+  .skills tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) 0;
+  }
+
+  .skills tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .skills tbody :is(th, td) {
+    padding: 0;
+  }
+
+  .skills tbody th {
+    flex: 1 0 100%;
+  }
+
+  .skills tbody .version {
+    flex: 1 1 0;
+    width: auto;
+  }
+}
