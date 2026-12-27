@@ -52,14 +52,14 @@ describe('Settings, web search: one key per search provider', () => {
     const row = (): HTMLElement => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-setting-key="tools.blocked-sites"] .sc-desc')!;
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
-    expect([row().textContent, row().classList.contains('status-error')]).toEqual(['3 sites. The Assistant never reads them.', false]);
+    expect([row().textContent, row().classList.contains('status-error')]).toEqual(['3 sites', false]);
     field('tools-blocked-sites').click();
     expect(openBlockedSites).toHaveBeenCalledOnce();
     list = { fault: 'line', line: 7, text: 'harborbank' };
     window.dispatchEvent(new Event('focus'));
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
-    expect([row().textContent, row().classList.contains('status-error')]).toEqual(['Line 7, "harborbank", is not a site. Until this is corrected, the Assistant reads no page and no tab.', true]);
+    expect([row().textContent, row().classList.contains('status-error')]).toEqual(['Line 7, "harborbank", is not a site. The Assistant reads no page and no tab.', true]);
   });
 
   it('switching shows the key of the new provider or an empty field, and back needs no new entry', async () => {

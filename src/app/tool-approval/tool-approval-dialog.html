@@ -9,7 +9,6 @@
         }
       </h2>
       @if (opens() !== null) {
-        <p class="summary">{{ 'confirm.open_summary' | t }}</p>
         <p class="reason" data-reason>{{ 'confirm.open_reason' | t }}</p>
       } @else if (req.once) {
         <p class="summary">

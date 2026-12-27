@@ -90,7 +90,7 @@ async function listFile(app: ElectronApplication): Promise<string> {
   expect(path.resolve(folder).toLowerCase()).not.toBe(path.resolve(process.env['APPDATA'] ?? '/none', 'Drey').toLowerCase());
   return path.join(folder, 'blocked-sites.txt');
 }
-const HEAD = '# Sites the Assistant never reads, one per line, for example: ferries.example\n# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.\n# With comments alone in this file no site is blocked. Without the file, or with nothing in it, the Assistant reads nothing.\n\n';
+const HEAD = '# Sites the Assistant never reads, one per line, for example: ferries.example\n# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.\n# Comments alone block no site. Without the file, or with an empty one, the Assistant reads nothing.\n\n';
 
 async function openPage(page: Page, app: ElectronApplication, address: string, title: string): Promise<void> {
   await openMenu(page, 'File');
@@ -189,7 +189,7 @@ test('a line that is no site closes every tab, and the row and Settings lead to 
   await shoot(electronApp, 'read-my-tabs-settings-line');
   fs.writeFileSync(file, `${HEAD}harborbank.example\nquaypay.example       # payments\nmail.post.example\n`);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(setting).toContainText('3 sites. The Assistant never reads them.');
+  await expect(setting).toContainText('3 sites');
   await shoot(electronApp, 'read-my-tabs-settings');
   await setting.locator('button', { hasText: 'Open file' }).click();
   await expect.poll(() => openedFiles(electronApp)).toEqual([file, file]);

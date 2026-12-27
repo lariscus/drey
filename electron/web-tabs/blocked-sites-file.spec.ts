@@ -34,7 +34,7 @@ describe('BlockedSitesFile', () => {
     expect(await later.open(async (one) => (opened.push(one), ''))).toBe(true);
     expect(opened).toEqual([at()]);
     // Made anew, it closes everything still: his sites are not in it.
-    expect(await later.state()).toEqual({ fault: 'line', line: 7, text: expect.stringContaining('delete this line') });
+    expect(await later.state()).toEqual({ fault: 'line', line: 6, text: expect.stringContaining('delete this line') });
     write('harborbank.example\n');
     expect(await later.state()).toEqual({ count: 1 });
     rmSync(at());

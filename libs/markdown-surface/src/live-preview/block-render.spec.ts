@@ -55,7 +55,7 @@ describe('the record of a chat that read text from others', () => {
     const marked = drawn(`---\nkind: drey-chat\nreadForeign: ["x"]\n---\n\n${BODY}`);
     const pictures = marked.filter((one) => one instanceof ImageWidget);
     expect(pictures.map(({ srcs }) => srcs)).toEqual([[], ['plan.png']]);
-    expect(pictures[0]!.toDOM().textContent).toBe(`picture not loaded, for this chat read text from others: ${REMOTE}`);
+    expect(pictures[0]!.toDOM().textContent).toBe(`picture not loaded, chat with text from others: ${REMOTE}`);
     expect(marked.some((one) => one instanceof MermaidWidget)).toBe(false);
     expect(marked.filter((one) => one instanceof HtmlBlockWidget).map(({ html }) => html).join('')).not.toContain('evil.example');
   });

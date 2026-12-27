@@ -15,7 +15,7 @@ const MADE_FILE = 'blocked-sites.made';
 const FIRST_TEXT = [
   '# Sites the Assistant never reads, one per line, for example: ferries.example',
   '# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.',
-  '# With comments alone in this file no site is blocked. Without the file, or with nothing in it, the Assistant reads nothing.',
+  '# Comments alone block no site. Without the file, or with an empty one, the Assistant reads nothing.',
   '',
   '',
 ].join('\n');
@@ -24,8 +24,7 @@ const FIRST_TEXT = [
 const AGAIN_TEXT = [
   FIRST_TEXT.trimEnd(),
   '#',
-  '# The file was gone, and with it the sites that stood in it. Enter them again, then delete the line below.',
-  '# Until then the Assistant reads no page and no tab.',
+  '# The file was gone. Until you delete the next line, the Assistant reads nothing.',
   'enter your sites again and delete this line',
   '',
 ].join('\n');
