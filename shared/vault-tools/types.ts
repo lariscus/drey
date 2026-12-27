@@ -8,7 +8,7 @@ import type { CommentDocuments } from '../comment-documents';
 import { isFolderRuleError } from './access-refusals';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { RenameLinksRequest, RenameLinksResult, VaultFileEntry, VaultStatus } from '../ipc-api';
-import type { SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
+import type { DrawingEngine, SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
 import type { VaultAccess } from './access';
 import type { ClosedToTools } from './closed';
 import type { DayNotes } from './day-notes';
@@ -134,6 +134,12 @@ export interface ToolVault {
    * (`landingOf` rejects, ADR-0141 rule 3 asks). Absent: every file counts as having one name.
    */
   linked?(relativePath: string, vaultId: string): Promise<boolean>;
+  /** How long a file is, in bytes; null: there is none. Absent: no drawing is read or changed. */
+  fileSize?(relativePath: string, vaultId: string): Promise<number | null>;
+  /** A file that is no text; rejects with a `LinkedFileRefusal` for one with a second name. */
+  readBytes?(relativePath: string, vaultId: string): Promise<Uint8Array>;
+  /** Writes it only while it still holds `replaces`; else it rejects with `NoteChangedError`. */
+  replaceBytes?(relativePath: string, vaultId: string, bytes: Uint8Array, replaces: Uint8Array): Promise<void>;
   /** Whether the file exists and is not UTF-8: no change of it is offered or suggested, since its write is refused. */
   otherEncoding?(relativePath: string, vaultId: string): Promise<boolean>;
 }
@@ -163,6 +169,11 @@ export interface OpenDocs {
    * the window gave no answer in time, so it is not known.
    */
   relink(vaultId: string, path: string, replacements: LinkReplacement[]): Promise<boolean | null>;
+  /**
+   * Whether the tabs that save by themselves (a drawing's editor) have everything of this file on disk; they write what
+   * waits first. Absent or without a window: nothing is open.
+   */
+  settle?(vaultId: string, path: string): Promise<boolean>;
   /** The file was moved on disk: its tab follows. */
   moved(vaultId: string, from: string, to: string): Promise<void>;
   /** The file was deleted on disk: its tab closes. */
@@ -183,6 +194,8 @@ export interface VaultToolDeps {
   getTaskProvider: () => TaskQueryProvider | null;
   /** `mcp.yolo`: the write rule of a call that names none. `templates`: the folders no report is filed in. */
   getConfig: () => { readonly mcp: Pick<AppConfig['mcp'], 'yolo'>; readonly templates?: Pick<AppConfig['templates'], 'dir' | 'promptsDir'> };
+  /** Who makes and draws draw.io drawings; null or absent: no tool for drawings is offered. */
+  drawings?: () => DrawingEngine | null;
   confirmWrite: ConfirmWrite;
   approve: ApproveAction;
   /** Whether anyone can be asked now; false: a change that has to be asked is refused with that reason. Absent: yes. */

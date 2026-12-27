@@ -22,7 +22,7 @@ export {
   type FileLock,
 } from './comment-files';
 export { companionSignature, rememberCompanionNames, sameAuthor } from './companion-author';
-export { canRecordChange, canRestore, contentHash, isDiagramChange, recordDiagramChange } from './diagram-change';
+export { DRAWING_STEP, canRecordChange, canRestore, contentHash, isDiagramChange, recordDiagramChange } from './diagram-change';
 export { MrsfSidecar } from './mrsf-sidecar';
 export {
   type ChangePlace,

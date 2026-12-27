@@ -9,6 +9,7 @@ import type { AskFile, AskRequest } from '../shared/ask';
 import { MAX_EXTRA_FILES } from '../shared/ask.js';
 import { documentLine } from '../shared/replay-user-turn.js';
 import { namedOnly } from '../../../shared/conversation';
+import { drawingFormat } from '../../../shared/drawing/drawing-file';
 import { CARRIED, type Naming } from './naming';
 
 export const ASK_SYSTEM = `This conversation is about a Markdown document. The owner either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
@@ -49,7 +50,9 @@ export function askToolsSystem(path: string, named = false, waits = false, other
   const where = named
     ? 'The message names it without its text: read what you need of it with vault_read before you say anything about it or change it. What you read earlier in this conversation may be older than the document.'
     : 'Its current text is in the message.';
-  return `This conversation is about a Markdown document: \`${path}\`. ${where} ${others ? ASKS_OF_FILES : ASKS_OF_DOCUMENT}
+  // ADR-0184: the tools say how; this only keeps the rules for Markdown below from being tried on a drawing.
+  const kind = drawingFormat(path) === null ? 'a Markdown document' : 'a draw.io drawing, read with vault_drawing and changed with vault_drawing_change instead of vault_edit and vault_write';
+  return `This conversation is about ${kind}: \`${path}\`. ${where} ${others ? ASKS_OF_FILES : ASKS_OF_DOCUMENT}
 
 - Question: answer in plain prose, and change nothing for it. No JSON, no code fences around the answer.
 - Change: call vault_edit with the document's path and replace exactly the text that has to change, all of it in as few calls as you can. A long passage or a table cell you name (its first and last words, or its row and column) instead of copying it; a short piece you copy into old_text character for character, never from memory. When a call does not fit, the error says why and shows what stands there: correct it and retry. Use vault_write with mode "overwrite" only to restructure the whole document. ${waits ? WAITS : WRITTEN}

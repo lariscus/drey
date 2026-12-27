@@ -267,11 +267,14 @@ export function recordsChange(ctx: WriteContext, vault: ScopedVault, path: strin
 }
 
 /** Records a live diagram write in the diagram's sidecar; the string is the tail of the tool's answer. */
-export async function recordChange(ctx: WriteContext, vault: ScopedVault, path: string, before: string, after: string): Promise<string> {
+export async function recordChange(ctx: WriteContext, vault: ScopedVault, path: string, before: string, after: string): Promise<{ readonly tail: string; readonly record?: string }> {
   // The diagram is written by now: whatever goes wrong here is told beside that, never as a failed edit.
+  let record = '';
   const done = await changeComments(ctx.deps, vault, path, (sidecar) => {
-    recordDiagramChange(sidecar, { author: ctx.suggest!.author, previous: before, after });
+    record = recordDiagramChange(sidecar, { author: ctx.suggest!.author, previous: before, after });
     return ' It is written into the diagram; the owner keeps it or restores the previous version.';
   }).catch(() => null);
-  return typeof done === 'string' ? done : ' The change is written; its change record could not be kept (the comments file could not be written), so the owner has no card to restore the previous version from.';
+  return typeof done === 'string'
+    ? { tail: done, record }
+    : { tail: ' The change is written; its change record could not be kept (the comments file could not be written), so the owner has no card to restore the previous version from.' };
 }

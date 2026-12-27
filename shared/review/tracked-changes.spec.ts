@@ -83,8 +83,8 @@ describe('diagram change records', () => {
   const WRITTEN = '<mxfile><diagram>b</diagram></mxfile>';
 
   it('names the files Pia writes live', () => {
-    expect(['flow.drawio', 'flow.drawio.svg', 'seq.puml', 'seq.plantuml'].map(canRecordChange)).toEqual([true, true, true, true]);
-    expect(['flow.drawio.png', 'note.md'].map(canRecordChange)).toEqual([false, false]);
+    expect(['flow.drawio', 'flow.drawio.svg', 'flow.drawio.png', 'seq.puml', 'seq.plantuml'].map(canRecordChange)).toEqual([true, true, true, true, true]);
+    expect(['photo.png', 'note.md'].map(canRecordChange)).toEqual([false, false]);
     expect(isReviewSidecar('flow.drawio.review.yaml')).toBe(true);
   });
 

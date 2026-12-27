@@ -1,31 +1,19 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 // Without the MRSF model (and the yaml library under it): that loads lazily, in its own chunk.
-import { canRecordChange, canRestore, isDiagramChange } from '../../../shared/review';
-import type { MrsfComment } from '../../../shared/review';
+import { canRecordChange, canRestore } from '../../../shared/review';
 import { missedDecisions, updateOp } from '../../../shared/review';
 import { reviewSidecarPathFor } from '../../../shared/review';
+import { comparable } from './diagram-diff';
+import { loadCards, openRecords, readDiagram, type DiagramChangeCard, type DiagramTarget } from './diagram-records';
 import { DiffDialogService } from '../diff-view';
 import { EditorService } from '../services/editor.service';
 import { LogService } from '../services/log.service';
 import { I18nService } from '../i18n';
 import { ToastService } from '../states';
 
-const toLf = (text: string): string => text.replace(/\r\n/g, '\n');
+export type { DiagramChangeCard, DiagramTarget } from './diagram-records';
 
-/** The diagram file the active tab shows. */
-export interface DiagramTarget {
-  readonly vaultId: string;
-  readonly path: string;
-}
-
-/** One live change of Pia's to the diagram, as its card draws it. */
-export interface DiagramChangeCard {
-  readonly record: MrsfComment;
-  /** The file as it is now — the card's *After*. */
-  readonly current: string;
-  /** The file still holds what she wrote: reject may restore. */
-  readonly restorable: boolean;
-}
+const keyOf = ({ vaultId, path }: DiagramTarget): string => `${vaultId}\n${path}`;
 
 /**
  * Pia's live diagram changes (req-654, ADR-0124): the change records in the
@@ -42,6 +30,10 @@ export class DiagramChangesService {
   private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18nService);
   private loadedFor: string | null = null;
+  private turn = 0;
+  /** By diagram: the changes that wait, for the lines in the chat; null while it is read. */
+  private readonly waiting = new Map<string, ReadonlySet<string> | null>();
+  private readonly listeners = new Set<() => void>();
 
   /** The active tab's diagram file: a plugin tab that names its file, or a PlantUML text tab. */
   readonly target = computed<DiagramTarget | null>(() => {
@@ -64,6 +56,7 @@ export class DiagramChangesService {
       untracked(() => void this.reload(target));
     });
     window.dreyApi?.onReviewChanged?.((event) => {
+      void this.lookAgain({ vaultId: event.vaultId, path: event.notePath });
       const target = this.target();
       if (target !== null && event.vaultId === target.vaultId && event.notePath === target.path) {
         void this.reload(target);
@@ -80,54 +73,81 @@ export class DiagramChangesService {
 
   /** ✓ — the change stays. */
   async accept(id: string): Promise<void> {
-    await this.settle(id, 'accepted');
+    const target = this.target();
+    const card = this.cards().find((c) => c.record.id === id);
+    if (target !== null && card !== undefined) {
+      await this.settle(target, card, 'accepted');
+    }
   }
 
   /** ✗ — the previous version comes back, while the file is unchanged since her write. */
   async reject(id: string): Promise<void> {
     const target = this.target();
     const card = this.cards().find((c) => c.record.id === id);
-    if (target === null || card === undefined) {
+    if (target !== null && card !== undefined) {
+      await this.restore(target, card);
+    }
+  }
+
+  /** The arrow at the line in the chat: ✗ for a drawing that need not be open. */
+  async undo(target: DiagramTarget, id: string): Promise<void> {
+    const card = (await loadCards(target)).find((c) => c.record.id === id);
+    if (card === undefined) {
+      this.toasts.show({ text: this.i18n.t('changes.undo.gone'), kind: 'error' });
+      await this.lookAgain(target);
       return;
     }
+    await this.restore(target, card);
+  }
+
+  /** Whether the change of a line in the chat still waits for his decision; `undefined` until its file was read. */
+  isOpen(target: DiagramTarget, id: string): boolean | undefined {
+    const known = this.waiting.get(keyOf(target));
+    if (known === undefined) {
+      this.waiting.set(keyOf(target), null);
+      void this.lookAgain(target);
+    }
+    return known?.has(id);
+  }
+
+  /** Hears when the answer of {@link isOpen} may be another one. */
+  onDecided(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  }
+
+  private async restore(target: DiagramTarget, card: DiagramChangeCard): Promise<void> {
     // The card may be older than the file: what he drew or she wrote since is never replaced.
-    const now = await window.dreyApi.readVaultFileIfPresent(target.path, target.vaultId).catch(() => null);
-    if (now !== null && toLf(now.content) === toLf(card.record.x_drey_previous ?? '')) {
+    const now = await readDiagram(target);
+    const previous = card.record.x_drey_previous ?? '';
+    if (now?.content === previous) {
       // It is back already: only the decision is missing (it could not be written the last time).
-      await this.settle(id, 'rejected');
+      await this.settle(target, card, 'rejected');
       return;
     }
-    if (now === null || !canRestore(card.record, toLf(now.content))) {
-      await this.reload(target);
-      await this.compare(id);
+    if (now === null || !canRestore(card.record, now.content)) {
+      await this.reload(this.target());
+      await this.compare(target, card);
       return;
     }
     try {
-      await window.dreyApi.writeVaultFile(target.path, card.record.x_drey_previous ?? '', target.vaultId, { announce: true, baseModifiedMs: now.modifiedMs });
+      await now.replace(previous);
     } catch (error) {
       this.log.record('error', `comments: restoring ${target.path} failed: ${String(error)}`);
       this.toasts.show({ text: this.i18n.t('comments.diagram.restore_failed', { path: target.path }), kind: 'error' });
-      await this.reload(target);
+      await this.reload(this.target());
       return;
     }
-    await this.settle(id, 'rejected');
+    await this.settle(target, card, 'rejected');
   }
 
   /** The previous version beside the file as it is now (the card's way out once he edited the diagram himself). */
-  async compare(id: string): Promise<void> {
-    const target = this.target();
-    const card = this.cards().find((c) => c.record.id === id);
-    if (target !== null && card !== undefined) {
-      await this.diff.show({ title: target.path, path: target.path, before: card.record.x_drey_previous ?? '', after: card.current });
-    }
+  private async compare({ path }: DiagramTarget, card: DiagramChangeCard): Promise<void> {
+    const before = await comparable(path, card.record.x_drey_previous ?? '');
+    await this.diff.show({ title: path, path, before, after: await comparable(path, card.current) });
   }
 
-  private async settle(id: string, outcome: 'accepted' | 'rejected'): Promise<void> {
-    const target = this.target();
-    const record = this.cards().find((c) => c.record.id === id)?.record;
-    if (target === null || record === undefined) {
-      return;
-    }
+  private async settle(target: DiagramTarget, { record }: DiagramChangeCard, outcome: 'accepted' | 'rejected'): Promise<void> {
     try {
       const { missed } = await window.dreyApi.changeReviewSidecar(target.vaultId, target.path, [updateOp(record, { resolved: true, x_drey_outcome: outcome })]);
       if (missedDecisions(missed).length > 0) {
@@ -137,34 +157,30 @@ export class DiagramChangesService {
       this.log.record('error', `comments: writing the change record of ${target.path} failed: ${String(error)}`);
       this.toasts.show({ text: this.i18n.t('comments.diagram.settle_failed', { path: target.path }), kind: 'error' });
     }
-    await this.reload(target);
+    await this.reload(this.target());
+    await this.lookAgain(target);
   }
 
   private async reload(target: DiagramTarget | null): Promise<void> {
-    const key = target === null ? null : `${target.vaultId}\n${target.path}`;
-    this.loadedFor = key;
-    if (target === null) {
+    const key = target === null ? null : keyOf(target);
+    if (this.loadedFor !== key) {
       this.cards.set([]);
-      return;
     }
-    const [raw, file] = await Promise.all([
-      Promise.resolve()
-        .then(() => window.dreyApi.readReviewSidecar(target.vaultId, target.path))
-        .catch(() => null),
-      Promise.resolve()
-        .then(() => window.dreyApi.readVaultFileIfPresent(target.path, target.vaultId))
-        .catch(() => null),
-    ]);
-    if (this.loadedFor !== key) {
-      return;
+    this.loadedFor = key;
+    const turn = ++this.turn;
+    const cards = target === null ? [] : await loadCards(target);
+    // A later read of the same diagram knows more.
+    if (this.turn === turn) {
+      this.cards.set(cards);
     }
-    const { MrsfSidecar } = await import('../../../shared/review');
-    if (this.loadedFor !== key) {
-      return;
+  }
+
+  /** Reads the decisions of a diagram a line in the chat asked about. */
+  private async lookAgain(target: DiagramTarget): Promise<void> {
+    if (this.waiting.has(keyOf(target))) {
+      const records = await openRecords(target);
+      this.waiting.set(keyOf(target), new Set(records?.map(({ id }) => id)));
+      this.listeners.forEach((listener) => listener());
     }
-    const read = raw === null ? null : MrsfSidecar.parse(raw);
-    const current = toLf(file?.content ?? '');
-    const records = (read?.ok === true ? read.sidecar.comments() : []).filter((c) => isDiagramChange(c) && !c.resolved);
-    this.cards.set(records.map((record) => ({ record, current, restorable: canRestore(record, current) })));
   }
 }

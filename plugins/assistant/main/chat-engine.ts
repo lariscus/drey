@@ -128,7 +128,7 @@ export type ChatFn = (
     /** req-698 (SDK 1.127): who the call's comments and suggestions are signed by — a review pass's profile. */
     vaultToolsAuthor?: string;
     /** One change a vault tool of this call made. */
-    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string }) => void;
+    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string; places?: number }) => void;
     /** web_search, web_fetch + the user's MCP servers (SDK 1.15, ADR-0063). */
     externalTools?: boolean;
     /** req-611: the read-only repository tools over the open workspace's repositories (SDK 1.111). */
@@ -413,13 +413,13 @@ const VAULT_COMMENTS_TOOL = 'vault_comments';
  * answered in a comment thread: she answers there and changes the text as tracked changes, she opens no
  * new review. Decided here, not by a prompt paragraph asking her to behave.
  */
-const REPLY_EXCLUDED_TOOLS: readonly string[] = ['vault_comment_add'];
+const REPLY_EXCLUDED_TOOLS: readonly string[] = ['vault_comment_add', 'vault_drawing_change', 'vault_drawing_create'];
 /**
  * req-698 (D11), req-829: what a review pass leaves out. It reads the document, proposes changes with
  * `vault_edit` — which a pass signed by a profile runs as suggestions only (the base refuses any other write) —
  * and opens comment threads; no whole-file write, no move or delete, no answer in or resolve of another thread.
  */
-const REVIEW_EXCLUDED_TOOLS: readonly string[] = ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve'];
+const REVIEW_EXCLUDED_TOOLS: readonly string[] = ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve', 'vault_drawing_change', 'vault_drawing_create'];
 
 /**
  * Whether the attached note can be changed with the vault tools: a note

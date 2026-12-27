@@ -544,7 +544,7 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
     const h = chatHarness();
     await h.engine.ask({ ...ASK, question: 'Comments sent: 1 thread', reply: 'The owner left comments on this note and sends them to you now.' });
     const call = h.calls[0];
-    expect(call.opts).toMatchObject({ vaultTools: true, vaultToolsExclude: ['vault_comment_add'] });
+    expect(call.opts).toMatchObject({ vaultTools: true, vaultToolsExclude: ['vault_comment_add', 'vault_drawing_change', 'vault_drawing_create'] });
     // Nothing is written into the note for it (ADR-0174): only a question of his writes.
     expect(call.opts).not.toHaveProperty('vaultToolsChanges');
     const system = call.messages[0].content ?? '';
@@ -570,7 +570,7 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
     const call = h.calls[0];
     expect(call.opts).toMatchObject({
       vaultTools: true,
-      vaultToolsExclude: ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve'],
+      vaultToolsExclude: ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve', 'vault_drawing_change', 'vault_drawing_create'],
       vaultToolsAuthor: 'Architecture review',
     });
     expect(call.opts).not.toHaveProperty('vaultToolsChanges');

@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { I18nService } from '../i18n';
 import { DiagramChange } from './diagram-change';
+import { diagramDiff } from './diagram-diff';
 import { DiagramChangesService, type DiagramChangeCard } from './diagram-changes.service';
 
 /** req-832 (board J): a diagram Pia changed — the row in its tab, what changed in colour, Before, Keep, Restore. */
@@ -17,7 +18,7 @@ describe('DiagramChange — the diagram’s row in its tab (req-832)', () => {
   let reject: ReturnType<typeof vi.fn>;
   const cards = signal<DiagramChangeCard[]>([]);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     accept = vi.fn(async () => undefined);
     reject = vi.fn(async () => undefined);
     cards.set([
@@ -25,6 +26,7 @@ describe('DiagramChange — the diagram’s row in its tab (req-832)', () => {
         record: { id: 'd1', author: 'Pia', text: '', timestamp: new Date().toISOString(), resolved: false, x_drey_previous: BEFORE } as DiagramChangeCard['record'],
         current: AFTER,
         restorable: true,
+        diff: await diagramDiff('export-flow.drawio', BEFORE, AFTER),
       },
     ]);
     TestBed.configureTestingModule({
@@ -58,9 +60,9 @@ describe('DiagramChange — the diagram’s row in its tab (req-832)', () => {
     before.click();
     fixture.detectChanges();
     expect(before.getAttribute('aria-pressed')).toBe('true');
-    expect(root.querySelector('app-diagram-preview')).not.toBeNull();
+    expect(root.querySelectorAll('.part').length).toBe(1);
     before.click();
     fixture.detectChanges();
-    expect(root.querySelector('app-diagram-preview')).toBeNull();
+    expect(root.querySelectorAll('.part').length).toBe(2);
   });
 });

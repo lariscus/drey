@@ -15,9 +15,12 @@ import { mrsfTimestamp, newCommentId } from './sidecar-path';
 /** The MRSF `type` of a change record. */
 export const DIAGRAM_CHANGE_TYPE = 'change';
 
-/** The diagram files Pia writes live with a change record: draw.io XML or SVG, PlantUML source. */
+/** Before the id of a change record where a turn names the step it kept (`ChatToolEntry.step`): the version before lies in the drawing's own record. */
+export const DRAWING_STEP = 'drawing:';
+
+/** The diagram files Pia writes live with a change record: draw.io drawings (a PNG as a `data:` address), PlantUML source. */
 export function canRecordChange(path: string): boolean {
-  return /\.(drawio|drawio\.svg|puml|plantuml)$/i.test(path);
+  return /\.(drawio|drawio\.svg|drawio\.png|puml|plantuml)$/i.test(path);
 }
 
 /** Whether a comment is a diagram change record. */

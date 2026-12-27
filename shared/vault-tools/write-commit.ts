@@ -2,7 +2,7 @@
  * One change of `vault_edit` / `vault_write` (ADR-0071): refuses what is refused anyway, then asks where the write
  * rule, ADR-0141's rule 3 or text from others (ADR-0152) says so — never twice, never before a refusal — applies and announces.
  */
-import { reviewSidecarPathFor } from '../review';
+import { DRAWING_STEP, reviewSidecarPathFor } from '../review';
 import { currentText, type CurrentText } from './current-text';
 import { nobodyToAsk } from './foreign';
 import type { ScopedVault } from './scope';
@@ -39,6 +39,7 @@ async function confirmChange(
   const approved = await raceSignal(
     ctx.deps.confirmWrite({
       ...change,
+      ...(ctx.shown === undefined ? {} : { before: ctx.shown.before, after: ctx.shown.after }),
       vaultId: vault.id,
       vaultName: vault.name,
       ...(ctx.origin === 'assistant' ? { origin: 'assistant' as const } : {}),
@@ -255,6 +256,8 @@ export async function commit(
   if (seen !== undefined && (file === null || file.text === seen.text)) {
     seen.text = after;
   }
-  ctx.onChange?.({ vaultId: vault.id, path, before, after, ...(done.step === undefined ? {} : { step: done.step }) });
-  return route.recorded ? done.note + (await recordChange(ctx, vault, path, before, after)) : done.note;
+  const recorded = route.recorded ? await recordChange(ctx, vault, path, before, after) : null;
+  const drawn = recorded?.record === undefined || ctx.shown?.places === undefined ? {} : { step: DRAWING_STEP + recorded.record, places: ctx.shown.places };
+  ctx.onChange?.({ vaultId: vault.id, path, before, after, ...(done.step === undefined ? drawn : { step: done.step }) });
+  return done.note + (recorded?.tail ?? '');
 }

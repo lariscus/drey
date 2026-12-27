@@ -26,7 +26,7 @@
 import type { ToolSpec } from '../llm';
 import { cancelledError, isAbortError, isSignalAborted } from '../abort';
 import { companionSignature } from '../review';
-import type { TaskQueryProvider } from '../plugin-api';
+import type { DrawingEngine, TaskQueryProvider } from '../plugin-api';
 import { runTasksList } from '../tasks-list-tool';
 import { gatedTasks, heldTask } from './tasks-gate';
 import { DEFAULT_CHATS_DIR } from '../structural-folders';
@@ -42,6 +42,9 @@ import {
 import { editToolsFor, VAULT_PROPOSE } from './edit-defs';
 import { COMMENT_WRITE_TOOLS, forDocuments, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE, VAULT_COMMENTS } from './comment-defs';
 import { commentTool } from './comment-store';
+import { DRAWING_TOOLS, DRAWING_WRITE_TOOLS, VAULT_DRAWING, VAULT_DRAWING_CHANGE } from './drawing-defs';
+import { vaultDrawing, vaultDrawingChange, vaultDrawingCreate } from './drawings';
+import { drawingFormat } from '../drawing/drawing-file';
 import type { CommentCall } from './comments';
 import { atDayNote, withDayNotes } from './day-notes';
 import { vaultList } from './list';
@@ -85,12 +88,16 @@ function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
-export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE, TASKS_LIST].map((tool) => tool.name));
+export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_PROPOSE, TASKS_LIST].map((tool) => tool.name));
 
-const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE].map((tool) => tool.name));
+const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE].map((tool) => tool.name));
 
 export class VaultTools {
   constructor(private readonly deps: VaultToolDeps) {}
+
+  private engine(): DrawingEngine | null {
+    return this.deps.drawings?.() ?? null;
+  }
 
   /** The write rule of a call that names none: an MCP client follows `mcp.yolo`. */
   private rule(options: VaultCallOptions | undefined): VaultWriteRule {
@@ -106,8 +113,10 @@ export class VaultTools {
   list(options?: VaultCallOptions, include: { tasks: boolean } = { tasks: true }): McpToolDef[] {
     const scope = new ToolScope(this.deps.vault, options ?? {});
     const ownFiles = scope.files.length > 0;
+    // Without the draw.io editor a changed drawing would keep its old picture (ADR-0184). An attached drawing may be changed also with writing off.
+    const ownDrawing = this.engine() !== null && scope.files.some(({ path }) => drawingFormat(path) !== null) ? [VAULT_DRAWING, VAULT_DRAWING_CHANGE] : [];
     if (scope.inScope.length === 0 && ownFiles) {
-      return [VAULT_READ, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
+      return [VAULT_READ, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), ...ownDrawing, VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
         (tool) => !(options?.exclude ?? []).includes(tool.name),
       );
     }
@@ -118,6 +127,7 @@ export class VaultTools {
       ...(this.deps.getSearchProvider === undefined ? UNTAGGED_READ_TOOLS : READ_TOOLS),
       ...COMMENT_WRITE_TOOLS,
       ...editToolsFor(writing, options),
+      ...(this.engine() === null ? [] : writing === WRITE_TOOLS ? DRAWING_TOOLS : ownDrawing.length > 0 ? ownDrawing : [VAULT_DRAWING]),
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
       .filter((tool) => !excluded.has(tool.name))
@@ -272,10 +282,42 @@ export class VaultTools {
     }
   }
 
+  /** The drawing tools, and what the Assistant does with a drawing through the others; null: neither. */
+  private async drawing(name: string, args: Record<string, unknown>, write: WriteContext): Promise<McpToolResult | null> {
+    const engine = this.engine();
+    if (engine === null) {
+      return null;
+    }
+    switch (name) {
+      case 'vault_drawing':
+        return vaultDrawing(write, args);
+      case 'vault_drawing_change':
+        return vaultDrawingChange(write, args, engine);
+      case 'vault_drawing_create':
+        return vaultDrawingCreate(write, args, engine);
+      default:
+        break;
+    }
+    // A program from outside edits the file as it did; the Assistant never writes draw.io XML.
+    if (write.origin !== 'assistant' || typeof args['path'] !== 'string' || drawingFormat(args['path']) === null) {
+      return null;
+    }
+    if (name === 'vault_read') {
+      return vaultDrawing(write, args);
+    }
+    return name === 'vault_edit' || name === 'vault_write' || name === 'vault_propose'
+      ? fail('Error: a draw.io drawing is not written as text, so nothing was changed. Change it with vault_drawing_change, or make a new one with vault_drawing_create.')
+      : null;
+  }
+
   private async run(name: string, args: Record<string, unknown>, call: { write: WriteContext; comments: CommentCall; options: VaultCallOptions | undefined }): Promise<McpToolResult> {
     const { deps } = this;
     const { write, comments, options } = call;
     const { scope } = write;
+    const drawn = await this.drawing(name, args, write);
+    if (drawn !== null) {
+      return drawn;
+    }
     switch (name) {
       case 'vault_list':
         return await vaultList(deps.vault, scope, args);

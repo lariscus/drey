@@ -1,0 +1,37 @@
+<svg class="sketch" [attr.viewBox]="view().viewBox" preserveAspectRatio="xMidYMid meet" role="img" [attr.aria-label]="name()">
+  <defs>
+    @for (state of ['same', 'added', 'removed']; track state) {
+      <marker [id]="'diagram-head-' + state" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path d="M0 0 10 5 0 10z" [attr.class]="'head ' + state" />
+      </marker>
+    }
+  </defs>
+  @for (b of view().boxes; track $index) {
+    <g [attr.class]="'part ' + b.state">
+      @switch (b.shape) {
+        @case ('rhombus') {
+          <polygon class="box" [attr.points]="b.x + b.w / 2 + ',' + b.y + ' ' + (b.x + b.w) + ',' + (b.y + b.h / 2) + ' ' + (b.x + b.w / 2) + ',' + (b.y + b.h) + ' ' + b.x + ',' + (b.y + b.h / 2)" />
+        }
+        @case ('ellipse') {
+          <ellipse class="box" [attr.cx]="b.x + b.w / 2" [attr.cy]="b.y + b.h / 2" [attr.rx]="b.w / 2" [attr.ry]="b.h / 2" />
+        }
+        @default {
+          <rect class="box" [class.bare]="b.shape === 'text' && b.state === 'same'" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" [attr.rx]="b.shape === 'round' ? 6 : 0" />
+        }
+      }
+      @for (line of b.lines; track $index) {
+        <text class="label" [attr.x]="line.x" [attr.y]="line.y" [attr.font-size]="b.font">{{ line.text }}</text>
+      }
+    </g>
+  }
+  @for (a of view().arrows; track $index) {
+    @let head = 'url(#diagram-head-' + (a.state === 'changed' ? 'added' : a.state) + ')';
+    <g [attr.class]="'arrow ' + a.state">
+      <polyline class="line" [attr.points]="a.points" [attr.marker-end]="a.endsWithHead ? head : null" [attr.marker-start]="a.startsWithHead ? head : null" />
+      @if (a.label; as l) {
+        <rect class="ground" [attr.x]="l.x - l.w / 2" [attr.y]="l.y - l.font * 0.65" [attr.width]="l.w" [attr.height]="l.font * 1.3" />
+        <text class="label" [attr.x]="l.x" [attr.y]="l.y" [attr.font-size]="l.font">{{ l.text }}</text>
+      }
+    </g>
+  }
+</svg>

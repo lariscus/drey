@@ -31,6 +31,8 @@ export interface WriteContext {
   steps?: StepSession;
   /** `vault_propose`: a file that cannot carry a proposal is not written instead. */
   onlyProposes?: true;
+  /** What the owner reads when he is asked, in place of a text nobody can read (a drawing's file). */
+  shown?: { readonly before: string; readonly after: string; /** How many places of a drawing it changes. */ readonly places?: number };
   /** The texts this request gave its model. */
   given?: GivenTexts;
 }
