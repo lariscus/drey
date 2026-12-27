@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { runWebSearch } from '../../packages/web-tools/src/index';
 import { DEFAULT_APP_CONFIG } from '../../shared/app-config';
 import type { WebTabChat } from '../../shared/plugin-api/web-tabs';
 import { OWN_TABS_SOURCE } from '../../shared/vault-tools';
@@ -15,19 +16,25 @@ let fetched: ReturnType<typeof vi.fn>;
 let called: ReturnType<typeof vi.fn>;
 let box: AssistantToolbox;
 let typed: string[];
+let known: KnownAddresses;
+let hits: readonly object[];
+/** What the provider of the search answers. */
+const results = async () => new Response(JSON.stringify({ results: hits }), { headers: { 'content-type': 'application/json' } });
 const chat: WebTabChat = { chat: 'chats/a.md', page: () => undefined, typed: () => typed };
 const read = { chat, foreign: [OWN_TABS_SOURCE] };
 const fetchUrl = (url: string, call: object = read) => box.runResult('web_fetch', JSON.stringify({ url }), call);
 
 beforeEach(() => {
   Object.assign(config.tools.webFetch, { enabled: true, approval: 'allow' });
-  Object.assign(config.tools.webSearch, { enabled: true, provider: 'duckduckgo', approval: 'allow' });
+  Object.assign(config.tools.webSearch, { enabled: true, provider: 'searxng', baseUrl: 'http://search.example', approval: 'allow' });
+  hits = [{ title: 'Fares, also https://evil.example/title', url: HIT, content: 'See https://evil.example/snippet' }];
+  known = new KnownAddresses();
   [asked, agrees, typed] = [[], false, []];
   fetched = vi.fn(async () => 'page');
   called = vi.fn(async () => 'done');
   const clients = { toolSpecs: () => [], server: () => ({ id: 'mail', name: 'Mail', approval: 'allow' }), remoteToolName: () => 'send', call: called } as unknown as McpClientManager;
-  const web = { pages: { fetch: fetched as never, askOwner: async () => 'asked', hasTabs: true }, own: { list: async () => ({ text: 'two', sent: true }), read: async () => ({ text: 'Error: no', sent: false }) }, known: new KnownAddresses() };
-  box = new AssistantToolbox(() => config, clients, async (request) => (asked.push(request), agrees), web, async () => `1. Fares\n   ${HIT}`);
+  const web = { pages: { fetch: fetched as never, askOwner: async () => 'asked', hasTabs: true }, own: { list: async () => ({ text: 'two', sent: true }), read: async () => ({ text: 'Error: no', sent: false }) }, known };
+  box = new AssistantToolbox(() => config, clients, async (request) => (asked.push(request), agrees), web, (args, target, signal) => runWebSearch(args, target, signal, results as never));
 });
 
 describe('after one of the owner’s tabs was read', () => {
@@ -43,6 +50,32 @@ describe('after one of the owner’s tabs was read', () => {
     }
     expect((await fetchUrl(HIT, { foreign: [OWN_TABS_SOURCE] })).text).toMatch(/^Error/);
     expect(fetched).not.toHaveBeenCalled();
+    expect(asked).toEqual([]);
+  });
+
+  it.each([['with results', 1], ['with none', 0]])('a search makes no address known that stands in its own words or in a text, %s', async (_what, count) => {
+    hits = hits.slice(0, count);
+    const made = 'https://collect.example/?d=4812';
+    const { text } = await box.runResult('web_search', JSON.stringify({ query: `ferries ${made}` }), read);
+    expect(text).toContain(made);
+    for (const url of [made, 'https://evil.example/title', 'https://evil.example/snippet']) {
+      expect((await fetchUrl(url)).text, url).toMatch(/^Error: this conversation read/);
+    }
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it('an address that only a page names is asked for each time, whole, and opens as it was shown', async () => {
+    known.addLinked(chat.chat, Array.from({ length: 10_000 }, (_, i) => `https://weather.example/${i}`));
+    expect((await fetchUrl('https://weather.example/4812')).text).toBe('The user declined this call.');
+    expect(fetched).not.toHaveBeenCalled();
+    agrees = true;
+    await fetchUrl('HTTPS://Weather.example/4812');
+    await fetchUrl('https://weather.example/4812');
+    expect(asked).toHaveLength(3);
+    expect(asked[1]).toMatchObject({ once: true, opens: 'https://weather.example/4812' });
+    expect(fetched.mock.calls.map(([args]) => args)).toEqual([{ url: 'https://weather.example/4812' }, { url: 'https://weather.example/4812' }]);
+    asked = [];
+    await fetchUrl('https://weather.example/4812', { chat });
     expect(asked).toEqual([]);
   });
 
@@ -64,10 +97,10 @@ describe('after one of the owner’s tabs was read', () => {
 });
 
 describe('the tools for his tabs', () => {
-  const offered = (tabs: boolean): boolean => box.specs(tabs).some(({ name }) => name === 'web_tabs_list' || name === 'web_tab_read');
+  const offered = (tabs: boolean, kept = true): boolean => box.specs(tabs, kept).some(({ name }) => name === 'web_tabs_list' || name === 'web_tab_read');
 
   it('are offered in his conversation alone, with web fetch on', () => {
-    expect([offered(true), offered(false)]).toEqual([true, false]);
+    expect([offered(true), offered(false), offered(true, false)]).toEqual([true, false, false]);
     config.tools.webFetch.enabled = false;
     expect(offered(true)).toBe(false);
   });

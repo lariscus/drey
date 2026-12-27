@@ -62,9 +62,9 @@ function world(options: ChatOptions = {}) {
   } as unknown as ToolDeps;
   const reads: (readonly string[])[] = [];
   const all = { vaultTools: true, vaultToolsScope: ['v'], repoTools: true, toolGroups: 'all' as const, externalTools: true, vaultToolsReadForeign: (sources: readonly string[]) => void reads.push(sources), ...options };
-  const { run } = callTools(deps, all, { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } });
+  const { run, merged } = callTools(deps, all, { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } });
   const call = (name: string, args: object = {}): Promise<string> => run!(name, JSON.stringify(args));
-  return { call, write: () => call('vault_write', { path: 'new.md', content: 'x', mode: 'create' }), written, asked, reads, groupRan };
+  return { call, names: () => merged.map(({ name }) => name), write: () => call('vault_write', { path: 'new.md', content: 'x', mode: 'create' }), written, asked, reads, groupRan };
 }
 
 const WEB: WebPages = {
@@ -77,7 +77,7 @@ describe('a conversation that read one of the owner’s own tabs', () => {
   const chat = { chat: 'chats/a.md', page: () => undefined, typed: () => [] };
 
   it('is marked with it, asks for every change, and opens no address of its own making, in the same turn', async () => {
-    const w = world({ webTabs: chat });
+    const w = world({ webTabs: chat, vaultToolsForeign: () => [] });
     expect(await w.call('web_fetch', { url: 'https://example.org/a' })).toBe('a page');
     await w.call('web_tabs_list');
     await w.write();
@@ -88,6 +88,11 @@ describe('a conversation that read one of the owner’s own tabs', () => {
   it('is still held in a later turn, and one that reads its record is too', async () => {
     const later = world({ webTabs: chat, vaultToolsForeign: () => [OWN_TABS_SOURCE] });
     expect(await later.call('web_fetch', { url: 'https://example.org/a' })).toMatch(/^Error: this conversation read/);
+  });
+
+  it.each([['vaultToolsForeign'], ['vaultToolsReadForeign']])('has no tools for them where the caller gives no %s', (missing) => {
+    const offered = (options: object): boolean => world({ webTabs: chat, vaultToolsForeign: () => [], ...options }).names().includes('web_tabs_list');
+    expect([offered({}), offered({ [missing]: undefined })]).toEqual([true, false]);
   });
 
   it('has the tools only where a page may open in a tab, also when the model calls them by name', async () => {

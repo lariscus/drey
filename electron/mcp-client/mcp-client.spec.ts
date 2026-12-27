@@ -214,7 +214,7 @@ describe('AssistantToolbox', () => {
       }),
       async (args, search) => {
         searched.push({ args, provider: search.provider });
-        return 'results';
+        return { text: 'results', found: [] };
       },
     );
     return { box, asked, fetched, searched, client, ready: settle };
@@ -283,7 +283,7 @@ describe('AssistantToolbox', () => {
   it('a web search gets the key of its own provider and never sees the other one', async () => {
     const config = structuredClone(DEFAULT_APP_CONFIG);
     Object.assign(config.tools.webSearch, { enabled: true, provider: 'tavily', apiKeys: { brave: 'key-b', tavily: 'key-t' }, approval: 'allow' });
-    const search = vi.fn(async () => 'found');
+    const search = vi.fn(async () => ({ text: 'found', found: [] }));
     const box = new AssistantToolbox(() => config, managerWith([]).manager, async () => true, pagesFrom(async () => ''), search);
     expect(await box.run('web_search', '{"query":"x"}')).toBe('found');
     expect(search).toHaveBeenCalledWith({ query: 'x' }, { enabled: true, provider: 'tavily', apiKey: 'key-t', baseUrl: '' }, undefined);
@@ -301,7 +301,7 @@ describe('AssistantToolbox', () => {
     const ran = vi.fn(async () => 'ran');
     const signals: (AbortSignal | undefined)[] = [];
     // Nobody answers the dialog.
-    const box = new AssistantToolbox(() => config, manager, (_request, signal) => (signals.push(signal), new Promise<boolean>(() => undefined)), pagesFrom(ran), ran);
+    const box = new AssistantToolbox(() => config, manager, (_request, signal) => (signals.push(signal), new Promise<boolean>(() => undefined)), pagesFrom(ran), async () => ({ text: await ran(), found: [] }));
     for (const name of ['web_search', 'web_fetch', 'mcp__brave__t']) {
       const stop = new AbortController();
       const outcome = Promise.race([box.run(name, '{}', stop.signal).catch((error: Error) => error.name), new Promise((resolve) => setTimeout(() => resolve('waiting'), 20))]);

@@ -278,6 +278,9 @@ function ownTools(deps: ToolDeps, options: ChatOptions): ToolSpec[] {
   });
 }
 
+/** Whether the caller keeps what a conversation read from others, and says it again: without both, the rules for one that read his own tabs would not hold. */
+const keepsForeign = (options: ChatOptions): boolean => options?.vaultToolsForeign !== undefined && options.vaultToolsReadForeign !== undefined;
+
 /** The merge (the names of Drey's own tools are reserved; then the plugin's tools, the repositories, the groups, the external tools). */
 function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault: { readonly options: VaultCallOptions; readonly bound: () => boolean }): Offered {
   const pluginTools = ownTools(deps, options);
@@ -297,7 +300,7 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_NAMES]) });
   const taken = new Set([...pluginNames, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? [])].map((spec) => (typeof spec === 'string' ? spec : spec.name)));
   const toolbox = deps.assistantToolbox;
-  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs(options.webTabs !== undefined).filter((spec) => !taken.has(spec.name)) : [];
+  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs(options.webTabs !== undefined, keepsForeign(options)).filter((spec) => !taken.has(spec.name)) : [];
   const guideSpecs = options?.guides === true && (deps.guides?.list().length ?? 0) > 0 ? [guideReadSpec()] : [];
   const merged = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...guideSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
   return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, guideSpecs, merged };

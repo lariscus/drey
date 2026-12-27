@@ -28,8 +28,8 @@ export interface PageReadingDeps {
   readonly check: SitesCheck;
   readonly tabs: Pick<WebTabs, 'reader'>;
   readonly plain: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<FetchedPage>;
-  /** Hears of every address the model may open later. */
-  readonly known: Pick<KnownAddresses, 'add'>;
+  /** Hears of every address a page names. */
+  readonly known: Pick<KnownAddresses, 'addLinked'>;
   readonly now?: () => Date;
 }
 
@@ -49,7 +49,7 @@ export class PageReading {
   async fetch(args: Record<string, unknown>, signal: AbortSignal | undefined, chat?: WebTabChat): Promise<string> {
     const plain = await this.deps.plain(args, signal);
     if (chat !== undefined) {
-      this.deps.known.add(chat.chat, plain.links ?? []);
+      this.deps.known.addLinked(chat.chat, plain.links ?? []);
       if (plain.refusal?.why === 'list') {
         const { line } = plain.refusal;
         chat.page({ site: '', address: '', title: '', state: 'no-list', ...(line === undefined ? {} : { line }) });
@@ -116,7 +116,7 @@ export class PageReading {
       tell({ state: 'failed' });
       return `Error: ${ruling.refused}`;
     }
-    this.deps.known.add(chat, [new URL(read.url).href, ...linksOf(read.html, read.url)]);
+    this.deps.known.addLinked(chat, [new URL(read.url).href, ...linksOf(read.html, read.url)]);
     const title = oneLine(read.title);
     const where = shownAddress(read.url);
     const body = htmlToMarkdown(read.html);

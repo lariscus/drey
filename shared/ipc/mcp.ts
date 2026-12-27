@@ -70,6 +70,11 @@ export interface ToolApprovalRequest {
   reason?: 'private-read';
   /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
   foreign?: readonly string[];
+  /**
+   * Asked because the chat read one of the owner's own tabs, and only a page the Assistant opened names this address
+   * (ADR-0183): the address that would be opened, whole.
+   */
+  opens?: string;
 }
 
 /** The text of one open tab, as the vault tools see it (ADR-0071). */

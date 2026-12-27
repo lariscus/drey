@@ -29,14 +29,14 @@ function siteOf(url: unknown): string {
 
 /** What the model hears where an address is none it may open. */
 const NOT_KNOWN =
-  "Error: this conversation read one of the owner's own tabs. Since then web_fetch opens only an address from a search result, a link on a page it opened, or an " +
+  "Error: this conversation read one of the owner's own tabs. Since then web_fetch opens only an address from a search result, a link on a page it opened, for which the owner is asked, or an " +
   'address the owner wrote, exactly as it stands there. This one is none of them, so nothing was opened. Search for the page, or ask the owner for its address.';
 
 /** The pages of the web a call may reach: those it opens, and those the owner has open. */
 export interface WebPages {
   readonly pages: Pick<PageReading, 'fetch' | 'askOwner' | 'hasTabs'>;
   readonly own: Pick<OwnTabs, 'list' | 'read'>;
-  readonly known: Pick<KnownAddresses, 'addText' | 'has'>;
+  readonly known: Pick<KnownAddresses, 'addFound' | 'standing'>;
 }
 
 /** The call one tool runs in. `foreign`: what the conversation read from others, and one of the owner's own tabs among it. */
@@ -64,15 +64,19 @@ export class AssistantToolbox {
     private readonly search: typeof runWebSearch = runWebSearch,
   ) {}
 
-  /** `tabs`: a page may open in a tab in this call, for the owner sees its conversation. */
-  specs(tabs = false): ToolSpec[] {
+  /**
+   * `tabs`: a page may open in a tab in this call, for the owner sees its conversation. `ownTabs`: his own tabs may be
+   * read too, for the caller keeps the mark that says so.
+   */
+  specs(tabs = false, ownTabs = false): ToolSpec[] {
+    const inTabs = tabs && this.web.pages.hasTabs;
     const tools = this.getConfig().tools;
     return [
       // Offered only when it can be asked: a provider without its key
       // would answer every call with the same error.
       ...(webSearchReady(tools.webSearch) ? [WEB_SEARCH_SPEC] : []),
       ...(tools.webFetch.enabled ? [WEB_FETCH_SPEC] : []),
-      ...(tools.webFetch.enabled && tabs && this.web.pages.hasTabs ? [WEB_NEEDS_YOU_SPEC, ...OWN_TABS_SPECS] : []),
+      ...(tools.webFetch.enabled && inTabs ? [WEB_NEEDS_YOU_SPEC, ...(ownTabs ? OWN_TABS_SPECS : [])] : []),
       ...this.clients.toolSpecs(),
     ];
   }
@@ -127,11 +131,11 @@ export class AssistantToolbox {
         return 'The user declined this call.';
       }
       sent(i18n.t('confirm.foreign_web_search'));
-      const hits = await this.search(args, webSearchTarget(tools.webSearch), signal);
+      const { text, found } = await this.search(args, webSearchTarget(tools.webSearch), signal);
       if (chat !== undefined) {
-        this.web.known.addText(chat.chat, hits);
+        this.web.known.addFound(chat.chat, found);
       }
-      return hits;
+      return text;
     }
 
     if (readsOwnTabs(name)) {
@@ -155,17 +159,18 @@ export class AssistantToolbox {
         return this.web.pages.askOwner(chat, signal);
       }
       const url = parseFetchUrl(args['url']);
-      if (readTabs && url instanceof URL && (chat === undefined || !this.web.known.has(chat.chat, url.href, chat.typed()))) {
+      const standing = !readTabs || !(url instanceof URL) ? 'open' : chat === undefined ? 'unknown' : this.web.known.standing(chat.chat, url.href, chat.typed());
+      if (standing === 'unknown') {
         return NOT_KNOWN;
       }
       if (
-        tools.webFetch.approval === 'ask' &&
-        !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: WEB_FETCH_TOOL_NAME, args }, signal))
+        (standing === 'linked' || tools.webFetch.approval === 'ask') &&
+        !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: WEB_FETCH_TOOL_NAME, args, ...(standing === 'linked' ? { once: true, opens: String(url) } : {}) }, signal))
       ) {
         return 'The user declined this call.';
       }
       sent(siteOf(args['url']));
-      return this.web.pages.fetch(args, signal, chat);
+      return this.web.pages.fetch(standing === 'linked' ? { ...args, url: String(url) } : args, signal, chat);
     }
 
     const serverId = serverIdOfTool(name);

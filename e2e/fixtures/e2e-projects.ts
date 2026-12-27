@@ -18,6 +18,7 @@ export interface SerialSpec {
 
 export const SERIAL_SPECS: readonly SerialSpec[] = [
   { file: 'assistant-own-tabs.spec.ts', why: 'it gives its window the keyboard focus of the machine, which only one window can have' },
+  { file: 'assistant-linked-page.spec.ts', why: 'it gives its window the keyboard focus of the machine, which only one window can have' },
   { file: 'assistant-reads-page.spec.ts', why: 'it gives its window the keyboard focus of the machine, which only one window can have' },
   { file: 'browser-certificate.spec.ts', why: 'it gives its window the keyboard focus of the machine, which only one window can have' },
   { file: 'browser-pointing.spec.ts', why: 'it gives its window the keyboard focus of the machine, which only one window can have' },

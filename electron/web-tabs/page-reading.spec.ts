@@ -76,11 +76,11 @@ describe('PageReading', () => {
     const link = '<a href="/timetable?day=3">Timetable</a>';
     const w = world(NONE, page(`<body><p>${LONG}</p>${link}</body>`));
     await w.fetch();
-    expect(w.known.has('chats/a.md', 'https://ferries.example/timetable?day=3', [])).toBe(true);
-    expect(w.known.has('chats/a.md', 'https://ferries.example/timetable?day=4', [])).toBe(false);
+    expect(w.known.standing('chats/a.md', 'https://ferries.example/timetable?day=3', [])).toBe('linked');
+    expect(w.known.standing('chats/a.md', 'https://ferries.example/timetable?day=4', [])).toBe('unknown');
     const closed = world(NONE, page(`<body><p>${LONG}</p>${link}</body>`, 'https://router.example/'), { closed: 'router' });
     await closed.fetch();
-    expect(closed.known.has('chats/a.md', 'https://router.example/timetable?day=3', [])).toBe(false);
+    expect(closed.known.standing('chats/a.md', 'https://router.example/timetable?day=3', [])).toBe('unknown');
   });
 
   it('makes no source of a page that says almost nothing', async () => {
