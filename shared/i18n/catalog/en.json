@@ -1425,6 +1425,7 @@
   "new_plugin.offline": "{host} cannot be reached.",
   "new_plugin.wrong_file": "The file from {host} is not the one Drey expects. It was deleted.",
   "new_plugin.no_network": "The package registry of npm cannot be reached.",
+  "new_plugin.no_electron": "npm did not install Electron.",
   "new_plugin.no_space": "The drive is full.",
   "workspace.icon": "Icon",
   "workspace.icon_pick": "Pick an icon",

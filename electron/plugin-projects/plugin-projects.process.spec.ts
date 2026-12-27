@@ -144,6 +144,20 @@ describe('a new plugin', () => {
     expect(left()).toEqual([]);
   }, 60_000);
 
+  it('has its packages also in a folder with any signs and on a computer set up for production', async () => {
+    const env = (): Promise<NodeJS.ProcessEnv> => Promise.resolve({ ...process.env, NODE_ENV: 'production', npm_config_cache: path.join(root, 'npm-cache') });
+    const parent = path.join(root, 'Łukasz 日本');
+    expect(await projects({ env }).create('Revisit', parent, () => undefined)).toMatchObject({ status: 'made' });
+    expect(readdirSync(path.join(parent, 'Revisit', 'revisit', 'node_modules'))).toEqual(expect.arrayContaining(['electron', 'tiny']));
+  }, 60_000);
+
+  it('without its Electron is an error', async () => {
+    await kit.stop();
+    kit = await new FakeDevKit(root, false).start();
+    expect(await projects().create('Revisit', null, () => undefined)).toEqual({ status: 'failed', message: 'npm did not install Electron.' });
+    expect(left()).toEqual([]);
+  }, 60_000);
+
   it('leaves a file alone that got its name meanwhile', async () => {
     const own = path.join(workspacesIn, 'Revisit');
     const git = { startRepository: () => (writeFileSync(own, 'mine'), Promise.resolve({ ok: true } as const)) };

@@ -49,7 +49,11 @@ export class FakeDevKit {
     }
   });
 
-  constructor(private readonly root: string) {
+  /** Without `electron` the project gets everything but that package. */
+  constructor(
+    private readonly root: string,
+    private readonly electron = true,
+  ) {
     this.file = path.join(root, 'kit.tgz');
   }
 
@@ -57,7 +61,9 @@ export class FakeDevKit {
     await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve));
     const from = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
     this.pack('tiny', { 'index.js': '' });
-    this.pack('electron', { 'install.js': ELECTRON_INSTALLER });
+    if (this.electron) {
+      this.pack('electron', { 'install.js': ELECTRON_INSTALLER });
+    }
     const entries = [...this.packages].map(([url, data]) => {
       const name = url.slice(1, url.lastIndexOf('-'));
       return [name, { version: '1.0.0', resolved: `${from}${url}`, integrity: `sha512-${createHash('sha512').update(data).digest('base64')}`, dev: true }] as const;

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rmdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { i18n } from '../../shared/i18n';
 import type { WorkspaceGit } from '../workspace';
 import { ELECTRON_BYTES, hasElectron, isPackageLine, packageCount, PACKAGE_BYTES, watchLargest, type FetchedNote } from './downloads';
 import { dropFolder, moveInto, WORK_PREFIX } from './folders';
@@ -122,10 +123,11 @@ export class ProjectMaker {
     return (args, onLine) => runProgram(node.program, args, { cwd, env: { ...env, TEMP: temp, TMP: temp, TMPDIR: temp }, signal, ...(onLine === undefined ? {} : { onLine }) });
   }
 
+  /** The tools of the project are all dev packages, which a computer set up for production leaves out by itself. */
   private async packages(project: string, run: Run, { npm }: NodeProgram, share: (part: number) => void): Promise<void> {
     const count = packageCount(await readFile(path.join(project, 'package-lock.json'), 'utf8'));
     let here = 0;
-    await run([npm, 'ci', '--no-audit', '--no-fund', '--no-update-notifier', '--loglevel', 'http'], (line) => {
+    await run([npm, 'ci', '--include=dev', '--no-audit', '--no-fund', '--no-update-notifier', '--loglevel', 'http'], (line) => {
       if (isPackageLine(line)) {
         here += 1;
         share(here / count);
@@ -137,7 +139,7 @@ export class ProjectMaker {
   private async electron(project: string, temp: string, run: Run, share: (part: number) => void): Promise<void> {
     const installer = path.join(project, 'node_modules', 'electron', 'install.js');
     if (!existsSync(installer)) {
-      return;
+      throw new Error(i18n.t('new_plugin.no_electron'));
     }
     const end = watchLargest(temp, (bytes) => share(bytes / ELECTRON_BYTES));
     try {
