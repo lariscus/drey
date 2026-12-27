@@ -11,7 +11,7 @@ import { headOnDocumentKey } from './head-speaker.js';
 import { Listeners } from './listeners.js';
 import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './model-chat.js';
 import type { ReportCards } from './report-card.js';
-import type { AssistantState } from './state.js';
+import type { AskOptions, AssistantState } from './state.js';
 import { uid } from './uid.js';
 import { localToday, noteTitleOf, pathOfDocKey, type PanelWork } from './work.js';
 
@@ -29,6 +29,11 @@ export interface ChatTarget {
    * caller's.
    */
   startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean>;
+  /**
+   * The owner's message with `attachments` into the chat `path`, shown in the panel. False where it is not the open chat
+   * any more or is answering: it goes nowhere else, and its words stay the caller's.
+   */
+  sendInto(path: string, words: string, attachments: readonly TurnAttachment[]): Promise<boolean>;
   /** A new chat about nothing yet, shown in the panel; false, and nothing happens, while a turn runs. */
   startFresh(): Promise<boolean>;
   /**
@@ -57,6 +62,9 @@ export interface ChatTargetDeps {
   /** Today, `YYYY-MM-DD`; absent = the clock's. */
   today?(): string;
 }
+
+/** A message with attachments of its own: what waits in the composer stays there. */
+const apart = (id: string | null, text: string, attachments: readonly TurnAttachment[]): AskOptions => ({ apart: true, turn: { turnId: uid(), conversation: { id }, text, attachments } });
 
 class ModelChatTarget implements ChatTarget {
   readonly target: ConversationTarget;
@@ -115,7 +123,7 @@ class ModelChatTarget implements ChatTarget {
       // A turn began while the chat was placed: wait, as above.
       return attachments === undefined ? this.startOn(work, opening) : false;
     }
-    const carried = attachments === undefined ? {} : { turn: { turnId: uid(), conversation: { id: null }, text: opening, attachments } };
+    const carried = attachments === undefined ? {} : apart(null, opening, attachments);
     if (state.work() !== work || state.activeChatPath() !== null || !(await state.ask(opening, carried))) {
       // Not its chat (another was opened, or the chats could not be read), or not taken: never sent elsewhere.
       if (attachments === undefined) {
@@ -124,6 +132,15 @@ class ModelChatTarget implements ChatTarget {
       return false;
     }
     return true;
+  }
+
+  async sendInto(path: string, words: string, attachments: readonly TurnAttachment[]): Promise<boolean> {
+    const { api, state } = this.deps;
+    if (state.asking() || state.activeChatPath() !== path) {
+      return false;
+    }
+    api.conversations.select(MODEL_CHAT);
+    return state.ask(words, apart(path, words, attachments));
   }
 
   async startFresh(): Promise<boolean> {

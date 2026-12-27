@@ -127,17 +127,17 @@ export class PointingStore {
     const said = note.words.trim();
     const sent = note.sent?.words === said ? note.sent : { id: crypto.randomUUID(), words: said };
     const attempt = note.attempt + 1;
-    this.patch(tabId, { sending: true, sent, attempt, failure: '' });
+    this.patch(tabId, { to: receiver.id, sending: true, sent, attempt, failure: '' });
     const { element, picture } = note.picked;
     const answer = this.door.send(receiver.id, { id: sent.id, words: said, foreign: element, foreignSource: sourceNameOf(element.page.address), picture });
-    const late = setTimeout(() => this.ifStill(tabId, note, attempt, () => this.patch(tabId, { sending: false, failure: this.i18n.t('browser.note.no_answer', { receiver: receiver.label }) })), ANSWER_MS);
+    const late = setTimeout(() => this.ifStill(tabId, note, attempt, () => this.patch(tabId, { sending: false, failure: this.i18n.t('browser.note.no_answer') })), ANSWER_MS);
     const outcome = await answer;
     clearTimeout(late);
     this.ifStill(tabId, note, attempt, () => {
       if (outcome.taken) {
         this.close(tabId);
       } else {
-        this.patch(tabId, { sending: false, failure: outcome.reason || this.i18n.t('browser.note.not_taken', { receiver: receiver.label }) });
+        this.patch(tabId, { sending: false, failure: outcome.reason || this.i18n.t('browser.note.not_taken') });
       }
     });
   }

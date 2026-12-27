@@ -382,10 +382,43 @@ describe('every send path carries the vaults of the workspace in front (D-251, D
     picture: new Uint8Array([1]),
   };
 
+  const receiver = (w: Awaited<ReturnType<typeof start>>, id: string): (typeof w.noteReceivers)[number] => w.noteReceivers.find((one) => one.id === id)!;
+
+  it('a note about an element of a web page goes into the open chat, and leaves what waits in the composer', async () => {
+    const w = await start({ notes: two });
+    const here = receiver(w, 'assistant.open-chat');
+    expect([w.noteReceivers[0]!.id, here.offered!(), here.label]).toEqual(['assistant.open-chat', true, 'This chat: Alpha']);
+    let changes = 0;
+    here.onChange!(() => (changes += 1));
+    w.type('Half a sentence');
+    const received = here.receive(elementNote);
+    await settle();
+    const [{ turn }] = w.started as [(typeof w.started)[number]];
+    expect([turn.text, turn.conversation.id, turn.attachments?.map((one) => one.kind)]).toEqual(['Make it larger', ALPHA, ['image', 'file']]);
+    expect(JSON.stringify(turn.blocks)).toContain('"foreign":["localhost:3000"]');
+    expect(await here.receive({ ...elementNote, id: 'n2' })).toMatchObject({ taken: false, reason: expect.stringContaining('still answering') });
+    await w.started[0]!.answer();
+    expect(await received).toEqual({ taken: true });
+    expect([w.typed(), changes]).toEqual(['Half a sentence', 0]);
+    // Another chat on screen: the list names that one.
+    await w.select(BETA);
+    expect([here.label, changes > 0]).toEqual(['This chat: Beta', true]);
+    await w.select(null);
+    expect(here.offered!()).toBe(false);
+  });
+
+  it('a note for the open chat goes nowhere when he opened another one meanwhile', async () => {
+    const w = await start({ notes: two });
+    const received = receiver(w, 'assistant.open-chat').receive(elementNote);
+    void w.select(BETA);
+    expect(await received).toEqual({ taken: false, reason: 'Message not sent: its chat is no longer open.' });
+    expect(w.started).toHaveLength(0);
+  });
+
   it('a note about an element of a web page opens a chat of its own, with its files and the page it came from', async () => {
     const w = await start({ notes: { [ALPHA]: chatNote('Alpha', stamp) } });
     let outcome: unknown = null;
-    const received = w.noteReceivers[0]!.receive(elementNote).then((said) => (outcome = said));
+    const received = receiver(w, 'assistant.chat').receive(elementNote).then((said) => (outcome = said));
     await settle();
     const [{ turn }] = w.started as [(typeof w.started)[number]];
     expect([turn.text, turn.conversation.id, turn.attachments?.map((one) => one.kind)]).toEqual(['Make it larger', null, ['image', 'file']]);
@@ -399,7 +432,7 @@ describe('every send path carries the vaults of the workspace in front (D-251, D
     await received;
     expect(outcome).toEqual({ taken: true });
     // Sent again because the answer came late: it is the same note.
-    expect(await w.noteReceivers[0]!.receive(elementNote)).toEqual({ taken: true });
+    expect(await receiver(w, 'assistant.chat').receive(elementNote)).toEqual({ taken: true });
     expect(w.started).toHaveLength(1);
     // The answer fails and main takes the message out of the chat again: his words are in the composer.
     await w.started[0]!.fail('No connection');
@@ -409,16 +442,16 @@ describe('every send path carries the vaults of the workspace in front (D-251, D
 
   it('a note that did not get into a chat is not taken', async () => {
     const w = await start({ notes: { [ALPHA]: chatNote('Alpha', stamp) } });
-    const received = w.noteReceivers[0]!.receive(elementNote);
+    const received = receiver(w, 'assistant.chat').receive(elementNote);
     await settle();
-    const busy = await w.noteReceivers[0]!.receive({ ...elementNote, id: 'n2' });
+    const busy = await receiver(w, 'assistant.chat').receive({ ...elementNote, id: 'n2' });
     expect(busy).toMatchObject({ taken: false });
     await w.started[0]!.fail('No connection');
     expect(await received).toEqual({ taken: false, reason: 'No connection' });
     expect(w.started).toHaveLength(1);
     expect(w.typed()).toBe('');
     // It did not get in, so the same note may come again.
-    void w.noteReceivers[0]!.receive(elementNote);
+    void receiver(w, 'assistant.chat').receive(elementNote);
     await settle();
     expect(w.started).toHaveLength(2);
   });
