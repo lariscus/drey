@@ -1,7 +1,7 @@
-import { ensureSyntaxTree, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
+import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorState, Extension, Range, StateField, Transaction } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView } from '@codemirror/view';
-import type { SyntaxNode, Tree } from '@lezer/common';
+import type { SyntaxNode } from '@lezer/common';
 import MarkdownIt from 'markdown-it';
 import { imageExtension, pdfExtension } from '../../../../shared/asset-name';
 import { clampEmbedWidth, parseImageEmbed, setEmbedWidth } from '../../../../shared/image-embed';
@@ -20,6 +20,8 @@ import { MathWidget } from './math-widget';
 import { htmlTagBalance, sanitizeHtml } from './sanitize-html';
 import type { TableFormulaMessages } from './table-formula-dom';
 import type { TableWidthMessages } from './table-width-view';
+import { completeSyntaxTree } from './syntax-tree';
+import type { MermaidButton } from './mermaid-buttons';
 import { REVEAL_TARGETS } from './widget-chrome';
 import {
   HtmlBlockWidget,
@@ -67,6 +69,8 @@ export interface LivePreviewConfig {
    * `onOpenImage`.
    */
   onZoomDiagram?: (dataUrl: string) => void;
+  /** The host's buttons at a drawn Mermaid block, beside the lens; asked whenever a block is drawn. */
+  mermaidButtons?: () => readonly MermaidButton[];
   /**
    * Opens a resolved PDF embed URL as a full PDF tab -- the
    * hover lens on a rendered PDF, handed the candidate that mounted.
@@ -92,18 +96,6 @@ export interface LivePreviewConfig {
   parseBudgetMs?: number;
 }
 
-const PARSE_BUDGET_MS = 50;
-
-/**
- * The syntax tree of the whole document. A new state parses only its
- * beginning up front and the rest in the background, so `syntaxTree`
- * alone may end before the position asked about; this finishes the
- * parse (within the budget) first. Whatever draws from the tree and
- * whatever later looks a drawn thing up must both use it.
- */
-export function completeSyntaxTree(state: EditorState, budgetMs: number = PARSE_BUDGET_MS): Tree {
-  return ensureSyntaxTree(state, state.doc.length, budgetMs) ?? syntaxTree(state);
-}
 
 /**
  * HTML regions render with `html: true`: the region may interleave raw HTML
@@ -320,7 +312,7 @@ function scanEmbeds(state: EditorState, config: LivePreviewConfig): Embed[] {
           const widget =
             plantUml !== undefined
               ? new PlantUmlWidget(body, plantUml, config.onZoomDiagram)
-              : new MermaidWidget(body, config.onZoomDiagram);
+              : new MermaidWidget(body, config.onZoomDiagram, config.mermaidButtons);
           embeds.push({
             kind: plantUml !== undefined ? 'plantuml' : 'mermaid',
             from: node.from,

@@ -39,6 +39,7 @@ import {
   type TagStyles,
   type SectionSearchScope,
   type TaskQueryProvider,
+  type DrawingEngine,
   type TagSearchQuery,
   type TextMatchOptions,
   type Unsubscribe,
@@ -272,6 +273,7 @@ export class PluginHost {
   private searchProvider: SectionSearchProvider | null = null;
   private tagStyleSource: (() => TagStyles) | null = null;
   private taskProvider: TaskQueryProvider | null = null;
+  private drawingEngine: DrawingEngine | null = null;
   /** req-581: the companion-layers provider (SDK 1.96 `ctx.companion`); null while no plugin offers a companion. */
   private companionProvider: CompanionLayersProvider | null = null;
   private readonly dialogs = new PluginDialogs(() => this.deps.getMainWindow());
@@ -700,7 +702,8 @@ export class PluginHost {
         const ext = typeof shape['ext'] === 'string' ? shape['ext'] : '';
         const noteRelPath = typeof shape['noteRelPath'] === 'string' ? shape['noteRelPath'] : '';
         const vaultId = typeof shape['vaultId'] === 'string' ? shape['vaultId'] : undefined;
-        return this.deps.vaultManager.saveAsset(bytes, ext, noteRelPath, vaultId);
+        const name = typeof shape['name'] === 'string' ? shape['name'] : undefined;
+        return this.deps.vaultManager.saveAsset(bytes, ext, noteRelPath, vaultId, name);
       }
       case 'drey.search.sectionsPage': {
         // SDK 1.132 (D-163): one page of snippets; a provider without
@@ -819,6 +822,23 @@ export class PluginHost {
   /** What the assistant's `tasks_list` tool and MCP `tasks_list` read; null = degrade. */
   getTaskQueryProvider(): TaskQueryProvider | null {
     return this.taskProvider;
+  }
+
+  /** Who makes and draws draw.io drawings (SDK 1.253); null = the vault tools offer none. */
+  getDrawingEngine(): DrawingEngine | null {
+    return this.drawingEngine;
+  }
+
+  private registerDrawingEngine(engine: DrawingEngine, pluginId: string): Unsubscribe {
+    if (this.drawingEngine !== null) {
+      return this.refuseSecondProvider('drawing', pluginId);
+    }
+    this.drawingEngine = engine;
+    return () => {
+      if (this.drawingEngine === engine) {
+        this.drawingEngine = null;
+      }
+    };
   }
 
   /** What of the plugins would end with Drey now, a sentence each (SDK 1.238). */
@@ -1104,6 +1124,7 @@ export class PluginHost {
       comments: {
         registerDocuments: (source) => track(this.deps.commentDocuments.register(id, source)),
       },
+      drawings: { registerEngine: (engine) => track(this.registerDrawingEngine(engine, id)) },
       // SDK 1.243 (ADR-0175): what a model may read about the plugin; it goes with the plugin.
       guides: {
         register: (guide) => (this.deps.guides === undefined ? () => undefined : track(this.deps.guides.register(id, guide))),

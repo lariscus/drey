@@ -2,9 +2,10 @@
   "id": "drawio",
   "name": "Diagrams",
   "version": "1.0.0",
-  "requires": { "sdk": "1.208" },
+  "requires": { "sdk": "1.253" },
   "description": "Opens and edits draw.io diagrams in a tab, without a connection. A .drawio.svg shows in a note like any image.",
   "author": "Drey",
+  "main": "main/index.js",
   "renderer": "renderer/index.js",
   "css": ["renderer/drawio.css"]
 }

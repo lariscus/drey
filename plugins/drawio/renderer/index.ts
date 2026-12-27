@@ -20,6 +20,7 @@ import {
 import { vaultOpts } from './diagram-tab.js';
 import { DiagramTabs } from './diagram-tabs.js';
 import { embedBehind, embedSpot, isInFront, type EmbedSpot } from './embed-spot.js';
+import { MermaidToDrawing } from './mermaid-action.js';
 import { diagramSlashExtension, type SlashEmbed } from './slash.js';
 
 /**
@@ -58,6 +59,7 @@ const plugin: PluginRendererModule = {
       statusText: (key) => parseDocKey(key)?.path ?? null,
       mount: (el, key) => tabs.mount(el, key),
       flush: () => tabs.flush(),
+      settle: (file) => tabs.settle(file),
     });
 
     api.documents.registerFileOpener({
@@ -145,6 +147,7 @@ const plugin: PluginRendererModule = {
     api.editor.registerToolbarButtons([
       { icon: 'shapes', title: 'Insert diagram', run: () => void createDiagram('caret') },
     ]);
+    api.editor.registerMermaidActions([new MermaidToDrawing(api, openDiagram)]);
     api.editor.registerExtension('document', () =>
       diagramSlashExtension(api, createDiagram),
     );

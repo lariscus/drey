@@ -10,7 +10,7 @@ import {
 } from './diagram-file.js';
 import { EmbedSession, editorFrameOrigin, editorFrameUrl } from './embed-session.js';
 import { appIsDark, followTheme } from './frame-theme.js';
-import { hasWebPicture } from './web-pictures.js';
+import { hasWebPicture } from '../../../shared/drawing/web-pictures';
 
 const WEBAPP_ROOT = 'plugin://drawio/webapp';
 

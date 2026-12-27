@@ -56,6 +56,9 @@ export interface EmbedSessionOptions {
 
 export const AUTOSAVE_DEBOUNCE_MS = 1000;
 export const RETRY_MS = 5000;
+/** The longest wait for a picture in {@link EmbedSession.settle}. */
+const SETTLE_MS = 8000;
+const SETTLE_STEP_MS = 50;
 
 const DATA_PREFIX = { svg: 'data:image/svg+xml;base64,', png: 'data:image/png;base64,' } as const;
 
@@ -261,6 +264,18 @@ export class EmbedSession {
     }
     await this.flush();
     return this.pending === null;
+  }
+
+  /**
+   * Somebody else is about to change the file: waits for the picture that is being drawn, which would be written over
+   * that change later, and writes what waits. Resolves whether the file holds everything.
+   */
+  async settle(): Promise<boolean> {
+    for (let waited = 0; this.exporting && !this.stopped && waited < SETTLE_MS; waited += SETTLE_STEP_MS) {
+      await new Promise<void>((resolve) => this.ports.setTimer(resolve, SETTLE_STEP_MS));
+    }
+    await this.flush();
+    return this.pending === null && (this.stopped || !this.exporting);
   }
 
   /** The tab closes: write what waits. Resolves whether it is written; if not, the session goes on trying. */

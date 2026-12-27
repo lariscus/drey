@@ -173,6 +173,8 @@ export type {
   ViewSpec,
   ViewTab,
   WholeSpaceViewSpec,
+  MermaidAction,
+  MermaidBlock,
   ToolbarButtonContrib,
   ConversationCard,
   ConversationCardAction,

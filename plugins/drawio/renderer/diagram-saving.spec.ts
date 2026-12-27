@@ -60,7 +60,7 @@ beforeEach(() => {
     },
     documents: { registerFileOpener: () => undefined },
     commands: { register: () => undefined },
-    editor: { registerToolbarButtons: () => undefined, registerExtension: () => undefined, registerContextMenuItems: () => undefined },
+    editor: { registerToolbarButtons: () => undefined, registerMermaidActions: () => undefined, registerExtension: () => undefined, registerContextMenuItems: () => undefined },
     vault: {
       readFile: async () => {
         access();
@@ -80,6 +80,7 @@ beforeEach(() => {
       listFiles: () => Promise.resolve([]),
       onChanged: (listener: () => void) => (changed.push(listener), () => (changed = changed.filter((l) => l !== listener))),
     },
+    backend: { invoke: async () => true },
     i18n: { t: (key: string) => key },
   } as unknown as DreyPluginApi);
 });
@@ -89,10 +90,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-async function open(took = true): Promise<{ el: HTMLElement; say: (message: object) => void; close: () => void; loaded: () => unknown; loads: () => unknown[] }> {
+async function open(took = true, key = KEY): Promise<{ el: HTMLElement; say: (message: object) => void; close: () => void; loaded: () => unknown; loads: () => unknown[] }> {
   const el = document.createElement('div');
   document.body.append(el);
-  const close = kind.mount(el, KEY);
+  const close = kind.mount(el, key);
   await settle();
   const posted: Array<{ action?: string; xml?: string }> = [];
   const frame = el.querySelector('iframe')?.contentWindow ?? null;
@@ -314,5 +315,33 @@ describe('closing the window', () => {
     tab.close();
     await settle();
     expect(await kind.flush?.()).toBe(1);
+  });
+});
+
+describe('a tool that is about to change the diagram', () => {
+  it('waits for the picture that is being drawn, which would be written over its change later', async () => {
+    const at = { vaultId: 'v1', path: 'a.drawio.svg' };
+    file = '<svg content="&lt;mxfile/&gt;"/>';
+    const tab = await open(true, 'drawio://v1/a.drawio.svg');
+    tab.say({ event: 'autosave', xml: '<mine/>' });
+    let settled: boolean | null = null;
+    void kind.settle?.(at).then((ok) => (settled = ok));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(settled).toBeNull();
+    tab.say({ event: 'export', data: `data:image/svg+xml;base64,${btoa('<svg content="mine"/>')}` });
+    await vi.advanceTimersByTimeAsync(100);
+    expect([settled, file]).toEqual([true, '<svg content="mine"/>']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    file = 'the change';
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(file).toBe('the change');
+  });
+
+  it('is told that the file does not hold everything, and nothing about another diagram', async () => {
+    const tab = await open();
+    held = READ_ERROR;
+    tab.say({ event: 'autosave', xml: '<mine/>' });
+    expect(await kind.settle?.({ vaultId: 'v1', path: 'a.drawio' })).toBe(false);
+    expect(await kind.settle?.({ vaultId: 'v1', path: 'other.drawio' })).toBe(true);
   });
 });

@@ -84,6 +84,7 @@ import { externalDocKey } from '../../../shared/external-open';
 import { isAbsoluteNotePath } from '../../../shared/conversation';
 import { browserNotificationApi, showOsNotification } from './os-notify';
 import { dreyHighlightStyle } from '@markdown-surface/editor-theme';
+import { MermaidActionsService } from '../editor/mermaid-actions.service';
 import { mermaidConfigFor } from '@markdown-surface/live-preview/mermaid-widget';
 import { createChangedPage, createChangeReport, type ChangeReportDeps } from '@cards/change-report';
 import { createDecisionCard } from '@cards/decision-card';
@@ -162,6 +163,7 @@ export class PluginApiFactory {
   private readonly menuContributions = inject(MenuContributionsService);
   private readonly contextMenuItems = inject(EditorContextMenuRegistry);
   private readonly toolbarButtons = inject(ToolbarContributionsService);
+  private readonly mermaidActions = inject(MermaidActionsService);
   private readonly statusItems = inject(StatusItemsService);
   private readonly rail = inject(RailService);
   private readonly pluginViews = inject(PluginViewHost);
@@ -434,6 +436,7 @@ export class PluginApiFactory {
             ext,
             noteRelPath,
             ...(opts?.vaultId !== undefined ? { vaultId: opts.vaultId } : {}),
+            ...(opts?.name !== undefined ? { name: opts.name } : {}),
           }) as Promise<string>,
         // D-161: one walk per push, shared with the Files panel.
         listFiles: (opts) => this.appInjector.get(VaultService).readTree(opts?.vaultId),
@@ -729,6 +732,7 @@ export class PluginApiFactory {
           track(this.extensions.register(pluginId, slot, factory)),
         registerContextMenuItems: (items) => track(this.contextMenuItems.register(items)),
         registerToolbarButtons: (buttons) => track(this.toolbarButtons.register(buttons)),
+        registerMermaidActions: (actions) => track(this.mermaidActions.register(actions)),
         registerFrontmatterView: (view) => track(this.frontmatterViews.register(pluginId, view)),
         setMetaBarItem: (vaultId, path, item) => {
           if (registrations.allows()) {

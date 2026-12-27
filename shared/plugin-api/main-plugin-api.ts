@@ -33,6 +33,7 @@ import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { CompanionLayersProvider } from './companion';
 import type { CommandRunner } from './command-runner';
 import type { ConversationToolProvider } from './conversation-tools';
+import type { DrawingsApi } from './drawings';
 import type { GuideEntry, PluginGuide } from './guides';
 import type { NoteFilingApi } from './note-filing';
 import type { AskOptions, PickFileOptions } from './dialogs';
@@ -537,6 +538,8 @@ export interface MainChatOptions {
     after: string;
     /** SDK 1.242: the step the text before is kept in; absent: it is kept in none. */
     step?: string;
+    /** SDK 1.253: how many parts of a draw.io drawing changed; `step` then names its change record. */
+    places?: number;
   }) => void;
   /**
    * Opts this ONE call into the EXTERNAL tool set (SDK 1.15, ADR-0063):
@@ -1204,6 +1207,9 @@ export interface MainPluginContext {
   readonly comments: {
     registerDocuments(source: CommentDocumentSource): Unsubscribe;
   };
+
+  /** SDK 1.253 (ADR-0184): the plugin that makes draw.io drawings from Mermaid text and draws the picture of a changed one. */
+  readonly drawings: DrawingsApi;
 
   /**
    * SDK 1.243 (ADR-0175): guides, the instructions a model reads when it needs them. `register` offers one of the
