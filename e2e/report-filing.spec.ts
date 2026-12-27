@@ -168,7 +168,7 @@ test('a report asks where it goes, is written there, and joins an existing note 
   await filed.scrollIntoViewIfNeeded();
   await shot(page, panel, '4-filed');
   await filed.click();
-  await expect(page.locator('.tab.active, [role="tab"][aria-selected="true"]').filter({ hasText: 'Local models for 12 GB' })).toHaveCount(1);
+  await expect(page.locator('[role="tab"][title="Garden/Local models for 12 GB.md"]').first()).toHaveAttribute('aria-selected', 'true');
 
   // E · The name of a note that exists: its words stay, the report follows them.
   const second = await ask(page, panel, 'One more report please');
