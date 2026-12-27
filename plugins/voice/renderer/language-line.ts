@@ -2,7 +2,7 @@
 /** What the row of a language says and offers, from the state the main side told. */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { SpokenLanguage } from '../shared/spoken-words.js';
-import { LANGUAGES, readsOwn, type InstallFault, type LanguageState, type VoiceSetup } from '../shared/voice-setup.js';
+import { LANGUAGES, readsOwn, type InstallFault, type InstallState, type LanguageState, type VoiceSetup } from '../shared/voice-setup.js';
 
 export type LanguageAct = 'install' | 'continue' | 'again' | 'cancel' | 'discard' | 'remove';
 
@@ -33,23 +33,29 @@ export function languageLine(i18n: I18n, setup: VoiceSetup, language: SpokenLang
   return { text: textOf(i18n, setup, language), error: state.fault !== null, bar, acts: actsOf(state), blocked: blockedBy(i18n, setup, language) };
 }
 
-function blockedBy(i18n: I18n, setup: VoiceSetup, language: SpokenLanguage): string | null {
+export const works = ({ state }: Pick<InstallState, 'state'>): boolean => state === 'loading' || state === 'unpacking' || state === 'testing';
+
+/** Why nothing can be loaded now: one installation at a time. */
+export function blockedBy(i18n: I18n, setup: VoiceSetup, mine: SpokenLanguage | 'listening' | 'both'): string | null {
   if (!setup.installable) {
     return i18n.t('voice.languages.unavailable');
   }
-  if (setup.listening.state === 'loading' || setup.listening.state === 'unpacking') {
+  const other = LANGUAGES.find((one) => one !== mine && setup.languages[one].state === 'loading');
+  if (other !== undefined) {
+    return i18n.t('voice.languages.wait', { language: i18n.t(`voice.language.${other}`) });
+  }
+  if (mine !== 'listening' && works(setup.listening)) {
     return i18n.t('voice.listening.wait');
   }
-  const other = LANGUAGES.find((one) => one !== language && setup.languages[one].state === 'loading');
-  return other === undefined ? null : i18n.t('voice.languages.wait', { language: i18n.t(`voice.language.${other}`) });
+  return mine !== 'both' && setup.both !== null && works(setup.both) ? i18n.t('voice.both.wait') : null;
 }
 
-export function actsOf({ state, fault, have }: Pick<LanguageState, 'state' | 'fault' | 'have'>): readonly LanguageAct[] {
+export function actsOf({ state, fault, have }: Pick<InstallState, 'state' | 'fault' | 'have'>): readonly LanguageAct[] {
   if (state === 'installed') {
     return fault === null ? ['remove'] : ['remove', 'again'];
   }
   if (state !== 'stopped') {
-    return [state === 'loading' ? 'cancel' : 'install'];
+    return [state === 'none' ? 'install' : 'cancel'];
   }
   const on = fault === null ? 'continue' : 'again';
   return have > 0 ? ['discard', on] : [on];

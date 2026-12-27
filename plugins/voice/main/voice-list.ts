@@ -14,6 +14,20 @@ export interface ListedFile {
   readonly sha256: string;
 }
 
+export interface ListedEntry {
+  /** Its path in the archive, only compared, and its name in Drey's folder. */
+  readonly entry: string;
+  readonly name: string;
+  readonly bytes: number;
+  readonly sha256: string;
+}
+
+export interface ListedArchive extends ListedFile {
+  readonly packed: 'gzip' | 'bzip2';
+  /** The files that are taken out of it. */
+  readonly entries: readonly ListedEntry[];
+}
+
 export interface ListedProgram {
   readonly version: string;
   readonly archive: ListedFile;

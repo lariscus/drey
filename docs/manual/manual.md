@@ -870,7 +870,7 @@ The **Voice** plugin reads an answer aloud while it is written, in German or
 English. It is off at first: switch it on in Settings → *Panels and plugins* and
 restart Drey.
 
-Then [install](#settings-voice) German, English or both.
+Then [install](#settings-voice) German, English or both, or one voice for both.
 
 - The loudspeaker in the message field switches reading on and off; crossed out,
   it is off. Switched on in the middle of an answer, it reads that one from its
@@ -1923,6 +1923,24 @@ the page meanwhile.
   *Try it* lets you hear a sentence.
 - *Install* works on Windows with an ordinary (x64) processor. On other systems
   you can use own files.
+
+**German and English in one voice.** This voice reads German, English and sentences
+with both. It needs an NVIDIA or AMD graphics card with 6 GB of memory of its own;
+its line says when yours does not fit. The processor needs AVX2, as most
+since 2015 have; Drey sees that only after the download. *Install* fetches 2.4 GB and tests the card with a sentence.
+
+- After that it reads both languages. Under *Reading aloud* you can choose another
+  voice for each language.
+- While it reads, and for five minutes after, it takes 3 GB of graphics memory.
+  When another program needs that memory, the voices for German and English read.
+- If it fails, Drey says so, and the voices for German and English read on. *Try
+  it* gives it another try.
+- If it cannot say a sentence, they read the rest of that answer. If it becomes too
+  slow while it reads, they read the next answers, and Drey tries it again after five
+  minutes. Drey says both once.
+- A `.spk` file in the model folder under *Own files* is one more voice for both
+  languages.
+- *Cancel*, *Continue*, *Discard* and *Remove* work as for a language.
 
 **Own files.** Under *Own files* you can choose a speech program and a voice of
 your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with

@@ -17,7 +17,7 @@ Drey / Plugins / Voice
   In the main process
     VoiceService: what reads a language, one sentence at a time
     Languages: installs and removes a language
-    Recognition: installs and removes the recognition
+    Installation: the recognition, the voice for both
     --
     BothReader: one voice for both, or others go on
     BothLoader [guard]: checked program, measured card

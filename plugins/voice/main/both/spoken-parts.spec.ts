@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { spokenParts } from './spoken-parts';
+import { PART_BYTES, spokenParts } from './spoken-parts';
 
 it.each([
   ['Kurz.', 40, ['Kurz.']],
@@ -10,4 +10,12 @@ it.each([
   ['🎉🎉', 5, ['🎉', '🎉']],
 ])('%s in parts of %i bytes', (text, limit, parts) => {
   expect(spokenParts(text, limit)).toEqual(parts);
+});
+
+it('no part is so long that the program ends it for its length', () => {
+  const most = 2_048; // steps of the model for one text, `kFramesMost` of the program: 75 and 3 for each byte
+  expect(75 + 3 * PART_BYTES).toBeLessThan(most);
+  const long = 'Das ist ein langer Satz ohne Punkt und er geht immer weiter '.repeat(66).trim();
+  expect(spokenParts(long).join(' ')).toBe(long);
+  expect(Math.max(...spokenParts(long).map((part) => 75 + 3 * Buffer.byteLength(part)))).toBeLessThan(most);
 });

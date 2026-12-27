@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import type { ListedArchive } from '../listening/recognition-list';
+import type { ListedArchive } from '../voice-list';
 
 export interface UnpackTask {
   readonly archive: ListedArchive;

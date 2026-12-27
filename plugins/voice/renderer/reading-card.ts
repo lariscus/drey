@@ -13,7 +13,7 @@ export function readingCard(api: DreyPluginApi, voice: Voice, setup: VoiceSetup,
   const card = api.ui.settings.card({ title: t('voice.reading') });
   /** A voice for both languages that failed is given another try with it. */
   const tryIt = (language: SpokenLanguage): void => {
-    ask('both-try');
+    void api.backend.invoke('both-try').catch(() => undefined); // a word to the main side, no question: every window is told what changed
     voice.tryIt(language);
   };
   const tries = LANGUAGES.map((language) => {

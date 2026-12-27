@@ -51,8 +51,8 @@
 <text x="488" y="548" font-size="15" text-anchor="middle" font-weight="600">Languages</text>
 <text x="488" y="566" font-size="13" text-anchor="middle" fill="#52606D">installs and removes a language</text>
 <rect x="646.7" y="512" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="793.3" y="548" font-size="15" text-anchor="middle" font-weight="600">Recognition</text>
-<text x="793.3" y="566" font-size="13" text-anchor="middle" fill="#52606D">installs and removes the recognition</text>
+<text x="793.3" y="548" font-size="15" text-anchor="middle" font-weight="600">Installation</text>
+<text x="793.3" y="566" font-size="13" text-anchor="middle" fill="#52606D">the recognition, the voice for both</text>
 <rect x="36" y="604" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="182.7" y="631" font-size="15" text-anchor="middle" font-weight="600">BothReader</text>
 <text x="182.7" y="649" font-size="13" text-anchor="middle" fill="#52606D">one voice for both, or others go on</text>

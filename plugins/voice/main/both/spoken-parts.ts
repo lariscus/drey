@@ -1,5 +1,8 @@
-/** A text as parts the program takes: it refuses one that is longer than 4,000 bytes. */
-export const PART_BYTES = 4_000;
+/**
+ * A text as parts the program takes. The model makes at most 2,048 steps for one, and the program gives a text of n bytes
+ * 75 + 3 * n of them, so a longer part could be cut off in the middle.
+ */
+export const PART_BYTES = 600;
 
 const ENDS = [/[.!?…]["'”“»)\]]*\s+/g, /[;:,–]\s+/g, /\s+/g];
 
