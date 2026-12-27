@@ -1712,8 +1712,8 @@ Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*
 
 The page is there while the plugin *Voice* is on.
 
-**Reading aloud.** Press *Install* beside German, English or both, one after the
-other. Drey fetches the speech program Pocket TTS and the voice
+For [reading aloud](#voice), press *Install* beside German, English or both, one after
+the other. Drey fetches the speech program Pocket TTS and the voice
 from github.com and huggingface.co, checks every file and speaks a sentence. The
 line of the language says how much is fetched and how far it is. You can close
 the page meanwhile.
