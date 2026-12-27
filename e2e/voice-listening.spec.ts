@@ -87,6 +87,7 @@ test('the recognition is installed, writes down what is said, and gives the micr
     await expect(row('listening.language').locator('select')).toBeDisabled();
     await row('listening').getByRole('button', { name: 'Install', exact: true }).click();
     await expect(row('listening').locator('.sc-desc')).toHaveText(/^Installed · /, { timeout: 30_000 });
+    await expect(row('listening').locator('.voice-bar')).toBeHidden();
     await expect(row('listening.language').locator('select')).toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(mic).toHaveAttribute('title', 'Dictate');
