@@ -3,7 +3,7 @@
 | **Status** | Proposed |
 |---|---|
 | **Date** | 2026-12-27 |
-| **Decided by** | Owner, by approving the concept with its pictures: a release on a card, everything in an app of his own. The coordinator: on a foreign site everything filled in or pressed is asked, which the owner has not confirmed yet. How a release is held and checked was worked out while building |
+| **Decided by** | Owner, by approving the concept with its pictures: a release on a card, everything in an app of his own. Also by the owner: on a foreign site everything filled in or pressed is always asked. How a release is held and checked was worked out while building |
 | **Supersedes** | none |
 | **Superseded by** | none |
 
