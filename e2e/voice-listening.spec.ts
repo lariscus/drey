@@ -55,7 +55,12 @@ const asked = (page: Page, wanted: MediaStreamConstraints): Promise<string> =>
   page.evaluate((what) => navigator.mediaDevices.getUserMedia(what).then((stream) => (stream.getTracks().forEach((track) => track.stop()), 'open'), (error: DOMException) => error.name), wanted);
 
 test('the recognition is installed, writes down what is said, and gives the microphone back', async ({ page, electronApp, userDataDir }, testInfo) => {
-  test.skip(process.platform !== 'win32', 'Drey installs the recognition on Windows alone');
+  if (process.platform !== 'win32') {
+    await page.keyboard.press('Control+,');
+    await page.locator('.category', { hasText: 'Voice' }).click();
+    await expect(page.locator('[data-setting-key="voice.listening"]').getByRole('button', { name: 'Install' })).toBeDisabled();
+    return;
+  }
   const recognizer = testInfo.outputPath('recognizer.cjs');
   fs.writeFileSync(recognizer, FAKE_RECOGNIZER);
   await standIns(electronApp, { list: fakeRecognition(hosts), port: hosts.port, recognizer });
