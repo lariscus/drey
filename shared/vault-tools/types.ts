@@ -56,6 +56,8 @@ export interface McpToolResult {
    * conversation asks before every change from then on. Never sent to an MCP client.
    */
   foreign?: readonly string[];
+  /** The id of the one vault this call worked in; absent: in several, or in none. Never sent to an MCP client. */
+  vault?: string;
   /**
    * The call was refused by a rule (a folder closed to the caller or one it may only read, the secret list, a *Never
    * read* list, the app's own folders), where another error is a failure: for the host's record. Never sent to an MCP client.

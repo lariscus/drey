@@ -12,6 +12,10 @@ export interface ScriptedCall {
   readonly name: string;
   readonly args: Record<string, unknown>;
   readonly answer?: string;
+  /** The vault the host says it worked in; absent: a host that does not say. */
+  readonly vault?: string;
+  /** With `vault`: the folders the host says the answer speaks of. */
+  readonly folders?: readonly string[];
 }
 
 /** A chat with a scripted model over a world of {@link skillsOver}: its shelf, its store and the real judge. */
@@ -27,7 +31,7 @@ export function chatOver(world: ReturnType<typeof skillsOver>) {
   const caps = (): LlmCapabilities => ({ tools: true, streaming: false, sessions: model.sessions, modelListing: true, imageAttachments: false });
   const ports: ChatEnginePorts = {
     readVaultText: async (path, vaultId) => world.disk.get(`${vaultId ?? 'work'}:${path}`) ?? null,
-    listVaults: async () => [{ id: 'work', name: 'Work', active: true }, { id: 'notes', name: 'Notes', active: false }],
+    listVaults: async () => [{ id: 'work', name: 'Work', path: 'C:/w', active: true }, { id: 'notes', name: 'Notes', path: 'C:/n', active: false }, { id: 'closed', name: 'Closed', path: 'C:/c', active: false }],
     activeVaultId: async () => 'work',
     resolveAssetPath: () => null,
     picturesOf: async () => [],
@@ -44,13 +48,17 @@ export function chatOver(world: ReturnType<typeof skillsOver>) {
     store,
     () => normalizeAppConfig({ llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'lmstudio', model: 'm', mayReadPrivate: model.trusted } }),
     async (messages, options) => {
-      const { onToolCall, sessionRef } = (options ?? {}) as { onToolCall?: (name: string, args: string) => Promise<string>; sessionRef?: string };
+      const { onToolCall, onToolEvent, vaultToolsWorkedIn, sessionRef } = options ?? {};
       sent.push({ all: JSON.stringify(messages), session: sessionRef });
       if (model.call === null) {
         return { text: 'Done.', toolTrace: [], sessionRef: 's1' };
       }
       const { name, answer } = model.call;
       const args = JSON.stringify(model.call.args);
+      onToolEvent?.({ phase: 'start', id: 'c1', name, argsJson: args });
+      if (model.call.vault !== undefined) {
+        vaultToolsWorkedIn?.(model.call.vault, model.call.folders);
+      }
       const text = answer ?? (await onToolCall!(name, args));
       const call = { id: 'c1', type: 'function' as const, function: { name, arguments: args } };
       return { text: 'Done.', toolTrace: [{ role: 'assistant' as const, content: null, tool_calls: [call] }, { role: 'tool' as const, tool_call_id: 'c1', content: text }], sessionRef: 's1' };

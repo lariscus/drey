@@ -45,6 +45,10 @@ export function applySendButton(
   const glyph = mode === 'stop' ? 'stop' : 'send';
   if (button.dataset['glyph'] !== glyph) {
     button.dataset['glyph'] = glyph;
-    button.replaceChildren(icon(glyph));
+    // Beside it stands the ring of a pause.
+    button.querySelector(':scope > .send-glyph')?.remove();
+    const node = icon(glyph);
+    node.classList.add('send-glyph');
+    button.prepend(node);
   }
 }

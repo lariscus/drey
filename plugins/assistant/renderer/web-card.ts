@@ -24,7 +24,7 @@ export function didSomething({ tool, meta }: Pick<ChatNoteTurn, 'tool' | 'meta'>
 }
 
 export function webCard(id: string, turn: ChatNoteTurn): ConversationCard {
-  return { id: `${id}${WEB_CARD}`, kind: 'card', text: '', render: { renderer: WEB_RENDERER, data: { keep: didSomething(turn) } } };
+  return { id: `${id}${WEB_CARD}`, kind: 'card', text: '', asks: false, render: { renderer: WEB_RENDERER, data: { keep: didSomething(turn) } } };
 }
 
 export type WebSwitch = Pick<AssistantShared, 'searchReady' | 'refreshWeb' | 'subscribe'>;

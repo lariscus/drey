@@ -16,7 +16,12 @@ export interface ListeningSetup {
   /** What it takes on the disk, bytes. */
   readonly takes: number;
   readonly language: ListeningLanguage;
+  readonly pause: SendPause;
 }
+
+/** After how many seconds without a word a conversation by voice sends; 0: only when the user does. */
+export const SEND_PAUSES = [1.5, 2, 3, 5, 0] as const;
+export type SendPause = (typeof SEND_PAUSES)[number];
 
 /** What the recognition is given: one channel, 16000 samples a second, from -1 to 1. */
 export const HEARD_RATE = 16_000;
@@ -34,10 +39,10 @@ export interface HeardSound {
   readonly samples: Float32Array;
 }
 
-/** The event `heard`, for the window that listens. `words`: every word of the run so far. */
+/** The event `heard`, for the window that listens. `words`: every word of the run so far, and the seconds of its sound that are worked through. */
 export type HeardWord =
   | { readonly run: number; readonly kind: 'ready' }
-  | { readonly run: number; readonly kind: 'words'; readonly text: string }
+  | { readonly run: number; readonly kind: 'words'; readonly text: string; readonly heard: number }
   /** The run is over with these words: it was finished here, or another window took over. */
   | { readonly run: number; readonly kind: 'finished'; readonly text: string }
   /** The recognition did not start, or ended by itself; the words told so far are all there are. */

@@ -19,7 +19,12 @@ type Args = Readonly<Record<string, unknown>>;
 export interface RepoAnswer {
   readonly text: string;
   readonly shown: readonly string[] | null;
+  /** The folders of the files the text speaks of without naming them; absent: it names all, or it cannot be told. */
+  readonly folders?: readonly string[];
 }
+
+/** Above this many the folders are not told: a caller keeps them with the call. */
+const MOST_FOLDERS = 200;
 
 const clip = (line: string): string => (line.length > REPO_LIMITS.lineChars ? `${line.slice(0, REPO_LIMITS.lineChars)}…` : line);
 
@@ -247,5 +252,7 @@ export async function gitLog(host: RepoHost, repo: RepoRef, args: Args, signal?:
   // A subject speaks of the files its commit touched.
   const files = found.commits.map((commit) => commit.files);
   const shown = files.includes(null) ? null : files.flatMap((touched) => touched ?? []);
-  return { text: `${commits.length} commits in ${repo.name}${path === '' ? '' : ` that touch ${path}`}, newest first (hash  date  author  subject):\n${commits.join('\n')}${notes}`, shown };
+  const spoken = found.commits.filter((commit) => commit.silent !== true).map((commit) => commit.files);
+  const folders = [...new Set(spoken.flatMap((touched) => touched ?? []).map(folderOf))];
+  return { text: `${commits.length} commits in ${repo.name}${path === '' ? '' : ` that touch ${path}`}, newest first (hash  date  author  subject):\n${commits.join('\n')}${notes}`, shown, ...(spoken.includes(null) || folders.length > MOST_FOLDERS ? {} : { folders }) };
 }

@@ -110,6 +110,7 @@ import { isAbort, normalizeDoc } from './doc-reply';
 import { afterWrite } from './after-write';
 import { NO_IMAGES, turnImages, type ImagePorts } from './turn-images';
 import { NO_SCANS, turnScans, type ScanPorts } from './turn-scans';
+import { CallVaults } from './call-vaults';
 import { TurnChanges, type TurnChange } from './turn-changes';
 import { TurnPages } from './turn-pages';
 import { confirmWords, type WordsOnlyPorts } from './words-only';
@@ -180,6 +181,8 @@ export type ChatFn = (
     onToolEvent?: (event: ToolCallEvent) => void;
     /** SDK 1.188: a vault-set or repository call of this call let through something of a *Private* folder. */
     vaultToolsReadPrivate?: (call: { readonly name: string; readonly argsJson: string }) => unknown;
+    /** SDK 1.257: the vault the call that runs now worked in. */
+    vaultToolsWorkedIn?: (vaultId: string, folders?: readonly string[]) => void;
     vaultToolsBound?: () => boolean;
     /** SDK 1.226 (ADR-0152): the sources of text from others the conversation read, and the host's word on more of them. */
     vaultToolsForeign?: () => readonly string[];
@@ -215,7 +218,7 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
    * note's vault list AND the ask's scope resolution (ADR-0069) read it.
    * `exists: false` marks a vault whose folder is gone (D-141).
    */
-  listVaults(): Promise<readonly { id: string; name: string; active: boolean; chatsDir?: string; exists?: boolean }[]>;
+  listVaults(): Promise<readonly { id: string; name: string; active: boolean; chatsDir?: string; exists?: boolean; path?: string; dailyDir?: string }[]>;
   /** The vault in front now, where the template library is read; absent: the turn's own. */
   vaultInFront?(): Promise<string | null>;
   /** Delta forwarding to the panel (the plugin's own `chat:delta` event). */
@@ -766,6 +769,7 @@ export class ChatEngine {
     });
     // What the tools did to the note in this turn, in order.
     const changed = new TurnChanges();
+    const callVaults = new CallVaults();
     const attachedAt = noteFile === null ? null : { vaultId: noteFile.vaultId ?? '', path: noteFile.path };
     const noteChanges = (): readonly TurnChange[] => (attachedAt === null ? [] : changed.of(attachedAt.vaultId, attachedAt.path));
     // External tools (ADR-0063): web_search, web_fetch and the user's MCP
@@ -952,7 +956,7 @@ export class ChatEngine {
           }
         : {}),
       // The conversation binding: the host reports a vault-set or repository call that let through a *Private* folder.
-      ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.note, vaultToolsForeign: foreign.sources } : {}),
+      ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsWorkedIn: callVaults.workedIn, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.note, vaultToolsForeign: foreign.sources } : {}),
       // M3: the web and the MCP servers take no call in a bound conversation.
       ...(withTools && externalOn ? { vetExternalCall: () => (boundNow() ? EXTERNAL_BOUND : null) } : {}),
       // req-611: the repository tools ride every call that takes tools; the host attaches them only
@@ -988,7 +992,13 @@ export class ChatEngine {
                     // The library read is the one of the project in front: after a switch that is another project's.
                     const own = activeVault?.id ?? null;
                     const inFront = this.ports.vaultInFront === undefined ? own : await this.ports.vaultInFront();
-                    return inFront === own ? templateTools.run(name, argsJson, signal) : TEMPLATES_ELSEWHERE;
+                    if (inFront !== own) {
+                      return TEMPLATES_ELSEWHERE;
+                    }
+                    if (own !== null) {
+                      callVaults.workedIn(own);
+                    }
+                    return templateTools.run(name, argsJson, signal);
                   }
                   if (crewSentence !== undefined && name === CREW_REQUEST_TOOL_NAME) {
                     return Promise.resolve(crewSentence);
@@ -1038,7 +1048,10 @@ export class ChatEngine {
                     return skills.read(argsJson);
                   }
                   if (skillDraft !== null && name === SKILL_DRAFT_TOOL) {
-                    return skillDraft.run(argsJson, ({ vaultId, path, after }) => changed.add({ vaultId, path, before: '', after, created: true }));
+                    return skillDraft.run(argsJson, ({ vaultId, path, after }) => {
+                      callVaults.workedIn(vaultId);
+                      changed.add({ vaultId, path, before: '', after, created: true });
+                    });
                   }
                   if (reports !== null && name === FILE_REPORT_TOOL) {
                     return reports.run(argsJson);
@@ -1067,6 +1080,7 @@ export class ChatEngine {
               pages.heard(event);
               // req-746: a path a call names is a file she has seen, for a view she proposes later in this turn.
               if (event.phase === 'start') {
+                callVaults.started(event);
                 seenFiles.add(event.argsJson);
               }
               if (taskId !== undefined) {
@@ -1318,7 +1332,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // the answer's subset. Best-effort overall: an index failure never
     // fails the ask.
     const posthocEntries: ChatToolEntry[] = [];
-    let toolEntries = withoutTabTexts(toolEntriesFromTrace(result.toolTrace));
+    let toolEntries = withoutTabTexts(callVaults.kept(toolEntriesFromTrace(result.toolTrace)));
     if (tasksTool !== null && answerText.trim() !== '') {
       toolEntries = refineTasksEntries(toolEntries, answerText);
       if (!modelCalledTasks) {

@@ -21,7 +21,7 @@ import { createQuestionCards, type QuestionSink } from './chat-questions.js';
 import { leftCardRenderer, LEFT_RENDERER } from './left-card.js';
 import { taskListNode } from './task-block.js';
 import { REPORT_RENDERER, type ReportCards } from './report-card.js';
-import { createViewCards } from './view-card.js';
+import { createViewCards, type ViewChoice } from './view-card.js';
 import { GO_ON_RENDERER, goOnCardRenderer } from './go-on-card.js';
 import { webCardRenderer, WEB_RENDERER, type WebSwitch } from './web-card.js';
 import { MODEL_CHAT } from '../shared/ask.js';
@@ -95,7 +95,7 @@ function sinkOf(context: ConversationCardContext): QuestionSink {
 }
 
 /** The renderers, over one plugin's session state. */
-export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch, reports: ReportCards): ConversationCardRenderer[] {
+export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch, reports: ReportCards, viewChoices: Map<string, ViewChoice> = new Map()): ConversationCardRenderer[] {
   const contexts = new CardContexts();
   const rerender = (key: string): void => contexts.of(key)?.rerender();
   const open = new Set<string>();
@@ -108,7 +108,8 @@ export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch, repor
       rerender(key);
     },
   });
-  const views = createViewCards(api, rerender);
+  // Read again, the card no longer asks (`ConversationCard.asks`).
+  const views = createViewCards(api, (key) => (rerender(key), void contexts.of(key)?.act('reread').catch(() => undefined)), viewChoices);
   const questions = createQuestionCards(api, {
     send: async (text, answers, id) => {
       const context = contexts.of(id);

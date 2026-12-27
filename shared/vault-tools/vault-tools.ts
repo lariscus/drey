@@ -83,9 +83,9 @@ export type {
   VaultWriteRule,
 } from './types';
 
-/** A result with the read point's word on what the call let through: something of a *Private* folder, or text from others (`McpToolResult`). */
+/** A result with the vault the call worked in and the read point's word on what it let through: something of a *Private* folder, or text from others (`McpToolResult`). */
 function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
-  const told = scope.readForeign.length === 0 ? result : { ...result, foreign: scope.readForeign };
+  const told = { ...result, ...(scope.readForeign.length === 0 ? {} : { foreign: scope.readForeign }), ...(scope.workedIn === null ? {} : { vault: scope.workedIn }) };
   return scope.readPrivate ? { ...told, private: true } : told;
 }
 

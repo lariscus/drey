@@ -16,15 +16,15 @@ import { el } from './dom.js';
 type CardApi = Pick<DreyPluginApi, 'i18n'> & { readonly ui: Pick<DreyPluginApi['ui'], 'viewProposals'> };
 
 /** What the owner did with one card: kept (the view stands), discarded, or a refusal at *Keep*. */
-type Choice = { readonly kind: 'kept' } | { readonly kind: 'discarded' } | { readonly kind: 'refused'; readonly sentence: string };
+export type ViewChoice = { readonly kind: 'kept' } | { readonly kind: 'discarded' } | { readonly kind: 'refused'; readonly sentence: string };
 
 export interface ViewCards {
   /** The transcript entry of the card a turn proposed; `id` names the card for this session (chat and turn). */
   entry(id: string, view: ChatViewMeta): TranscriptEntry;
 }
 
-export function createViewCards(api: CardApi, rerender: (id: string) => void): ViewCards {
-  const chosen = new Map<string, Choice>();
+/** `chosen`: what he did with each card in this session, by its id. */
+export function createViewCards(api: CardApi, rerender: (id: string) => void, chosen: Map<string, ViewChoice> = new Map()): ViewCards {
   const busy = new Set<string>();
 
   const keep = async (id: string, view: ChatViewMeta): Promise<void> => {

@@ -32,7 +32,7 @@ export function openFilePicker(
   api: DreyPluginApi,
   parts: MessageParts,
   lists: VaultLists,
-  open: { readonly anchor: HTMLElement; readonly kind: VaultPickKind; readonly above?: HTMLElement },
+  open: { readonly anchor: HTMLElement; readonly kind: VaultPickKind; readonly above?: HTMLElement; readonly closed?: () => void },
 ): void {
   const t = (key: MessageKey, params?: Record<string, string>): string => api.i18n.t(key, params);
   const { kind } = open;
@@ -176,7 +176,7 @@ export function openFilePicker(
     }
   });
 
-  close = showAnchoredPicker(box, open.anchor, () => window.setTimeout(() => filterInput.focus(), 0), { edge: 'start', above: open.above, holdOverlay: (element) => api.ui.holdOverlay(element) });
+  close = showAnchoredPicker(box, open.anchor, () => window.setTimeout(() => filterInput.focus(), 0), { edge: 'start', above: open.above, closed: open.closed, holdOverlay: (element) => api.ui.holdOverlay(element) });
 
   void (kind === 'files' ? lists.files : lists.images).ensureLoaded().then((loaded) => {
     paths = loaded;

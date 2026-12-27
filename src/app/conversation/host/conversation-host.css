@@ -288,7 +288,7 @@
   color: var(--text-6);
   font-family: var(--font-sans);
   font-size: var(--fs-text);
-  max-width: 60%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -933,7 +933,6 @@ input.assistant-picker-input {
   border-radius: var(--radius-control);
   color: var(--text-4);
   font-size: var(--fs-text);
-  max-width: 60%;
 }
 
 .assistant-composer .model-btn .model-name {
@@ -1586,10 +1585,26 @@ input.assistant-picker-input {
   box-shadow: 0 0 0 1px var(--accent-muted) inset;
 }
 
-.assistant-composer .composer-meta {
+.assistant-composer .composer-meta,
+.assistant-composer .meta-what,
+.assistant-composer .meta-speak {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+/* In a narrow panel the buttons to speak and to send go below: the model's name is never cut for them. */
+.assistant-composer .composer-meta {
+  flex-wrap: wrap;
+}
+
+.assistant-composer .meta-what {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.assistant-composer .meta-speak {
+  margin-left: auto;
 }
 
 .assistant-composer .composer-meta .meta-spacer {
@@ -1597,6 +1612,7 @@ input.assistant-picker-input {
 }
 
 .assistant-composer .composer-meta .icon-btn {
+  flex: none;
   width: var(--icon-btn);
   height: var(--icon-btn);
   border-radius: var(--radius-control);
@@ -1625,10 +1641,23 @@ input.assistant-picker-input {
 }
 
 .assistant-composer .send {
+  position: relative;
   width: 28px;
   height: 28px;
   margin-left: 2px;
   border-radius: var(--radius-control);
+}
+
+/* A pause runs in a conversation by voice (ADR-0185): the message goes when the ring is closed. */
+.assistant-composer .send .send-ring {
+  position: absolute;
+  inset: -3px;
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: var(--toggle-on);
+  stroke-width: 2px;
+  pointer-events: none;
 }
 
 .assistant-panel {

@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { modalOpen, onModalOpen } from '@cards/modal-focus';
 import { ModalFocusDirective } from './modal-focus.directive';
 
 @Component({
@@ -46,6 +47,20 @@ describe('appModalFocus', () => {
     (document.activeElement ?? document.body).dispatchEvent(event);
     return event.defaultPrevented;
   }
+
+  it('tells that the first dialog opened and the last one closed, not what is between', async () => {
+    const { show } = await rig();
+    const told: boolean[] = [];
+    const off = onModalOpen(() => told.push(modalOpen()));
+    await show('first', true);
+    await show('second', true);
+    await show('first', false);
+    expect(told).toEqual([true]);
+    await show('second', false);
+    off();
+    await show('first', true);
+    expect(told).toEqual([true, false]);
+  });
 
   it('takes the keyboard when the dialog opens and gives it back when it closes', async () => {
     const { show } = await rig();

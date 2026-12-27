@@ -167,6 +167,14 @@ describe('the read point tells the caller when a call let through something of a
   });
 });
 
+it('the caller hears in which vault each call worked, for its record', async () => {
+  const h = harness(LOCAL_MODEL);
+  const worked: string[] = [];
+  h.script.push(['vault_read', { path: 'open/a.md' }], ['vault_list', {}], ['vault_read', { path: 'open/a.md', vault: 'elsewhere' }]);
+  await h.llm.chat([], { vaultTools: true, vaultToolsScope: ['notes'], vaultToolsWorkedIn: (vaultId) => worked.push(vaultId) });
+  expect(worked).toEqual(['notes', 'notes']);
+});
+
 describe('the record of a Private read stands before the model hears what was read', () => {
   it('the text waits until the caller has recorded it', async () => {
     const h = harness(LOCAL_MODEL);

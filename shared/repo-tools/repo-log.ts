@@ -18,6 +18,8 @@ const LOOKS = 5;
 export interface OpenCommit {
   readonly line: string;
   readonly files: readonly string[] | null;
+  /** Its subject is left out, so it says nothing of these files. */
+  readonly silent?: true;
 }
 
 export interface OpenCommits {
@@ -61,7 +63,7 @@ const withoutSubject = (line: string): string => [...line.split('\t').slice(0, 3
 function cutOff(repo: RepoRef, block: string, searched: boolean): OpenCommit[] {
   const [head = '', ...rest] = block.split('\n');
   const files = rest.slice(0, -1).filter((file) => file.trim() !== '');
-  return searched || !files.some((file) => isOpen(repo, file)) ? [] : [{ line: withoutSubject(head.trimEnd()), files: null }];
+  return searched || !files.some((file) => isOpen(repo, file)) ? [] : [{ line: withoutSubject(head.trimEnd()), files: null, silent: true }];
 }
 
 /** The commit's line as the reader may see it; none for one that is left out. */
@@ -75,7 +77,7 @@ function shown(repo: RepoRef, block: string, searched: boolean): OpenCommit[] {
   if (open.length === files.length) {
     return files.length === 0 && (repo.access !== undefined || repo.deny !== undefined) ? [] : [{ line, files: told }];
   }
-  return open.length === 0 || searched ? [] : [{ line: withoutSubject(line), files: told }];
+  return open.length === 0 || searched ? [] : [{ line: withoutSubject(line), files: told, silent: true }];
 }
 
 /** git writes a name with a quote or a control character in quotes: it cannot be judged. A picture or another binary file closes nothing. */

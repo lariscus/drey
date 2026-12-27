@@ -5,6 +5,7 @@
  */
 import type { ConversationScreen, ConversationStrip, ConversationStripPlace } from '../../../../shared/plugin-api/renderer';
 import type { ConversationHostParts } from '../conversation-parts.service';
+import type { ComposerTalk } from './composer-talk';
 import { el } from './dom';
 import type { ScreenAnswers } from './screen-answer';
 import type { TargetController } from './targets';
@@ -21,15 +22,17 @@ export class Strips {
     targets: TargetController,
     answers: ScreenAnswers,
     private readonly place: ConversationStripPlace = 'thread',
+    talk: ComposerTalk | null = null,
   ) {
     this.node = place === 'thread' ? el('div', 'conversation-strips') : el('span', 'composer-strips');
     this.screen = {
       targetId: () => (targets.activeId() === MODEL_TARGET ? null : targets.activeId()),
       onChange: (listener) => {
-        const offs = [targets.subscribe(listener), answers.onLeave(listener)];
+        const offs = [targets.subscribe(listener), answers.onLeave(listener), ...(talk === null ? [] : [talk.onChange(listener)])];
         return () => offs.forEach((off) => off());
       },
       answer: () => answers.answer(),
+      ...(talk === null ? {} : { talk }),
     };
     this.off = parts.onChange(() => this.follow());
     this.follow();

@@ -38,6 +38,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   vaultToolsForeign: () => [],
   vaultToolsReadForeign: noop,
   vetExternalCall: () => null,
+  vaultToolsWorkedIn: () => undefined,
 };
 
 describe('sdkChatOptions (req-581)', () => {

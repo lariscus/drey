@@ -98,6 +98,8 @@ const plugin: MainPluginModule = {
         name: vault.name,
         active: vault.active === true,
         exists: vault.exists,
+        path: vault.path,
+        ...(vault.dailyDir !== undefined ? { dailyDir: vault.dailyDir } : {}),
         ...(vault.chatsDir !== undefined ? { chatsDir: vault.chatsDir } : {}),
       }));
     // What a running turn asks: the project it was sent from, not the one in front by now (ADR-0149).

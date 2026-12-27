@@ -33,7 +33,7 @@ export class ListeningService {
         this.deps.recognition.started();
         tell({ run: id, kind: 'ready' });
       },
-      words: (text) => tell({ run: id, kind: 'words', text }),
+      words: (text, heard) => tell({ run: id, kind: 'words', text, heard }),
       finished: (text) => tell({ run: id, kind: 'finished', text }),
       failed: (begun) => {
         if (!begun) {

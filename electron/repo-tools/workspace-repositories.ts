@@ -65,6 +65,7 @@ export function workspaceRepositories(workspaces: WorkspaceReader, mayReadPrivat
     .filter((source) => source.kind === 'repository' && source.exists && source.clone?.state !== 'cloning')
     .map((source) => ({
       name: source.name,
+      vaultId: source.vaultId,
       root: source.path.replace(/\\/g, '/'),
       deny: new DenyList(active.deny ?? [], denyListsOver(all, source)),
       access: { source: source.name, pia: unreadable ? { default: 'none' } : piaForReader(through(source.name, source.vaultId), mayReadPrivate) },
