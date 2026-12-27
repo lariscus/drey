@@ -68,8 +68,10 @@ export interface PluginSkills {
   offered(reader: SkillReader): Promise<readonly string[]>;
   /** The version in use of a skill {@link offered} names, by that name; null: there is none of it. */
   read(name: string, reader: SkillReader): Promise<GivenSkill | null>;
-  /** The skill the owner put on his message himself: its version in use, or with `draft` the text its file has now. Null: it is not there, or closed to the reader. */
+  /** The skill the owner put on his message himself: its version in use, or with `draft` the text its file has now. Null: it is not there, closed to the reader, or longer than a model can read. */
   pick(at: { readonly vaultId: string; readonly path: string }, reader: SkillReader & { readonly draft?: boolean }): Promise<GivenSkill | null>;
+  /** Whether a skill or prompt file lies at this place and is open to the reader, whatever its text. */
+  has(at: { readonly vaultId: string; readonly path: string }, reader: SkillReader): Promise<boolean>;
   /** A model wrote a draft in a conversation that had read text from others: the line above the draft names the sources. */
   noteForeign(at: { readonly vaultId: string; readonly path: string }, sources: readonly string[]): Promise<void>;
 }

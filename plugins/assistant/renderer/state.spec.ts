@@ -947,6 +947,13 @@ describe('assistant plugin state — misc surface', () => {
     expect(h.state.parts.noteIncluded()).toBe(true);
     expect(h.state.parts.extraFiles()).toEqual([]);
 
+    // The file of a skill on the message stays off it; a file of the same path in another folder does not.
+    h.setActiveVaultId('v');
+    h.state.parts.skills.pick({ vaultId: 'other', path: 'c.md', name: 'C' });
+    expect(h.state.parts.noteIncluded()).toBe(true);
+    h.state.parts.skills.pick({ vaultId: 'v', path: 'c.md', name: 'C' });
+    expect(h.state.parts.noteIncluded()).toBe(false);
+
     h.setActive('a.md');
     h.state.parts.openNote('a.md');
     expect(h.state.parts.noteIncluded()).toBe(false);

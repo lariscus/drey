@@ -24,8 +24,11 @@ export interface SkillReads {
   readonly foreign: (sources: readonly string[]) => Promise<void>;
 }
 
-/** The skills he put on the message, in his order; null: one of them is not there, not in use, or closed to the reader. */
+/** The skills he put on the message, in his order; null: one of them is not there, not in use, or closed to the reader, or they are more than an answer takes. */
 export async function pickedSkills(skills: PluginSkills | undefined, asked: readonly AskSkill[], mayReadPrivate: boolean): Promise<readonly GivenSkill[] | null> {
+  if (asked.length > SKILLS_MAX) {
+    return null;
+  }
   const given: GivenSkill[] = [];
   for (const { vaultId, path, draft } of asked) {
     const skill = (await skills?.pick({ vaultId, path }, { mayReadPrivate, ...(draft === true ? { draft } : {}) })) ?? null;
@@ -40,7 +43,7 @@ export async function pickedSkills(skills: PluginSkills | undefined, asked: read
 /** Whether the note of a turn is a skill: its text is worked on there, not followed. */
 export async function isSkillNote(skills: PluginSkills | undefined, note: { readonly vaultId?: string | null; readonly path: string }, mayReadPrivate: boolean): Promise<boolean> {
   const { vaultId, path } = note;
-  return typeof vaultId === 'string' && path.toLowerCase().endsWith(`/${SKILL_FILE.toLowerCase()}`) && ((await skills?.pick({ vaultId, path }, { mayReadPrivate, draft: true }).catch(() => null)) ?? null) !== null;
+  return typeof vaultId === 'string' && path.toLowerCase().endsWith(`/${SKILL_FILE.toLowerCase()}`) && (await skills?.has({ vaultId, path }, { mayReadPrivate }).catch(() => false)) === true;
 }
 
 /** What rode his last question, for the same question once more. */

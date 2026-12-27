@@ -265,7 +265,7 @@ export interface PluginHostDeps {
 export { assistantVaultOptions } from './plugin-context';
 
 /** A host without skills. */
-const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, noteForeign: async () => undefined };
+const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined };
 
 export class PluginHost {
   private readonly discovered = new Map<string, DiscoveredPlugin>();

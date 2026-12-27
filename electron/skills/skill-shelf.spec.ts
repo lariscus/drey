@@ -127,6 +127,7 @@ describe('what a model gets of a skill', () => {
     const { shelf, reader } = skillsOver({ [KEY]: long });
     expect(await shelf.press(AT, long)).toEqual({ kind: 'too-long' });
     expect(await reader.pick(AT, { mayReadPrivate: false, draft: true })).toBeNull();
+    expect(await reader.has(AT, anyone)).toBe(true);
     expect(await shelf.list()).toMatchObject([{ state: 'draft', tooLong: true }]);
   });
 

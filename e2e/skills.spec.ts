@@ -98,6 +98,7 @@ test('made in the chat, put into use by the press, taken by the next request, an
   expect(systemOf(model.answersOf('read')[0]!)).toContain(`- Reports: ${USED_FOR}`);
   await expect(panelOf(page).getByText(/skill Reports/).first()).toBeVisible();
   await shot(page, 'skills-3');
+  await panelOf(page).locator('.tx-answer .tx-reply').last().hover();
   await panelOf(page).locator('.tx-details').last().click();
   await expect(page.locator('.usage-skill').first()).toHaveText(/Reports/);
   await shot(page, 'skills-3-details');
@@ -168,6 +169,7 @@ test.describe('a skill that is there', () => {
     await input.press('Backspace');
     await input.press('i');
     await input.press('Enter'); // faster than the list: it waits for its entry
+    await expect(input).not.toContainText('/holi');
     await expect(panelOf(page).locator('.assistant-composer')).toContainText('Holiday planning');
     await input.pressSequentially(ASK.trip);
     await shot(page, 'skills-4-chip');

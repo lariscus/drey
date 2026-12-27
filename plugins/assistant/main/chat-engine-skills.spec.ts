@@ -30,6 +30,7 @@ function harness(shelf: GivenSkill[], { tools = true, trusted = true, reads = []
       const found = open(mayReadPrivate).find((one) => one.path === path);
       return found === undefined ? null : draft === true ? { ...found, text: `Draft of ${found.name}.`, draft: true } : found;
     },
+    has: async ({ path }, { mayReadPrivate }) => open(mayReadPrivate).some((one) => one.path === path),
     noteForeign: async () => undefined,
   };
   const ports: ChatEnginePorts = {
@@ -114,6 +115,13 @@ describe('the skills of a message', () => {
     await engine.ask(ask({ skills: [at('Reports', { draft: true })] }));
     expect(calls[0]!.message).toContain('Draft of Reports.');
     expect(calls[0]!.answers).toEqual([expect.stringContaining('already have')]);
+  });
+
+  it('refuses a message with more skills than an answer takes', async () => {
+    const names = ['A', 'B', 'C', 'D'];
+    const { engine, calls } = harness(names.map((name) => skill(name)));
+    await expect(engine.ask(ask({ skills: names.map((name) => at(name)) }))).rejects.toThrow(SKILL_AWAY_KEY);
+    expect(calls).toEqual([]);
   });
 
   it('refuses the message when a skill on it is gone, and writes and sends nothing', async () => {

@@ -2,7 +2,7 @@
  * Which skills go along with a message, as one line each (the owner's budget): at most {@link LINE_MAX} characters a
  * line and {@link LINES_MAX} in all. What does not go along is told in the list of the skills. Pure.
  */
-import { TOOL_RESULT_MAX_CHARS } from '../llm/tool-loop';
+import { TOOL_RESULT_MAX_CHARS } from '../llm';
 import { cutLine, givenText, onOneLine } from './skill-text';
 
 export const LINE_MAX = 200;

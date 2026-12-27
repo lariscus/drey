@@ -44,6 +44,10 @@ export function skillReader({ shelf, home, openText }: SkillReaderDeps): PluginS
       const skill = await shelf.find(at);
       return skill === null ? null : give(skill, reader);
     },
+    has: async (at, { mayReadPrivate }) => {
+      const skill = await shelf.find(at);
+      return skill !== null && (await shelf.verdict(skill, mayReadPrivate)).closed === null;
+    },
     noteForeign: (at, sources) => shelf.noteForeign(at, sources),
   };
 }
