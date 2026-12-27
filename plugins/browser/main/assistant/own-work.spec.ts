@@ -75,9 +75,9 @@ let needs: WebTabNeed[];
 let says: 'continue' | 'skip' | null;
 let open: boolean;
 
-function releaseFor(more: Partial<Record<'site' | 'tab', string | null>> = {}): TabRelease {
+function releaseFor(more: { site?: string; tab?: string | null; app?: boolean } = {}): TabRelease {
   const over = new AbortController();
-  return { chat: 'a', site: SITE, tab: '1', over: over.signal, end: () => over.abort(), ...more } as unknown as TabRelease;
+  return { chat: 'a', site: SITE, tab: '1', app: more.tab === null, over: over.signal, end: () => over.abort(), ...more } as unknown as TabRelease;
 }
 function use(release: TabRelease, asked: Partial<NonNullable<OwnTabOrder['use']>> | null, more: Partial<OwnTabOrder> = {}): Promise<WebTabRead> {
   const waits = (need: WebTabNeed | null): void => {
@@ -142,6 +142,15 @@ describe('with a release', () => {
     await use(release, { press: 'c1' }, { tab: '2' });
     expect([kinds(), steps]).toEqual([[], ['press c1', 'press c1']]);
     expect(await use(releaseFor({ tab: null, site: `${SITE}:4300` }), { press: 'c1' })).toEqual({ kind: 'no-tab' });
+  });
+
+  it('an app of his own in his network is worked without a card in its one tab, until that leaves', async () => {
+    const release = releaseFor({ app: true });
+    await use(release, { press: 'c1' });
+    expect([kinds(), steps]).toEqual([[], ['press c1']]);
+    expect(await use(release, { press: 'c1' }, { tab: '2' })).toEqual({ kind: 'no-tab' });
+    tab.stands('https://tides.example/');
+    expect(release.over.aborted).toBe(true);
   });
 
   it('the sign stands as long as the release does', async () => {

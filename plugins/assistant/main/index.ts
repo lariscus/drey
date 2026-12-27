@@ -411,7 +411,7 @@ const plugin: MainPluginModule = {
     // ADR-0177: what the owner said on the card of a page that waits; false: it waits no more.
     ctx.ipc.handle('chat:pageAnswer', (payload) => {
       const { need, answer } = (payload ?? {}) as { need?: unknown; answer?: unknown };
-      return typeof need === 'string' && (answer === 'continue' || answer === 'skip') && ctx.webTabs.answer(need, answer);
+      return typeof need === 'string' && (answer === 'continue' || answer === 'skip' || answer === 'own-app') && ctx.webTabs.answer(need, answer);
     });
     ctx.ipc.handle('chat:viewResult', (payload) => viewRelay.settle(payload));
     // A window that starts, or starts over, answers no call from before: none of them waits any longer.

@@ -85,7 +85,7 @@ const isBeside = (value: unknown): value is PageBeside => isObject(value) && isS
 const isTextOrNone = (value: unknown): boolean => value === undefined || isString(value);
 const isSend = (value: unknown): value is PageSend =>
   isObject(value) && listOf(value['fields'], isField) && (value['button'] === null || isString(value['button'])) && isTextOrNone(value['buttonName']) && isTextOrNone(value['to']) && (value['opens'] === undefined || (isObject(value['opens']) && isString(value['opens']['address']) && isTextOrNone(value['opens']['label']))) && (value['also'] === undefined || listOf(value['also'], isBeside));
-const isRelease = (value: unknown): value is TabReleaseAsk => isObject(value) && isString(value['title']) && isString(value['reason']) && (value['port'] === undefined || isIndex(value['port']));
+const isRelease = (value: unknown): value is TabReleaseAsk => isObject(value) && isString(value['title']) && isString(value['reason']) && (value['port'] === undefined || isIndex(value['port'])) && (value['network'] === undefined || value['network'] === true);
 const CARD_STATES = new Set(['open', 'answered', 'closed']);
 
 /** Each renderer's check: the data as its shape, or null where it is not. */

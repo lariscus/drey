@@ -23,7 +23,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-release-'));
   releases = new TabReleases();
   webTabs = new WebTabs(vi.fn(), vi.fn(), releases);
-  given = releases.give({ chat: CHAT, tab: '1', site: 'https://ferries.example', app: false });
+  given = releases.give({ chat: CHAT, tab: '1', site: 'https://ferries.example', app: false, everyTab: false });
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -79,6 +79,6 @@ describe('what he pressed on the card', () => {
     answers.get('stranger')!();
     answers.get('assistant')!();
     expect(said).toEqual([['stranger', false], ['assistant', true]]);
-    expect(await asked).toBe(true);
+    expect(await asked).toBe('continue');
   });
 });

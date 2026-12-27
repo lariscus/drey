@@ -3,8 +3,8 @@ import type { WebTabNeed } from '../../shared/plugin-api/web-tabs';
 import { TabReleases } from './tab-releases';
 
 const SITE = 'https://ferries.example';
-const one = { chat: 'a', tab: '1', site: SITE, app: false };
-const app = { chat: 'a', tab: '1', site: 'http://localhost:4300', app: true };
+const one = { chat: 'a', tab: '1', site: SITE, app: false, everyTab: false };
+const app = { chat: 'a', tab: '1', site: 'http://localhost:4300', app: true, everyTab: true };
 const ask = { title: 'My trip', reason: 'x' };
 
 describe('a release', () => {
@@ -15,7 +15,7 @@ describe('a release', () => {
     const { id } = needs[0]!;
     expect(needs[0]).toMatchObject({ kind: 'release', release: ask });
     expect([releases.answer('other', 'continue'), releases.answer(id, 'continue'), releases.answer(id, 'continue')]).toEqual([false, true, false]);
-    expect(await asked).toBe(true);
+    expect(await asked).toBe('continue');
     expect(needs.at(-1)).toBeNull();
   });
 
@@ -25,12 +25,23 @@ describe('a release', () => {
     const waits = (need: WebTabNeed | null): void => void (id = need?.id ?? id);
     const no = releases.ask(ask, waits, new AbortController().signal);
     releases.answer(id, 'skip');
-    expect(await no).toBe(false);
+    expect(await no).toBe('skip');
     const over = new AbortController();
     const ended = releases.ask(ask, waits, over.signal);
     over.abort(new Error('cancelled'));
     await expect(ended).rejects.toThrow('cancelled');
     expect(releases.answer(id, 'continue')).toBe(false);
+  });
+
+  it('takes the tick of an own app only from the card that has it', async () => {
+    const releases = new TabReleases();
+    const said = async (more: object): Promise<string> => {
+      let id = '';
+      const asked = releases.ask({ ...ask, ...more }, (need) => void (id = need?.id ?? id), new AbortController().signal);
+      releases.answer(id, 'own-app');
+      return asked;
+    };
+    expect([await said({ network: true }), await said({}), await said({ port: 4300 })]).toEqual(['own-app', 'skip', 'skip']);
   });
 
   it('holds for one conversation, tab and origin', () => {
@@ -49,6 +60,13 @@ describe('a release', () => {
     releases.give(app);
     expect(releases.find({ ...app, tab: '2' })).toBeDefined();
     expect(['http://127.0.0.1:4300', 'http://localhost:4301', 'https://localhost:4300'].map((site) => releases.find({ ...app, site }))).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('holds for the one tab of an app in his network', () => {
+    const releases = new TabReleases();
+    const lan = { chat: 'a', tab: '1', site: 'http://192.168.1.20:4300', app: true, everyTab: false };
+    expect(releases.give(lan)).toMatchObject({ tab: '1', app: true });
+    expect(releases.find({ ...lan, tab: '2' })).toBeUndefined();
   });
 
   it('ends with its chat, or with the folder of chats, and with no other', () => {

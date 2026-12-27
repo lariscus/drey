@@ -5,35 +5,35 @@
 import { randomUUID } from 'node:crypto';
 import type { TabRelease, TabReleaseAsk, WebTabAnswer, WebTabNeed } from '../../shared/plugin-api/web-tabs';
 
-/** For which conversation, tab and origin. `app`: an app of his own, so every tab at this origin. */
+/** For which conversation, tab and origin. `app`: an app of his own. `everyTab`: every tab at this origin, on this computer only. */
 export interface ReleaseFor {
   readonly chat: string;
   readonly tab: string;
   readonly site: string;
   readonly app: boolean;
+  readonly everyTab: boolean;
 }
 
 export class TabReleases {
   private readonly held = new Set<TabRelease>();
-  private readonly open = new Map<string, (answer: WebTabAnswer) => void>();
+  private readonly open = new Map<string, { readonly network: boolean; readonly answer: (answer: WebTabAnswer) => void }>();
 
   find({ chat, tab, site }: Pick<ReleaseFor, 'chat' | 'tab' | 'site'>): TabRelease | undefined {
     return [...this.held].find((one) => one.chat === chat && one.site === site && (one.tab === null || one.tab === tab));
   }
 
-  /** Shows the card and waits. Rejects when `signal` ends the answer in the chat. */
-  async ask(release: TabReleaseAsk, waits: (need: WebTabNeed | null) => void, signal: AbortSignal): Promise<boolean> {
+  /** Shows the card and waits for his answer. Rejects when `signal` ends the answer in the chat. */
+  async ask(release: TabReleaseAsk, waits: (need: WebTabNeed | null) => void, signal: AbortSignal): Promise<WebTabAnswer> {
     signal.throwIfAborted();
     const id = randomUUID();
     let stop = (): void => undefined;
     try {
-      const answer = await new Promise<WebTabAnswer>((resolve, reject) => {
+      return await new Promise<WebTabAnswer>((resolve, reject) => {
         stop = () => reject(signal.reason as Error);
         signal.addEventListener('abort', stop, { once: true });
-        this.open.set(id, resolve);
+        this.open.set(id, { network: release.network === true, answer: resolve });
         waits({ id, kind: 'release', release });
       });
-      return answer === 'continue';
     } finally {
       signal.removeEventListener('abort', stop);
       this.open.delete(id);
@@ -45,7 +45,8 @@ export class TabReleases {
   answer(needId: string, answer: WebTabAnswer): boolean {
     const open = this.open.get(needId);
     this.open.delete(needId);
-    open?.(answer);
+    // The tick is on the card of an address in his network alone.
+    open?.answer(answer === 'own-app' && !open.network ? 'skip' : answer);
     return open !== undefined;
   }
 
@@ -60,9 +61,9 @@ export class TabReleases {
   }
 
   /** After his yes. What another conversation held of the same tab ends. */
-  give({ chat, tab, site, app }: ReleaseFor): TabRelease {
+  give({ chat, tab, site, app, everyTab }: ReleaseFor): TabRelease {
     for (const one of [...this.held]) {
-      if (one.tab === tab || (one.site === site && (app || one.tab === null))) {
+      if (one.tab === tab || (one.site === site && (everyTab || one.tab === null))) {
         one.end();
       }
     }
@@ -70,7 +71,8 @@ export class TabReleases {
     const release = Object.freeze({
       chat,
       site,
-      tab: app ? null : tab,
+      app,
+      tab: everyTab ? null : tab,
       over: over.signal,
       end: () => {
         this.held.delete(release);

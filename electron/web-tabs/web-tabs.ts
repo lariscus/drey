@@ -39,7 +39,7 @@ export class WebTabs {
     if (pluginId !== CHAT) {
       return false;
     }
-    return this.releases.answer(needId, answer) || (this.current?.answer(needId, answer) ?? false);
+    return this.releases.answer(needId, answer) || (answer !== 'own-app' && (this.current?.answer(needId, answer) ?? false));
   }
 
   /** The chat, or the folder of chats, at `place` was stopped, deleted, renamed or moved. */

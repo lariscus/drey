@@ -129,9 +129,32 @@ describe('an address on this computer or in his network', () => {
     expect(told.at(-1)?.released?.app).toBe(true);
   });
 
-  it.each(['http://192.168.1.1/', 'http://nas/', 'http://app.localhost:4300/', 'http://127.0.0.2:4300/', 'http://printer.local/', 'http://[fe80::1]/'])('%s is no app of his own', async (url) => {
+  it.each(['http://192.168.1.1/', 'http://10.0.0.7:4300/', 'http://172.16.0.9/', 'http://172.31.255.1/', 'http://[fd12:3456::1]:4300/'])('%s counts as a foreign site, except where he ticks that it is his own app, for this one tab', async (url) => {
     tab = { ...tab, url };
+    await call();
+    expect(told.find(({ need }) => need !== undefined)?.need?.release).toEqual({ title: 'My trip', reason: expect.any(String), network: true });
+    expect(orders[0]!.release).toMatchObject({ tab: '1', app: false });
+    orders[0]!.release.end();
+    press = 'own-app';
+    await call();
+    expect(orders[1]!.release).toMatchObject({ tab: '1', app: true, site: new URL(url).origin });
+  });
+
+  it.each(['http://nas/', 'http://intranet/', 'http://erp.firma.local/', 'http://printer.local/', 'http://app.localhost:4300/', 'http://127.0.0.2:4300/', 'http://169.254.169.254/', 'http://[fe80::1]/', 'http://[::ffff:192.168.1.1]/', 'http://100.64.0.1/'])('%s can only be read', async (url) => {
+    [tab, press] = [{ ...tab, url }, 'own-app'];
     expect((await call()).text).toMatch(/It can be read, but not used/);
-    expect(orders).toEqual([]);
+    expect([orders, told.some(({ need }) => need !== undefined)]).toEqual([[], false]);
+  });
+
+  it.each(['http://110.1.2.3/', 'https://10.example/', 'https://192.168.1.1.example/', 'https://fd12.example/'])('%s is a site of the web', async (url) => {
+    tab = { ...tab, url };
+    await call();
+    expect(told.find(({ need }) => need !== undefined)?.need?.release).not.toHaveProperty('network');
+  });
+
+  it('a site of the web has no such tick', async () => {
+    press = 'own-app';
+    expect((await call()).text).toMatch(/^Error: the owner said no/);
+    expect(told.find(({ need }) => need !== undefined)?.need?.release).not.toHaveProperty('network');
   });
 });

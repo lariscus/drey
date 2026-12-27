@@ -145,7 +145,7 @@ export class OwnWorkTabs implements OwnTabsWork {
       return { kind: 'no-tab' };
     }
     const page = (tab.page ??= new OwnPage(tab.contents));
-    page.use.linksAs = order.release.tab === null ? 'pressed' : 'opened';
+    page.use.linksAs = order.release.app ? 'pressed' : 'opened';
     const reading = this.readingOf(tab, page, order);
     const cancel = (): void => reading.end('cancelled');
     const over = (): void => reading.end('stopped');
@@ -171,7 +171,7 @@ export class OwnWorkTabs implements OwnTabsWork {
 
   private readingOf(tab: Tab, page: OwnPage, order: OwnTabOrder): Reading {
     const { release, use } = order;
-    const released: Released = { site: release.site, app: release.tab === null, mixed: order.mixed };
+    const released: Released = { site: release.site, app: release.app, mixed: order.mixed };
     const work: typeof useControls = async (asked, did, ports) => {
       const own = {
         ...ports,

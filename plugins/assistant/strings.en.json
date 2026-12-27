@@ -168,6 +168,8 @@
   "assistant.release.reason": "Its reason",
   "assistant.release.runs_on": "Runs on",
   "assistant.release.this_computer": "This computer, port {port}",
+  "assistant.release.network": "Your network",
+  "assistant.release.own_app": "This is my own app",
   "assistant.release.does": "Does then",
   "assistant.release.does_site": "Opens pages of this site",
   "assistant.release.does_app": "Everything in this app without asking, also send, change and delete",

@@ -36,8 +36,8 @@ const REASON_MOST = 300;
 const APPS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 const DENIED = 'Error: the owner said no to a release of this tab. Do not ask again unless he wants it, and say so in the answer.';
-const MOVED = 'Error: the tab went elsewhere while the owner was asked, so nothing was released. List the tabs again if the question still needs it.';
 const NETWORK = "Error: this address lies in the owner's network. It can be read, but not used.";
+const MOVED = 'Error: the tab went elsewhere while the owner was asked, so nothing was released. List the tabs again if the question still needs it.';
 /** Why the work ended before the page could be handed over. */
 const ENDED: Readonly<Record<string, string>> = {
   denied: 'the owner said no. Nothing of it was done. Do not try it again unless he asks',
@@ -117,17 +117,19 @@ export class OwnTabsUse {
   /** The card, and after his yes the release; a string says why there is none. */
   private async askFor({ tab, site }: Place, { chat, reason, tell, signal }: { readonly chat: WebTabChat; readonly reason: string; readonly tell: Tell; readonly signal: AbortSignal }): Promise<TabRelease | string> {
     const url = new URL(site);
-    const app = APPS.has(url.hostname);
-    if (!app && isOfNetwork(url)) {
+    const isHere = APPS.has(url.hostname);
+    const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
+    const where = isHere ? { port } : isHisNumber(url) ? { network: true as const } : {};
+    if (!isHere && !isHisNumber(url) && isOfNetwork(url)) {
       tell({ state: 'failed' });
       return NETWORK;
     }
-    const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
-    const yes = await this.deps.releases.ask({ title: titleOf(tab), reason, ...(app ? { port } : {}) }, (need) => tell(need === null ? { state: 'opened' } : { state: 'waiting', need }), signal);
-    if (!yes) {
+    const answer = await this.deps.releases.ask({ title: titleOf(tab), reason, ...where }, (need) => tell(need === null ? { state: 'opened' } : { state: 'waiting', need }), signal);
+    if (answer === 'skip') {
       tell({ state: 'denied' });
       return DENIED;
     }
+    const app = isHere || answer === 'own-app';
     const now = await this.placeOf(tab.id, { ...chat, page: () => undefined });
     signal.throwIfAborted();
     if ('text' in now || now.site !== site) {
@@ -135,7 +137,7 @@ export class OwnTabsUse {
       return 'text' in now ? now.text : MOVED;
     }
     tell({ released: { at: (this.deps.now?.() ?? new Date()).toISOString(), ...(app ? { app: true } : {}) } });
-    return this.deps.releases.give({ chat: chat.chat, tab: tab.id, site, app });
+    return this.deps.releases.give({ chat: chat.chat, tab: tab.id, site, app, everyTab: isHere });
   }
 
   /** The site is asked for again here, and the text goes on only from where the release holds. */
@@ -168,6 +170,9 @@ export class OwnTabsUse {
     return { text: parts.filter((part) => part !== '').join('\n\n'), sent: true };
   }
 }
+
+/** A private number: what answers there cannot be changed by a name server. */
+const isHisNumber = ({ hostname }: URL): boolean => /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\.[\d.]+$|^\[f[cd][\da-f]{2}:/.test(hostname);
 
 /** Another computer at hand, or a name of this one that is no app's: a router, a storage. */
 function isOfNetwork({ hostname }: URL): boolean {

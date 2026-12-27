@@ -1214,7 +1214,9 @@ nothing in your tab, and shows it neither what you typed there nor passwords.
 release, for this chat and this tab. On a web site it then opens links on its own
 and shows a card before it fills in or presses anything. In an app of your own on
 this computer (`localhost`) it does everything without asking, also delete, in
-every tab at that address. If the chat read a tab of another site, it asks there
+every tab at that address. For a number in your network such as `192.168.1.20`,
+tick *This is my own app* on the card if you want the same in that tab; a name such
+as `intranet` it can only read. If the chat read a tab of another site, it asks there
 too before it fills in or presses anything. It never enters passwords, keys or
 payment details. Of other fields the provider gets choices, dates, short numbers and
 what you or the Assistant filled in since your release. An app that signs you in at

@@ -8,7 +8,7 @@ import type { ConversationCard, ConversationCardRenderer, DreyPluginApi, ModelRu
 import type { PageBeside, PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import { cardData, type PageCardData } from './card-data.js';
 import { el } from './dom.js';
-import { releaseRows, releaseTitle } from './release-card.js';
+import { ownAppTick, releaseRows, releaseTitle } from './release-card.js';
 
 export const PAGE_RENDERER = 'assistant.page-needs-you';
 
@@ -134,6 +134,7 @@ export function pageCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend'>, t
     box.dataset['cardId'] = card.id;
     const title = el('div', 'target-card-title');
     title.append(el('b', '', t(titleOf(data))), el('span', 'page-needs-you-site', site));
+    const tick = data.release?.network === true ? ownAppTick(t) : null;
     const actions = el('div', 'target-card-actions');
     const buttons = (['skip', 'continue'] as const).map((answer) => {
       const primary = answer === 'continue' ? ' primary' : '';
@@ -141,13 +142,24 @@ export function pageCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend'>, t
       button.type = 'button';
       button.addEventListener('click', () => {
         buttons.forEach((one) => (one.disabled = true));
-        void api.backend.invoke('chat:pageAnswer', { need, answer }).catch(() => buttons.forEach((one) => (one.disabled = false)));
+        if (tick !== null) {
+          tick.input.disabled = true;
+        }
+        void api.backend.invoke('chat:pageAnswer', { need, answer: answer === 'continue' && tick?.input.checked === true ? 'own-app' : answer }).catch(() => buttons.forEach((one) => (one.disabled = false)));
       });
       return button;
     });
     actions.append(...buttons);
     const body = bodyOf(t, data);
-    box.append(title, ...body, actions);
+    box.append(title, ...body, ...(tick === null ? [] : [tick.node]), actions);
+    tick?.input.addEventListener('change', () => {
+      // The card says what the tick means before he allows it.
+      const release = { ...data.release!, own: tick.input.checked };
+      title.querySelector('b')!.textContent = t(releaseTitle(release));
+      body[0]!.replaceChildren(...releaseRows(t, release).childNodes);
+      onlyOnceSeen(t, body[0]!, buttons[1]!);
+      buttons[1]!.textContent = t(release.own ? 'assistant.release.allow_app' : 'assistant.release.allow');
+    });
     if (data.send !== undefined || data.release !== undefined) {
       body[0]!.tabIndex = 0; // the arrow keys scroll it
       onlyOnceSeen(t, body[0]!, buttons[1]!);

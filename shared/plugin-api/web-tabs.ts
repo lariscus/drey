@@ -55,7 +55,9 @@ export interface TabRelease {
   readonly chat: string;
   /** The origin it holds for. */
   readonly site: string;
-  /** The one tab it holds for. Null: an app of his own, in every tab that stands at `site`. */
+  /** An app of his own: everything there goes without a question. */
+  readonly app: boolean;
+  /** The one tab it holds for. Null: every tab that stands at `site`. */
   readonly tab: string | null;
   readonly over: AbortSignal;
   end(): void;
@@ -68,6 +70,8 @@ export interface TabReleaseAsk {
   readonly reason: string;
   /** An app on this computer, with its port: the release lets it do everything there. */
   readonly port?: number;
+  /** An address in his network: he may say on the card that it is his own app. */
+  readonly network?: true;
 }
 
 /** Asks the core's one decision about sites. */
@@ -160,8 +164,8 @@ export interface WebTabNeed {
   readonly release?: TabReleaseAsk;
 }
 
-/** What the owner said to a page that waits for him; to `send`, `skip` is his no. */
-export type WebTabAnswer = 'continue' | 'skip';
+/** What the owner said to a page that waits for him; to `send`, `skip` is his no. `own-app`: a yes to a release, with the tick that it is his own app. */
+export type WebTabAnswer = 'continue' | 'skip' | 'own-app';
 
 /** Why plain reading was not enough: almost no text came, the site refused, or nobody answered. */
 export type PlainResult = 'no-text' | 'refused' | 'no-answer';
@@ -179,7 +183,7 @@ export interface WebTabPage {
   readonly did?: Pick<PageDid, 'filled' | 'pressed' | 'opened'>;
   /** A tab the owner opened himself, or the list of them (`listed`). Such a page says its site and no address. */
   readonly own?: true;
-  /** When he released this tab in this call. `app`: an app of his own, in every tab of its address. */
+  /** When he released this tab in this call. `app`: an app of his own. */
   readonly released?: { readonly at: string; readonly app?: true };
   /** With `listed`: how many tabs. */
   readonly count?: number;

@@ -48,7 +48,8 @@ A.
 2. A release is made in one place, from his press on a card Drey issued and that is answered once. All of the card but *Its reason* is Drey's own text. It lies in memory only.
 3. It holds for one chat, one tab and one origin: scheme, name and port. For an app on this computer it holds for every tab at that origin. That is only `localhost`, `127.0.0.1` and `[::1]`.
    These are different addresses: a release for one is none for the others. Drey's own local pages and the sites on his list can never be released.
-4. An address in his network is read, but not used.
+4. An address in his network counts as a foreign site if it is a private number: `10.x`, `172.16.x` to `172.31.x`, `192.168.x` or `fc00::/7`. The card says so and has a tick *This is my own app*, off at each new card.
+   With it, 6 holds for this one tab, until it closes or leaves the address, and the card says that before he allows it. A name such as `intranet` or `erp.firma.local`, and every other local address, is read but not used: nobody can say here which computer answers to it.
 5. **On a foreign site** a link opens without a question if it stands on the page, stays on the site and no link to that address says an action, in its words or in the address, such as *cancel* or *sign out*, in English or German. A link without words is asked about.
    It is opened by its address, so no script of the page hears a press. Everything else shows the card of [ADR-0189](0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md): each field, each button, and an address the model made up.
    There is no search without a question.

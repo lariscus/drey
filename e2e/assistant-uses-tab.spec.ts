@@ -167,6 +167,44 @@ test('in an app of his own it does everything after one release', async ({ page,
   await shoot(electronApp, 'use-tab-own-app-done');
 });
 
+/** An address of a home network, answered here: no other computer is asked. */
+const LAN = '10.77.0.5';
+const answerLan = (electron: ElectronApplication): Promise<void> => electron.evaluate(({ session, net }, [lan, port]) => {
+  session.fromPartition('persist:webtab').protocol.handle('http', async (request) => {
+    const url = new URL(request.url);
+    if (url.host !== `${lan}:${port}`) {
+      return new Response('', { status: 404 });
+    }
+    const body = request.method === 'POST' ? await request.arrayBuffer() : undefined;
+    const answer = await net.fetch(`http://localhost:${port}${url.pathname}`, { method: request.method, body, headers: { 'content-type': request.headers.get('content-type') ?? '' } });
+    return new Response(await answer.text(), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  });
+}, [LAN, app.port] as const);
+
+test('an address in his network is a foreign site, unless he ticks that it is his own app', async ({ page, electronApp }) => {
+  await start(page, electronApp);
+  await answerLan(electronApp);
+  await openPage(page, electronApp, app.address.replace('localhost', LAN), 'Packing planner');
+  await ask(page, TRY);
+  await expect(cardOf(page)).toContainText('Let the Assistant use this tab?', { timeout: 30_000 });
+  await expect(cardOf(page).locator('dd').first()).toHaveText('Your network');
+  await shoot(electronApp, 'use-tab-network');
+  await press(page, 'Allow');
+  await expect(cardOf(page)).toContainText('Fill in and send this?', { timeout: 30_000 });
+  expect(app.posted).toEqual([]);
+  await press(page, 'Deny');
+  await expect(rowsOf(page)).toContainText('I stopped there.', { timeout: 30_000 });
+  await page.locator('.drey-browser-toolbar').getByRole('button', { name: 'End the release of this tab' }).click();
+
+  await ask(page, `${TRY} Again.`);
+  await cardOf(page).getByRole('checkbox', { name: 'This is my own app' }).check({ timeout: 30_000 });
+  await expect(cardOf(page)).toContainText('Everything in this app without asking');
+  await shoot(electronApp, 'use-tab-network-own');
+  await press(page, 'Allow everything here');
+  await expect(rowsOf(page)).toContainText('Adding and deleting work.', { timeout: 30_000 });
+  expect(app.posted).toHaveLength(3);
+});
+
 test('a redirect to another port is stopped before it goes out, and the release is over', async ({ page, electronApp }) => {
   await start(page, electronApp);
   await openPage(page, electronApp, app.address, 'Packing planner');
