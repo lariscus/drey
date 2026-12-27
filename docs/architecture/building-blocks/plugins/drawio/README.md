@@ -13,6 +13,8 @@ This page opens the block *Diagrams* of [Drey](../../../README.md#5-building-blo
 - the diagram files: `.drawio.svg` and `.drawio.png`, pictures that carry the diagram, and the plain `.drawio`,
 - the tab with the draw.io editor, and saving what is drawn there without a save button,
 - the ways in: opening a file, *Edit diagram* on an embedded picture, *Insert diagram*, `/diagram` and *New diagram*,
+- turning a Mermaid block of a note into a diagram,
+- drawing the picture of a diagram that a model changed,
 - the setting for the picture format of new diagrams (SVG by default, or PNG).
 
 **It is not responsible for**
@@ -20,9 +22,10 @@ This page opens the block *Diagrams* of [Drey](../../../README.md#5-building-blo
 - drawing: draw.io's own editor does that,
 - showing a diagram in a note: the file is a picture, and the editor of the [Shell](../../shell/README.md) embeds it like any picture,
 - reading and writing files: the [vault layer](../../vault-layer/README.md),
-- diagrams written as text in a note, such as Mermaid: the core draws them.
+- diagrams written as text in a note, such as Mermaid: the core draws them,
+- reading a diagram for a model and carrying out its changes: the [vault toolset](../../vault-toolset/README.md).
 
-If the plugin is switched off, the pictures open as pictures and a `.drawio` file as text.
+If the plugin is switched off, the pictures open as pictures and a `.drawio` file as text. The button at a Mermaid block and the tools for drawings are then gone. The tools are also missing in a build without the editor.
 
 ### Interfaces
 
@@ -32,6 +35,8 @@ If the plugin is switched off, the pictures open as pictures and a `.drawio` fil
 |---|---|---|
 | A tab kind for diagrams | Shell | Edit a diagram beside the notes |
 | A file opener for the three endings | Core, when a file is opened | A diagram opens in the editor, not as a picture or text |
+| `DrawingEngine` | Vault toolset | Make a diagram from Mermaid text, draw the picture of a changed one |
+| `MermaidAction`, a button at a drawn Mermaid block | Editor | *Edit as draw.io drawing* |
 | Commands, menu rows, a rail button, a formatting button, a `/` menu entry and a settings page | Shell and editor | Create and edit diagrams |
 
 **Uses**
@@ -46,7 +51,7 @@ If the plugin is switched off, the pictures open as pictures and a `.drawio` fil
 
 ![The ways in open a diagram tab; the tab runs an EmbedSession that talks to the draw.io editor in a frame and reads and writes the diagram file](parts.svg)
 
-*The plugin runs only in the window; the core does the work with files.*
+*Everything the user sees runs in the window; `DrawingMaker` belongs to the main part. The core does the work with files.*
 
 ### The ways in
 
@@ -54,11 +59,15 @@ This part decides which file is meant, or where a new one goes. A new diagram is
 
 ### `DiagramTab` and `DiagramTabs`: the tab
 
-`DiagramTab` reads the file, decides whether it can be edited, and says why not: the editor is not in this build, the file is missing or cannot be read right now, or the picture holds no diagram. It builds the frame, passes messages between frame and session, and watches the vault for changes of the file. The editor runs only while the tab is in front, so leaving the tab takes it down. What is not written by then stays with `DiagramTabs`, the list of all diagram tabs. That list goes on writing, hands the content to the next tab of the same diagram, and answers when the window asks before it closes. The editor takes the app's theme when it loads, so a switch loads it anew, except for a diagram edited in this tab: that one keeps its theme until it is opened again, because its undo steps would go.
+`DiagramTab` reads the file, decides whether it can be edited, and says why not: the editor is not in this build, the file is missing or cannot be read right now, or the picture holds no diagram. It builds the frame, passes messages between frame and session, and watches the vault for changes of the file. The editor runs only while the tab is in front, so leaving the tab takes it down. What is not written by then stays with `DiagramTabs`, the list of all diagram tabs. That list goes on writing, hands the content to the next tab of the same diagram, and answers when the window asks before it closes. It does not write over a file that has changed since: the content then goes into a new file beside it (`DiagramStore`), and a message names it. The editor takes the app's theme when it loads, so a switch loads it anew, except for a diagram edited in this tab: that one keeps its theme until it is opened again, because its undo steps would go.
 
 ### `EmbedSession`: when to save
 
 It holds the rules of saving: when to ask the editor for a picture, when to write, and whether to load a changed file. It knows neither frame nor file nor clock, so its rules are tested without them. [Editing a diagram](capabilities/editing-a-diagram.md) shows the flow and its limits.
+
+### `DrawingMaker`: a diagram without a tab
+
+`DrawingMaker` turns Mermaid text into a diagram and draws the picture of a changed one. It does one job at a time, each with a time limit, and offers itself to the core as `DrawingEngine`. The job runs in a hidden window (`drawInWindow`): the same draw.io editor on a page of the plugin, without Node and without access to files, in a session that delivers only the files of this plugin and ends every other request. Connections the session is not asked about (WebRTC) go to a proxy that does not exist. Web addresses of fonts are taken out of the finished picture. draw.io makes a senseless box from a Mermaid text with a mistake and reports nothing. So the page lets Mermaid check the text first and passes on what Mermaid says. `MermaidToDrawing` is the button: it asks for the diagram, writes it beside the note under a free name, puts the picture in the place of the block as one step, and opens the tab. If the block was changed meanwhile, the note stays as it is.
 
 ### `diagramXmlOf` and `pictureWithDiagram`: the diagram inside a picture
 
@@ -116,7 +125,7 @@ The file is the diagram. The plugin keeps no copy, no list and no second file. A
 
 **How:** The tab writes the whole file each time. A picture without a diagram inside is refused and never overwritten.
 
-**Today:** A diagram is not a note. It gets no local version, and there is no question before a conflict: if two programs write the same file, the later one wins.
+**Today:** A diagram is not a note. It gets no local version, and there is no question before a conflict: if another program writes the file while its tab is open, the tab wins.
 
 **Held by:** `drawio.spec.ts` (a new file can be read back, the rest of a picture stays unchanged, a PNG stays valid, a picture without a diagram is not accepted).
 
@@ -126,9 +135,9 @@ The editor shall load nothing from the network, whatever its version does, and t
 
 **Why:** A diagram of a network or a company would leave the computer without anybody having decided it.
 
-**Today:** It rests on draw.io's own offline switch, on leaving out the connectors to cloud services, and on sending the diagram only to a page of the plugin. Nothing prevents a connection: Drey's window has a content policy, but the pages of a plugin are delivered without one. A new draw.io version that ignored its offline mode would not be stopped.
+**Today:** It rests on draw.io's own offline switch, on leaving out the connectors to cloud services, and on sending the diagram only to a page of the plugin. The core delivers the pages of a plugin with a policy that allows no address outside the plugin's folder (`buildPluginPagePolicy`), so a new draw.io version that ignored its offline mode would be stopped too. The hidden window has the same policy, and its session ends every request that is not for a file of the plugin and leads every other connection nowhere.
 
-**Held by:** `drawio.spec.ts` checks that the address contains the offline switch, `diagram-tab.spec.ts` that the diagram goes only to the plugin's own page. *No test checks that no connection is made, and none that messages of another frame are ignored.*
+**Held by:** `drawio.spec.ts` checks that the address contains the offline switch, `diagram-tab.spec.ts` that the diagram goes only to the plugin's own page. `/e2e/drawing.spec.ts` that the hidden window asks for nothing outside the plugin. `content-security-policy.spec.ts` that the policy names no address outside the plugin. *No test checks that messages of another frame are ignored.*
 
 The rules of the saving flow are on [Editing a diagram](capabilities/editing-a-diagram.md#rules-for-changes).
 
@@ -146,9 +155,10 @@ The rules of the saving flow are on [Editing a diagram](capabilities/editing-a-d
 
 **A build never downloads.** Building must not reach the network by surprise, and one cache per version serves all working copies. The price is a manual step on a new machine and after a version change. ([ADR-0064](../../../../09_architecture_decisions/0064-drawio-diagrams.md))
 
+**A model changes a diagram by names, and the plugin only draws.** Which box is meant and what stays untouched is decided in the core, for all three formats alike; the plugin draws the picture, because only the editor can. The price is a hidden window with the whole editor in it. ([ADR-0184](../../../../09_architecture_decisions/0184-the-assistant-changes-drawings-by-names.md)) `⚠ proposed`
+
 ## Risks and technical debt
 
 - **An unwritten change has no copy on the disk.** While a file stays locked, the change is only in the window's memory. A crash loses it.
-- **Plugin pages have no content policy** (INV-DRAW-02). The owner decided on 2026-12-22 that the core shall deliver them with a policy that forbids connections. It is not built.
 - A diagram tab does not follow a rename of its file.
-- A model can read and change a `.drawio` or `.drawio.svg` as text, but not a `.drawio.png`.
+- Drey converts Mermaid with a function inside draw.io that is no promised interface. A new draw.io version can change it; `/e2e/drawing.spec.ts` notices.

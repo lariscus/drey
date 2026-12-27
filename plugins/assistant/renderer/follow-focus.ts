@@ -1,13 +1,25 @@
-import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
+import type { DreyPluginApi, OpenDocumentInfo } from '../../../shared/plugin-api/renderer';
 import type { MessageParts } from './message-parts.js';
 import { isAbsoluteNotePath } from '../../../shared/conversation';
+import { drawingFormat } from '../../../shared/drawing/drawing-file';
+
+type ShownFile = NonNullable<OpenDocumentInfo['file']>;
+
+/** The draw.io drawing a tab of its editor shows. Not one in a PNG: main admits no picture as the document of a message. */
+export function drawingShown(doc: Pick<OpenDocumentInfo, 'file'>): ShownFile | null {
+  const format = doc.file === undefined ? null : drawingFormat(doc.file.path);
+  return doc.file === undefined || format === null || format === 'png' ? null : doc.file;
+}
 
 /** The note chip and the selection chip follow the focus document, the middle one of the band (req-763): the only thing a tab changes in the chat. */
 export function followFocus(api: DreyPluginApi, parts: MessageParts): void {
   const syncNote = (): void => {
     const focus = api.documents.focus();
     // SDK 1.179: a read-only claimed file (a worker's, untrusted) is not followed; the chip stays empty.
-    if (focus !== null && focus.kind === 'text' && focus.readOnly !== true) {
+    const drawing = focus === null ? null : drawingShown(focus);
+    if (drawing !== null) {
+      parts.openNote(drawing.path);
+    } else if (focus !== null && focus.kind === 'text' && focus.readOnly !== true) {
       parts.openNote(focus.path);
     } else {
       parts.closeNote();

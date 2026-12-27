@@ -2,8 +2,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { isPlantUmlPath } from '../../../shared/plantuml-source';
 import { lineDiff, type DiffRow } from '../../../shared/text-diff';
-import { DiagramPreview } from './diagram-preview';
-import { diagramDiff, type DiagramDiff } from './diagram-diff';
+import { PlantUmlView } from '../editor/plantuml-view/plantuml-view';
+import { DiagramSketch } from './diagram-sketch';
 import { I18nPipe, I18nService } from '../i18n';
 import { Icon } from '../icons/icon';
 import { commentAge } from './comment-format';
@@ -24,7 +24,7 @@ import { DiagramChangesService } from './diagram-changes.service';
 @Component({
   selector: 'app-diagram-change',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DiagramPreview, I18nPipe, Icon],
+  imports: [DiagramSketch, I18nPipe, Icon, PlantUmlView],
   templateUrl: './diagram-change.html',
   styleUrl: './diagram-change.css',
 })
@@ -41,15 +41,12 @@ export class DiagramChange {
   private readonly shownFor = signal<string | null>(null);
 
   /** draw.io: the parts, each with what the change did to it. */
-  protected readonly diff = computed<DiagramDiff | null>(() => {
-    const change = this.change();
-    return change === null || this.plantUml() ? null : diagramDiff(change.record.x_drey_previous ?? '', change.current);
-  });
+  protected readonly diff = computed(() => this.change()?.diff ?? null);
 
-  /** PlantUML, or a diagram the sketch cannot read: its lines, each with what the change did to it. */
+  /** PlantUML: its lines, each with what the change did to it. */
   protected readonly lines = computed<DiffRow[]>(() => {
     const change = this.change();
-    return change === null || this.diff() !== null ? [] : lineDiff(change.record.x_drey_previous ?? '', change.current);
+    return change === null || !this.plantUml() ? [] : lineDiff(change.record.x_drey_previous ?? '', change.current);
   });
 
   protected readonly previous = computed(() => this.change()?.record.x_drey_previous ?? '');

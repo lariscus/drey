@@ -86,6 +86,7 @@ import { externalDocKey } from '../../../shared/external-open';
 import { isAbsoluteNotePath } from '../../../shared/conversation';
 import { browserNotificationApi, showOsNotification } from './os-notify';
 import { dreyHighlightStyle } from '@markdown-surface/editor-theme';
+import { MermaidActionsService } from '../editor/mermaid-actions.service';
 import { mermaidConfigFor } from '@markdown-surface/live-preview/mermaid-widget';
 import { createChangedPage, createChangeReport, type ChangeReportDeps } from '@cards/change-report';
 import { createDecisionCard } from '@cards/decision-card';
@@ -164,6 +165,7 @@ export class PluginApiFactory {
   private readonly menuContributions = inject(MenuContributionsService);
   private readonly contextMenuItems = inject(EditorContextMenuRegistry);
   private readonly toolbarButtons = inject(ToolbarContributionsService);
+  private readonly mermaidActions = inject(MermaidActionsService);
   private readonly statusItems = inject(StatusItemsService);
   private readonly rail = inject(RailService);
   private readonly pluginViews = inject(PluginViewHost);
@@ -290,6 +292,7 @@ export class PluginApiFactory {
       bufferContent: string;
       readOnly?: boolean;
       otherEncoding?: boolean;
+      file?: { readonly vaultId: string; readonly path: string };
     }) => ({
       vaultId: doc.vaultId,
       path: doc.path,
@@ -300,6 +303,7 @@ export class PluginApiFactory {
       saved: doc.savedContent,
       ...(doc.readOnly === true ? { readOnly: true } : {}),
       ...(doc.otherEncoding === true ? { otherEncoding: true } : {}),
+      ...(doc.file === undefined ? {} : { file: doc.file }),
     });
 
     const api: DreyPluginApi = {
@@ -422,7 +426,7 @@ export class PluginApiFactory {
             path,
             content,
             opts?.vaultId,
-            opts?.announce === true ? { announce: true } : undefined,
+            writeOptions(opts, opts?.baseModifiedMs === undefined ? {} : { baseModifiedMs: opts.baseModifiedMs }),
           ),
         readBinary: (path, opts) => window.dreyApi.readVaultBinary(path, opts?.vaultId),
         writeBinary: (path, bytes, opts) =>
@@ -430,7 +434,7 @@ export class PluginApiFactory {
             path,
             bytes,
             opts?.vaultId,
-            opts?.announce === true ? { announce: true } : undefined,
+            writeOptions(opts, opts?.replaces === undefined ? {} : { replaces: opts.replaces }),
           ),
         saveAsset: (bytes, ext, noteRelPath, opts) =>
           invokeBackend('drey.vault.saveAsset', {
@@ -438,6 +442,7 @@ export class PluginApiFactory {
             ext,
             noteRelPath,
             ...(opts?.vaultId !== undefined ? { vaultId: opts.vaultId } : {}),
+            ...(opts?.name !== undefined ? { name: opts.name } : {}),
           }) as Promise<string>,
         // D-161: one walk per push, shared with the Files panel.
         listFiles: (opts) => this.appInjector.get(VaultService).readTree(opts?.vaultId),
@@ -735,6 +740,7 @@ export class PluginApiFactory {
           track(this.extensions.register(pluginId, slot, factory)),
         registerContextMenuItems: (items) => track(this.contextMenuItems.register(items)),
         registerToolbarButtons: (buttons) => track(this.toolbarButtons.register(buttons)),
+        registerMermaidActions: (actions) => track(this.mermaidActions.register(actions)),
         registerFrontmatterView: (view) => track(this.frontmatterViews.register(pluginId, view)),
         setMetaBarItem: (vaultId, path, item) => {
           if (registrations.allows()) {
@@ -893,4 +899,10 @@ function boardStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+/** The options of one write; undefined when there are none. */
+function writeOptions<T extends object>(opts: { readonly announce?: boolean } | undefined, guard: T): (T & { announce?: boolean }) | undefined {
+  const all = { ...(opts?.announce === true ? { announce: true } : {}), ...guard };
+  return Object.keys(all).length === 0 ? undefined : all;
 }

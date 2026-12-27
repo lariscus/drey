@@ -32,6 +32,7 @@ const FIELD_ORDER: readonly (keyof MrsfComment)[] = [
   'x_drey_outcome',
   'x_drey_handed',
   'x_drey_written',
+  'x_drey_changes',
   'x_drey_previous',
 ];
 
@@ -53,7 +54,7 @@ export const STRING_FIELDS = new Set<string>([
   'x_drey_written',
   'x_drey_previous',
 ]);
-export const INT_FIELDS = new Set<string>(['line', 'end_line', 'start_column', 'end_column']);
+export const INT_FIELDS = new Set<string>(['line', 'end_line', 'start_column', 'end_column', 'x_drey_changes']);
 
 export function scalarString(value: unknown): string | undefined {
   const raw = isScalar(value) ? value.value : value;

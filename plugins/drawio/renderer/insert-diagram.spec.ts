@@ -22,6 +22,7 @@ function host() {
     editor: { registerToolbarButtons: ([button]: { run: () => void }[]) => (insert = button!.run) },
     vault: { listVaults: () => Promise.resolve([{}]), writeFile: () => new Promise<void>((resolve) => (state.made = resolve)), onChanged: () => () => undefined },
     settings: { get: () => Promise.resolve('svg') },
+    backend: { invoke: () => Promise.resolve(true) },
     i18n: { t: (key: string, params?: { note?: string }) => `${key} ${params?.note ?? ''}` },
   };
   const rest = (part: object): object => new Proxy(part, { get: (target, name) => Reflect.get(target, name) ?? (() => undefined) });

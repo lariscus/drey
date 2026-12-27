@@ -11,7 +11,7 @@ const changed: ConversationCard = { id: 'n0', kind: 'card', text: data.path, ren
 
 function drawn(at: { vaultId: string; path: string } | null, card = changed) {
   const changes = { noteOf: () => at, onChange: () => () => undefined, undo: vi.fn(async () => undefined), openNote: vi.fn() };
-  const renderer = changedNoteCard(changes as unknown as ChangesService, { t: i18n.t.bind(i18n) } as unknown as I18nService);
+  const renderer = changedNoteCard(changes as unknown as ChangesService, { isOpen: () => false, partsOf: () => undefined, undo: vi.fn(), onDecided: () => () => undefined }, { t: i18n.t.bind(i18n) } as unknown as I18nService);
   const { node } = renderer.draw(card, { rerender: () => undefined } as never) as { node: HTMLElement };
   return { changes, node, undo: node.querySelector<HTMLButtonElement>('.changed-note-undo')! };
 }
@@ -50,5 +50,23 @@ describe('the line of a changed note in the chat', () => {
     expect([node.textContent, undo]).toEqual(['Reportsnew', null]);
     node.querySelector<HTMLButtonElement>('.changed-note-open')!.click();
     expect(changes.openNote).toHaveBeenCalledWith(made);
+  });
+});
+
+describe('the line of a changed drawing in the chat', () => {
+  it('counts changes and takes them back through the drawing\u2019s own record, while that is open', () => {
+    const at = { vaultId: 'v', path: 'heating/attachments/what-decides.drawio.svg' };
+    const drawing: ConversationCard = { ...changed, render: { renderer: 'core.changed-note', data: { ...at, record: 'r1', places: 2 } } };
+    const undo = vi.fn(async () => undefined);
+    const notes = { onChange: () => () => undefined };
+    const drawn = (open: boolean, parts = 2): HTMLElement =>
+      (changedNoteCard(notes as unknown as ChangesService, { isOpen: () => open, partsOf: () => parts, undo, onDecided: () => () => undefined }, { t: i18n.t.bind(i18n) } as unknown as I18nService).draw(drawing, {} as never) as { node: HTMLElement }).node;
+    const line = drawn(true);
+    expect(line.textContent).toBe('what-decides.drawio.svg2 changes');
+    line.querySelector<HTMLButtonElement>('.changed-note-undo')!.click();
+    expect(undo).toHaveBeenCalledWith(at, 'r1');
+    expect(line.querySelector<HTMLButtonElement>('.changed-note-undo')!.title).toBe('Undo the change in what-decides.drawio.svg');
+    expect(drawn(true, 3).querySelector<HTMLButtonElement>('.changed-note-undo')!.title).toBe('Restore, also undoes other changes');
+    expect(drawn(false).querySelector<HTMLButtonElement>('.changed-note-undo')!.disabled).toBe(true);
   });
 });

@@ -84,6 +84,23 @@ export class GuardedNoteWriter {
     return locks === undefined ? this.writeHeld(request) : locks.forFile(request.file, () => this.writeHeld(request));
   }
 
+  /**
+   * The same guard for a file that is no text: `write` runs only while the file holds exactly `expected`. False: it is
+   * another one by now, or gone, and nothing was written.
+   */
+  whileHolding(file: string, expected: Uint8Array, write: () => Promise<void>): Promise<boolean> {
+    const { locks } = this.deps;
+    const held = async (): Promise<boolean> => {
+      const disk = await readDisk(file);
+      if (disk === null || !disk.bytes.equals(expected)) {
+        return false;
+      }
+      await write();
+      return true;
+    };
+    return locks === undefined ? held() : locks.forFile(file, held);
+  }
+
   private async writeHeld(request: NoteWrite): Promise<NoteWriteOutcome> {
     const disk = await readDisk(request.file);
     if (disk !== null && request.mustBeNew === true) {

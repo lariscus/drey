@@ -16,6 +16,8 @@ let reading: Promise<void> | null;
 let writing: Promise<void> | null;
 let changed: Array<() => void>;
 let toasts: ToastRequest[];
+/** Files the plugin put beside others. */
+let beside: Array<[name: string | undefined, content: string]>;
 let kind: PluginDocKindContrib;
 
 const settle = async (): Promise<void> => {
@@ -44,6 +46,7 @@ beforeEach(() => {
   writing = null;
   changed = [];
   toasts = [];
+  beside = [];
   const access = (): void => {
     if (held !== null) {
       throw new Error(held);
@@ -60,7 +63,7 @@ beforeEach(() => {
     },
     documents: { registerFileOpener: () => undefined },
     commands: { register: () => undefined },
-    editor: { registerToolbarButtons: () => undefined, registerExtension: () => undefined, registerContextMenuItems: () => undefined },
+    editor: { registerToolbarButtons: () => undefined, registerMermaidActions: () => undefined, registerExtension: () => undefined, registerContextMenuItems: () => undefined },
     vault: {
       readFile: async () => {
         access();
@@ -77,9 +80,15 @@ beforeEach(() => {
         file = content;
         return 1;
       },
+      saveAsset: async (bytes: Uint8Array, _ext: string, _note: string, opts: { name?: string }) => {
+        access();
+        beside.push([opts.name, new TextDecoder().decode(bytes)]);
+        return 'attachments/a.drawio';
+      },
       listFiles: () => Promise.resolve([]),
       onChanged: (listener: () => void) => (changed.push(listener), () => (changed = changed.filter((l) => l !== listener))),
     },
+    backend: { invoke: async () => true },
     i18n: { t: (key: string) => key },
   } as unknown as DreyPluginApi);
 });
@@ -89,10 +98,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-async function open(took = true): Promise<{ el: HTMLElement; say: (message: object) => void; close: () => void; loaded: () => unknown; loads: () => unknown[] }> {
+async function open(took = true, key = KEY): Promise<{ el: HTMLElement; say: (message: object) => void; close: () => void; loaded: () => unknown; loads: () => unknown[] }> {
   const el = document.createElement('div');
   document.body.append(el);
-  const close = kind.mount(el, KEY);
+  const close = kind.mount(el, key);
   await settle();
   const posted: Array<{ action?: string; xml?: string }> = [];
   const frame = el.querySelector('iframe')?.contentWindow ?? null;
@@ -298,6 +307,56 @@ describe('a change of the file while the owner draws', () => {
   });
 });
 
+describe('a file somebody else changed while his drawing was still on its way into it', () => {
+  it('is not written over by the closing tab: his drawing goes beside it, and he is told where', async () => {
+    const tab = await open();
+    tab.say({ event: 'autosave', xml: '<mine/>' });
+    file = '<theirs/>';
+    tab.close();
+    await settle();
+    expect([file, beside]).toEqual(['<theirs/>', [['a', '<mine/>']]]);
+    expect(toasts).toEqual([{ kind: 'error', text: 'drawio.kept_beside' }]);
+    expect(await kind.flush?.()).toBe(0);
+  });
+
+  it('is not written over by the tab that takes his drawing over either, and that tab shows the file', async () => {
+    const tab = await open();
+    held = READ_ERROR;
+    tab.say({ event: 'autosave', xml: '<mine/>' });
+    tab.close();
+    await settle();
+    held = null;
+    file = '<theirs/>';
+    const again = await open();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect([file, beside, again.loaded()]).toEqual(['<theirs/>', [['a', '<mine/>']], '<theirs/>']);
+  });
+
+  it('keeps his drawing waiting while it cannot be put beside it', async () => {
+    const tab = await open();
+    tab.say({ event: 'autosave', xml: '<mine/>' });
+    file = '<theirs/>';
+    held = READ_ERROR;
+    tab.close();
+    await settle();
+    expect(await kind.flush?.()).toBe(1);
+    held = null;
+    await vi.advanceTimersByTimeAsync(6000);
+    expect([file, beside]).toEqual(['<theirs/>', [['a', '<mine/>']]]);
+  });
+
+  it('is his own again after the tab has loaded the change', async () => {
+    const tab = await open();
+    file = '<theirs/>';
+    changed.forEach((listener) => listener());
+    await settle();
+    tab.say({ event: 'autosave', xml: '<mine/>' });
+    tab.close();
+    await settle();
+    expect([file, beside]).toEqual(['<mine/>', []]);
+  });
+});
+
 describe('closing the window', () => {
   it('writes the change of the last second first', async () => {
     const tab = await open();
@@ -314,5 +373,33 @@ describe('closing the window', () => {
     tab.close();
     await settle();
     expect(await kind.flush?.()).toBe(1);
+  });
+});
+
+describe('a tool that is about to change the diagram', () => {
+  it('waits for the picture that is being drawn, which would be written over its change later', async () => {
+    const at = { vaultId: 'v1', path: 'a.drawio.svg' };
+    file = '<svg content="&lt;mxfile/&gt;"/>';
+    const tab = await open(true, 'drawio://v1/a.drawio.svg');
+    tab.say({ event: 'autosave', xml: '<mine/>' });
+    let settled: boolean | null = null;
+    void kind.settle?.(at).then((ok) => (settled = ok));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(settled).toBeNull();
+    tab.say({ event: 'export', data: `data:image/svg+xml;base64,${btoa('<svg content="mine"/>')}` });
+    await vi.advanceTimersByTimeAsync(100);
+    expect([settled, file]).toEqual([true, '<svg content="mine"/>']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    file = 'the change';
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(file).toBe('the change');
+  });
+
+  it('is told that the file does not hold everything, and nothing about another diagram', async () => {
+    const tab = await open();
+    held = READ_ERROR;
+    tab.say({ event: 'autosave', xml: '<mine/>' });
+    expect(await kind.settle?.({ vaultId: 'v1', path: 'a.drawio' })).toBe(false);
+    expect(await kind.settle?.({ vaultId: 'v1', path: 'other.drawio' })).toBe(true);
   });
 });

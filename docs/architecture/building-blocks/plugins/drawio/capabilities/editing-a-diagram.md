@@ -89,13 +89,13 @@ flowchart TB
 
 **Your own work wins.** If somebody else writes the file while you have an unwritten change, for example a sync program, you keep yours, and it overwrites the file a second later. There is no question as with notes. A change counts as unwritten until the core has confirmed the write. `EmbedSession` also counts your changes and its writes: if the count has moved while the file was being read, what was read is older than your drawing and is dropped.
 
-**A write that fails is tried again** every five seconds, and the tab says so until it has worked. This goes on after you close the tab, and a message tells you once. If you open the diagram again, the new tab shows your unsaved change, not the older file.
+**A write that fails is tried again** every five seconds, and the tab says so until it has worked. This goes on after you close the tab, and a message tells you once. If the file has changed by then, a closed tab does not write over it: your drawing goes into a new file beside it, and a message names that file. If you open the diagram again, the new tab shows your unsaved change, not the older file.
 
 **When you quit or switch the workspace**, the window (`UnsavedTabsService`) asks every diagram first to write what is waiting (`flush` of the tab kind). It gives each kind five seconds. If something is still unwritten then, the workspace is not switched. At the exit the question about unsaved documents counts it, and you decide.
 
 **A deleted or renamed file is not written again.** The tab would otherwise bring back a file you have just removed. A file counts as gone only if the system says that it does not exist and the vault itself can still be listed. A drive that is away is no deletion.
 
-**When the Assistant changes a diagram**, it writes the file, and the tab follows as with any other change. You can compare and undo that. This belongs to [Comments and suggested changes](../../../../capabilities/comments.md).
+**When the Assistant changes a diagram**, Drey first asks the tab to write what it holds (`settle` of the tab kind, which waits up to eight seconds for a picture that is on its way), and asks again right before its own write. If something of yours cannot be written, nothing is changed and the Assistant tells you. Then Drey writes the file, and the tab follows as with any other change. You can compare and undo that. This belongs to [Comments and suggested changes](../../../../capabilities/comments.md).
 
 ### You switch the theme
 
@@ -117,13 +117,14 @@ The editor takes light or dark only when it loads. So `followTheme` watches the 
 | **Give up waiting content only when its write has worked.** | A file held for a moment would cost the change. | `drawio.spec.ts`, `diagram-saving.spec.ts` |
 | **Fill the tabs of one diagram one after the other.** | The second would read the file before the first has written, and later write the old diagram over the new one. | `diagram-saving.spec.ts` |
 | **Load the frame anew for a theme only if nothing was changed in this tab.** | Your undo steps would go with the old frame. | `diagram-tab.spec.ts` |
+| **A closed tab never writes over a file that has changed since.** | You no longer see the drawing, so nobody would notice what was lost. | `diagram-saving.spec.ts` |
 | **After "file gone" write nothing.** | See above. | `drawio.spec.ts`, `diagram-saving.spec.ts` |
 | **Listen only to the tab's own frame, and send only to the plugin's own page** ([INV-DRAW-02](../README.md#inv-draw-02-the-editor-opens-no-connection)). | Another page could write into your file or read your diagram. | `diagram-tab.spec.ts` for sending. *No test for listening.* |
 | **Write with `announce`.** | Notes would go on showing the old picture. | `/e2e/drawio.spec.ts` |
 
 ## Where a change goes
 
-**A new version of draw.io:** change version and checksum in `drawio-version.json`, fetch it, and look at the list of what is left out in `scripts/fetch-drawio.mjs`. The end-to-end test notices when the editor asks for a file that is missing. It does not notice a new connection to the outside. Look at the network traffic yourself, as long as no policy prevents it.
+**A new version of draw.io:** change version and checksum in `drawio-version.json`, fetch it, and look at the list of what is left out in `scripts/fetch-drawio.mjs`. The end-to-end test notices when the editor asks for a file that is missing. It does not notice a new attempt to reach the outside; the policy of the page stops it.
 
 **Another format:** `DIAGRAM_SUFFIX`, with a function that reads the description out and one that puts it in. Without the second, a tab that closes too early loses the last change.
 

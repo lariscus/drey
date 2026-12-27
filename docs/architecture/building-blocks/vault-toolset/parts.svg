@@ -22,12 +22,15 @@
 <rect x="494" y="134" width="460" height="62" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
 <text x="724" y="161" font-size="15" text-anchor="middle" font-weight="600">RepoTools</text>
 <text x="724" y="179" font-size="13" text-anchor="middle" fill="#52606D">list, search, read and history of code</text>
-<rect x="22" y="208" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="252" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultList, vaultSearch, vaultRead</text>
-<text x="252" y="253" font-size="13" text-anchor="middle" fill="#52606D">list, search and read</text>
-<rect x="494" y="208" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="724" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultEdit, vaultWrite</text>
-<text x="724" y="253" font-size="13" text-anchor="middle" fill="#52606D">edit and write, asked or applied</text>
+<rect x="22" y="208" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="173.3" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultList, vaultSearch, vaultRead</text>
+<text x="173.3" y="253" font-size="13" text-anchor="middle" fill="#52606D">list, search and read</text>
+<rect x="336.7" y="208" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultEdit, vaultWrite</text>
+<text x="488" y="253" font-size="13" text-anchor="middle" fill="#52606D">edit and write, asked or applied</text>
+<rect x="651.3" y="208" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="802.7" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultDrawing, vaultDrawingChange</text>
+<text x="802.7" y="253" font-size="13" text-anchor="middle" fill="#52606D">drawings by names</text>
 <rect x="22" y="282" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="252" y="309" font-size="15" text-anchor="middle" font-weight="600">vaultMove, vaultDelete</text>
 <text x="252" y="327" font-size="13" text-anchor="middle" fill="#52606D">links kept, deletion always asked</text>

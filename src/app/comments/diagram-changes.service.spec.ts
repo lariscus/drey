@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { pngToText } from '../../../shared/drawing/drawing-file';
 import { contentHash } from '../../../shared/review';
 import { DiffDialogService } from '../diff-view';
 import { EditorService } from '../services/editor.service';
@@ -78,6 +79,21 @@ describe('a diagram change settled beside other writers', () => {
     expect(writes).toHaveLength(1);
     expect(compare).not.toHaveBeenCalled();
     expect(bridge.files.get(PATH)).toContain('x_drey_outcome: rejected');
+  });
+
+  it('brings a PNG back as a picture, over the very bytes it read, also from the line in the chat', async () => {
+    const [before, now] = [pngToText(new Uint8Array([1, 2])), new Uint8Array([3, 4])];
+    const pictures: { path: string; bytes: Uint8Array; replaces: Uint8Array | undefined }[] = [];
+    Object.assign((window as unknown as { dreyApi: object }).dreyApi, {
+      readVaultBinary: async () => now,
+      writeVaultBinary: async (path: string, bytes: Uint8Array, _vault: string, opts?: { replaces?: Uint8Array }) => void pictures.push({ path, bytes, replaces: opts?.replaces }),
+    });
+    bridge.elsewhere('a.drawio.png', (sidecar) =>
+      sidecar.add({ id: 'p1', author: 'Pia', timestamp: '2026-12-22T10:00:00Z', text: '', resolved: false, type: 'change', x_drey_previous: before, x_drey_written: contentHash(pngToText(now)) }),
+    );
+    await svc.undo({ vaultId: 'v1', path: 'a.drawio.png' }, 'p1');
+    expect(pictures).toEqual([{ path: 'a.drawio.png', bytes: new Uint8Array([1, 2]), replaces: now }]);
+    expect(bridge.files.get('a.drawio.png')).toContain('x_drey_outcome: rejected');
   });
 
   it('says so when the previous version cannot be written back', async () => {
