@@ -135,6 +135,13 @@ describe('what a change of a drawing never does', () => {
     expect(files['flow.drawio']).toBe(await packed());
   });
 
+  it('is made where the Assistant may only read', async () => {
+    const { tools, files } = setUp();
+    const before = (files['flow.drawio'] = await packed());
+    const result = await tools.call('vault_drawing_change', { path: 'flow.drawio', changes: CHANGES }, ASKED({ readOnlyPaths: ['flow.drawio'] }));
+    expect([result.isError, files['flow.drawio'], files['flow.drawio.review.yaml']]).toEqual([true, before, undefined]);
+  });
+
   it('can be changed while it is attached and writing is off, after a question', async () => {
     const { tools, files, asked } = setUp();
     files['flow.drawio'] = await packed();
