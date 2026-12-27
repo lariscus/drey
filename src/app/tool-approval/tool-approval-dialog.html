@@ -3,12 +3,14 @@
   <div class="dialog" role="dialog" appModalFocus aria-modal="true" aria-labelledby="tool-approval-title">
     <header>
       <h2 id="tool-approval-title">
-        Allow this call?
+        {{ opens() === null ? 'Allow this call?' : ('confirm.open_title' | t) }}
         @if (req.reason === 'private-read') {
           <span class="private-tag">{{ 'confirm.private_read' | t }}</span>
         }
       </h2>
-      @if (req.once) {
+      @if (opens() !== null) {
+        <p class="reason" data-reason>{{ 'confirm.open_reason' | t }}</p>
+      } @else if (req.once) {
         <p class="summary">
           {{ asker() }} wants to run <span class="mono">{{ toolName() }}</span>{{ req.source === 'vault' ? ' in your vault' : '' }}:
         </p>

@@ -287,6 +287,7 @@ const plugin: MainPluginModule = {
         onReasoning: (taskId, text) => responder.reasoning(taskId, text),
         onToolEvent: (taskId, event) =>
           responder.step(taskId, { phase: event.phase, id: event.id, name: event.name, argsJson: event.argsJson, ...(event.ok === undefined ? {} : { ok: event.ok }) }),
+        onPage: (taskId, call, page) => responder.step(taskId, { phase: 'page', id: call.id, name: call.name, argsJson: call.argsJson, page }),
         filing: () => ctx.vault.filing,
         tasksTool: (access, onPrivate, ownVaults, foreign) => {
           // Live at call time: the tasks plugin can (de)activate between
@@ -411,6 +412,11 @@ const plugin: MainPluginModule = {
     });
 
     ctx.ipc.handle('chat:buildResult', (payload) => buildRelay.settle(payload));
+    // ADR-0177: what the owner said on the card of a page that waits; false: it waits no more.
+    ctx.ipc.handle('chat:pageAnswer', (payload) => {
+      const { need, answer } = (payload ?? {}) as { need?: unknown; answer?: unknown };
+      return typeof need === 'string' && (answer === 'continue' || answer === 'skip') && ctx.webTabs.answer(need, answer);
+    });
     ctx.ipc.handle('chat:viewResult', (payload) => viewRelay.settle(payload));
     // A window that starts, or starts over, answers no call from before: none of them waits any longer.
     ctx.ipc.handle('chat:windowStarted', () => {

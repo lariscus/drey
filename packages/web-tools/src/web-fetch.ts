@@ -1,9 +1,11 @@
 import TurndownService from 'turndown';
 import { TOOL_RESULT_MAX_CHARS, type ToolSpec } from '../../../shared/llm';
-import { checkAddress, defaultLookup, type AddressLookup } from './address-guard';
+import type { PlainResult, SiteRefusal } from '../../../shared/plugin-api/web-tabs';
 import { fetchBound } from './bound-fetch';
 import type { PdfReader } from '../../../shared/pdf-text';
+import { addressesIn, linksOf } from './page-links';
 import { pdfPage, type PdfPageRun } from './pdf-page';
+import { SiteGate } from './site-gate';
 
 export { defaultLookup, isLocalName, isPrivateAddress } from './address-guard';
 export type { AddressLookup } from './address-guard';
@@ -114,6 +116,23 @@ async function readCapped(response: Response): Promise<string> {
   return Buffer.concat(chunks).subarray(0, MAX_BYTES).toString('utf8');
 }
 
+/** One page as plain reading gets it. `lacking`: why a browser may get more; null where it would not. */
+export interface FetchedPage {
+  readonly text: string;
+  readonly lacking: PlainResult | null;
+  /** The addresses the page names, its own first; absent where none was read. */
+  readonly links?: readonly string[];
+  /** Why the decision about sites kept a hop closed. */
+  readonly refusal?: SiteRefusal;
+}
+
+const enough = (text: string): FetchedPage => ({ text, lacking: null });
+
+/** With less text than this a page counts as empty: it only says its name, or that it wants scripts. */
+export const LITTLE_TEXT = 200;
+/** The page is not there: a browser finds no other. */
+const GONE = new Set([404, 410]);
+
 /** One hop's answer: the next URL to follow, an error text, or `null` when it is no redirect. */
 function nextHop(response: Response, current: URL, origin: URL, redirects: number): URL | string | null {
   const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
@@ -133,55 +152,65 @@ function nextHop(response: Response, current: URL, origin: URL, redirects: numbe
 }
 
 /** The final response as the text the model reads. */
-async function pageText(response: Response, current: URL, maxChars: unknown): Promise<string> {
+async function pageText(response: Response, current: URL, maxChars: unknown): Promise<FetchedPage> {
   if (!response.ok) {
-    return `Error: ${current.href} answered ${response.status} ${response.statusText}`.trim();
+    return { text: `Error: ${current.href} answered ${response.status} ${response.statusText}`.trim(), lacking: GONE.has(response.status) ? null : 'refused' };
   }
-  const text = renderFetched(response.headers.get('content-type') ?? '', await readCapped(response));
+  const type = response.headers.get('content-type') ?? '';
+  const body = await readCapped(response);
+  const text = renderFetched(type, body);
   if (text === null) {
-    return `Error: ${current.href} is not a text resource (${response.headers.get('content-type')}).`;
+    return enough(`Error: ${current.href} is not a text resource (${type}).`);
   }
-  return capText(text === '' ? '(empty page)' : text, maxChars);
+  const little = /html/i.test(type) && text.replace(/^# .*/, '').trim().length < LITTLE_TEXT;
+  return { text: capText(text === '' ? '(empty page)' : text, maxChars), lacking: little ? 'no-text' : null, links: [current.href, ...(/<a\s/i.test(body) ? linksOf(body, current.href) : []), ...addressesIn(text)] };
 }
 
 /** What one fetch runs with. */
 interface FetchRun {
   readonly deadline: AbortSignal;
   readonly fetchFn: typeof fetch;
-  readonly lookup: AddressLookup;
+  readonly sites: SiteGate;
   readonly maxChars: unknown;
   /** Absent: the host reads no PDFs. */
   readonly pdf?: PdfPageRun;
 }
 
 /** The redirect loop: every hop's address is guarded before anything is fetched from it, and the hop connects to that address. */
-async function fetchFollowing(url: URL, run: FetchRun): Promise<string> {
-  const { deadline, fetchFn, lookup, maxChars } = run;
+async function fetchFollowing(url: URL, run: FetchRun): Promise<FetchedPage> {
+  const { deadline, fetchFn, sites, maxChars } = run;
   let current = url;
   for (let redirects = 0; ; redirects++) {
-    const checked = await checkAddress(current, lookup);
-    if ('refused' in checked) {
-      return `Error: ${checked.refused}`;
+    const ruling = await sites.check(current.href);
+    if ('refused' in ruling) {
+      return { ...enough(`Error: ${ruling.refused}`), refusal: ruling };
     }
     const init: RequestInit = {
       redirect: 'manual',
       headers: { Accept: 'text/html,text/plain,application/json;q=0.9,*/*;q=0.5', 'User-Agent': 'Drey' },
       signal: deadline,
     };
-    const response = await fetchBound(fetchFn, current, init, checked.addresses);
+    const response = await fetchBound(fetchFn, ruling.pass, init);
     const hop = nextHop(response, current, url, redirects);
     if (hop === null) {
       const pdf = response.ok && run.pdf !== undefined ? await pdfPage(response, current, run.pdf) : null;
       if (pdf !== null) {
-        return pdf;
+        return { ...enough(pdf), links: [current.href, ...addressesIn(pdf)] };
       }
       return pageText(response, current, maxChars);
     }
     if (typeof hop === 'string') {
-      return hop;
+      return enough(hop);
     }
     current = hop;
   }
+}
+
+export interface FetchWith {
+  readonly fetchFn?: typeof fetch;
+  readonly sites?: SiteGate;
+  /** Absent: the host reads no PDFs. */
+  readonly pdfs?: PdfReader;
 }
 
 /**
@@ -190,35 +219,30 @@ async function fetchFollowing(url: URL, run: FetchRun): Promise<string> {
  * Redirects are followed manually (≤ 5 hops) so every hop's address is
  * guarded before anything is fetched from it.
  */
-export async function runWebFetch(
+export async function fetchWebPage(
   args: Record<string, unknown>,
   signal?: AbortSignal,
-  fetchFn: typeof fetch = fetch,
-  lookup: AddressLookup = defaultLookup,
-): Promise<string> {
-  return runWebFetchBy(args, signal, { fetchFn, lookup });
-}
-
-/** {@link runWebFetch} of a host that reads PDFs too, where it hands in `pdfs`. */
-export async function runWebFetchBy(
-  args: Record<string, unknown>,
-  signal: AbortSignal | undefined,
-  { fetchFn = fetch, lookup = defaultLookup, pdfs }: { readonly fetchFn?: typeof fetch; readonly lookup?: AddressLookup; readonly pdfs?: PdfReader },
-): Promise<string> {
+  { fetchFn = fetch, sites = new SiteGate(), pdfs }: FetchWith = {},
+): Promise<FetchedPage> {
   const url = parseFetchUrl(args['url']);
   if (!(url instanceof URL)) {
-    return `Error: ${url.error}`;
+    return enough(`Error: ${url.error}`);
   }
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
   const deadline = signal !== undefined ? AbortSignal.any([signal, timeout]) : timeout;
   // A page's marks and the last line come on top of the text.
   const pdf = pdfs === undefined ? {} : { pdf: { reader: pdfs, args, chars: Math.min(limitOf(args['maxChars']), HARD_MAX_CHARS - 1_000), signal } };
   try {
-    return await fetchFollowing(url, { deadline, fetchFn, lookup, maxChars: args['maxChars'], ...pdf });
+    return await fetchFollowing(url, { deadline, fetchFn, sites, maxChars: args['maxChars'], ...pdf });
   } catch (err) {
     if (signal?.aborted) {
       throw err;
     }
-    return `Error: could not fetch ${url.href}: ${err instanceof Error ? err.message : String(err)}`;
+    return { text: `Error: could not fetch ${url.href}: ${err instanceof Error ? err.message : String(err)}`, lacking: 'no-answer' };
   }
+}
+
+/** {@link fetchWebPage}'s text alone, for a caller that has no other way to a page. */
+export async function runWebFetch(args: Record<string, unknown>, signal?: AbortSignal, fetchFn: typeof fetch = fetch, sites: SiteGate = new SiteGate()): Promise<string> {
+  return (await fetchWebPage(args, signal, { fetchFn, sites })).text;
 }

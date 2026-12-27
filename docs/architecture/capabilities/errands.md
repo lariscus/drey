@@ -68,7 +68,7 @@ sequenceDiagram
 | **No text of a note starts a run.** | A mail could give orders. | `errand-chat.spec.ts` of the Assistant's window |
 | **The place comes from the press, never from the model.** | A page could name another place. | `shared/vault-tools/errand.spec.ts` |
 | **The result opens no new way out:** no image, no HTML, no address the run did not open. | A picture's address could carry text out of the vault. | `shared/errands/result.spec.ts` |
-| **An errand gets tools by name.** `IN_AN_ERRAND` lists those of the vault. Of tools from outside it gets the web alone, and of groups that plugins register none, whatever they say of themselves. | A plugin can call a tool harmless that is not. | `shared/vault-tools/errand.spec.ts`, `electron/plugin-host/errand-chat.spec.ts` |
+| **An errand gets tools by name.** `IN_AN_ERRAND` lists those of the vault. Of tools from outside it gets the web alone, not the tabs you have open, and of groups that plugins register none, whatever they say of themselves. | A plugin can call a tool harmless that is not. | `shared/vault-tools/errand.spec.ts`, `electron/plugin-host/errand-chat.spec.ts` |
 | **What a model reads names open errands as text of the note.** | It would take the line for an order. | `shared/vault-tools/errand.spec.ts` |
 
 ## Architecture decisions

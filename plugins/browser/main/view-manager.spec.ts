@@ -18,6 +18,9 @@ class FakeContents {
   setWindowOpenHandler(handler: (details: { url: string }) => unknown): void {
     this.openWindow = handler;
   }
+  isDestroyed(): boolean {
+    return false;
+  }
   getUserAgent(): string {
     return 'Mozilla/5.0';
   }
@@ -40,6 +43,9 @@ vi.mock('electron', () => ({
     }
     setVisible(): void {
       // no window here
+    }
+    setBounds(): void {
+      // nor a place in one
     }
   },
 }));
@@ -176,5 +182,58 @@ describe('BrowserViewManager and mail addresses', () => {
     vi.advanceTimersByTime(1500);
     script();
     expect(mails).toHaveLength(1);
+  });
+});
+
+describe('BrowserViewManager and tabs with a store of their own', () => {
+  beforeEach(() => views.splice(0));
+
+  function assistantTab(ready: boolean, url: string | null = 'https://ferries.example/') {
+    const used = vi.fn();
+    const sent: BrowserEvent[] = [];
+    const opened: string[] = [];
+    const window = { contentView: { addChildView: () => undefined, removeChildView: () => undefined }, webContents: { focus: () => undefined } } as unknown as BrowserWindow;
+    const manager = new BrowserViewManager(() => window, (event) => sent.push(event), (to) => opened.push(to), (key) => key);
+    manager.useStore((tabId) => tabId.startsWith('browser://assistant-'), {
+      partition: 'persist:assistant-tabs',
+      ready: () => Promise.resolve(ready),
+      opened: () => undefined,
+      closed: () => undefined,
+      reasonOf: () => Promise.resolve('local'),
+      usedByOwner: used,
+    });
+    manager.create('browser://assistant-1', url);
+    return { manager, used, sent, opened, contents: views[0]! };
+  }
+
+  it('loads nothing while the store is not ready, and says so', async () => {
+    const { contents, sent } = assistantTab(false);
+    await vi.waitFor(() => expect(sent).toEqual([{ tabId: 'browser://assistant-1', kind: 'failed', url: 'https://ferries.example/', reason: 'gate' }]));
+    expect(contents.loaded).toEqual([]);
+  });
+
+  it('counts a tab with an address and one he navigates as his, and one the Assistant opens not', async () => {
+    const restored = assistantTab(true);
+    await vi.waitFor(() => expect(restored.contents.loaded).toEqual(['https://ferries.example/']));
+    expect(restored.used).toHaveBeenCalledTimes(1);
+    const { used, manager, contents } = { ...assistantTab(true, null), contents: views[1]! };
+    expect([used.mock.calls.length, contents.loaded]).toEqual([0, []]);
+    manager.navigate('browser://assistant-1', 'https://ferries.example/times');
+    expect(used).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the reason the store knows for a page that did not load', async () => {
+    const { contents, sent } = assistantTab(true);
+    contents.listeners.get('did-fail-load')!({}, -20, 'ERR_BLOCKED_BY_CLIENT', 'http://192.0.2.1/', true);
+    await vi.waitFor(() => expect(sent).toContainEqual({ tabId: 'browser://assistant-1', kind: 'failed', url: 'http://192.0.2.1/', reason: 'local' }));
+  });
+
+  it('opens another tab for a page only right after a press of his', () => {
+    const { contents, opened } = assistantTab(true);
+    contents.openWindow({ url: 'https://ferries.example/ad' });
+    expect(opened).toEqual([]);
+    contents.listeners.get('input-event')!({}, { type: 'mouseUp' });
+    contents.openWindow({ url: 'https://ferries.example/terms' });
+    expect(opened).toEqual(['https://ferries.example/terms']);
   });
 });

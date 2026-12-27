@@ -90,7 +90,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     return setup.askFails !== true;
   };
   const t = i18n.t.bind(i18n);
-  const view = { turns: [...setup.turns] };
+  const view = { frontmatter: {}, turns: [...setup.turns] };
   const drawn = new ChatMessages(t, (turn) => turnCards(t, turn));
   const restartFrom = async (messageId: string): Promise<string | null> => {
     calls.restartFrom.push(messageId);

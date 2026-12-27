@@ -22,9 +22,16 @@ import { noteMcpKeyUse } from './mcp-keys';
 import type { ClosedToTools } from '../shared/vault-tools';
 import { isLinked, judgeOutside } from './access/outside-path';
 import { PdfProcess } from './pdf-text/pdf-process';
-import { runWebFetchBy } from '../packages/web-tools/src/index';
 import { ReadPoint } from './access/read-point';
 import { AssistantToolbox, McpClientManager, createMcpClientManager } from './mcp-client';
+import { BlockedSitesFile } from './web-tabs/blocked-sites-file';
+import { dreyPorts } from './web-tabs/drey-ports';
+import type { ClientCertificateDoor } from './client-certificates';
+import { KnownAddresses } from './web-tabs/known-addresses';
+import { OwnTabs } from './web-tabs/own-tabs';
+import { PageReading, plainReading } from './web-tabs/page-reading';
+import { siteGate } from './web-tabs/sites';
+import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
 import { DocumentRoutes, ManagedVaults, PluginConfigStore, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
@@ -51,7 +58,7 @@ import { logLine } from './logger';
 import { i18n } from '../shared/i18n';
 import { createSearchPart, PatternRunner, type SectionIndex } from './search';
 import { TopicPages } from './topic-page';
-import { DreyService } from './service';
+import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
 import { createGuides } from './guides';
@@ -72,6 +79,8 @@ export interface AppServicesDeps {
   readonly onPluginActivated: NonNullable<PluginHostDeps['onPluginActivated']>;
   /** SDK 1.179: whether the external-file gate served the file read-only this session (no turn takes it). */
   readonly servedReadOnly: (absolutePath: string) => boolean;
+  /** Who answers a site that asks for a certificate of the owner's. */
+  readonly certificates: Pick<ClientCertificateDoor, 'register'>;
 }
 
 /** Every long-lived object of the main process, built once at startup. */
@@ -100,6 +109,8 @@ export interface AppServices {
   readonly vaultTools: VaultTools;
   readonly mcpHttp: McpHttpTransport;
   readonly mcpClients: McpClientManager;
+  readonly webTabs: WebTabs;
+  readonly blockedSites: BlockedSitesFile;
   readonly pluginHost: PluginHost;
   readonly pluginInstaller: PluginInstaller;
   readonly spellcheck: SpellcheckService;
@@ -339,11 +350,23 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     // right as the call's reader reads it.
     repositories: (mayReadPrivate = false): RepoRef[] => readPoint.repositories(mayReadPrivate),
   };
+  // The one decision about sites, for plain reading and for the Assistant's tabs.
+  const blockedSites = new BlockedSitesFile(app.getPath('userData'));
+  const sites = siteGate(app.isPackaged, {
+    blocked: () => blockedSites.list(),
+    dreyPorts: () => dreyPorts(serviceHomeOf(), [mcpHttp.activePort]),
+  });
+  const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address));
+  const known = new KnownAddresses();
   const assistantToolbox = new AssistantToolbox(
     () => appConfig.get(),
     mcpClients,
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
-    (args, signal) => runWebFetchBy(args, signal, { pdfs }),
+    {
+      pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites, pdfs), known }),
+      own: new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs }),
+      known,
+    },
   );
   // The plugin-tool seam on the MCP server (SDK 1.29, M85): plugins
   // register providers at activation; the server lists and routes them
@@ -464,6 +487,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     commentDocuments,
     registerVaultAt,
     assistantToolbox,
+    webTabs,
+    certificates: deps.certificates,
     repoTools,
     readPoint,
     // req-812: the owner's Confirm on Pia's *Rename note* card — the base's vault_move, his click its approval.
@@ -596,6 +621,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaultTools,
     mcpHttp,
     mcpClients,
+    webTabs,
+    blockedSites,
     pluginHost: host,
     pluginInstaller,
     spellcheck,

@@ -18,7 +18,7 @@ import type { ConversationPrivacy } from '../conversation/conversation-privacy';
 import type { ConversationTitles } from '../conversation/conversation-title';
 import type { ResponderImpl } from '../conversation/responder';
 /* eslint-enable drey/module-barrel */
-import type { BrowserWindow } from 'electron';
+import type { BrowserWindow, Certificate, WebContents } from 'electron';
 import type {
   ChatAttachment,
   ChatMessage,
@@ -52,6 +52,7 @@ import type { PluginManifest } from './manifest';
 import type { I18n, StandingNames } from '../i18n';
 import type { PluginServiceApi } from './plugin-service';
 import type { NotesAccess, NotesFolderReader, NotesFolders } from './service-part';
+import type { MainWebTabsApi, WebTabChat } from './web-tabs';
 import type { NoteHistoryPlace, RegisteredWorkspace } from './workspace-types';
 
 /**
@@ -555,6 +556,13 @@ export interface MainChatOptions {
    */
   readonly externalTools?: boolean;
   /**
+   * SDK 1.246 (ADR-0177): the owner sees the conversation of this call, so a page that `web_fetch` cannot read plainly
+   * may open in a tab of the Assistant's, and the model may ask for him there (`web_needs_you`). Absent: no page opens a
+   * tab. The model may also list and read the web pages he has open himself (ADR-0183); `typed` answers with the messages he
+   * wrote, for only addresses in them are open to it after that. `page` hears what becomes of each; the page of a call is told between the call's `start` and `end`.
+   */
+  readonly webTabs?: WebTabChat;
+  /**
    * SDK 1.182 (milestone 937, M3): asked before each call of an EXTERNAL tool (`web_search`,
    * `web_fetch`, an MCP server's tool) runs; a string is the refusal the model reads in place of the call's result,
    * null lets it run. The Assistant refuses them once its turn drew on a folder on the Private list: private text
@@ -719,6 +727,18 @@ export interface RepoToolsTurn {
 }
 
 /**
+ * SDK 1.246: a site asks a page for a certificate of the owner's. True takes the question over: `send` must be called once
+ * then, without a certificate for none.
+ */
+export type TakeCertificateRequest = (request: {
+  readonly page: WebContents;
+  /** The host and port that ask. */
+  readonly url: string;
+  readonly list: readonly Certificate[];
+  readonly send: (certificate?: Certificate) => void;
+}) => boolean;
+
+/**
  * The context handed to a plugin's main entry. Everything is scoped to the
  * activating plugin: `ipc.handle` registers into that plugin's method
  * allowlist, `config` reads that plugin's own config file, `log` prefixes
@@ -740,6 +760,11 @@ export interface MainPluginContext {
     pickFile(options: PickFileOptions): Promise<readonly string[]>;
     /** A question in a system dialog. Answers the place of the pressed button in `buttons`. */
     ask(options: AskOptions): Promise<number>;
+    /**
+     * SDK 1.246: takes over the question of a site for a certificate of the owner's. What is not taken gets none. Only the
+     * plugin with the id `browser` may.
+     */
+    answerClientCertificates(take: TakeCertificateRequest): Unsubscribe;
     /** Drey quits, before any `deactivate`. Nobody waits for what it does behind its first `await`. */
     onWillQuit(cb: () => void): Unsubscribe;
     /**
@@ -1279,6 +1304,13 @@ export interface MainPluginContext {
     registerCommandRunner(runner: CommandRunner): Unsubscribe;
     commandRunner(): CommandRunner | null;
   };
+
+  /**
+   * SDK 1.246 (ADR-0177): the pages the Assistant reads in tabs. The plugin with the id `browser` registers the reader;
+   * for every other one the call throws. `answer` hands on what the owner pressed on the card of a page that waits;
+   * false: it waits no more.
+   */
+  readonly webTabs: MainWebTabsApi;
 
   /**
    * The host's message catalog and ICU runtime (SDK 1.46, ADR-0091) for

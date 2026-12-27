@@ -43,7 +43,7 @@ export class BaseModelConversation implements ModelConversation {
     private readonly spec: ModelConversationSpec,
     private readonly ports: ModelConversationPorts,
   ) {
-    this.drawn = new ChatMessages(ports.t, spec.cards?.bind(spec));
+    this.drawn = new ChatMessages(ports.t, spec.cards?.bind(spec), spec.liveCards?.bind(spec));
     this.note = new OpenNote({ read: (chat) => ports.read(chat), annotations: (chat) => ports.annotations(chat), changed: () => this.changed() });
     this.offs = [ports.list.subscribe(() => this.changed()), ports.onWritten((chat, by) => this.written(chat, by))];
   }

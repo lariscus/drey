@@ -146,6 +146,16 @@
   "assistant.thread.empty_off": "Enable LLM features in Settings to get a reply.",
   "assistant.element_note.off": "Enable LLM features in Settings, then send the note again.",
   "assistant.element_note.busy": "{pia} is still answering. Send the note again when it is done.",
+  "assistant.page.title": "This page needs you",
+  "assistant.page.check": "It asks whether you are a person. Do this in the tab, then press Continue. Until then the Assistant does nothing there.",
+  "assistant.page.sign_in": "It asks you to sign in. Do this in the tab, then press Continue. Until then the Assistant does nothing there.",
+  "assistant.page.refused": "The site does not show it to the Assistant. See in the tab whether it opens for you, then press Continue. Until then the Assistant does nothing there.",
+  "assistant.page.taken": "You are using it yourself. Press Continue when the Assistant may go on there.",
+  "assistant.page.asked": "The Assistant cannot go on there alone. Do in the tab what the page asks for, then press Continue. Until then the Assistant does nothing there.",
+  "assistant.page.may_use": "May the Assistant use this site?",
+  "assistant.page.signed_in": "You used it yourself in the Assistant's tabs before and may be signed in there. Press Continue if this chat may use it like that.",
+  "assistant.page.skip": "Go on without it",
+  "assistant.page.continue": "Continue",
   "assistant.no_chats": "The chats could not be listed.",
   "assistant.speaker.assistant": "{pia}"
 }

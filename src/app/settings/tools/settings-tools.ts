@@ -14,7 +14,7 @@ import {
   mcpServerSlug,
 } from '../../../../shared/app-config';
 import { searchKeyOf, withSearchKey } from '../../../../shared/config/provider-keys';
-import { McpClientServerStatus } from '../../../../shared/ipc-api';
+import { BlockedSitesState, McpClientServerStatus } from '../../../../shared/ipc-api';
 import { I18nPipe, I18nService } from '../../i18n';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
@@ -51,7 +51,8 @@ export function formatPairs(pairs: Record<string, string>, separator: '=' | ':')
   selector: 'app-settings-tools',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [I18nPipe, SettingsCard, SettingsRow],
-  host: { style: 'display: contents' }, // i18n-ignore: a style, not text
+  // He comes back from the program he edited the list in.
+  host: { style: 'display: contents', '(window:focus)': 'refreshBlocked()' }, // i18n-ignore: a style, not text
   templateUrl: './settings-tools.html',
   styleUrls: ['./settings-tools.css'],
 })
@@ -70,6 +71,7 @@ export class SettingsTools {
   protected readonly formatPairs = formatPairs;
 
   constructor() {
+    void this.refreshBlocked();
     // The status follows the SAVED config; connecting takes a moment, so
     // look again shortly after every save.
     effect((onCleanup) => {
@@ -171,6 +173,41 @@ export class SettingsTools {
 
   protected setWebFetchEnabled(on: boolean): void {
     this.settings.patchTools((t) => void (t.webFetch.enabled = on));
+  }
+
+  /** What the last press on *Clear* came to. */
+  protected readonly tabsCleared = signal<string | null>(null);
+
+  protected async clearWebTabs(): Promise<void> {
+    const done = await window.dreyApi?.clearWebTabs?.().catch(() => false);
+    this.tabsCleared.set(this.i18n.t(done === true ? 'settings.tools.web_tabs_cleared' : 'settings.tools.web_tabs_off'));
+  }
+
+  /** What the list of blocked sites says now; `closed`: it cannot be used, so nothing is read. */
+  protected readonly blocked = signal<{ readonly text: string; readonly closed: boolean } | null>(null);
+
+  protected async refreshBlocked(): Promise<void> {
+    const state = await window.dreyApi?.getBlockedSites?.().catch(() => null);
+    if (state !== undefined && state !== null) {
+      this.blocked.set({ text: this.blockedText(state), closed: 'fault' in state });
+    }
+  }
+
+  protected async openBlockedSites(): Promise<void> {
+    if ((await window.dreyApi?.openBlockedSites?.().catch(() => false)) === true) {
+      await this.refreshBlocked();
+    } else {
+      this.blocked.set({ text: this.i18n.t('settings.tools.blocked_sites_not_opened'), closed: true });
+    }
+  }
+
+  private blockedText(state: BlockedSitesState): string {
+    if (!('fault' in state)) {
+      return this.i18n.t('settings.tools.blocked_sites_count', { count: state.count });
+    }
+    return state.fault === 'line'
+      ? this.i18n.t('settings.tools.blocked_sites_line', { line: state.line, text: state.text })
+      : this.i18n.t(state.fault === 'gone' ? 'settings.tools.blocked_sites_gone' : 'settings.tools.blocked_sites_unreadable');
   }
 
   protected setWebFetchApproval(mode: string): void {

@@ -4,6 +4,7 @@
  */
 import type { ChatNoteFrontmatter } from './types.js';
 import { frontmatterBlock } from '../../frontmatter-end';
+import { OWN_TABS_SOURCE } from '../../web-tab-tools';
 
 const EMPTY_FRONTMATTER: ChatNoteFrontmatter = {
   kind: null,
@@ -82,11 +83,13 @@ function foreignIn(value: string): readonly string[] {
   try {
     const parsed: unknown = JSON.parse(value);
     const names = Array.isArray(parsed) ? parsed.filter((name): name is string => typeof name === 'string' && name.trim() !== '') : [];
-    return names.length > 0 ? names : [EARLIER_SOURCE];
+    return names.length > 0 ? names : UNSAID;
   } catch {
-    return [EARLIER_SOURCE];
+    return UNSAID;
   }
 }
 
 /** A source whose name the record does not hold any more. */
 const EARLIER_SOURCE = 'read earlier';
+/** What it was nobody can say, so it counts as the owner's own tabs too. */
+const UNSAID: readonly string[] = [EARLIER_SOURCE, OWN_TABS_SOURCE];

@@ -1,7 +1,11 @@
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runWebFetch, type AddressLookup } from './web-fetch';
+import type { AddressLookup } from './address-guard';
+import { SiteGate } from './site-gate';
+import { runWebFetch } from './web-fetch';
+
+const over = (lookup: AddressLookup): SiteGate => new SiteGate({ lookup });
 
 /**
  * The page reader connects to the address it checked (ADR-0063). The specs put a dispatcher of their own under
@@ -77,7 +81,7 @@ describe('runWebFetch connects to the checked address', () => {
       return [{ address: host === 'first.example' ? '93.184.216.34' : '2606:2800:220:1::1' }];
     };
 
-    expect(await runWebFetch({ url: 'http://first.example/a' }, undefined, fetch, lookup)).toBe('second.example:8080 /b');
+    expect(await runWebFetch({ url: 'http://first.example/a' }, undefined, fetch, over(lookup))).toBe('second.example:8080 /b');
     expect(asked).toEqual(['first.example', 'second.example']);
     expect(sent.map((one) => [one.origin, one.host])).toEqual([
       ['http://93.184.216.34', 'first.example'],
@@ -97,7 +101,7 @@ describe('runWebFetch connects to the checked address', () => {
       }),
     );
     leadTo(port);
-    await runWebFetch({ url: 'https://public.example/' }, undefined, fetch, async () => [{ address: '93.184.216.34' }]);
+    await runWebFetch({ url: 'https://public.example/' }, undefined, fetch, over(async () => [{ address: '93.184.216.34' }]));
     expect(sent[0]).toEqual({ origin: 'https://93.184.216.34', host: 'public.example', servername: 'public.example' });
     expect(greeting).toContain('public.example');
   });
@@ -106,21 +110,21 @@ describe('runWebFetch connects to the checked address', () => {
     const port = await listen(createHttpServer((_req, res) => res.writeHead(200, { 'content-type': 'text/plain', connection: 'close' }).end('there')));
     leadTo(port, 'Agent', ['93.184.216.34']);
     const lookup: AddressLookup = async () => [{ address: '2606:2800:220:1::1' }, { address: '93.184.216.34' }];
-    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, lookup)).toBe('there');
+    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, over(lookup))).toBe('there');
     expect(sent.map((one) => one.origin)).toEqual(['http://93.184.216.34', 'http://[2606:2800:220:1::1]']);
   });
 
   it('leaves the name to a proxy from the environment, after the same check', async () => {
     const port = await listen(createHttpServer((_req, res) => res.writeHead(200, { 'content-type': 'text/plain', connection: 'close' }).end('there')));
     leadTo(port, 'EnvHttpProxyAgent');
-    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, async () => [{ address: '93.184.216.34' }])).toBe('there');
+    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, over(async () => [{ address: '93.184.216.34' }]))).toBe('there');
     expect(sent.map((one) => one.origin)).toEqual(['http://public.example']);
-    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, async () => [{ address: '10.0.0.1' }])).toMatch(/local network/);
+    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, over(async () => [{ address: '10.0.0.1' }]))).toMatch(/local network/);
   });
 
   it('fetches nothing for a name without an address', async () => {
     leadTo(1);
-    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, async () => [])).toMatch(/^Error: .*no address/);
+    expect(await runWebFetch({ url: 'http://public.example/' }, undefined, fetch, over(async () => []))).toMatch(/^Error: .*no address/);
     expect(sent).toEqual([]);
   });
 });

@@ -43,17 +43,22 @@ class FakePage extends EventEmitter {
   getZoomFactor = (): number => 1;
   focus = (): void => undefined;
   isDestroyed = (): boolean => false;
+  mainFrame = { url: 'http://localhost:3000/shop', framesInSubtree: [] as { url: string }[] };
 }
 
 let bitmap: Buffer;
 let page: FakePage;
 let ends: (PickedElement | null)[];
+let closed: Set<string>;
+let endedFor: unknown[];
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
   page = new FakePage();
   ends = [];
-  new PointingSession(page as never, { scripts: () => Promise.resolve({ pointing: '', hints: '' }), origin: () => ({ x: 100, y: 50 }), ended: (picked) => void ends.push(picked) }).start();
+  endedFor = [];
+  closed = new Set();
+  new PointingSession(page as never, { scripts: () => Promise.resolve({ pointing: '', hints: '' }), origin: () => ({ x: 100, y: 50 }), closed: async (url) => (closed.has(new URL(url).host) ? 'blocked' : null), ended: (picked, _byOwner, why) => void (ends.push(picked), endedFor.push(why)) }).start();
 });
 
 async function click(): Promise<boolean> {
@@ -64,6 +69,20 @@ async function click(): Promise<boolean> {
 }
 
 describe('pointing at an element', () => {
+  it('hands over nothing of a site he blocked while he was pointing', async () => {
+    closed.add('localhost:3000');
+    await click();
+    expect([ends, endedFor]).toEqual([[null], ['blocked']]);
+  });
+
+  it('goes without a picture where a frame shows a blocked site', async () => {
+    closed.add('harborbank.example');
+    page.mainFrame.framesInSubtree = [{ url: 'http://localhost:3000/shop' }, { url: 'about:srcdoc' }, { url: 'https://harborbank.example/pay' }];
+    await click();
+    expect(ends[0]).toMatchObject({ picture: null, element: { tag: 'button' } });
+    expect(ends[0]?.still).not.toBeNull();
+  });
+
   it('picks with a click the page never gets', async () => {
     expect(await click()).toBe(true);
     expect(ends).toHaveLength(1);
@@ -160,7 +179,7 @@ describe('what may be a secret', () => {
     // The text too: it can reach out of the box around it.
     expect(asked).toHaveBeenCalledWith('DOM.getBoxModel', { backendNodeId: 4 });
     page.debugger.sendCommand = () => Promise.reject(new Error('gone'));
-    new PointingSession(page as never, { scripts: () => Promise.resolve({ pointing: '', hints: '' }), origin: () => ({ x: 0, y: 0 }), ended: (picked) => void ends.push(picked) }).start();
+    new PointingSession(page as never, { scripts: () => Promise.resolve({ pointing: '', hints: '' }), origin: () => ({ x: 0, y: 0 }), closed: () => Promise.resolve(null), ended: (picked) => void ends.push(picked) }).start();
     await click();
     expect(ends[1]?.element.tag).toBe('button');
     expect(ends[1]?.picture).toBeNull();

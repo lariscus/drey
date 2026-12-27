@@ -39,6 +39,7 @@ import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY,
 import { SKILL_DRAFT_TOOL, type SkillDraftTool } from './skill-draft-tool.js';
 import { SKILL_READ_TOOL, TurnSkills, isSkillNote, pickedSkills, skillsBlock, skillsOfLastQuestion } from './turn-skills.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
+import { typedMessages, withoutTabTexts } from './own-tabs-turn.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { foreignOf, judgeOne, nameJudge, type ReadJudge } from './replay-access.js';
 import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
@@ -53,7 +54,7 @@ import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } 
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
-import type { CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, SdkTaskRecord } from '../../../shared/plugin-api';
+import type { CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, SdkTaskRecord, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow,
@@ -110,6 +111,7 @@ import { afterWrite } from './after-write';
 import { turnImages, type ImagePorts } from './turn-images';
 import { CallVaults } from './call-vaults';
 import { TurnChanges, type TurnChange } from './turn-changes';
+import { TurnPages } from './turn-pages';
 import { confirmWords, type WordsOnlyPorts } from './words-only';
 import { withLayeredPrompts, type ComposedPrompt } from '../../../packages/workspace/src/prompts';
 
@@ -140,6 +142,8 @@ export type ChatFn = (
     onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string }) => void;
     /** web_search, web_fetch + the user's MCP servers (SDK 1.15, ADR-0063). */
     externalTools?: boolean;
+    /** ADR-0177: a page may open in a tab for this chat (SDK 1.246). */
+    webTabs?: WebTabChat;
     /** req-611: the read-only repository tools over the open workspace's repositories (SDK 1.111). */
     repoTools?: boolean;
     /** req-677: tools whose answer ends the call as its text (SDK 1.112). */
@@ -220,6 +224,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, WaitingBesi
   onReasoning(taskId: string, text: string): void;
   /** One step of the running tool loop, forwarded to the panel (`chat:toolEvent`). */
   onToolEvent(taskId: string, event: ToolCallEvent): void;
+  /** What became of the page the running call reads in a tab. */
+  onPage?(taskId: string, call: ToolCallEvent, page: WebTabPage): void;
   /**
    * The `tasks_list` tool (SDK 1.11): the spec rides the
    * call's tool set and `run` executes one call against the base task
@@ -815,6 +821,7 @@ export class ChatEngine {
     // A chat turn that cannot search the web can say that it would have had to. Never in a private conversation: no press opens the web there.
     const webMissing = (): boolean => canCall && !oneNote && !(request.web && external.webSearch) && !boundNow();
     let needsWeb = false;
+    const pages = new TurnPages();
     // req-581: the system message's fixed parts (ADR-0071) as layers. They are not joined here:
     // the one context assembler builds the message (`buildNotePrompt`), the companion's layers first.
     // `withTools: false` is the same question for a model that turned out to take no tools:
@@ -925,6 +932,21 @@ export class ChatEngine {
       ...(withTools && errand !== null && request.errand !== undefined ? { vaultToolsErrand: request.errand } : {}),
       ...(withTools ? { onVaultChange: (change: TurnChange) => changed.add(change) } : {}),
       ...(withTools && externalOn ? { externalTools: true } : {}),
+      // ADR-0177: only where he sees the turn: not in a comment thread, not in a review, not in a run for one note.
+      ...(withTools && externalOn && (action === 'ask' || action === 'errand') && !oneNote && taskId !== undefined
+        ? {
+            webTabs: {
+              chat: chatPath,
+              typed: () => typedMessages(view.turns, request),
+              page: (page: WebTabPage): void => {
+                const call = pages.at(page);
+                if (call !== null) {
+                  this.ports.onPage?.(taskId, call, page);
+                }
+              },
+            },
+          }
+        : {}),
       // The conversation binding: the host reports a vault-set or repository call that let through a *Private* folder.
       ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsWorkedIn: callVaults.workedIn, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.note, vaultToolsForeign: foreign.sources } : {}),
       // M3: the web and the MCP servers take no call in a bound conversation.
@@ -1047,6 +1069,7 @@ export class ChatEngine {
         ? {
             onToolEvent: (event: ToolCallEvent) => {
               clock.tool();
+              pages.heard(event);
               // req-746: a path a call names is a file she has seen, for a view she proposes later in this turn.
               if (event.phase === 'start') {
                 callVaults.started(event);
@@ -1293,7 +1316,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // the answer's subset. Best-effort overall: an index failure never
     // fails the ask.
     const posthocEntries: ChatToolEntry[] = [];
-    let toolEntries = callVaults.kept(toolEntriesFromTrace(result.toolTrace));
+    let toolEntries = withoutTabTexts(callVaults.kept(toolEntriesFromTrace(result.toolTrace)));
     if (tasksTool !== null && answerText.trim() !== '') {
       toolEntries = refineTasksEntries(toolEntries, answerText);
       if (!modelCalledTasks) {
@@ -1378,6 +1401,10 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       contextStatus: null,
       start: 0,
     };
+    const inTabs = pages.meta(assistantTurn.tool);
+    if (inTabs.length > 0) {
+      assistantTurn.meta.pages = inTabs;
+    }
     // The conversation binding's record (the key of milestone 896, so older conversations stay bound): this turn read
     // a *Private* folder.
     if (read.private) {

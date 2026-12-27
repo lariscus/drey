@@ -8,6 +8,8 @@ import type { MainPluginContext } from '../../shared/plugin-api';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
+import { WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
+import { WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
 import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
 import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
@@ -271,6 +273,9 @@ const DREY_NAMES: ReadonlySet<string> = new Set([
   ...REPO_TOOL_NAMES,
   WEB_FETCH_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME,
+  WEB_NEEDS_YOU_TOOL_NAME,
+  WEB_TABS_LIST_TOOL_NAME,
+  WEB_TAB_READ_TOOL_NAME,
   GUIDE_READ_TOOL,
 ]);
 
@@ -297,6 +302,9 @@ function ownTools(deps: ToolDeps, options: ChatOptions): ToolSpec[] {
   });
 }
 
+/** Whether the caller keeps what a conversation read from others, and says it again: without both, the rules for one that read his own tabs would not hold. */
+const keepsForeign = (options: ChatOptions): boolean => options?.vaultToolsForeign !== undefined && options.vaultToolsReadForeign !== undefined;
+
 /** The merge (the names of Drey's own tools are reserved; then the plugin's tools, the repositories, the groups, the external tools). */
 function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault: { readonly options: VaultCallOptions; readonly bound: () => boolean }): Offered {
   const pluginTools = ownTools(deps, options);
@@ -317,7 +325,7 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined || options.vaultToolsErrand !== undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_NAMES]) });
   const taken = new Set([...pluginNames, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? [])].map((spec) => (typeof spec === 'string' ? spec : spec.name)));
   const toolbox = deps.assistantToolbox;
-  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs().filter((spec) => !taken.has(spec.name) && (options.vaultToolsErrand === undefined || WEB_TOOLS.has(spec.name))) : [];
+  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs(options.webTabs !== undefined, keepsForeign(options)).filter((spec) => !taken.has(spec.name) && (options.vaultToolsErrand === undefined || WEB_TOOLS.has(spec.name))) : [];
   const guideSpecs = options?.guides === true && (deps.guides?.list().length ?? 0) > 0 ? [guideReadSpec()] : [];
   const merged = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...guideSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
   return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, guideSpecs, merged };
@@ -392,7 +400,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       if (refusal !== null) {
         return refusal;
       }
-      const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, callSignal);
+      const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources() });
       await reads.add(source === undefined ? [] : [source]);
       if (vaultOptions.errand !== undefined && source !== undefined) {
         noteWeb(vaultOptions.errand, name, { argsJson, text });

@@ -105,6 +105,8 @@ export interface TranscriptTool {
    * open. Wins over `detail`. `firstLine` numbers the gutter from where the text starts.
    */
   readonly note?: { readonly name: string; readonly text: string; readonly firstLine?: number };
+  /** A press on the row opens the owner's list of blocked sites (SDK 1.246); the host does it, no plugin gets at the file. */
+  readonly opens?: 'blocked-sites';
 }
 
 /** One entry of the transcript. `key` is unique in the list and stable across updates. */

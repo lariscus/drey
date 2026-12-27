@@ -359,10 +359,10 @@ export class PluginApiFactory {
             throw new Error(`documents.addDoc: doc kind "${kind}" is not registered`);
           }
           // The kind's home view (SDK 1.39) comes up first, so the tab lands there.
-          if (opts?.stayInView !== true) {
+          if (opts?.stayInView !== true && opts?.behind !== true) {
             this.homeViews.enter(this.docKinds.get(kind)?.homeView);
           }
-          this.editor.addPluginDoc(kind, key, name, { split: opts?.split, ...this.anchor(opts), ...(opts?.file !== undefined ? { file: opts.file } : {}) });
+          this.editor.addPluginDoc(kind, key, name, { split: opts?.split, ...(opts?.behind === true ? { behind: true } : {}), ...this.anchor(opts), ...(opts?.file !== undefined ? { file: opts.file } : {}) });
         },
         registerFileOpener: (opener) => track(this.fileOpeners.register(opener)),
         rename: (path, name) => this.editor.renameDoc(path, name),
