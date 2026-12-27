@@ -213,7 +213,8 @@ export class ImageWidget extends WidgetType {
     missing.className = 'lp-image-missing';
     // Name the reference as written -- that is what the user can fix. The
     // alt text says nothing about why an image failed to load.
-    missing.textContent = `image not found: ${this.rawUrl || this.alt || 'image'}`;
+    const shut = this.srcs.length === 0 && /^https?:/i.test(this.rawUrl);
+    missing.textContent = `${shut ? 'picture not loaded, for this chat read text from others' : 'image not found'}: ${this.rawUrl || this.alt || 'image'}`;
     return missing;
   }
 }

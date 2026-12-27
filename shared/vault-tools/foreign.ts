@@ -10,7 +10,7 @@
 import { ALL_FOREIGN, FOREIGN_MARK, marksOf } from '../../packages/workspace/src/foreign-marks';
 import { PIA_ACCESS_DEFAULT, isPiaAccessInitial, piaAccessOf, piaFolderPath, piaFolderRules, type PiaAccess } from '../../packages/workspace/src/pia-access';
 import { placesOf } from '../../packages/workspace/src/pia-places';
-import { frontmatterBlock } from '../frontmatter-end';
+export { FOREIGN_RECORD_KEY, recordsForeign, recordsOwnTabs } from '../foreign-record';
 import { OWN_TABS_SOURCE } from '../web-tab-tools';
 import type { AccessWorkspace, VaultAccess, VaultRight } from './access';
 import { saidAbout } from './notes-region';
@@ -104,29 +104,6 @@ export function withForeignSources(before: readonly string[], more: readonly str
     return [...all.slice(0, FOREIGN_SOURCES_MAX - 1), OWN_TABS_SOURCE];
   }
   return all.length === before.length ? before : all;
-}
-
-/** The frontmatter key of a chat note whose conversation read text from others. */
-export const FOREIGN_RECORD_KEY = 'readForeign';
-
-/** Whether the text of a conversation's record says that the conversation read text from others: its answers may repeat it. */
-export const recordsForeign = (text: string): boolean => recordLine(text) !== undefined;
-
-const recordLine = (text: string): string | undefined =>
-  (frontmatterBlock(text)?.yaml ?? '').split(/\r?\n/).find((line) => line.startsWith(`${FOREIGN_RECORD_KEY}:`));
-
-/** Whether the conversation of this record read one of the owner's own tabs. A line Drey did not write so counts as one that says it. */
-export function recordsOwnTabs(text: string): boolean {
-  const line = recordLine(text);
-  if (line === undefined) {
-    return false;
-  }
-  try {
-    const names: unknown = JSON.parse(line.slice(FOREIGN_RECORD_KEY.length + 1));
-    return !Array.isArray(names) || names.length === 0 || names.includes(OWN_TABS_SOURCE);
-  } catch {
-    return true;
-  }
 }
 
 /** What a model reads when the owner would have to be asked and nobody can be. */

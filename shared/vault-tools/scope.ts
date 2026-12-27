@@ -296,9 +296,10 @@ export class ToolScope {
     if (vaultId === NO_VAULT) {
       return;
     }
-    const record = isConversationRecord(cleanPath(path), this.chatsDirOf(vaultId)) ? await this.vault.readFile(path, vaultId).then(({ content }) => content, () => '') : '';
-    if (recordsForeign(record)) {
-      this.foreignLetThrough = withForeignSources(this.foreignLetThrough, [foreignLabel(this.nameOf(vaultId), cleanPath(path)), ...(recordsOwnTabs(record) ? [OWN_TABS_SOURCE] : [])]);
+    const record = isConversationRecord(cleanPath(path), this.chatsDirOf(vaultId)) ? await this.vault.readFile(path, vaultId).then(({ content }) => content, () => null) : '';
+    // A record that cannot be read just now counts as one that read his own tabs (as `judgeRead` has it).
+    if (record === null || recordsForeign(record)) {
+      this.foreignLetThrough = withForeignSources(this.foreignLetThrough, [foreignLabel(this.nameOf(vaultId), cleanPath(path)), ...(record === null || recordsOwnTabs(record) ? [OWN_TABS_SOURCE] : [])]);
     }
     if (this.options.access?.foreign === undefined || this.addForeign(vaultId, path)) {
       return;
