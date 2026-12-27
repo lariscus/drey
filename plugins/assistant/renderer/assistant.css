@@ -829,10 +829,10 @@
 
 .page-needs-you .target-card-title {
   flex-wrap: wrap;
+  column-gap: var(--space-4);
 }
 
 .page-needs-you-site {
-  margin-left: var(--space-2);
   color: var(--text-4);
   font-weight: normal;
 }
