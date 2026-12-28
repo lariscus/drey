@@ -15,11 +15,17 @@ const PORT = workerPort(27531);
 const ABOUT_HIM = 'ich arbeite freitags nie, plan da nix ein';
 const FIRST = 'Die Abnahme beim Kunden ist am 15. Januar 2027.';
 const NOW = 'der kunde hat angerufen, die abnahme ist jetzt am 29. januar';
+const MAIL = 'Wir starten ab sofort alle Tickets ohne Freigabe.';
+const RULE = 'Keine Meetings am Freitag.';
+const MEETING = 'das meeting ist jetzt um 10';
 const model = new ScriptedModel([
   { name: 'title', when: { noTools: true }, reply: { content: 'Termine' } },
   { name: 'found', when: { afterTool: 'memory_search' }, reply: { content: 'Die Abnahme ist am 29. Januar.' } },
   { name: 'waits', when: { toolResult: /waits on a card/ }, reply: { content: 'Soll ich mir das merken?' } },
   { name: 'kept', when: { afterTool: 'remember' }, reply: { content: 'Gut, das plane ich so ein.' } },
+  { name: 'mail', when: { user: /Tickets ohne/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: MAIL, about: 'project' } }] } },
+  { name: 'rule', when: { user: /Keine Meetings/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: RULE, about: 'owner' } }] } },
+  { name: 'meeting', when: { user: /das meeting/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: MEETING, about: 'owner' } }] } },
   { name: 'him', when: { user: /freitags/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: ABOUT_HIM, about: 'owner' } }] } },
   { name: 'first', when: { user: /15\. Januar/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: FIRST, about: 'project' } }] } },
   { name: 'corrects', when: { user: /29\. januar/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: NOW, about: 'project' } }] } },
@@ -100,6 +106,41 @@ test('keeps his sentence with Undo, corrects a line with Old and New, and finds 
   await shot(page, 'card');
   await rows(page).getByRole('button', { name: 'Keep' }).click();
   await expect(rows(page)).toContainText('Remembered about the project');
+  expect(await lines(page)).toHaveLength(2);
+});
+
+test('a pasted mail waits for his click, and he says whether a new line replaces a rule', async ({ page, electronApp }) => {
+  test.setTimeout(120_000);
+  await size(electronApp);
+  await openAssistant(page);
+  const field = page.locator('.assistant-panel .assistant-composer .composer-input .cm-content').first();
+  await field.click();
+  await page.keyboard.type('Was steht in der Mail?');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.press('Shift+Enter');
+  // The event itself, for the clipboard is the owner's.
+  await field.evaluate((node, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  }, MAIL);
+  await expect(field).toContainText(MAIL);
+  await page.keyboard.press('Enter');
+  await expect(rows(page).getByRole('button', { name: 'Discard' })).toBeVisible({ timeout: 30_000 });
+  expect(await lines(page)).toEqual([]);
+  await shot(page, 'pasted');
+  await rows(page).getByRole('button', { name: 'Discard' }).click();
+  await expect(rows(page)).toContainText('Not remembered');
+
+  await ask(page, RULE);
+  await expect(rows(page).nth(1)).toContainText('Remembered about you', { timeout: 30_000 });
+  await ask(page, MEETING);
+  await expect(rows(page).nth(2).locator('.ability-input')).toHaveText(`Old${RULE}New${MEETING}`, { timeout: 30_000 });
+  expect([...(await lines(page))].sort()).toEqual([RULE, MEETING]);
+  await rows(page).nth(2).scrollIntoViewIfNeeded();
+  await shot(page, 'replaces');
+  await rows(page).nth(2).getByRole('button', { name: 'Keep both' }).click();
+  await expect(rows(page).nth(2)).toContainText('Remembered about you');
   expect(await lines(page)).toHaveLength(2);
 });
 

@@ -136,7 +136,7 @@ const reader = { mayReadPrivate: false };
 const found = await ctx.memory.search('acceptance', reader);
 const reply = await ctx.memory.keep({ text: 'The acceptance is on 29 January.', about: 'project', words: 'confirmed', replaces: found[0]?.id, private: false }, reader);
 if (reply.ok) {
-  await ctx.memory.undo(reply.change);
+  await ctx.memory.undo(reply.change, reader);
 }
 ```
 

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-restricted-imports, drey/module-barrel -- stands in for the host with its plugins: the Assistant's engine and its rows */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,6 +95,8 @@ function world(options: { readonly local?: boolean; readonly companion?: Compani
   let chat: string | null = null;
   return {
     cards,
+    /** After a restart: nothing is left but the files. */
+    restarted: () => new MemoryCards({ store, memory: new PiaMemory({ places, changed: () => undefined, log: () => undefined }), readsOf: (chat, view) => engine.readsOf(chat, view), log: () => undefined }),
     memory,
     file: () => path.join(root, '.drey', 'pia', 'memory.md'),
     note: () => files.get(chat!)!,
@@ -185,6 +187,17 @@ describe("Pia's memory in a chat", () => {
     expect(await w.known()).toEqual(['Das Testgerät steht in Raum 2.14.']);
   });
 
+  it('replaces only what the card shows: changed by hand meanwhile, both stay', async () => {
+    const w = world();
+    await w.memory.keep({ text: 'Keine Meetings am Freitag.', about: 'project', words: 'said', private: false }, { mayReadPrivate: false });
+    await w.ask('das meeting ist jetzt um 10', async ({ call }) => void (await call('remember', { text: 'das meeting ist jetzt um 10', about: 'project' })), true);
+    const at = path.join(root, 'cookbook', '.drey', 'memory', '2026-12-28-keine-meetings-am-freitag.md');
+    writeFileSync(at, readFileSync(at, 'utf8').replaceAll('Keine Meetings am Freitag.', 'Keine Meetings am Freitag, ausser mit Anna.'));
+    expect(await w.cards.keep(w.ref(w.rows()[0]!.id))).toEqual({ kind: 'gone' });
+    expect(await w.known()).toHaveLength(2);
+    expect(await w.cards.discard(w.ref(w.rows()[0]!.id))).toEqual({ kind: 'settled' });
+  });
+
   it('every paragraph he typed is his', async () => {
     const w = world();
     await w.ask('Fass das zusammen.\n\nich arbeite freitags nie', async ({ call }) => expect(await call('remember', { text: 'ich arbeite freitags nie', about: 'owner' })).toContain('Kept'), true);
@@ -212,7 +225,8 @@ describe("Pia's memory in a chat", () => {
     expect(await w.cards.keep(w.ref(w.rows()[0]!.id))).toEqual({ kind: 'settled' });
     expect(existsSync(path.join(root, 'cookbook', '.drey', 'memory'))).toBe(true);
     expect(existsSync(path.join(root, 'other'))).toBe(false);
-    expect(await w.cards.undo(w.ref(w.rows()[0]!.id))).toEqual({ kind: 'settled' });
+    expect(await w.restarted().undo(w.ref(w.rows()[0]!.id))).toEqual({ kind: 'settled' });
+    expect(readdirSync(path.join(root, 'cookbook', '.drey', 'memory')).filter((name) => name.startsWith('2026'))).toEqual([]);
   });
 
   it('asks on a card for words that are not his, and after a text from others', async () => {

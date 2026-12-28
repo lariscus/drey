@@ -14,6 +14,8 @@ import type { ConversationPanelApi } from '../panel-api';
 /** What a send carries beside the text (SDK 1.169, req-944). */
 export interface TargetSendOptions {
   readonly chips?: readonly ContextChipId[];
+  /** What of the text he typed himself (`TurnRequest.typed`). */
+  readonly typed?: true | string;
   /** The document the note chip showed; its block rides only for that path. */
   readonly note?: string | null;
   readonly attachments?: readonly TurnAttachment[];

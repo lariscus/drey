@@ -873,9 +873,11 @@ Fridays*, *the acceptance is on 15 January*. The Assistant keeps it for later ch
 ask for it. A row under the answer shows your sentence word for word, and **Undo** takes it back.
 
 - **Corrections.** Say what holds now: *the acceptance is on 29 January now*. The row shows **Old** and
-  **New**. **Undo** brings the old line back.
-- **Forgetting.** *Forget that about the test device* takes a line out, again with **Undo**.
-- **When you are asked.** If the words are not yours, or the chat read a web page or another
+  **New**. **Undo** brings the old line back. Where it is not clear that the new sentence takes the old one's
+  place, both are kept and a card asks: **Replace** or **Keep both**.
+- **Forgetting.** *Forget that about the test device* takes a line out, again with **Undo**. If your words do not
+  name the line, a card asks first.
+- **When you are asked.** If you did not type the words yourself, for example a mail you pasted, or the chat read a web page or another
   [text from others](#access), nothing is kept until you press **Keep** on the card.
 - **Private.** What you say in a chat that read a private folder is marked *Private*. Only a model that may
   read private folders gets it.

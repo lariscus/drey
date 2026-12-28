@@ -6,6 +6,7 @@
 import type { CompletionSource } from '@codemirror/autocomplete';
 import type { EditorView as View, ViewUpdate } from '@codemirror/view';
 import type { DreyPluginApi } from '../../../../shared/plugin-api/renderer';
+import { FieldWords, type TypedWords } from './typed-words';
 
 /** The slice of a host CodeMirror view the composer touches. */
 export interface ComposerView {
@@ -24,6 +25,7 @@ export interface ComposerView {
 export interface InputHandlers {
   readonly placeholder: HTMLElement;
   readonly completions: readonly CompletionSource[];
+  readonly words: TypedWords;
   /** Files pasted or dropped; true when they were taken (the editor then inserts nothing). */
   stage(event: ClipboardEvent | DragEvent): boolean;
   /** `place`: where a place of the text before is now. */
@@ -67,6 +69,7 @@ export function mountInput(cm: DreyPluginApi['editor']['cm'], parent: HTMLElemen
   try {
     const EditorView = cm.view.EditorView;
     const slash = enterForSlash(cm.autocomplete);
+    const words = new FieldWords(on.words);
     return new EditorView({
       state: cm.state.EditorState.create({
         doc: '',
@@ -81,6 +84,7 @@ export function mountInput(cm: DreyPluginApi['editor']['cm'], parent: HTMLElemen
             paste: (event: ClipboardEvent) => on.stage(event),
             drop: (event: DragEvent) => on.stage(event),
           }),
+          cm.view.ViewPlugin.define((view) => ({ update: (update: ViewUpdate) => words.follow(update), destroy: () => words.keep(view.state.doc.toString()) })),
           EditorView.updateListener.of((update) => {
             slash.follow(update);
             if (update.docChanged) {

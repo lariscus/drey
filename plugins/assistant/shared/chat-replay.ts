@@ -127,6 +127,9 @@ function memoryNote(entry: ChatToolEntry): string[] {
   const goes = entry.text === undefined;
   switch (entry.state) {
     case 'open':
+      if (entry.change !== undefined) {
+        return [`[You remember ${what} and "${entry.old?.text ?? ''}". The card that asks whether the first replaces the second waits under this answer; the owner has not pressed it.]`];
+      }
       return [`[The card that asks whether to ${goes ? 'forget' : 'keep'} ${what} waits under this answer; the owner has not pressed it.]`];
     case 'declined':
       return [`[The owner discarded the card, so ${what} was not ${goes ? 'forgotten' : 'kept'}.]`];

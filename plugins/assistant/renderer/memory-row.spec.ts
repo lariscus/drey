@@ -25,7 +25,7 @@ beforeEach(() => document.body.replaceChildren());
 
 describe('a line of the memory under an answer', () => {
   it('shows it word for word with Undo, and says that it is undone', async () => {
-    const w = show(entry({}), { kind: 'settled' }, entry({ state: 'undone' }));
+    const w = show(entry({ change: { kept: 'a' } }), { kind: 'settled' }, entry({ state: 'undone' }));
     expect(w.asks).toBe(false);
     expect(words()).toContain('ich arbeite freitags nie');
     press('Undo');
@@ -36,8 +36,15 @@ describe('a line of the memory under an answer', () => {
   });
 
   it('shows Old and New where it takes the place of a line', () => {
-    show(entry({ about: 'project', text: 'jetzt am 29. januar', old: { id: 'x', text: 'am 15. Januar' }, private: true }), { kind: 'settled' });
+    show(entry({ about: 'project', text: 'jetzt am 29. januar', old: { id: 'x', text: 'am 15. Januar' }, private: true, change: { kept: 'a', left: 'x' } }), { kind: 'settled' });
     expect(words()).toContain('Corrected in the memoryPrivateOldam 15. JanuarNewjetzt am 29. januarUndo');
+  });
+
+  it('asks whether a kept line replaces another', async () => {
+    const w = show(entry({ state: 'open', text: 'das meeting ist jetzt um 10', old: { id: 'x', text: 'Keine Meetings am Freitag.' }, change: { kept: 'a' } }), { kind: 'settled' });
+    expect(words()).toBe('Remembered. Does it replace the old line?OldKeine Meetings am Freitag.Newdas meeting ist jetzt um 10Keep bothReplace');
+    press('Keep both');
+    await vi.waitFor(() => expect(w.invoke.mock.calls).toEqual([[MEMORY_IPC.discard, { chat: 'c.md', id: 'm-1' }]]));
   });
 
   it('waits for his click on a card, and says why nothing was changed', async () => {

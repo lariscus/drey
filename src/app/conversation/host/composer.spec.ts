@@ -59,7 +59,7 @@ describe("req-945 B1: Pia's composer shows and sends what it did before", () => 
     const m = mount(pia);
     m.type('Plan the day');
     m.send();
-    expect(m.sends.map((one) => [one.text, one.options])).toEqual([['Plan the day', { chips: [], note: null, noteVault: null, attachments: [], landed: expect.any(Function) }]]);
+    expect(m.sends.map((one) => [one.text, one.options])).toEqual([['Plan the day', { chips: [], typed: true, note: null, noteVault: null, attachments: [], landed: expect.any(Function) }]]);
     m.composer.render();
     expect(m.panel.querySelector<HTMLButtonElement>('button.send')?.classList.contains('stop')).toBe(true);
     m.type('More');
@@ -103,7 +103,7 @@ describe('req-945 B1: a conversation that keeps its composer parts', () => {
     m.type('Explain');
     m.send();
     // Review of B1: the selection its chip showed rides, never the editor's read anew; once.
-    expect(m.sends[0]?.options).toEqual({ chips: ['note', 'selection'], note: 'notes/open.md', noteVault: null, attachments: [{ kind: 'file', path: 'notes/a.md' }], selection: { text: 'picked', path: 'notes/open.md' }, landed: expect.any(Function) });
+    expect(m.sends[0]?.options).toEqual({ chips: ['note', 'selection'], typed: true, note: 'notes/open.md', noteVault: null, attachments: [{ kind: 'file', path: 'notes/a.md' }], selection: { text: 'picked', path: 'notes/open.md' }, landed: expect.any(Function) });
     expect(s.calls).toEqual(['sent']);
     m.sends[0]!.answer(true);
     await settle();

@@ -61,10 +61,26 @@ const subject = (words: readonly string[]): readonly string[] => telling(words.j
 /** The parts of a sentence between its commas; the point of "29. January" and the colon of "10:30" part nothing. */
 export const clausesOf = (sentence: string): readonly string[] => sentence.split(/[,;!?\n]+|:(?!\d)|(?<=\p{L}{3})\.(?=\s|$)/u).filter((part) => part.trim() !== '');
 
+/** Of the clause and the old line: the same denial, the same limits, and nobody else is meant. */
+const sameSense = (part: readonly string[], old: readonly string[]): boolean =>
+  denies(part) === denies(old) && limits(part) === limits(old) && ['', persons(old)].includes(persons(part));
+
+/** Every telling word of the clause stands in the old line, and every one of the old line somewhere in the sentence. */
+function sameSubject(part: readonly string[], old: readonly string[], whole: readonly string[]): boolean {
+  const about = subject(part);
+  return about.length > 0 && allIn(about, old) && allIn(subject(old), whole);
+}
+
+/** The one value of the old line's kind that the clause gives beside no loose number; undefined: not one. */
+function newValue({ values }: Said, kind: string): string | undefined {
+  const same = values.filter((one) => one.kind === kind);
+  return same.length === 1 && !values.some((one) => one.kind === 'number') ? same[0]!.value : undefined;
+}
+
 export function saysAnotherValue(sentence: string, older: string): boolean {
   const old = saidIn(older);
-  const [was] = old.values;
-  if (was === undefined || old.values.length !== 1) {
+  const [was, more] = old.values;
+  if (was === undefined || more !== undefined || was.kind === 'number') {
     return false;
   }
   const whole = saidIn(sentence).rest;
@@ -73,20 +89,6 @@ export function saysAnotherValue(sentence: string, older: string): boolean {
   if (part === undefined || parts.length !== 1 || whole.some((word) => BESIDE.has(word) && !old.rest.includes(word))) {
     return false;
   }
-  const is = part.values.filter(({ kind }) => kind === was.kind);
-  const who = persons(part.rest);
-  const about = subject(part.rest);
-  return (
-    is.length === 1 &&
-    is[0]!.value !== was.value &&
-    was.kind !== 'number' &&
-    !part.values.some(({ kind }) => kind === 'number') &&
-    part.rest.some((word) => CORRECTS.has(word)) &&
-    denies(part.rest) === denies(old.rest) &&
-    limits(part.rest) === limits(old.rest) &&
-    (who === '' || who === persons(old.rest)) &&
-    about.length > 0 &&
-    allIn(about, old.rest) &&
-    allIn(subject(old.rest), whole)
-  );
+  const is = newValue(part, was.kind);
+  return is !== undefined && is !== was.value && part.rest.some((word) => CORRECTS.has(word)) && sameSense(part.rest, old.rest) && sameSubject(part.rest, old.rest, whole);
 }

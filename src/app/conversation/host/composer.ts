@@ -26,6 +26,7 @@ import { homeOf } from './place';
 import { applySendButton } from './send-button';
 import { SendRing } from './send-ring';
 import type { TargetController } from './targets';
+import { PUT } from './typed-words';
 
 /** The draft of each conversation, and which conversation is on screen. */
 export interface ComposerConversation {
@@ -141,7 +142,7 @@ class HostComposer implements Composer {
     const view = this.view;
     if (view !== null && (text !== '' || this.typed() !== '')) {
       this.putting = true;
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } });
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: PUT });
       this.putting = false;
     }
     this.size();
@@ -276,6 +277,7 @@ class HostComposer implements Composer {
     return mountInput(this.api.editor.cm, this.frame.host, {
       placeholder: this.placeholder,
       completions: [slash, this.chips.mentions],
+      words: this.conversation.drafts.words,
       // req-945 B1: files pasted or dropped go to the conversation that stages them; without one, as before.
       stage: (event) => stageFromEvent(this.sender.side(), event),
       changed: (text, place) => {

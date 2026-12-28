@@ -200,6 +200,7 @@ export class ComposerSender {
     const selection = own?.selection() ?? null;
     const options = {
       chips: this.host.chips(),
+      typed: this.host.drafts.words.of(message),
       note: own?.note() ?? null,
       noteVault: own?.noteVault?.() ?? null,
       attachments,

@@ -52,7 +52,7 @@ export class MemoryCards {
   discard(ref: MemoryRowRef): Promise<MemoryPressed> {
     return this.once(ref, 'open', async (entry) => {
       const { old: _old, project: _project, ...both } = entry;
-      return entry.change === undefined ? { ...entry, state: 'declined' } : { ...both, state: 'kept' };
+      return entry.change === undefined ? { ...entry, state: 'declined' } : { ...both, state: 'kept', pressed: true };
     });
   }
 

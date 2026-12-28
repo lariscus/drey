@@ -30,12 +30,19 @@ export function memoryCards({ id, chat, turn }: ModelTurn): ConversationCard[] {
   });
 }
 
-function titleOf({ state, about, text, old }: ChatMemoryEntry): MessageKey {
+/** Kept already, beside the line it may replace. */
+const besideOld = ({ state, change }: ChatMemoryEntry): boolean => state === 'open' && change !== undefined;
+
+function titleOf(entry: ChatMemoryEntry): MessageKey {
+  const { state, about, text, old } = entry;
   if (state === 'undone') {
     return 'assistant.memory.undone';
   }
   if (state === 'declined') {
     return 'assistant.memory.discarded';
+  }
+  if (besideOld(entry)) {
+    return 'assistant.memory.ask_replace';
   }
   const kept = state === 'kept';
   if (text === undefined) {
@@ -83,12 +90,12 @@ export class MemoryRows {
     }
     box.append(...(open ? [] : [this.api.ui.icon('brain')]), words);
     if (open) {
-      const keep = this.button(entry.text === undefined ? 'assistant.memory.forget' : 'assistant.memory.keep', MEMORY_IPC.keep, data, context);
+      const keep = this.button(besideOld(entry) ? 'assistant.memory.replace' : entry.text === undefined ? 'assistant.memory.forget' : 'assistant.memory.keep', MEMORY_IPC.keep, data, context);
       keep.classList.add('primary');
       const actions = el('div', 'view-card-actions');
-      actions.append(this.button('assistant.memory.discard', MEMORY_IPC.discard, data, context), keep);
+      actions.append(this.button(besideOld(entry) ? 'assistant.memory.keep_both' : 'assistant.memory.discard', MEMORY_IPC.discard, data, context), keep);
       box.append(actions);
-    } else if (entry.state === 'kept') {
+    } else if (entry.state === 'kept' && (entry.change?.kept ?? entry.change?.left) !== undefined) {
       const undo = this.button('assistant.memory.undo', MEMORY_IPC.undo, data, context);
       undo.className = 'memory-undo';
       box.append(undo);
