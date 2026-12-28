@@ -101,24 +101,21 @@ describe('the uninstaller and a running Drey Service', () => {
     expect(script).toMatch(/!ifdef BUILD_UNINSTALLER\s+\$\{ifNot\} \$\{isUpdated\}\s+!insertmacro dreyStopService\s+\$\{endIf\}\s+!else\s+!insertmacro dreyAnnounceUpdate ""\s+!endif/);
   });
 
-  it('asks a service of this install to end, with its token, and waits until it is gone', async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)('asks a service of this install to end, with its token, and waits until it is gone', async () => {
     await startService('polite');
     expect(await uninstallStep(ownFolder())).toBe(0);
     expect(said).toContain('POST /shutdown Bearer fake-token');
     expect(spawnSync('tasklist', ['/FI', `PID eq ${service.pid}`, '/NH']).stdout.toString()).not.toContain(String(service.pid));
   });
 
-  it('leaves the service of another install alone', async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)('leaves the service of another install alone', async () => {
     await startService('polite');
     expect(await uninstallStep(`${ownFolder()}-other`)).toBe(0);
     expect(said).not.toContain('/shutdown');
     expect(service.exitCode).toBeNull();
   });
 
-  it('ends one that does not answer, in either folder, and only when it is of this install', async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)('ends one that does not answer, in either folder, and only when it is of this install', async () => {
     for (const [start, theirs, ours] of [
       [() => startService('deaf'), `${ownFolder()}-other`, ownFolder()],
       [async () => startService('deaf', await copiedProgram(), '--app', 'C:\\Program Files\\Drey\\drey.exe'), 'C:\\Program Files\\Drey dev', 'C:\\Program Files\\Drey'],
@@ -136,14 +133,12 @@ describe('the uninstaller and a running Drey Service', () => {
     expect(existsSync(path.join(home, 'runtime'))).toBe(false);
   });
 
-  it('has nothing to do without a service', async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)('has nothing to do without a service', async () => {
     expect(await uninstallStep(ownFolder())).toBe(0);
     expect(await installStep(ownFolder())).toBe(0);
   });
 
-  it('ends one that runs from its own folder for this install, and removes that folder and nothing else of the home', async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)('ends one that runs from its own folder for this install, and removes that folder and nothing else of the home', async () => {
     await writeFile(path.join(home, 'config.json'), '{}');
     await mkdir(path.join(home, 'elsewhere'));
     await writeFile(path.join(home, 'elsewhere', 'mine.txt'), '');
@@ -156,8 +151,7 @@ describe('the uninstaller and a running Drey Service', () => {
     expect(existsSync(path.join(home, 'elsewhere', 'mine.txt'))).toBe(true);
   });
 
-  it("leaves another Drey's service in that folder alone, and the folder with it", async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)("leaves another Drey's service in that folder alone, and the folder with it", async () => {
     const program = await copiedProgram();
     await startService('polite', program, '--app', 'C:\\Program Files\\Drey dev\\drey.exe');
     const other = await startOther(program, DREY);
@@ -170,8 +164,7 @@ describe('the uninstaller and a running Drey Service', () => {
     expect([service.exitCode, other.exitCode]).toEqual([null, null]);
   });
 
-  it('ends what a part left running from that folder, and no program of the same name elsewhere', async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)('ends what a part left running from that folder, and no program of the same name elsewhere', async () => {
     const program = await copiedProgram();
     const beside = path.join(home, 'runtime-of-mine', 'drey-service.exe');
     await mkdir(path.dirname(beside));
@@ -185,8 +178,7 @@ describe('the uninstaller and a running Drey Service', () => {
     expect(mine.exitCode).toBeNull();
   });
 
-  it("leaves what a part of another Drey left running, and the folder, also while that Drey's service is not there", async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)("leaves what a part of another Drey left running, and the folder, also while that Drey's service is not there", async () => {
     const program = await copiedProgram();
     const [ours, theirs, unnoted, reused] = [await startOther(program, DREY), await startOther(program, `${DREY} dev`), await startOther(program), await startOther(program)];
     const old = await note(reused.pid, `${DREY}\\drey.exe`);
@@ -198,8 +190,7 @@ describe('the uninstaller and a running Drey Service', () => {
     expect(existsSync(program)).toBe(true);
   });
 
-  it('leaves the folder while a program from elsewhere is noted for it, and takes no reused number of an old lock for a service', async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)('leaves the folder while a program from elsewhere is noted for it, and takes no reused number of an old lock for a service', async () => {
     const program = await copiedProgram();
     const elsewhere = await startOther(process.execPath, `${DREY} dev`);
     const left = await startOther(program, DREY);
@@ -217,8 +208,7 @@ describe('the uninstaller and a running Drey Service', () => {
     expect(existsSync(path.join(home, 'runtime'))).toBe(false);
   });
 
-  it('is told of an installation: one in its own folder goes on, one in the install folder hands over and leaves', async () => {
-    if (!onWindows) return;
+  it.runIf(onWindows)('is told of an installation: one in its own folder goes on, one in the install folder hands over and leaves', async () => {
     await startService('polite', await copiedProgram());
     expect(await installStep(ownFolder())).toBe(0);
     expect(said).toContain('POST /update Bearer fake-token');
