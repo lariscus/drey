@@ -1382,6 +1382,8 @@ export interface MainPluginContext {
   readonly companion: {
     registerLayers(provider: CompanionLayersProvider): Unsubscribe;
     layersProvider(): CompanionLayersProvider | null;
+    /** SDK 1.279 (ADR-0208): what your plugin keeps back until he says yes changed, or a line of Drey's memory was settled there. The Memory page reads anew. */
+    memoryChanged(): void;
   };
 
   /**

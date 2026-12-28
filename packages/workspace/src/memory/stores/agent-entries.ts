@@ -97,6 +97,9 @@ export const correctionsIn = (entries: readonly MemoryEntry[]): readonly Correct
     return old === undefined ? [] : [{ entry, old }];
   });
 
+/** The type says it, and a caller over IPC has no types. */
+export const making = (roles: RolesChange['roles']): RolesChange['roles'] => roles.filter((role) => !isJudgingRole(role));
+
 export const rolesInOrder = (roles: readonly MemoryRole[]): readonly MemoryRole[] => MEMORY_ROLES.filter((role) => roles.includes(role));
 
 /** One entry of several: for everybody one of them was for, with their uses added up. His click makes it one he confirmed. */

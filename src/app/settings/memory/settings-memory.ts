@@ -4,7 +4,7 @@ import { visibleLine } from '../../../../shared/visible-text';
 import { I18nPipe, I18nService } from '../../i18n';
 import { pressDay } from '../../skill-list';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
-import { MEMORY_SECTION, MemorySettings } from './memory-settings.service';
+import { MEMORY_SECTION, MemorySettings, waitingKey } from './memory-settings.service';
 
 /** Settings, Assistant, *Memory*: what waits for his word, and how much Pia remembers about the owner and about the project in front (ADR-0208). */
 @Component({
@@ -23,7 +23,8 @@ export class SettingsMemory {
   protected readonly waiting = computed(() =>
     this.memory.waiting().map((line) => ({
       line,
-      key: `${line.kind}/${line.private}/${line.id}`,
+      key: waitingKey(line),
+      pressed: this.memory.pressed().includes(waitingKey(line)),
       title: visibleLine(line.title),
       meta: [
         ...(line.replaces === undefined ? [] : [this.i18n.t('settings.memory.replaces', { old: visibleLine(line.replaces) })]),

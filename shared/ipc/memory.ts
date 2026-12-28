@@ -7,6 +7,8 @@ import type { MemoryAbout, MemoryItem, MemoryRefusal } from '../memory-item';
 export interface MemoryPageLine extends MemoryItem {
   /** Only a model that may read private folders gets it. */
   readonly private: boolean;
+  /** The id of the workspace an entry about a project lies in: another one may be in front when he presses. */
+  readonly project?: string;
 }
 
 export interface MemoryPagePart {
@@ -22,7 +24,7 @@ export interface MemoryPagePart {
 }
 
 /** Which line: an id can stand in the open and in the private part. */
-export type MemoryPageRef = Pick<MemoryPageLine, 'id' | 'about' | 'private'>;
+export type MemoryPageRef = Pick<MemoryPageLine, 'id' | 'about' | 'private' | 'project'>;
 
 export type MemoryPageReply = { readonly ok: true } | { readonly ok: false; readonly why: MemoryRefusal };
 
@@ -31,6 +33,8 @@ export interface MemoryWaiting {
   readonly kind: 'correction' | 'proposed';
   readonly id: string;
   readonly private: boolean;
+  /** The id of the workspace a correction lies in. */
+  readonly project?: string;
   readonly title: string;
   /** '' = the title says it all. */
   readonly text: string;
@@ -42,7 +46,7 @@ export interface MemoryWaiting {
   readonly from?: string;
 }
 
-export type MemoryWaitingRef = Pick<MemoryWaiting, 'kind' | 'id' | 'private'>;
+export type MemoryWaitingRef = Pick<MemoryWaiting, 'kind' | 'id' | 'private' | 'project'>;
 
 /** `other`: the plugin that keeps the line says why. */
 export type MemorySettled = MemoryPageReply | { readonly ok: false; readonly why: 'other'; readonly reason: string };
@@ -55,7 +59,7 @@ export interface MemoryIpc {
   restoreMemory(line: MemoryPageRef): Promise<MemoryPageReply>;
   /** What waits for his word, about him and about the project in front. */
   waitingMemory(): Promise<readonly MemoryWaiting[]>;
-  /** Keep: a correction takes the old line's place, a proposed line is kept. Else it goes. */
+  /** Keep: a correction takes the old line's place, a proposed line is kept. Else it goes. `gone`: it is decided already. */
   settleMemory(line: MemoryWaitingRef, keep: boolean): Promise<MemorySettled>;
   /** Returns the unsubscribe. */
   onMemoryChanged(listener: () => void): () => void;

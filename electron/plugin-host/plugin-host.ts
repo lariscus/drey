@@ -265,6 +265,8 @@ export interface PluginHostDeps {
   readonly modelSources?: ModelSources;
   /** ADR-0208: what Pia remembers, behind `ctx.memory`; absent in specs. */
   readonly memory?: PluginMemory;
+  /** The Memory page is to be read anew (`ctx.companion.memoryChanged`); absent in specs. */
+  readonly memoryChanged?: () => void;
   /** ADR-0181: what a model may have of the owner's skills, behind `ctx.skills`; absent in specs. */
   readonly skills?: PluginSkills;
   /**
@@ -1244,6 +1246,7 @@ export class PluginHost {
       companion: {
         registerLayers: (provider) => plugin.guards.track(this.companion.registerLayers(provider, id)),
         layersProvider: () => (this.companionOf === null || this.deps.turnProfiles?.mayUse(this.companionOf) !== false ? this.companion.layersProvider() : null),
+        memoryChanged: () => this.deps.memoryChanged?.(),
       },
       // SDK 1.177 (req-988): the Terminal plugin's runner only; deactivation drops it.
       terminal: {

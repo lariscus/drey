@@ -56,6 +56,23 @@ describe('Settings, Assistant, Memory', () => {
     expect(api.waitingMemory).toHaveBeenCalledTimes(3);
   });
 
+  it('takes one press at a time on a row, and then shows what stands there by now', async () => {
+    const { api, root, press, text } = await draw([{ ...about, lines: [], removed: [] }], { ok: false, why: 'gone' }, [{ kind: 'correction', id: 'b', private: false, project: 'w1', title: 'Release by script', text: '', date: '2026-12-28' }]);
+    let end = (): void => undefined;
+    api.settleMemory.mockImplementationOnce(() => new Promise((resolve) => (end = () => resolve({ ok: false, why: 'gone' }))));
+    const buttons = (): readonly boolean[] => [...root.querySelectorAll<HTMLButtonElement>('[data-waiting] button')].map(({ disabled }) => disabled);
+    root.querySelector<HTMLElement>('[data-action="keep"]')!.click();
+    await Promise.resolve();
+    TestBed.tick();
+    expect(buttons()).toEqual([true, true]);
+    await press('[data-action="drop"]');
+    expect(api.settleMemory.mock.calls).toEqual([[{ kind: 'correction', id: 'b', private: false, project: 'w1' }, true]]);
+    api.waitingMemory.mockResolvedValue([]);
+    end();
+    await vi.waitFor(() => (TestBed.tick(), expect(buttons()).toEqual([])));
+    expect(text()).toContain('This line has changed since.');
+  });
+
   it('counts both parts, and opens them on one page', async () => {
     const { press, text } = await draw([
       { ...about, lines: [line({})], removed: [] },

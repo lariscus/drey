@@ -17,8 +17,8 @@
           <p class="sc-desc">{{ one.meta }}</p>
         </div>
         <span class="acts">
-          <button type="button" class="ghost" data-action="drop" (click)="memory.settle(one.line, false)">{{ 'settings.memory.drop' | t }}</button>
-          <button type="button" class="ghost" data-action="keep" (click)="memory.settle(one.line, true)">{{ 'settings.memory.keep' | t }}</button>
+          <button type="button" class="ghost" data-action="drop" [disabled]="one.pressed" (click)="memory.settle(one.line, false)">{{ 'settings.memory.drop' | t }}</button>
+          <button type="button" class="ghost" data-action="keep" [disabled]="one.pressed" (click)="memory.settle(one.line, true)">{{ 'settings.memory.keep' | t }}</button>
         </span>
       </div>
     </div>

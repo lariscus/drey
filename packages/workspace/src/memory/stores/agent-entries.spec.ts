@@ -61,7 +61,7 @@ it('a title he wrote may say it all', async () => {
   await expect(memory().change(stored.id, { text: ' ' })).rejects.toMatchObject({ why: 'empty' });
 });
 
-it.each([['replace', ['New'], ['a-run']], ['both', ['New', 'a-run'], []]] as const)('what Pia corrects in a chat waits for his word: %s', async (how, stand, left) => {
+it.each([['replace', ['New'], ['a-run']], ['both', ['New', 'a-run'], []], ['drop', ['a-run'], ['2026-12-28-new']]] as const)('what Pia corrects in a chat waits for his word: %s', async (how, stand, left) => {
   entry('a-run', 'run');
   const { entry: stored, stays } = await memory().store({ word: 'agent', by: 'pia', title: 'New', body: 'It is so.', replaces: 'a-run' });
   expect(stays?.id).toBe('a-run');
@@ -70,7 +70,12 @@ it.each([['replace', ['New'], ['a-run']], ['both', ['New', 'a-run'], []]] as con
   expect((await memory().list()).map(({ title }) => title).sort()).toEqual(stand);
   expect((await memory().removed()).map(({ id }) => id)).toEqual(left);
   expect(await memory().corrections()).toEqual([]);
-  await expect(memory().settle(stored.id, how)).rejects.toMatchObject({ why: 'gone' });
+  // It waits no longer: a second press changes nothing, whatever it says.
+  const before = all();
+  for (const again of ['replace', 'both', 'drop'] as const) {
+    await expect(memory().settle(stored.id, again)).rejects.toMatchObject({ why: 'gone' });
+  }
+  expect(all()).toEqual(before);
 });
 
 it.each([['his', 'owner', ''], ['one he confirmed', 'pia', ''], ['one for who judges', 'run', 'roles: [tester]\n']])('without his click %s is neither merged nor put away, and nothing else is written', async (_what, source, more) => {
