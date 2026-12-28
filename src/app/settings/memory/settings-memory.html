@@ -1,0 +1,11 @@
+<!-- i18n: catalog -->
+<app-set-card [title]="'settings.memory.title' | t" [section]="section">
+  @if (memory.fault(); as fault) {
+    <div class="sc-block"><p class="sc-desc status-error" role="alert">{{ fault }}</p></div>
+  }
+  @for (part of memory.parts(); track part.about) {
+    <app-set-row [label]="memory.nameOf(part)" [description]="'settings.memory.lines' | t: { n: part.lines.length }">
+      <button type="button" class="ghost" [attr.data-action]="'open-memory-' + part.about" [attr.aria-label]="'settings.memory.open_of' | t: { name: memory.nameOf(part) }" (click)="memory.open(part.about, $event.currentTarget)">{{ 'settings.memory.open' | t }}</button>
+    </app-set-row>
+  }
+</app-set-card>

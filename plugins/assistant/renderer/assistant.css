@@ -755,7 +755,7 @@
 
 .memory-line > svg {
   flex: none;
-  margin-top: 2px;
+  height: 20px;
 }
 
 .memory-words {
@@ -777,7 +777,6 @@
 .memory-private {
   margin-left: var(--space-2);
   color: var(--text-4);
-  font-size: var(--fs-small);
   font-weight: 400;
 }
 
@@ -798,6 +797,10 @@
 
 .memory-undo:hover {
   text-decoration: underline;
+}
+
+.memory-undo:active {
+  color: var(--accent);
 }
 
 .memory-undo:disabled {
