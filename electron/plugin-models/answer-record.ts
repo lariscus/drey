@@ -27,7 +27,12 @@ export class AnswerRecord {
   private readonly replies: Reply[] = [newReply()];
   private readonly usage: LlmUsage = {};
   private calls = 0;
-  private round = 0;
+  /** Rounds that a `step` began. */
+  private rounds = 0;
+  /** Rounds Drey takes for such since the last `step`: a call after an answered one. */
+  private guessed = 0;
+  /** The plugin said that a reply begins, and no call came since. */
+  private stepped = true;
   /** The next call belongs to a new round. */
   private roundOver = true;
   /** A call came since the reply began. */
@@ -49,8 +54,14 @@ export class AnswerRecord {
     addUsage(this.usage, usage);
   }
 
-  /** The model begins a new reply. */
+  /** The plugin says that the model begins a new reply. So the calls since the last one were a single reply. */
   step(): void {
+    this.stepped = true;
+    this.guessed = 0;
+    this.begin();
+  }
+
+  private begin(): void {
     this.begun++;
     this.called = false;
     this.roundOver = true;
@@ -59,19 +70,24 @@ export class AnswerRecord {
 
   /**
    * A call came in; answers its round, counted from 1. Calls that come before one of them is over are one round. After
-   * that Drey takes the next for the model's next reply, whether the plugin says `step` or not: a program that brings the
-   * calls of one reply one after the other uses a round for each.
+   * that Drey takes the next for the model's next reply, until a `step` says that they were one: a plugin that never says
+   * it does not get past the user's budget.
    */
   came(): number {
     this.called = true;
     if (this.roundOver) {
-      this.round++;
+      if (this.stepped) {
+        this.rounds++;
+      } else {
+        this.guessed++;
+      }
+      this.stepped = false;
       this.roundOver = false;
       if (this.last.calls.length > 0) {
         this.newReply();
       }
     }
-    return this.round;
+    return this.rounds + this.guessed;
   }
 
   /** A call was answered or given up. */
@@ -112,7 +128,7 @@ export class AnswerRecord {
   /** Words after a call are a new reply, also where the plugin did not say so or the call has no answer yet. */
   private speaking(): Reply {
     if (this.called) {
-      this.step();
+      this.begin();
     }
     return this.last;
   }

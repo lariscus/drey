@@ -113,7 +113,7 @@ export type ModelEvent =
   | { readonly kind: 'text'; readonly text: string }
   /** The next piece of what the model thinks. Shown, and never part of the answer. */
   | { readonly kind: 'reasoning'; readonly text: string }
-  /** The model begins a new reply: say it for each, before its first word. The text after the last one is the answer. Drey counts the rounds by the calls it sees; without this, words of two replies can run together. */
+  /** The model begins a new reply: say it for each, before its first word. The text after the last one is the answer. Without it, each call after an answered one uses a round of the user's budget, and words of two replies can run together. */
   | { readonly kind: 'step' }
   /** What one request to the model used; Drey adds them up. */
   | { readonly kind: 'usage'; readonly usage: Omit<LlmUsage, 'rounds'> }

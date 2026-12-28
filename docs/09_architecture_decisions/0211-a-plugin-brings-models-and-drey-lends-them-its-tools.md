@@ -58,6 +58,6 @@ Option C.
 - The whole conversation goes out with each question. The provider's cache makes up for most of it only where the program uses it.
 - The program adds a few lines of its own to the prompt, which Drey cannot remove.
 - Drey cannot see what the program sends to its model. That it brings no tools and no text of its own is the plugin's duty.
-- Drey counts the rounds by the calls that come in. A program that brings the calls of one reply one after the other uses a round for each.
+- Drey counts the rounds by the calls that come in: a call after an answered one is a new round, until the plugin says that a reply begins and so that the calls before were one. A plugin that never says it uses a round for each.
 - Old tool results are not shortened during an answer; the program does that in its own way, or its window is full.
 - A plugin that forgets the time limit still works with a program that listens to signs of life. With another one its calls end early, and the model says that it got no answer.

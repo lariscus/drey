@@ -140,6 +140,24 @@ describe('an answer of a model a plugin brings', () => {
     expect(result).toMatchObject({ text: '', toolBudgetExhausted: true });
   });
 
+  it('a step says that the calls before it were one reply, however fast each was answered', async () => {
+    const run = vi.fn(async () => 'frog');
+    const source = sourceOf(async function* ({ tools }) {
+      for (const reply of ['a', 'b']) {
+        yield { kind: 'step' };
+        for (let at = 0; at < 5; at++) {
+          await call(tools, 'look', { at: `${reply}${at}` });
+        }
+      }
+      yield { kind: 'step' };
+      yield* says('Ten frogs.');
+    });
+    const result = await world(source).ask({ tools: [LOOK], onToolCall: run, maxToolRounds: 7 });
+    expect(run).toHaveBeenCalledTimes(10);
+    expect(result.text).toBe('Ten frogs.');
+    expect(result).not.toHaveProperty('toolBudgetExhausted');
+  });
+
   it('calls that come together are one round, and a program that heard of the end can still say its words', async () => {
     const run = vi.fn(async () => (await new Promise((resolve) => setTimeout(resolve, 40)), 'frog'));
     const source = sourceOf(async function* ({ tools }) {
