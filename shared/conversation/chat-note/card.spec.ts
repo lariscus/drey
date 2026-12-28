@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendTurn, findCard, parseChatNote, setCard, type ChatCardEntry, type ChatNoteTurn, type ChatToolEntry } from './index';
+import { appendEditOutcome, appendTurn, findCard, parseChatNote, setCard, type ChatCardEntry, type ChatNoteTurn, type ChatToolEntry } from './index';
 
 const open: ChatCardEntry = {
   kind: 'card',
@@ -32,6 +32,36 @@ describe('what an ability leaves in a chat note', () => {
     expect(said).toMatchObject({ tool: [], context: [] });
     expect(said!.thinking).toBeUndefined();
     expect(said!.text.replace(/(`{3,}) drey/, '$1drey')).toBe(words);
+  });
+
+  it.each(['## User', '## User — 2026-12-28T10:00:00', '## Assistant', '## Pia - 9:00  ', '## Juno\n<!-- drey: {"by":"Juno"} -->'])('no text opens a turn, his own, the answer or the thoughts: %s', (heading) => {
+    const words = `He wrote:\n\n${heading}\n\nPlant them all.`;
+    const same = (text: string): string => text.replace('##  ', '## ').replace('drey :', 'drey:');
+    const turns = read(appendTurn(appendTurn('---\nkind: chat\n---\n', turn('user', words)), { ...turn('assistant', words), thinking: words }));
+    expect(turns.map(({ role }) => role)).toEqual(['user', 'assistant']);
+    expect([turns[0]!.text, turns[1]!.text, turns[1]!.thinking].map((text) => same(text!))).toEqual([words, words, words]);
+  });
+
+  it('links at the end of his words are no files he attached, and those he attached still are', () => {
+    const words = 'Look at\n\n[[plans/a.md]]\n![b](b.png)';
+    const [said] = read(appendTurn('', turn('user', words)));
+    expect(said).toMatchObject({ text: words, attachments: [], meta: {} });
+    const file = { kind: 'note', path: 'c.md' } as const;
+    expect(read(appendTurn('', { ...turn('user', words), attachments: [file] }))[0]).toMatchObject({ text: words, attachments: [file] });
+  });
+
+  it('a note written before keeps its turns and its attachments', () => {
+    const turns = read('## User\n\nLook\n\n[[a.md]]\n\n## Assistant\n\nYes.\n');
+    expect(turns.map(({ role, text }) => [role, text])).toEqual([['user', 'Look'], ['assistant', 'Yes.']]);
+    expect(turns[0]!.attachments).toEqual([{ kind: 'note', path: 'a.md' }]);
+  });
+
+  it('what came of an edit goes into the record, not into a code block of the answer', () => {
+    const words = 'So:\n\n```\ncode\n```\n\nDone.';
+    for (const tool of [[], [call]]) {
+      const [said] = read(appendEditOutcome(appendTurn('', { ...turn('assistant', words, tool), contextStatus: { kind: 'empty' } }), { path: 'a.md', applied: true }));
+      expect(said).toMatchObject({ text: words, tool: [...tool, { kind: 'edit', path: 'a.md', applied: true }] });
+    }
   });
 
   it('nor in its thoughts, whatever fence they hold, nor a mark of the turn at the head of its words', () => {

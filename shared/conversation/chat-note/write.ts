@@ -4,7 +4,7 @@
  */
 import type { ChatMessage } from '../../llm';
 import { normalizeEol } from './frontmatter.js';
-import { fenceAround, withoutOwnMarks } from './own-marks.js';
+import { endsInLinks, fenceAround, withoutOwnMarks, withoutTurnHeadings } from './own-marks.js';
 import { parseChatNote } from './parse.js';
 import { isKnownSpeaker, speakerOf } from './speaker.js';
 import {
@@ -139,14 +139,14 @@ export function serializeTurn(turn: ChatNoteTurn, name?: string): string {
   const speaker = speakerOf(name);
   const out: string[] = [headingOf(turn, speaker)];
   const by = turn.role === 'user' || isKnownSpeaker(speaker) ? undefined : speaker;
-  const metaEntries = [['by', by] as const, ...Object.entries(turn.meta), ['attachmentVaults', attachmentVaultsOf(turn.attachments)] as const].filter(([, v]) => v !== undefined);
+  const metaEntries = [['by', by] as const, ...Object.entries(turn.meta), ['attachmentVaults', attachmentVaultsOf(turn.attachments)] as const, ['attached', turn.role === 'user' && turn.attachments.length === 0 && endsInLinks(turn.text) ? 0 : undefined] as const].filter(([, v]) => v !== undefined);
   if (metaEntries.length > 0) {
     // A page's title may hold what ends a comment; written as an escape it reads back the same.
     out.push(`<!-- drey: ${JSON.stringify(Object.fromEntries(metaEntries)).replace(/-->/g, '--\\u003e')} -->`);
   }
   if (turn.thinking !== undefined && turn.thinking !== '') {
     const fence = fenceAround(turn.thinking);
-    out.push('', fence + THINKING_FENCE_TAG, turn.thinking, fence);
+    out.push('', fence + THINKING_FENCE_TAG, withoutTurnHeadings(turn.thinking), fence);
   }
   if (turn.text !== '') {
     out.push('', withoutOwnMarks(turn.text));
@@ -220,9 +220,10 @@ export function appendEditOutcome(
   const insertAt = next ? next.start : normalized.length;
   const segment = normalized.slice(0, insertAt);
   const rest = normalized.slice(insertAt);
-  // The fence is the last block of the turn — insert before its closing ``` line.
-  const fenceEnd = segment.lastIndexOf('\n```');
-  if (fenceEnd !== -1) {
+  // Before the closing ``` line of the turn's own fence, never of a code block of the answer.
+  const fence = segment.lastIndexOf(`\n\`\`\`${TOOL_FENCE_TAG}\n`);
+  const fenceEnd = segment.indexOf('\n```', fence + 1);
+  if (fence > view.turns[lastIndex].start && fenceEnd !== -1) {
     return segment.slice(0, fenceEnd) + '\n' + line + segment.slice(fenceEnd) + rest;
   }
   // The turn has no fence yet (an edit proposal without tool rounds) — one goes at its end.
