@@ -83,6 +83,7 @@ describe('SettingsCategoryRegistry merged pages (req-491)', () => {
     const registry = TestBed.inject(SettingsCategoryRegistry);
     expect(registry.resolve('llm')).toEqual({ category: 'assistant', section: 'model' });
     expect(registry.resolve('tools')).toEqual({ category: 'assistant', section: 'tools' });
+    expect(registry.resolve('assistant-memory')).toEqual({ category: 'assistant', section: 'memory' });
     expect(registry.resolve('updates')).toEqual({ category: 'about', section: 'updates' });
     expect(registry.resolve('vault')).toEqual({ category: 'vault', section: null });
     expect(registry.resolve('nope')).toBeUndefined();

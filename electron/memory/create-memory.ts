@@ -1,10 +1,14 @@
 import * as path from 'node:path';
 import { MEMORY_DIR } from '../../packages/workspace/src/memory/memory-entry';
+import { FolderFiles } from '../../packages/workspace/src/memory/stores/folder-files';
+import { MemoryCommits } from '../../packages/workspace/src/memory/stores/memory-commits';
+import type { MemoryAlone } from '../../packages/workspace/src/memory/stores/memory-store';
+import { OwnerTicks } from '../../packages/workspace/src/memory/stores/owner-ticks';
 import { NoteLocks } from '../../packages/workspace/src/note-history/note-locks';
 import { workspacesUnread, type RegisteredWorkspace, type RuledWorkspace } from '../../packages/workspace/src/registered';
 import { decideAccess } from '../../shared/vault-tools';
 import type { ReadPoint } from '../access/read-point';
-import { MemoryCommits } from './memory-commits';
+import { memoryGit } from './memory-git';
 import { MemoryPage } from './memory-page';
 import { MemoryPlaces, type MemoryProject } from './memory-places';
 import { PiaMemory } from './pia-memory';
@@ -22,13 +26,16 @@ export interface CreateMemoryDeps {
 
 /** Pia's memory, for the chats and for the settings (ADR-0208). */
 export function createMemory(deps: CreateMemoryDeps): { readonly memory: PiaMemory; readonly page: MemoryPage } {
-  const locks = new NoteLocks(path.join(deps.serviceHome, 'locks'));
+  const lockDir = path.join(deps.serviceHome, 'locks');
+  const locks = new NoteLocks(lockDir);
+  const alone: MemoryAlone = (name, task) => locks.forName(name, task);
   const places = new MemoryPlaces({
     root: deps.newWorkspacesIn,
     project: (id) => projectOf(deps, id),
-    alone: (name, task) => locks.forName(name, task),
+    alone,
     now: () => new Date(),
-    commits: new MemoryCommits(deps.gitProgram, deps.log),
+    commits: new MemoryCommits({ git: memoryGit(deps.gitProgram), locks: lockDir, alone, log: deps.log }),
+    ticks: new OwnerTicks(new FolderFiles(deps.serviceHome), alone),
   });
   return { memory: new PiaMemory({ places, changed: deps.changed, log: deps.log }), page: new MemoryPage(places, deps.changed) };
 }

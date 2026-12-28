@@ -549,8 +549,8 @@ git-ignored. Its format is specified with Crew.
     `projects/<workspace id>/` with the files of `.drey/memory/`. Only a model that may read *Private* gets it.
 - `.drey/memory/` — the **workspace memory** (ADR-0127), in the main
   folder only; read and written through
-  `packages/workspace/src/memory/`: the format, and `ProjectMemory` for Drey. Crew's engine
-  writes the same files (`WorkspaceMemory`). It is not in `.drey/.gitignore`, so a main
+  `packages/workspace/src/memory/`: the format, and `ProjectMemory`, through which Drey and
+  Crew's engine write, one after the other under one lock (`projectMemoryLock`). It is not in `.drey/.gitignore`, so a main
   folder that is a repository tracks it and it travels with the workspace;
   there **every write is one commit** of `.drey/memory/` alone (ADR-0127's commit rule: a stored, edited or deleted insight, the dream's
   whole change; `git commit -- .drey/memory`, so what the owner staged stays
@@ -569,8 +569,9 @@ git-ignored. Its format is specified with Crew.
       `tester`: for whom the insight is. Any other name is dropped. Absent = architect, planner and builder;
       an empty list = nobody. `reviewer` and `tester` judge the work of others, so they
       count only where the owner ticked them on the Memory page. The file alone does not prove
-      that, so a reader leaves the two out unless it knows it from elsewhere.
-    - `source` — `run` (a worker's session), `pia`, `owner` or `dream` (an
+      that, so a reader leaves the two out unless `memory-roles.json` in the home of Drey Service proves it.
+      It holds a digest of the line as he left it. His own change in the settings renews the digest, any other change makes it void.
+    - `source` — `run` (a worker's session), `pia` (also a merge the owner confirmed), `owner` or `dream` (an
       insight a dream wrote in place of others); absent or unknown =
       `owner`.
     - `ticket` — the ticket the session worked (`T-0042`); absent for Pia's
@@ -586,6 +587,10 @@ git-ignored. Its format is specified with Crew.
     - `replaces` (optional): on an insight that corrects one a session's work
       disproved (`memory_save` with `replaces`): the id of the refuted one, now
       in `archive/`.
+    - `corrects` (optional): the id of an entry this one says is wrong and that only the owner
+      may take out. Both stand until he decides, and no tidying touches either; then the key goes.
+    - `brought-back` (optional): `YYYY-MM-DD`, the day the owner took it out of `archive/`. From then on it leaves
+      only on his word.
     - **Every other key is kept as read** and written back after the known
       ones, so a later version's fields (the dream's merge marks)
       survive an edit by this one — no migration (older files read

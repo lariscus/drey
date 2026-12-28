@@ -72,6 +72,11 @@ export class OwnerText {
     return old === null ? null : this.over(this.entries.map((entry, i) => (i === ref.index ? { ...old, text } : entry)));
   }
 
+  /** `ref` is a line of this very value. */
+  pinned(ref: OwnerLineRef, pinned: boolean): OwnerText {
+    return this.over(this.entries.map((entry, i) => (i === ref.index ? { ...entry, pinned } : entry)));
+  }
+
   /** Within {@link OWNER_MEMORY_CAP}: the oldest lines leave, never one marked *Always*. */
   capped(): OwnerText {
     let over = this.entries.length - OWNER_MEMORY_CAP;

@@ -46,8 +46,8 @@ describe('the conversation target adapter (req-878)', () => {
 
   it('sends the turn\'s text, chat (D-293), reference and vaults, and answers the last message and the thread', async () => {
     const t = target();
-    const result = await runTargetTurn(t.value, { turnId: 'x', conversation: { id: 's1' }, text: 'Hi', context: 'NOTE', vaults: ['v1'] }, new AbortController().signal);
-    expect(t.sent).toEqual([{ text: 'Hi', options: { conversation: { id: 's1' }, context: 'NOTE', vaults: ['v1'] } }]);
+    const result = await runTargetTurn(t.value, { turnId: 'x', conversation: { id: 's1' }, text: 'Hi', typed: '￼ Hi', context: 'NOTE', vaults: ['v1'] }, new AbortController().signal);
+    expect(t.sent).toEqual([{ text: 'Hi', options: { conversation: { id: 's1' }, context: 'NOTE', vaults: ['v1'], typed: '￼ Hi' } }]);
     expect(result).toEqual({ text: 'Hello', detail: thread('Hello') });
   });
 

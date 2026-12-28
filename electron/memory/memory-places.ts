@@ -1,10 +1,11 @@
 import * as path from 'node:path';
 import { MEMORY_DIR } from '../../packages/workspace/src/memory/memory-entry';
 import { FolderFiles } from '../../packages/workspace/src/memory/stores/folder-files';
+import type { MemoryCommits } from '../../packages/workspace/src/memory/stores/memory-commits';
 import type { MemoryAbout, MemoryAlone, MemoryStore } from '../../packages/workspace/src/memory/stores/memory-store';
 import { OWNER_MEMORY_DIR, OwnerMemory } from '../../packages/workspace/src/memory/stores/owner-memory';
+import type { OwnerTicks } from '../../packages/workspace/src/memory/stores/owner-ticks';
 import { ProjectMemory } from '../../packages/workspace/src/memory/stores/project-memory';
-import type { MemoryCommits } from './memory-commits';
 
 /** A workspace as the memory needs it. */
 export interface MemoryProject {
@@ -40,6 +41,8 @@ export interface PlacesDeps {
   readonly now: () => Date;
   /** Absent: nothing is committed. */
   readonly commits?: Pick<MemoryCommits, 'commit'>;
+  /** What he ticked for a reviewer or a tester. Absent: nothing is. */
+  readonly ticks?: Pick<OwnerTicks, 'of'>;
 }
 
 /**
@@ -77,9 +80,12 @@ export class MemoryPlaces {
   }
 
   /** The entries in the project's main folder, which its agents read too. */
-  private shared({ folder: main, right, vaultId }: MemoryProject): MemoryPlace {
+  private shared({ id, folder: main, right, vaultId }: MemoryProject): MemoryPlace {
     const folder = path.join(main, ...MEMORY_DIR.split('/'));
-    const store = new ProjectMemory(new FolderFiles(folder), this.deps.alone, this.deps.now, async (what) => this.deps.commits?.commit(main, what));
+    const store = new ProjectMemory(new FolderFiles(folder), this.deps.alone, this.deps.now, {
+      changed: async (what) => this.deps.commits?.commit(main, `Workspace memory: ${what}`),
+      ...(this.deps.ticks === undefined ? {} : { ticks: this.deps.ticks.of(id) }),
+    });
     return { about: 'project', private: right === 'private', closed: right === 'closed', folder, mark: '', vaultId, store };
   }
 

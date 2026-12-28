@@ -1523,8 +1523,9 @@ export interface ConversationTarget {
    * older host, and the target keeps its own scope. `options.readPrivate` (SDK 1.189, ADR-0141): an attachment main
    * admitted into `context` came from a *Private* folder (only for a target whose plugin's reader may read Private,
    * `registerTargetReader`) — the target binds its conversation to connections allowed to read Private.
+   * `options.typed` (SDK 1.274): what of the words he typed or dictated himself, as `TurnRequest.typed` says it.
    */
-  send(text: string, options?: { readonly conversation?: ConversationRef; readonly context?: string; readonly vaults?: readonly string[]; readonly signal?: AbortSignal; readonly readPrivate?: true }): Promise<ConversationThread>;
+  send(text: string, options?: { readonly conversation?: ConversationRef; readonly context?: string; readonly vaults?: readonly string[]; readonly signal?: AbortSignal; readonly readPrivate?: true; readonly typed?: true | string }): Promise<ConversationThread>;
   /**
    * SDK 1.230: whether the model of the next turn reads files itself, with a `vault_read` over the vaults `send` is
    * given. The base then names a long attached text file (its path, as that tool takes it, and its size) in

@@ -21,14 +21,14 @@ const REASON: Readonly<Record<MemoryLeft, RemovedReason>> = { deleted: 'deleted'
 const TEXT_OF: Readonly<Record<MemoryWords, (date: string, text: string) => string>> = { said: saidOwnerText, written: writtenOwnerText, confirmed: confirmedOwnerText };
 
 /** A line has no name of its own in the file: its text gives one, so it stays the same wherever the line moves. */
-const idOf = (line: string): string => `you-${createHash('sha256').update(bare(line)).digest('hex').slice(0, 10)}`;
+export const ownerLineId = (line: string): string => `you-${createHash('sha256').update(bare(line)).digest('hex').slice(0, 10)}`;
 const bare = (line: string): string => (line.endsWith(OWNER_PIN_MARKER) ? line.slice(0, -OWNER_PIN_MARKER.length) : line);
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 function itemOf(line: string, left?: string): MemoryItem {
   const { author, lesson, date } = parseOwnerLine(bare(line));
   const by = author.kind === 'owner' ? 'owner' : author.kind === 'persona' && author.persona === 'pia' ? 'pia' : author.kind === 'persona' ? 'agents' : 'owner';
-  return { id: idOf(line), about: 'owner', title: lesson, text: lesson, date: date ?? '', by, ...(line === bare(line) ? {} : { always: true }), ...(left === undefined ? {} : { left }) };
+  return { id: ownerLineId(line), about: 'owner', title: lesson, text: lesson, date: date ?? '', by, ...(line === bare(line) ? {} : { always: true }), ...(left === undefined ? {} : { left }) };
 }
 
 const gone = (id: string): MemoryRefused => new MemoryRefused('gone', `no line "${id}" is there any more`);
@@ -84,6 +84,15 @@ export class OwnerMemory implements MemoryStore {
     });
   }
 
+  /** Marks a line *Always*, or takes the mark away. */
+  always(id: string, on: boolean): Promise<MemoryItem> {
+    return this.step(async (held) => {
+      const memory = held.memory.pinned(refOf(held.memory, id), on);
+      await this.write({ ...held, memory }, held);
+      return itemOf(memory.lines[refOf(memory, id).index]!);
+    });
+  }
+
   remove(id: string, why: MemoryLeft): Promise<MemoryItem> {
     return this.step(async (held, date) => {
       const at = refOf(held.memory, id);
@@ -95,13 +104,13 @@ export class OwnerMemory implements MemoryStore {
 
   restore(id: string): Promise<MemoryItem> {
     return this.step(async (held) => {
-      const at = held.removed.map((row) => (typeof row === 'string' ? '' : idOf(row.line))).lastIndexOf(id);
+      const at = held.removed.map((row) => (typeof row === 'string' ? '' : ownerLineId(row.line))).lastIndexOf(id);
       const row = held.removed[at];
       if (row === undefined || typeof row === 'string') {
         throw gone(id);
       }
       const { line } = row;
-      const stands = held.memory.entries.some((entry) => idOf(entry.text) === id);
+      const stands = held.memory.entries.some((entry) => ownerLineId(entry.text) === id);
       if (!stands && held.memory.entries.length >= OWNER_MEMORY_CAP) {
         throw new MemoryRefused('full', `the memory is full: ${OWNER_MEMORY_CAP} lines`);
       }
@@ -145,7 +154,7 @@ const sameWords = (a: string, b: string): boolean => key(a) === key(b);
 const key = (text: string): string => oneLine(text).replace(/[.!…]+$/, '').toLowerCase();
 
 function refOf(memory: OwnerText, id: string): { readonly index: number; readonly text: string } {
-  const index = memory.entries.findIndex((entry) => idOf(entry.text) === id);
+  const index = memory.entries.findIndex((entry) => ownerLineId(entry.text) === id);
   if (index < 0) {
     throw gone(id);
   }
