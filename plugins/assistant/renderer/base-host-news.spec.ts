@@ -49,6 +49,15 @@ describe('what she says by herself', () => {
     expect(w.told).toContainEqual([NEWS_IPC.seen, TODAY]);
   });
 
+  it('main hears that he writes in a chat without a name too, and at once in the next one', async () => {
+    const w = await start({ notes: { [TODAY]: chatNote('Today', '2026-12-28T08:00:00') } });
+    await w.select(null);
+    w.type('Half a thought');
+    await w.select(TODAY);
+    w.type('Another');
+    expect(w.told.filter(([channel]) => channel === NEWS_IPC.typing)).toEqual([[NEWS_IPC.typing, null], [NEWS_IPC.typing, TODAY]]);
+  });
+
   it('lights the panel and its chat in the list while he is in another one, which stays', async () => {
     const w = await start({ notes: { [TODAY]: chatNote('Today', '2026-12-28T08:00:00'), 'chats/a.md': about('demo::1') }, things: { t: { id: '1', title: 'Bake' } } });
     await w.speak('chats/a.md', false);

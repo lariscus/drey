@@ -124,6 +124,21 @@ describe('Pia speaks by herself', () => {
     expect(w.turnsOf(TODAY).slice(2).map(({ text }) => text)).toEqual(['Plan 1 is ready.\n\nPlan 2 is ready.']);
   });
 
+  it('not while he writes below the first answer of a chat, whose name his window does not know yet', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    const end = w.answer();
+    w.lists['demo'] = [item('1')];
+    await w.pass();
+    w.news.typing(null);
+    end();
+    await vi.advanceTimersByTimeAsync(TYPING_MS - 1);
+    await w.news.idle();
+    expect(w.turnsOf(TODAY)).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    await w.news.idle();
+    expect(w.lastOf(TODAY).text).toBe('Plan 1 is ready.');
+  });
+
   it('marks the chat for what the sentence holds, and says only that something waits where it is held back', async () => {
     const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
     w.lists['demo'] = [item('1', { private: true, foreign: ['Mails'] }), item('2', { text: null })];
