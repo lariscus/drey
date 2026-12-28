@@ -18,6 +18,9 @@ export interface MemoryStore {
   /** Answers the item under the id it has among the removed ones. `by`: the id of what took its place. */
   remove(id: string, why: MemoryLeft, by?: string): Promise<MemoryItem>;
   restore(id: string): Promise<MemoryItem>;
+  /** The ones that say another is wrong, where only he may take that one out: both stand until he decides. Absent: never. */
+  corrections?(): Promise<readonly { readonly entry: { readonly id: string }; readonly old: { readonly title: string } }[]>;
+  settle?(id: string, how: 'replace' | 'both'): Promise<void>;
 }
 
 export class MemoryRefused extends Error {

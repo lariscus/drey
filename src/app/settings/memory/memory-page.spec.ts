@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { MemoryPageLine, MemoryPagePart, MemoryPageReply } from '../../../../shared/ipc/memory';
+import type { MemoryPageLine, MemoryPagePart, MemoryPageReply, MemoryWaiting } from '../../../../shared/ipc/memory';
 import { MemoryPage } from './memory-page';
 import { MemorySettings } from './memory-settings.service';
 import { SettingsMemory } from './settings-memory';
@@ -17,8 +17,8 @@ const project = { about: 'project', name: 'Cookbook', folder: 'D:/cookbook/.drey
 describe('Settings, Assistant, Memory', () => {
   afterEach(() => void delete (window as { dreyApi?: unknown }).dreyApi);
 
-  async function draw(parts: readonly MemoryPagePart[], reply: MemoryPageReply = { ok: true }) {
-    const api = { listMemory: vi.fn(async () => parts), changeMemory: vi.fn(async () => reply), deleteMemory: vi.fn(async () => reply), restoreMemory: vi.fn(async () => reply) };
+  async function draw(parts: readonly MemoryPagePart[], reply: MemoryPageReply = { ok: true }, waiting: readonly MemoryWaiting[] = []) {
+    const api = { waitingMemory: vi.fn(async () => waiting), settleMemory: vi.fn(async () => reply), listMemory: vi.fn(async () => parts), changeMemory: vi.fn(async () => reply), deleteMemory: vi.fn(async () => reply), restoreMemory: vi.fn(async () => reply) };
     (window as { dreyApi?: unknown }).dreyApi = api;
     const fixture = TestBed.createComponent(Screen);
     const root = fixture.nativeElement as HTMLElement;
@@ -40,6 +40,21 @@ describe('Settings, Assistant, Memory', () => {
     await settle();
     return { api, root, press, type, text: () => root.innerHTML.replace(/<[^>]*>|\s+/g, ' ').replace(/ +/g, ' ') };
   }
+
+  it('asks about what waits for his word before the parts', async () => {
+    const { api, press, text } = await draw([{ ...about, lines: [], removed: [] }], { ok: true }, [
+      { kind: 'proposed', id: 'l-1', private: false, title: 'Tests before the interface.', text: '', from: 'Chat with Pia', date: '2026-12-27' },
+      { kind: 'correction', id: 'b', private: false, title: 'Release by script', text: 'It does it.', replaces: 'Release by hand', date: '2026-12-28' },
+    ]);
+    for (const part of ['Save to memory?', 'Tests before the interface.', 'Chat with Pia', 'It does it.', 'Replaces “Release by hand”']) {
+      expect(text()).toContain(part);
+    }
+    await press('[data-waiting="b"] [data-action="keep"]');
+    expect(api.settleMemory).toHaveBeenLastCalledWith({ kind: 'correction', id: 'b', private: false }, true);
+    await press('[data-waiting="l-1"] [data-action="drop"]');
+    expect(api.settleMemory).toHaveBeenLastCalledWith({ kind: 'proposed', id: 'l-1', private: false }, false);
+    expect(api.waitingMemory).toHaveBeenCalledTimes(3);
+  });
 
   it('counts both parts, and opens them on one page', async () => {
     const { press, text } = await draw([

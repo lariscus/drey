@@ -63,6 +63,25 @@ export interface EarlierLesson {
   readonly foreign?: string;
 }
 
+/** SDK 1.279 (ADR-0208): a line about the owner that a plugin keeps back until he says yes. */
+export interface ProposedMemory {
+  readonly id: string;
+  readonly text: string;
+  /** Where it comes from, as he reads it. */
+  readonly from: string;
+  /** `YYYY-MM-DD`. */
+  readonly date: string;
+}
+
+/** SDK 1.279 (ADR-0208): what of the memory waits for the owner in a plugin. Settings, Assistant, *Memory* asks him. */
+export interface ProposedMemories {
+  list(): Promise<readonly ProposedMemory[]>;
+  /** His press: the line is kept, or it goes. Answers why it could not be done, as he reads it, else null. */
+  settle(id: string, keep: boolean): Promise<string | null>;
+  /** Drey's own memory changed, by him or by a chat: what the plugin shows of it may be over. */
+  changed(): void;
+}
+
 /**
  * What a plugin registers so that another plugin's conversation can run on
  * the companion's layers.
@@ -101,4 +120,6 @@ export interface CompanionLayersProvider {
    * instructions that reaches a role other than the companion. Absent, empty or rejected: no block.
    */
   lessons?(reader: LessonReader): Promise<readonly EarlierLesson[]>;
+  /** SDK 1.279 (ADR-0208). Absent: nothing waits here. */
+  readonly proposed?: ProposedMemories;
 }

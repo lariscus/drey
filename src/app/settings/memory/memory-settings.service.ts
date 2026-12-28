@@ -1,12 +1,12 @@
 // i18n: catalog
 import { Injectable, Injector, afterNextRender, inject, signal } from '@angular/core';
 import type { MessageKey } from '../../../../shared/i18n';
-import type { MemoryPageLine, MemoryPagePart, MemoryPageReply } from '../../../../shared/ipc/memory';
+import type { MemoryPageLine, MemoryPagePart, MemorySettled, MemoryWaiting } from '../../../../shared/ipc/memory';
 import { I18nService } from '../../i18n';
 
 export const MEMORY_SECTION = 'memory';
 
-const REFUSED: Readonly<Record<Extract<MemoryPageReply, { ok: false }>['why'], MessageKey>> = {
+const REFUSED: Readonly<Record<Exclude<Extract<MemorySettled, { ok: false }>['why'], 'other'>, MessageKey>> = {
   gone: 'settings.memory.refused.gone',
   unreadable: 'settings.memory.refused.unreadable',
   full: 'settings.memory.refused.full',
@@ -21,6 +21,8 @@ export class MemorySettings {
   private readonly injector = inject(Injector);
 
   readonly parts = signal<readonly MemoryPagePart[]>([]);
+  /** What waits for his word. */
+  readonly waiting = signal<readonly MemoryWaiting[]>([]);
   readonly page = signal(false);
   /** Why the last press came to nothing. */
   readonly fault = signal('');
@@ -30,8 +32,13 @@ export class MemorySettings {
   }
 
   async load(): Promise<void> {
+    const api = window.dreyApi;
+    await Promise.all([this.read(() => api?.listMemory?.(), (parts) => this.parts.set(parts)), this.read(() => api?.waitingMemory?.(), (waiting) => this.waiting.set(waiting))]);
+  }
+
+  private async read<T>(list: () => Promise<readonly T[]> | undefined, show: (found: readonly T[]) => void): Promise<void> {
     try {
-      this.parts.set((await window.dreyApi?.listMemory?.()) ?? []);
+      show((await list()) ?? []);
     } catch (error) {
       this.fail(error);
     }
@@ -66,14 +73,18 @@ export class MemorySettings {
     return this.trying(() => window.dreyApi?.restoreMemory?.(refOf(line)));
   }
 
-  private async trying(work: () => Promise<MemoryPageReply> | undefined): Promise<boolean> {
+  settle({ kind, id, private: hidden }: MemoryWaiting, keep: boolean): Promise<boolean> {
+    return this.trying(() => window.dreyApi?.settleMemory?.({ kind, id, private: hidden }, keep));
+  }
+
+  private async trying(work: () => Promise<MemorySettled> | undefined): Promise<boolean> {
     this.fault.set('');
     let done = false;
     try {
       const reply = await work();
       done = reply?.ok === true;
       if (reply?.ok === false) {
-        this.fault.set(this.i18n.t(REFUSED[reply.why]));
+        this.fault.set(reply.why === 'other' ? this.i18n.t('settings.memory.failed', { reason: reply.reason }) : this.i18n.t(REFUSED[reply.why]));
       }
     } catch (error) {
       this.fail(error);

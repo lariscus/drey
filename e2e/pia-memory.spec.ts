@@ -158,6 +158,30 @@ test('a pasted mail waits for his click, and he says whether a new line replaces
   expect(await lines(page)).toHaveLength(2);
 });
 
+test('what an agent says is wrong waits in the settings for Keep or Drop', async ({ page, electronApp }, testInfo) => {
+  test.setTimeout(120_000);
+  await size(electronApp);
+  await ask(page, FIRST);
+  await expect(rows(page)).toContainText('Remembered about the project', { timeout: 30_000 });
+  // What an agent's run writes beside the line it may not replace.
+  const folder = path.join(vaultDirOf(testInfo), '.drey', 'memory');
+  const old = fs.readdirSync(folder).find((name) => name.endsWith('.md') && fs.readFileSync(path.join(folder, name), 'utf8').includes(FIRST))!;
+  const text = '---\ntitle: Die Abnahme ist am 29. Januar\nsource: run\ncreated: 2026-12-28\ncorrects: OLD\n---\n\nSo steht es im Protokoll.\n'.replace('OLD', old.replace('.md', ''));
+  fs.writeFileSync(path.join(folder, 'abnahme-neu.md'), text);
+
+  await page.keyboard.press('Control+,');
+  await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
+  await page.locator('app-settings .section-entry', { hasText: 'Memory' }).click();
+  const waits = page.locator('app-settings-memory [data-waiting]');
+  await expect(waits).toContainText('Save to memory?');
+  await expect(waits).toContainText('So steht es im Protokoll.');
+  await expect(waits).toContainText('Replaces “Die Abnahme beim Kunden');
+  await shot(page, 'settings-waiting');
+  await waits.getByRole('button', { name: 'Keep' }).click();
+  await expect(waits).toHaveCount(0);
+  expect(await lines(page)).toEqual(['So steht es im Protokoll.']);
+});
+
 test('the page in the settings reads, changes, deletes and brings back', async ({ page, electronApp }) => {
   test.setTimeout(120_000);
   await size(electronApp);

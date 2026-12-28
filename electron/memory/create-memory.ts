@@ -7,6 +7,7 @@ import { OwnerTicks } from '../../packages/workspace/src/memory/stores/owner-tic
 import { NoteLocks } from '../../packages/workspace/src/note-history/note-locks';
 import { workspacesUnread, type RegisteredWorkspace, type RuledWorkspace } from '../../packages/workspace/src/registered';
 import { decideAccess } from '../../shared/vault-tools';
+import type { ProposedMemories } from '../../shared/plugin-api';
 import type { ReadPoint } from '../access/read-point';
 import { memoryGit } from './memory-git';
 import { MemoryPage } from './memory-page';
@@ -21,6 +22,8 @@ export interface CreateMemoryDeps {
   readonly serviceHome: string;
   readonly gitProgram: () => Promise<string>;
   readonly changed: () => void;
+  /** The lines a plugin keeps back until the owner says yes. */
+  readonly proposed: () => ProposedMemories | undefined;
   readonly log: (message: string) => void;
 }
 
@@ -37,7 +40,7 @@ export function createMemory(deps: CreateMemoryDeps): { readonly memory: PiaMemo
     commits: new MemoryCommits({ git: memoryGit(deps.gitProgram), locks: lockDir, alone, log: deps.log }),
     ticks: new OwnerTicks(new FolderFiles(deps.serviceHome), alone),
   });
-  return { memory: new PiaMemory({ places, changed: deps.changed, log: deps.log }), page: new MemoryPage(places, deps.changed) };
+  return { memory: new PiaMemory({ places, changed: deps.changed, log: deps.log }), page: new MemoryPage(places, deps.changed, deps.proposed) };
 }
 
 /** The notes folder that is nothing else is no project, so it has no memory of its own. */

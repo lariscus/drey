@@ -28,3 +28,43 @@ it('a line for the reviewer alone still reaches him after a change in the settin
   const [read] = await crew.read();
   expect((await ticks.honoured('w1', [read!.entry])).get(read!.entry)).toEqual(['reviewer']);
 });
+
+it('what waits for his word stands in one list, and each kind goes back to where it lies', async () => {
+  const alone = <T>(_name: string, task: () => Promise<T>): Promise<T> => task();
+  const now = (): Date => new Date('2026-12-28T10:00:00Z');
+  const crew = new ProjectMemory(new FolderFiles(path.join(root, MEMORY_DIR)), alone, now);
+  const correct = async (title: string) => {
+    const { entry: old } = await crew.store({ word: 'pressed', title: `${title} by hand`, body: 'Always.' });
+    return (await crew.store({ word: 'agent', by: 'run', title: `${title} by script`, body: 'It does it.', replaces: old.id })).entry.id;
+  };
+  const [release, backup] = [await correct('Release'), await correct('Back up')];
+  const project = { id: 'w1', name: 'Cookbook', folder: root, vaultId: 'v1', right: 'open' as const };
+  const did: unknown[] = [];
+  const crewCard = {
+    list: async () => [{ id: 'l-1', text: 'Tests before the interface.', from: 'Chat with Pia', date: '2026-12-27' }],
+    settle: async (id: string, keep: boolean) => (did.push([id, keep]), keep ? null : 'The file is locked.'),
+    changed: () => undefined,
+  };
+  const page = new MemoryPage(new MemoryPlaces({ root: () => null, project: () => project, alone, now }), () => void did.push('changed'), () => crewCard);
+
+  const waiting = await page.waiting();
+  expect(waiting).toContainEqual({ kind: 'proposed', id: 'l-1', private: false, title: 'Tests before the interface.', text: '', from: 'Chat with Pia', date: '2026-12-27' });
+  expect(waiting).toContainEqual({ kind: 'correction', id: release, private: false, title: 'Release by script', text: 'It does it.', replaces: 'Release by hand', date: '2026-12-28' });
+  expect(waiting).toHaveLength(3);
+
+  const correction = { kind: 'correction', private: false } as const;
+  expect(await page.settle({ ...correction, id: release }, true)).toEqual({ ok: true });
+  expect(await page.settle({ ...correction, id: backup }, false)).toEqual({ ok: true });
+  expect((await crew.list()).map(({ title }) => title).sort()).toEqual(['Back up by hand', 'Release by script']);
+  expect(did).toEqual(['changed', 'changed']);
+  expect(await page.settle({ kind: 'proposed', id: 'l-1', private: false }, true)).toEqual({ ok: true });
+  expect(await page.settle({ kind: 'proposed', id: 'l-1', private: false }, false)).toEqual({ ok: false, why: 'other', reason: 'The file is locked.' });
+  expect(await page.settle({ ...correction, id: release }, true)).toEqual({ ok: false, why: 'gone' });
+});
+
+it('without a plugin that keeps such lines, and with one that fails, the corrections still stand there', async () => {
+  const places = new MemoryPlaces({ root: () => null, project: () => null, alone: (_name, task) => task(), now: () => new Date() });
+  expect(await new MemoryPage(places, () => undefined).waiting()).toEqual([]);
+  const broken = { list: () => Promise.reject(new Error('no engine')), settle: async () => null, changed: () => undefined };
+  expect(await new MemoryPage(places, () => undefined, () => broken).waiting()).toEqual([]);
+});

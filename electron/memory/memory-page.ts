@@ -1,5 +1,6 @@
 import { MemoryRefused, type MemoryItem, type MemoryStore } from '../../packages/workspace/src/memory/stores/memory-store';
-import type { MemoryPageLine, MemoryPagePart, MemoryPageRef, MemoryPageReply } from '../../shared/ipc/memory';
+import type { MemoryPageLine, MemoryPagePart, MemoryPageRef, MemoryPageReply, MemorySettled, MemoryWaiting, MemoryWaitingRef } from '../../shared/ipc/memory';
+import type { ProposedMemories } from '../../shared/plugin-api';
 import type { MemoryPlace, MemoryPlaces } from './memory-places';
 
 interface Read {
@@ -14,6 +15,8 @@ export class MemoryPage {
   constructor(
     private readonly places: MemoryPlaces,
     private readonly changed: () => void,
+    /** What waits in a plugin. */
+    private readonly proposed: () => ProposedMemories | undefined = () => undefined,
   ) {}
 
   async list(): Promise<readonly MemoryPagePart[]> {
@@ -40,7 +43,22 @@ export class MemoryPage {
     return this.done(ref, (store) => store.restore(ref.id));
   }
 
-  private async done(ref: MemoryPageRef, work: (store: MemoryStore) => Promise<MemoryItem>): Promise<MemoryPageReply> {
+  /** What is not decided yet, the plugin's lines first. What cannot be read asks nothing: the page itself says why. */
+  async waiting(): Promise<readonly MemoryWaiting[]> {
+    const lines = (await this.proposed()?.list().catch(() => [])) ?? [];
+    const corrections = await Promise.all(this.places.of(this.places.project()).map((place) => correctionsOf(place).catch(() => [])));
+    return [...lines.map(({ id, text, from, date }) => ({ kind: 'proposed' as const, id, private: false, title: text, text: '', from, date })), ...corrections.flat()];
+  }
+
+  async settle({ kind, id, private: hidden }: MemoryWaitingRef, keep: boolean): Promise<MemorySettled> {
+    if (kind === 'proposed') {
+      const reason = (await this.proposed()?.settle(id, keep)) ?? null;
+      return reason === null ? { ok: true } : { ok: false, why: 'other', reason };
+    }
+    return this.done({ about: 'project', private: hidden, id }, async (store) => void (await (keep ? store.settle?.(id, 'replace') : store.remove(id, 'deleted'))));
+  }
+
+  private async done(ref: MemoryPageRef, work: (store: MemoryStore) => Promise<unknown>): Promise<MemoryPageReply> {
     const place = this.places.of(this.places.project()).find((one) => one.about === ref.about && one.private === ref.private);
     if (place === undefined) {
       return { ok: false, why: 'gone' };
@@ -53,6 +71,14 @@ export class MemoryPage {
       return { ok: false, why: error instanceof MemoryRefused ? error.why : 'unreadable' };
     }
   }
+}
+
+async function correctionsOf({ store, private: hidden }: MemoryPlace): Promise<readonly MemoryWaiting[]> {
+  const found = (await store.corrections?.()) ?? [];
+  const items = found.length === 0 ? [] : await store.list();
+  return found.flatMap(({ entry, old }) =>
+    items.filter(({ id }) => id === entry.id).map(({ id, title, text, date }) => ({ kind: 'correction' as const, id, private: hidden, title, text: text === title ? '' : text, replaces: old.title, date })),
+  );
 }
 
 async function readOf(place: MemoryPlace): Promise<Read> {

@@ -251,6 +251,8 @@ export const IPC_CHANNELS = {
   memoryChange: 'memory:change',
   memoryDelete: 'memory:delete',
   memoryRestore: 'memory:restore',
+  memoryWaiting: 'memory:waiting',
+  memorySettle: 'memory:settle',
   memoryChanged: 'memory:changed',
   // Windows is about to end the session: the page stores its unsaved text at once.
   sessionStoreNow: 'session:store-now',
