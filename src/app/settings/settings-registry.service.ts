@@ -209,11 +209,13 @@ function withWorkspaceCards(page: SettingsCategory, cards: readonly WorkspaceSet
   return { ...page, sections, entries };
 }
 
-/** Pages merged into another one (req-491): the old id opens the new page at its section. */
+/** Ids that open a page at a section, most of them pages merged into another one (req-491). */
 const MOVED_PAGES: Readonly<Record<string, { readonly category: string; readonly section: string }>> = {
   llm: { category: 'assistant', section: 'model' },
   tools: { category: 'assistant', section: 'tools' },
   web: { category: 'assistant', section: 'web' },
+  // Never a page of its own: a plugin that knows Pia's memory leads there.
+  'assistant-memory': { category: 'assistant', section: 'memory' },
   updates: { category: 'about', section: 'updates' },
   // req-494: a project is a workspace — the old Projects links open Settings → Workspace.
   projects: { category: 'vault', section: 'workspaces' },
