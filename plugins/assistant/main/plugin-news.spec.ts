@@ -89,6 +89,39 @@ describe('Pia speaks by herself', () => {
     expect([w.turnsOf(own).length, w.turnsOf(TODAY).length, w.files.size]).toEqual([3, 3, 6]);
   });
 
+  it('the answer he asked for in the chat he asked in, over a restart, and of nothing he did not ask for', async () => {
+    const asked = 'chats/2026/12/2026-12-27-old.md';
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00'), [asked]: chat('2026-12-27T08:50:00'), 'chats/2026/12/2026-12-19-own.md': chat('2026-12-19T08:00:00', 'about: "demo::1"\n') });
+    w.news.asked(asked, { ability: 'demo', reports: ['1'] });
+    await w.news.idle();
+    const answer = item('1', { why: 'done', key: 'answer', text: 'It was the index.' });
+    w.lists['demo'] = [item('1', { why: 'broken', key: 'stop', text: 'It stopped.' }), item('2', { why: 'done' })];
+    const again = w.start();
+    await w.pass(again);
+    w.lists['demo'] = [answer, item('2', { why: 'done' })];
+    await w.pass(again);
+    await w.pass(again);
+    expect(w.turnsOf(asked).map(({ text }) => text)).toEqual(['Hi.', 'Hello.', 'It was the index.']);
+    expect(w.lastOf(asked).meta.news).toEqual([{ ability: 'demo', id: '1', why: 'done' }]);
+    expect([w.turnsOf(TODAY).length, w.turnsOf('chats/2026/12/2026-12-19-own.md').length]).toEqual([2, 3]);
+    // Once it is off the list, nobody knows where he asked any more.
+    w.lists['demo'] = [];
+    await w.pass(again);
+    expect((w.config.get('news') as { asked: unknown }).asked).toEqual({});
+  });
+
+  it('an answer that is there before Drey knows that he asked, and in the usual chat where his is gone', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    w.lists['demo'] = [item('1', { why: 'done', text: 'It was the index.' })];
+    await w.pass();
+    expect(w.turnsOf(TODAY)).toHaveLength(2);
+    w.news.asked('chats/2026/12/gone.md', { ability: 'demo', reports: ['1'] });
+    await w.news.idle();
+    await vi.advanceTimersByTimeAsync(TOGETHER_MS);
+    await w.news.idle();
+    expect(w.lastOf(TODAY).text).toBe('It was the index.');
+  });
+
   it('begins the chat of the day where there is none, and takes the next word there', async () => {
     const w = setUp();
     w.lists['demo'] = [item('1')];

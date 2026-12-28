@@ -36,7 +36,7 @@ import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
 import type { ViewChoice } from './view-card.js';
 import { ReportCards } from './report-card.js';
-import { ABILITY_IPC, OPEN_THING_CHAT, THINGS_CHANGED, type TabRef, type ThingRef } from '../shared/ability-card.js';
+import { ABILITY_IPC, OPEN_DAY_CHAT, OPEN_THING_CHAT, THINGS_CHANGED, type TabRef, type ThingRef } from '../shared/ability-card.js';
 import { refusedNotice, afterWriteLine, keyOfThing } from '../../../shared/conversation';
 import { contentHash } from '../../../shared/review/diagram-change';
 
@@ -211,13 +211,13 @@ const plugin: PluginRendererModule = {
       state.things.refresh();
     });
     // A plugin leads to the chat of one of its things (`ctx.abilities.openChat`).
-    api.backend.on(OPEN_THING_CHAT, (data) => {
-      void chat.openThing(keyOfThing(data as ThingRef)).then((opened) => {
-        if (!opened) {
-          api.ui.toast({ text: api.i18n.t(state.asking() ? 'assistant.skill.busy' : 'assistant.no_chats') });
-        }
-      });
-    });
+    const sayUnopened = (opened: boolean): void => {
+      if (!opened) {
+        api.ui.toast({ text: api.i18n.t(state.asking() ? 'assistant.skill.busy' : 'assistant.no_chats') });
+      }
+    };
+    api.backend.on(OPEN_THING_CHAT, (data) => void chat.openThing(keyOfThing(data as ThingRef)).then(sayUnopened));
+    api.backend.on(OPEN_DAY_CHAT, () => void chat.openDay().then(sayUnopened));
     // Vault writes elsewhere (or our own chat-note appends) stale the
     // picker cache; the lazy cache reloads on the next open. The same
     // round covers registry mutations (add/remove).

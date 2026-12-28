@@ -5,6 +5,7 @@
  * main's parse and attachment gate judge every part of it. It draws nothing: the base host's panel does.
  */
 import type { ConversationComposer, ConversationTarget, ConversationThread, ConversationThreadMeta, DreyPluginApi, TurnAttachment } from '../../../shared/plugin-api/renderer';
+import { dayOfChat } from '../../../shared/conversation';
 import { ASSISTANT_RESPONDER_ID, type ErrandStarted } from '../shared/ask.js';
 import { withNamedSigns } from '../../../shared/architecture-change/hidden-signs';
 import { chatMetas } from './chat-metas.js';
@@ -42,6 +43,8 @@ export interface ChatTarget {
   startFresh(): Promise<boolean>;
   /** The newest chat of a thing, by its key, or a new one that belongs to it. False: an answer is being written. */
   openThing(key: string): Promise<boolean>;
+  /** The newest general chat of today, or a new one. False: an answer is being written in another chat. */
+  openDay(): Promise<boolean>;
   /**
    * An errand he pressed in a note (ADR-0176), sent as his message: into a new chat on that note, or into the chat of the
    * errand before it. It waits for a turn that runs. The chat it stands in, or null when it did not go out; the thread
@@ -160,6 +163,35 @@ class ModelChatTarget implements ChatTarget {
       return this.startOn({ kind: 'thing', key });
     }
     this.open(latest.path);
+    return true;
+  }
+
+  async openDay(): Promise<boolean> {
+    const { api, state, today } = this.deps;
+    await state.refreshChats();
+    const general = state.chats().filter(({ note, about }) => note === null && about === undefined);
+    const here = state.activeChatPath();
+    const work = state.work();
+    const isBegun = here === null && (work === null || work.kind === 'day');
+    if (state.asking()) {
+      const isGeneral = isBegun || general.some(({ path }) => path === here);
+      if (isGeneral) {
+        api.conversations.select(MODEL_CHAT);
+      }
+      return isGeneral;
+    }
+    if (state.chatsFailed()) {
+      return false;
+    }
+    const day = today?.() ?? localToday();
+    const latest = latestDocChat(general.filter(({ path }) => dayOfChat(path) === day));
+    if (latest !== null) {
+      this.open(latest.path);
+    } else if (isBegun) {
+      api.conversations.select(MODEL_CHAT); // the empty chat on screen, with what he has written there
+    } else {
+      await this.startAnew(null);
+    }
     return true;
   }
 

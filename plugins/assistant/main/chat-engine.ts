@@ -60,7 +60,7 @@ import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } 
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
-import type { AbilityConversation, AbilityRequest, AbilityState, AskForPicture, CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, SdkTaskRecord, WebPictureQuestion, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
+import type { AbilityConversation, AbilityDone, AbilityRequest, AbilityState, AskForPicture, CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, SdkTaskRecord, WebPictureQuestion, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow,
@@ -307,6 +307,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   guides?(): readonly GuideEntry[];
   /** ADR-0204: whether a tool another plugin added reaches the internet, so the Web button counts without any source of its own. */
   abilitiesReachWorld?(): boolean;
+  /** ADR-0214: a call of an ability ran in the chat. */
+  abilityRan?(chat: string, done: AbilityDone): void;
   /** ADR-0204: how things stand with what other plugins added (`ctx.abilities.states`). Absent: nothing did. */
   abilityStates?(request: Omit<AbilityRequest, 'workspaceId'>): Promise<readonly AbilityState[]>;
   /** ADR-0204: what the plugins say of the things a message carries (`ctx.abilities.told`); one that is gone is left out. */
@@ -842,7 +844,7 @@ export class ChatEngine {
     const changed = new TurnChanges();
     const callVaults = new CallVaults();
     // ADR-0204: only where he sees the chat, for a call may wait for his click.
-    const abilities = action === 'ask' ? new AbilityTurn(guidesReadIn(view.turns), pointedAt(view.turns, attachments)) : null;
+    const abilities = action === 'ask' ? new AbilityTurn(guidesReadIn(view.turns), pointedAt(view.turns, attachments), (done) => this.ports.abilityRan?.(chatPath, done)) : null;
     const attachedAt = noteFile === null ? null : { vaultId: noteFile.vaultId ?? '', path: noteFile.path };
     const noteChanges = (): readonly TurnChange[] => (attachedAt === null ? [] : changed.of(attachedAt.vaultId, attachedAt.path));
     // External tools (ADR-0063): web_search, web_fetch and the user's MCP

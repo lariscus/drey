@@ -9,6 +9,7 @@
   "assistant.thing.gone": "What this chat was about cannot be found now.",
   "assistant.news.waits": "Something here waits for you.",
   "assistant.news.broken": "Something here is broken.",
+  "assistant.news.done": "The answer you asked for is here.",
   "assistant.thing.remove": "Leave this out of the message",
   "assistant.skill.new": "New skill",
   "assistant.skill.new_opening": "Create a skill for",

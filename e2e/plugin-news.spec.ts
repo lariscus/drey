@@ -9,8 +9,8 @@ import { workerPort } from './fixtures/worker-port';
 import { PLUGIN_API_VERSION } from '../shared/plugin-api/versions';
 
 /**
- * The Assistant speaks by itself of what a plugin lists as waiting or broken (ADR-0214), in the built app: in the chat of
- * the thing or of the day, without the model, not while he writes, and it lights the closed panel.
+ * The Assistant speaks by itself of what a plugin lists as waiting, broken or the answer he asked for (ADR-0214), in the
+ * built app: in the chat he asked in, of the thing or of the day, without the model, not while he writes, and it lights the closed panel.
  */
 const OUT = process.env['DREY_BOARD_OUT'] ?? '';
 const PORT = workerPort(27611);
@@ -18,6 +18,9 @@ const model = new ScriptedModel([
   { name: 'title of the ovens', when: { noTools: true, user: /ovens/ }, reply: { content: 'Hot ovens' } },
   { name: 'title', when: { noTools: true }, reply: { content: 'The dough' } },
   { name: 'dough', when: { user: /dough/ }, reply: { content: 'Three: Margherita, Calzone and Garlic bread. All three now link to Basics.' } },
+  { name: 'title of the search', when: { noTools: true, user: /slower/ }, reply: { content: 'The slow search' } },
+  { name: 'ordered', when: { toolResult: /An agent looks/ }, reply: { content: 'An agent is looking into it.' } },
+  { name: 'order', when: { user: /slower/, offers: 'orders_ask' }, reply: { toolCalls: [{ name: 'orders_ask', args: {} }] } },
   { name: 'ovens', when: { user: /ovens/ }, reply: { content: 'Two of them reach 300 degrees.' } },
 ]);
 
@@ -30,8 +33,10 @@ module.exports = { activate(ctx) {
   let changed = () => {};
   ctx.ipc.handle('changed', () => changed());
   ctx.ipc.handle('chat', (id, windowId) => ctx.abilities.openChat('orders', id, windowId));
+  ctx.ipc.handle('day', (_, windowId) => ctx.abilities.openDay(windowId));
   ctx.abilities.register({
     id: 'orders', name: 'Orders',
+    tools: [{ name: 'orders_ask', title: 'Have it checked', description: 'Has an agent look into something.', parameters: { type: 'object', properties: {} }, does: 'prepares', first: true, run: async () => ({ text: 'An agent looks into it.', files: [], shows: ['3'], reports: ['3'] }) }],
     onChange: (tell) => { changed = tell; return () => {}; },
     things: {
       read: async (id) => { const one = (read() || []).find((order) => order.id === id); return one ? { title: one.title, state: one.state } : null; },
@@ -41,6 +46,7 @@ module.exports = { activate(ctx) {
 } };`;
 const RENDERER = `export default { activate(api) {
   window.ordersChanged = () => api.backend.invoke('changed');
+  window.openDay = () => api.backend.invoke('day');
   window.openOrderChat = (id) => api.backend.invoke('chat', id);
 } };`;
 
@@ -160,6 +166,24 @@ for (const theme of ['dark', 'light'] as const) {
     });
   });
 }
+
+test('the answer he asked for comes back into the chat he asked in, and the chat of the day opens from outside', async ({ page, orders }, testInfo) => {
+  const SEARCH = { id: '3', title: 'Why the search got slower', state: 'Done', why: 'done', key: 'answer', text: 'The index is read anew for each word.' };
+  const call = (name: 'ordersChanged' | 'openDay' | 'openOrderChat', id?: string): Promise<void> => page.evaluate(([fn, arg]) => (window as unknown as Record<string, (id?: string) => Promise<void>>)[fn!]!(arg), [name, id] as const);
+  fs.writeFileSync(orders, JSON.stringify([{ ...SEARCH, state: 'With an agent', why: undefined }, { ...LIST, why: undefined }]));
+  await ask(page, 'Have someone check why the search got slower.');
+  await expect(thread(page)).toContainText('An agent is looking into it.');
+  await call('openOrderChat', '1');
+  await expect(page.locator('.assistant-panel .composer-chips .chip.lead')).toHaveText(LIST.title);
+  // Something else he finished is no news.
+  fs.writeFileSync(orders, JSON.stringify([SEARCH, { ...LIST, why: 'done' }]));
+  await call('ordersChanged');
+  await expect.poll(() => notesOf(vaultDirOf(testInfo)).filter((note) => note.includes(SEARCH.text)).length, { timeout: 20_000 }).toBe(1);
+  await call('openDay');
+  await expect(thread(page)).toContainText('An agent is looking into it.');
+  await expect(thread(page)).toContainText(SEARCH.text);
+  expect(notesOf(vaultDirOf(testInfo)).filter((note) => note.includes(LIST.text))).toEqual([]);
+});
 
 function notesOf(vault: string): readonly string[] {
   const chats = path.join(vault, 'chats');

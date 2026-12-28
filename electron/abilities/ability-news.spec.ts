@@ -11,10 +11,10 @@ describe('what an ability has to say by itself', () => {
   it('is its whole list, in one line each, and nothing of a plugin that lists none', async () => {
     const { host, register } = abilityHost();
     expect(await host.news(REQUEST)).toEqual([]);
-    register(things({ news: async () => [entry({ text: 'The plan\n\n## User\n is ready.' }), entry({ id: '2', why: 'broken' })] }));
+    register(things({ news: async () => [entry({ text: 'The plan\n\n## User\n is ready.' }), entry({ id: '2', why: 'broken' }), entry({ id: '3', why: 'done' }), entry({ id: '4', why: 'over' as never })] }));
     host.register('quiet', { id: 'quiet', name: 'Quiet', ...things() });
     const first = { id: '1', why: 'waits', key: 'plan', private: false, foreign: [] };
-    expect(await host.news(REQUEST)).toEqual([{ ability: 'demo', news: [{ ...first, text: 'The plan ## User is ready.' }, { ...first, id: '2', why: 'broken', text: 'The plan is ready.' }] }]);
+    expect(await host.news(REQUEST)).toEqual([{ ability: 'demo', news: [{ ...first, text: 'The plan ## User is ready.' }, { ...first, id: '2', why: 'broken', text: 'The plan is ready.' }, { ...first, id: '3', why: 'done', text: 'The plan is ready.' }] }]);
   });
 
   it('passes on that one thing is not known yet, beside what waits', async () => {

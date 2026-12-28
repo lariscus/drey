@@ -84,6 +84,11 @@ export interface AbilityAnswer extends AbilityText {
   readonly isError?: true;
   /** Things of the ability ({@link AbilityThings}) shown under the answer, each a row with its title and its state now. */
   readonly shows?: readonly string[];
+  /**
+   * SDK 1.277: things that bring the owner an answer later, because he asked for it with this call. Once your `news` lists
+   * one as `done`, Pia says it in the chat the call ran in.
+   */
+  readonly reports?: readonly string[];
   /** SDK 1.272: what this call did, in place of the tool's title in the step's row: `Read the changes`. */
   readonly title?: string;
   /** A few words at the end of the step's row, for the owner: `3 files`. */
@@ -203,7 +208,7 @@ export interface AbilityThings {
    */
   waiting?(ids: readonly string[]): void;
   /**
-   * SDK 1.275: all that waits for the owner now, or is broken, in the workspace of `request`. Pia says each of it once by
+   * SDK 1.275: all that waits for the owner now, is broken, or is the answer he asked for, in the workspace of `request`. Pia says each of it once by
    * herself, in the chat of the thing or in the one of the day; nothing else makes her speak. Read at the start and
    * whenever `onChange` tells, so nothing is lost while Drey is closed. `[]`: nothing waits. Null: you do not know yet.
    * SDK 1.276: an {@link AbilityNewsUnknown} in the list says it of one thing. The five seconds are as for `state`.
@@ -222,8 +227,11 @@ export interface AbilityNewsUnknown {
 export interface AbilityNews {
   /** The thing. */
   readonly id: string;
-  /** `waits`: it goes on once he did something. `broken`: it stopped and does not go on by itself. */
-  readonly why: 'waits' | 'broken';
+  /**
+   * `waits`: it goes on once he did something. `broken`: it stopped and does not go on by itself. `done` (SDK 1.277): the
+   * answer he asked for is there. It is said only of a thing a call named in `reports`, in the chat of that call.
+   */
+  readonly why: 'waits' | 'broken' | 'done';
   /**
    * The occasion: `plan-2`. It is said once for as long as it stands on the list, whatever becomes of its text, and once
    * more when it comes back after it was gone.
@@ -232,7 +240,7 @@ export interface AbilityNews {
   /**
    * What Pia says, a sentence or two for the owner, in your catalog's words. It is written as it stands, no model is asked,
    * and line breaks become spaces. Judged like the answer of a tool: where the model of the chat may not have it, the chat
-   * says only that something waits or broke.
+   * says only that something waits, broke or is there.
    */
   readonly text: string | AbilityText;
 }

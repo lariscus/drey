@@ -10,7 +10,7 @@ import { ipcErrorMessage } from '../../../shared/ipc-error';
 import type { AbilityThing } from '../../../shared/plugin-api';
 import type { ConversationCard, ConversationCardContext, ConversationCardDrawn, ConversationCardRenderer, DreyPluginApi, ModelTurn } from '../../../shared/plugin-api/renderer';
 import { ABILITY_IPC, THINGS_CHANGED, type CardPressed, type CardRef, type PressRef, seenOf, type ThingRef } from '../shared/ability-card.js';
-import type { ChatCardEntry } from '../shared/chat-note.js';
+import type { ChatCardEntry, ChatNewsMeta } from '../shared/chat-note.js';
 import { cardData } from './card-data.js';
 import { el } from './dom.js';
 import { unnamedIn } from './named-in.js';
@@ -24,9 +24,11 @@ export interface AbilityCardData {
   readonly card: ChatCardEntry;
 }
 
+const NEWS_ICON: Readonly<Record<ChatNewsMeta['why'], string>> = { waits: 'bell', broken: 'triangle-alert', done: 'circle-check' };
+
 /** A thing's row; `why`: she speaks of it by herself. */
 interface ThingRowData extends ThingRef {
-  readonly why?: 'waits' | 'broken';
+  readonly why?: ChatNewsMeta['why'];
 }
 
 type CardApi = Pick<DreyPluginApi, 'backend' | 'i18n' | 'ui'>;
@@ -277,7 +279,7 @@ export class AbilityCardViews {
   private fill(row: HTMLElement, thing: AbilityThing | null, why: ThingRowData['why']): void {
     row.hidden = thing === null;
     if (thing !== null) {
-      row.replaceChildren(this.api.ui.icon(why === undefined ? 'layers' : why === 'broken' ? 'triangle-alert' : 'bell'), el('span', 'ability-thing-title', shown(thing.title)), el('span', 'ability-thing-state', shown(thing.state ?? '')));
+      row.replaceChildren(this.api.ui.icon(why === undefined ? 'layers' : NEWS_ICON[why]), el('span', 'ability-thing-title', shown(thing.title)), el('span', 'ability-thing-state', shown(thing.state ?? '')));
     }
   }
 }

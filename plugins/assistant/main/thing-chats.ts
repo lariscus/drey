@@ -15,6 +15,8 @@ export interface ThingChatsDeps {
   readonly home: () => Promise<{ readonly vaultId: string; readonly chatsDir: string } | null>;
   /** Shows the thing's chat in a window. */
   readonly show: (windowId: number, thing: ThingRef) => void;
+  /** Shows the chat of the day in a window. */
+  readonly showDay: (windowId: number) => void;
 }
 
 /** Whether something in the chat waits for his answer: a card, a report without a place, a question nothing followed. */
@@ -38,6 +40,10 @@ export class ThingChats implements AbilityChats {
 
   open(ability: string, id: string, windowId: number): void {
     this.deps.show(windowId, { ability, id });
+  }
+
+  openDay(windowId: number): void {
+    this.deps.showDay(windowId);
   }
 
   async waiting(ability: string): Promise<readonly string[]> {

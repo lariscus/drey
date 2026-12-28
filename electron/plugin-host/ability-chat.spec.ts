@@ -47,6 +47,8 @@ function world(ability: Partial<PluginAbility>) {
     writeAnnounced: async (path, content) => void files.set(path, content),
     listMarkdownFiles: async () => [...files.keys()],
   });
+  /** What the chat was told of each call that ran, by the chat. */
+  const ran: unknown[] = [];
   const ports: ChatEnginePorts = {
     readVaultText: async () => null,
     listVaults: async () => vaults,
@@ -62,6 +64,7 @@ function world(ability: Partial<PluginAbility>) {
     toolSpecs: (options) => toolsFor(options).merged,
     abilitiesReachWorld: () => double.host.reachesWorld(),
     abilityStates: (request) => double.host.states({ ...request, workspaceId: 'w1' }),
+    abilityRan: (at, { reports }) => void ran.push([at, reports]),
     thingsTold: async (things, request) => (await Promise.all(things.map(async ({ ability: of, id }) => ({ id, said: await double.host.told(of, id, { ...request, workspaceId: 'w1' }) })))).flatMap(({ id, said }) => (said === null ? [] : [{ id, said }])),
   };
   let script: Script = async () => undefined;
@@ -90,11 +93,12 @@ function world(ability: Partial<PluginAbility>) {
     ports,
   );
   const desk = (own: Partial<Pick<VaultChatNoteStore, 'setCard'>> = {}): AbilityCards =>
-    new AbilityCards({ store: { read: (at) => store.read(at), setCard: (...args) => store.setCard(...args), ...own }, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), changed: () => undefined, log: () => undefined });
+    new AbilityCards({ store: { read: (at) => store.read(at), setCard: (...args) => store.setCard(...args), ...own }, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), ran: (at, { reports }) => void ran.push([at, reports]), changed: () => undefined, log: () => undefined });
   let chat: string | null = null;
   const entries = () => parseChatNote(files.get(chat!)!).turns.flatMap((turn) => turn.tool);
   return {
     ...double,
+    ran,
     off,
     files,
     desk,
@@ -165,6 +169,16 @@ describe('a plugin with abilities in a chat of the Assistant', () => {
     });
     expect(w.entries().find((entry) => entry.kind === 'call')).toMatchObject({ done: { ability: 'demo', title: 'Read the mails', brief: '3 mails', shows: ['m-1'], files: [{ vaultId: 'v1', path: 'mails/a.md' }] } });
     expect(parseChatNote(w.text()).frontmatter).toMatchObject({ readForeign: ['Mails'] });
+  });
+
+  it('a call that brings an answer later says so with the chat it ran in, by itself or after his click', async () => {
+    const run = async () => ({ text: 'An agent looks.', files: [], reports: ['q-1'] });
+    const w = world({ tools: [tool('look_into', { does: 'prepares', run }), tool('order', { does: 'changes', run }), tool('fail', { run: async () => ({ text: 'No.', files: [], isError: true as const, reports: ['q-2'] }) })] });
+    await w.ask(async ({ call }) => [await call('look_into'), await call('order'), await call('fail')]);
+    expect(w.ran).toEqual([[w.chat(), ['q-1']], [w.chat(), undefined]]);
+    await w.desk().press(w.shown());
+    expect(w.ran.at(-1)).toEqual([w.chat(), ['q-1']]);
+    expect(w.text()).not.toContain('reports');
   });
 
   it('how things stand is in the message, and what it read marks the chat', async () => {
