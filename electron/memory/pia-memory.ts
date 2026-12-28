@@ -26,9 +26,12 @@ class NoPlace extends Error {}
 export class PiaMemory implements PluginMemory {
   constructor(private readonly deps: PiaMemoryDeps) {}
 
-  async standing(reader: MemoryReader): Promise<MemoryStanding> {
-    const project = this.deps.places.project();
+  async standing(reader: MemoryReader): Promise<MemoryStanding | null> {
+    const project = this.deps.places.project(reader.project);
     const places = this.deps.places.of(project).filter((place) => may(place, reader));
+    if (!places.some(({ about }) => about === 'owner')) {
+      return null;
+    }
     const [open, hidden] = await Promise.all([this.listed(places.filter((place) => !place.private)), this.listed(places.filter((place) => place.private))]);
     const lines = open.filter(({ about }) => about === 'owner').map(({ text }) => text);
     const owner = within(lines, OWNER_CHARS);
@@ -56,7 +59,7 @@ export class PiaMemory implements PluginMemory {
 
   keep(line: MemoryKeep, reader: MemoryReader): Promise<MemoryReply> {
     return this.done(async () => {
-      const project = this.deps.places.project();
+      const project = this.deps.places.project(reader.project);
       const places = this.deps.places.of(project).filter((place) => may(place, reader));
       const old = line.replaces === undefined ? null : await this.find(places, line.replaces);
       const about = old?.item.about ?? line.about;
@@ -75,7 +78,7 @@ export class PiaMemory implements PluginMemory {
 
   forget(id: string, reader: MemoryReader): Promise<MemoryReply> {
     return this.done(async () => {
-      const project = this.deps.places.project();
+      const project = this.deps.places.project(reader.project);
       const found = await this.find(this.readable(reader), id);
       if (found === null) {
         throw new MemoryRefused('gone', `nothing with the id "${id}" is there`);
@@ -102,7 +105,7 @@ export class PiaMemory implements PluginMemory {
   }
 
   private readable(reader: MemoryReader): readonly MemoryPlace[] {
-    return this.deps.places.of(this.deps.places.project()).filter((place) => may(place, reader));
+    return this.deps.places.of(this.deps.places.project(reader.project)).filter((place) => may(place, reader));
   }
 
   private async restored(places: readonly MemoryPlace[], id: string): Promise<MemoryLine | null> {

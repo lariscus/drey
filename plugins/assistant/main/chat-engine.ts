@@ -49,6 +49,9 @@ import { isPdfPath, PDF_NAMED } from '../../../shared/pdf-text';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
 import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
+import { MemoryDesk } from './memory-desk.js';
+import { MEMORY_SPECS, MEMORY_TOOLS, memoryLayer } from './memory-tools.js';
+import { memoryOfTurn, withoutOwnMemory, type MemoryPort } from './memory-turn.js';
 import { FILE_REPORT_SPEC, FILE_REPORT_TOOL, REPORT_READY, ReportDesk } from './report-tool.js';
 import { NEEDS_WEB_RESULT, NEEDS_WEB_SPEC, NEEDS_WEB_TOOL_NAME } from './needs-web-tool.js';
 import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } from './question-tool.js';
@@ -273,6 +276,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
    * attached; it is attached only while a crew exists (`crew: 'elsewhere'`, ADR-0071).
    */
   build?(request: BuildRequest, signal?: AbortSignal): Promise<BuildOutcome>;
+  /** ADR-0208: Pia's memory (`ctx.memory`) and the workspace a turn runs in. Absent: a chat remembers nothing. */
+  readonly memory?: MemoryPort;
   /** Where a report may be filed (`ctx.vault.filing`). Absent: `file_report` is never attached, and a report stays in the chat. */
   filing?(): Pick<NoteFilingApi, 'check'> | undefined;
   /**
@@ -852,6 +857,12 @@ export class ChatEngine {
     const filing = action === 'ask' && vaultOn && groups.vault.write !== 'off' ? this.ports.filing?.() : undefined;
     const inReach = vaults.filter((vault) => targets.includes(vault.id));
     const reports = filing === undefined ? null : new ReportDesk({ filing, mayReadPrivate: local, vaults: inReach, turn: `r${Date.now().toString(36)}` });
+    // What stands of Pia's memory rides every call but a review's; she keeps and forgets only where he sees the row.
+    const remembered = action === 'review' ? null : await memoryOfTurn(this.ports, { mayReadPrivate: local });
+    const memory =
+      remembered === null || action !== 'ask' || !canCall || oneNote
+        ? null
+        : new MemoryDesk({ ...remembered, messages: () => typedMessages(view.turns, request), private: boundNow, notePrivate, foreign: foreign.sources, turn: `m${Date.now().toString(36)}` });
     // A chat turn that cannot search the web can say that it would have had to. Never in a private conversation: no press opens the web there.
     const webMissing = (): boolean => canCall && !oneNote && !(request.web && external.webSearch) && !boundNow();
     let needsWeb = false;
@@ -932,7 +943,9 @@ export class ChatEngine {
     // no provider offers her. Read once per turn, so a retry sends what the first call sent.
     // A review pass is the reviewer's and a concept the architect's: whoever answers in the chats stays out of both.
     const ownRole = action === 'review' || (promptMode === 'ask' && errand === null && note !== null && isConceptNote(note.body));
-    const companion = ownRole ? await this.instructionsRide() : await this.companionOf(notePrivate);
+    const brought = ownRole ? await this.instructionsRide() : await this.companionOf(notePrivate);
+    // The memory is Drey's: what a plugin still brings of its own stays out, so nothing stands twice.
+    const companion = remembered === null ? brought : withoutOwnMemory(brought);
     // req-581: what the assembler built for the call whose answer stands — the turn manifest's layer half.
     let built: { readonly assembly: AssemblyManifest; readonly offered: readonly string[] } | undefined;
     // req-581: the companion's tools (the journal's `journal_read`) ride a call that takes tools.
@@ -1015,7 +1028,7 @@ export class ChatEngine {
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || reports !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
+        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
             ? {
                 tools: [
                   ...(templateTools !== null ? templateTools.specs : []),
@@ -1025,6 +1038,7 @@ export class ChatEngine {
                   ...(viewSpec !== null ? [viewSpec] : []),
                   ...(questionTool !== null ? [QUESTION_SPEC] : []),
                   ...(reports !== null ? [FILE_REPORT_SPEC] : []),
+                  ...(memory !== null ? MEMORY_SPECS : []),
                   ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
                   ...(skills.lines.length > 0 ? [skills.spec] : []),
                   ...(skillDraft !== null ? [skillDraft.spec] : []),
@@ -1098,6 +1112,9 @@ export class ChatEngine {
                   }
                   if (reports !== null && name === FILE_REPORT_TOOL) {
                     return reports.run(argsJson);
+                  }
+                  if (memory !== null && MEMORY_TOOLS.has(name)) {
+                    return memory.run(name, argsJson);
                   }
                   if (name === NEEDS_WEB_TOOL_NAME && webMissing()) {
                     needsWeb = true;
@@ -1184,7 +1201,10 @@ export class ChatEngine {
       const assembly = buildNotePrompt({
         prompt,
         // A layer that names a tool rides only a call that offers that tool (ADR-0071).
-        companion: companion.layers.filter((layer) => layer.tool === undefined || offered.some((tool) => tool.name === layer.tool)),
+        companion: [
+          ...companion.layers.filter((layer) => layer.tool === undefined || offered.some((tool) => tool.name === layer.tool)),
+          ...(remembered === null ? [] : [memoryLayer(remembered.standing, memory !== null && withTools)]),
+        ],
         ...(companion.instructions === undefined ? {} : { instructions: companion.instructions }),
         ...(lessons === null ? {} : { lessons: lessons.layer }),
         history: historyTurnsOf(replay),
@@ -1281,7 +1301,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       // the turn that says it stays with it. A question from a comment has no chat to go on in: there the error is the answer.
       const reported = (reports?.entries().length ?? 0) > 0;
       const partial = action === 'ask' && !isAbort(err) ? partialOf(err) : null;
-      if (partial === null && !reported) {
+      // What was kept meanwhile stays kept, so the row with its Undo has to stay too.
+      if (partial === null && !reported && (memory?.entries().length ?? 0) === 0) {
         await dropAsked();
         await writeManifest(new Date(), [], undefined);
         throw err;
@@ -1480,6 +1501,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(reports?.withoutTexts(toolEntries) ?? toolEntries),
         ...(reports?.entries() ?? []),
         ...(abilities?.cards() ?? []),
+        ...(memory?.entries() ?? []),
         ...changed.written(attachedAt),
         ...posthocEntries,
       ],

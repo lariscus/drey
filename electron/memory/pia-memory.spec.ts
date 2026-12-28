@@ -57,7 +57,7 @@ describe("Pia's memory", () => {
     await keep('ich suche eine neue stelle', 'owner', { private: true }, LOCAL);
     expect(existsSync(project0())).toBe(false);
     expect(await texts('')).toEqual([]);
-    expect((await memory.standing(OPEN)).private).toBe(0);
+    expect((await memory.standing(OPEN))?.private).toBe(0);
     expect(await memory.standing(LOCAL)).toMatchObject({ owner: [], project: { titles: [] }, private: 2 });
     expect(await memory.search('gehalt', LOCAL)).toMatchObject([{ private: true, about: 'project' }]);
     expect((await page.list()).map(({ about, lines }) => [about, lines.map((line) => line.private)])).toEqual([['owner', [true]], ['project', [true]]]);
@@ -68,7 +68,7 @@ describe("Pia's memory", () => {
     expect(await keep('updates gehn nur per usb stick', 'project')).toMatchObject({ ok: false, why: 'no-place' });
     expect(await keep('updates gehn nur per usb stick', 'project', {}, LOCAL)).toMatchObject({ ok: true, line: { private: true } });
     expect(existsSync(project0())).toBe(true);
-    expect((await memory.standing(OPEN)).project).toBeNull();
+    expect((await memory.standing(OPEN))?.project).toBeNull();
   });
 
   it('the page changes, deletes and brings back', async () => {

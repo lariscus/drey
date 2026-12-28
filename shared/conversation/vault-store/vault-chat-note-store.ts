@@ -18,6 +18,7 @@ import {
   parseChatNote,
   readChatNoteFrontmatter,
   setCard as setCardText,
+  setMemory as setMemoryText,
   settleReport as settleReportText,
   slugifyChatTitle,
   truncateFrom as truncateFromText,
@@ -25,6 +26,7 @@ import {
   type ChatNoteTurn,
   type ChatNoteView,
   type ChatCardEntry,
+  type ChatMemoryEntry,
   type ReportAt,
   type ReportOutcome,
 } from '../chat-note';
@@ -196,13 +198,22 @@ export class VaultChatNoteStore implements ChatNoteStore {
   }
 
   setCard(id: string, card: ChatCardEntry, from: ChatCardEntry['state']): Promise<boolean> {
+    return this.setEntry(id, (raw) => setCardText(raw, card, from));
+  }
+
+  setMemory(id: string, entry: ChatMemoryEntry, from: ChatMemoryEntry['state']): Promise<boolean> {
+    return this.setEntry(id, (raw) => setMemoryText(raw, entry, from));
+  }
+
+  /** False where `next` finds nothing to set. */
+  private setEntry(id: string, next: (raw: string) => string | null): Promise<boolean> {
     return this.enqueue(id, async () => {
       await this.hold(id);
       let set = false;
       await this.change(id, (raw) => {
-        const next = setCardText(raw, card, from);
-        set = next !== null;
-        return next === null ? null : patchChatFrontmatter(raw, next, { updated: toTimestamp(this.now()) });
+        const text = next(raw);
+        set = text !== null;
+        return text === null ? null : patchChatFrontmatter(raw, text, { updated: toTimestamp(this.now()) });
       });
       return set;
     });

@@ -739,6 +739,72 @@
   flex: none;
 }
 
+/* What Pia remembers: a row with Undo, or a card that waits. */
+.memory-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  line-height: 20px;
+}
+
+.memory-line > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.memory-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.memory-words p {
+  margin: 0;
+}
+
+.memory-title {
+  font-weight: 600;
+}
+
+.memory-private {
+  margin-left: var(--space-2);
+  color: var(--text-4);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+.memory-text {
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+}
+
+.memory-undo {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.memory-undo:hover {
+  text-decoration: underline;
+}
+
+.memory-undo:disabled {
+  color: var(--text-4);
+  cursor: default;
+}
+
 /* The list of folders at its field, as wide as the field. */
 .assistant-picker.assistant-anchored.report-folders {
   min-width: 0;

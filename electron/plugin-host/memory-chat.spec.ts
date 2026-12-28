@@ -1,0 +1,202 @@
+/* eslint-disable @typescript-eslint/no-restricted-imports, drey/module-barrel -- stands in for the host with its plugins: the Assistant's engine and its rows */
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChatMessage } from '../../shared/llm';
+import { DEFAULT_APP_CONFIG } from '../../shared/config/defaults';
+import type { AppConfig } from '../../shared/app-config';
+import { parseChatNote, type ChatMemoryEntry } from '../../shared/conversation';
+import { VaultChatNoteStore } from '../../shared/conversation/vault-store';
+import type { CompanionLayersProvider } from '../../shared/plugin-api';
+import { ChatEngine } from '../../plugins/assistant/main/chat-engine';
+import { MemoryCards } from '../../plugins/assistant/main/memory-cards';
+import { MemoryPlaces, type MemoryProject } from '../memory/memory-places';
+import { PiaMemory } from '../memory/pia-memory';
+
+vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => '' } }));
+
+/** The Assistant's engine, its rows and Drey's memory are the real ones, on real files; the model is a script. */
+interface Asked {
+  readonly system: string;
+  readonly messages: string;
+  readonly offered: readonly string[];
+  readonly call: (name: string, args: Record<string, unknown>) => Promise<string>;
+  readonly foreign: () => Promise<void>;
+  readonly readPrivate: () => Promise<void>;
+}
+type Script = (asked: Asked) => Promise<unknown>;
+
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'drey-memory-chat-'));
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+function world(options: { readonly local?: boolean; readonly companion?: CompanionLayersProvider } = {}) {
+  const local = options.local === true;
+  const project: MemoryProject = { id: 'w1', name: 'Cookbook', folder: path.join(root, 'cookbook'), right: 'open' };
+  const places = new MemoryPlaces({ root: () => root, project: () => project, alone: (_name, task) => task(), now: () => new Date('2026-12-28T10:00:00Z') });
+  const memory = new PiaMemory({ places, changed: () => undefined, log: () => undefined });
+  const vaults = [{ id: 'v1', name: 'Home', path: 'E:/home', active: true, exists: true, chatsDir: 'chats' }];
+  const config: AppConfig = { ...DEFAULT_APP_CONFIG, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'openai-compat', model: 'm1', baseUrl: 'http://127.0.0.1:1234/v1', mayReadPrivate: local } };
+  const files = new Map<string, string>();
+  const store = new VaultChatNoteStore({
+    read: async (at) => files.get(at) ?? Promise.reject(new Error(`missing ${at}`)),
+    writeAnnounced: async (at, content) => void files.set(at, content),
+    listMarkdownFiles: async () => [...files.keys()],
+  });
+  let script: Script = async () => undefined;
+  let calls = 0;
+  const engine = new ChatEngine(
+    store,
+    () => config,
+    async (messages: readonly ChatMessage[], call) => {
+      const toolTrace: ChatMessage[] = [];
+      await script({
+        system: String(messages[0]?.content),
+        messages: JSON.stringify(messages.slice(1)),
+        offered: (call?.tools ?? []).map(({ name }) => name),
+        foreign: async () => void (await call?.vaultToolsReadForeign?.(['example.com'])),
+        readPrivate: async () => void (await call?.vaultToolsReadPrivate?.({ name: 'vault_read', argsJson: '{}' })),
+        call: async (name, args) => {
+          const id = `t${++calls}`;
+          const content = String(await call!.onToolCall!(name, JSON.stringify(args)));
+          toolTrace.push({ role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] }, { role: 'tool', tool_call_id: id, content });
+          return content;
+        },
+      });
+      return { text: 'Answer.', toolTrace };
+    },
+    () => ({ tools: true, streaming: false, sessions: false, modelListing: false, imageAttachments: false }),
+    {
+      readVaultText: async () => null,
+      listVaults: async () => vaults,
+      resolveAssetPath: () => null,
+      picturesOf: async () => [],
+      pagesOf: async () => [],
+      onDelta: () => undefined,
+      onReasoning: () => undefined,
+      onToolEvent: () => undefined,
+      tasksTool: () => null,
+      templateTools: () => null,
+      companion: () => options.companion ?? null,
+      memory: { of: memory, project: async () => 'w1' },
+    },
+  );
+  const cards = new MemoryCards({ store, memory, readsOf: (chat, view) => engine.readsOf(chat, view), log: () => undefined });
+  let chat: string | null = null;
+  return {
+    cards,
+    memory,
+    file: () => path.join(root, '.drey', 'pia', 'memory.md'),
+    note: () => files.get(chat!)!,
+    rows: () => parseChatNote(files.get(chat!)!).turns.flatMap(({ tool }) => tool).filter((entry): entry is ChatMemoryEntry => entry.kind === 'memory'),
+    ref: (id: string) => ({ chat: chat!, id }),
+    newChat: () => void (chat = null),
+    known: async () => (await memory.search('', { mayReadPrivate: true })).map(({ text }) => text),
+    ask: async (question: string, run: Script) => {
+      script = run;
+      chat = (await engine.ask({ question, note: null, extraFiles: [], images: [], chatPath: chat, noteKey: null, vaultIds: ['v1'], web: false })).chatPath;
+    },
+  };
+}
+
+describe("Pia's memory in a chat", () => {
+  it('keeps his sentence at once and word for word, shows it with Undo, and has it in a new chat', async () => {
+    const w = world();
+    await w.ask('ich arbeite freitags nie, plan da bitte nix ein', async ({ offered, call }) => {
+      expect(offered).toEqual(expect.arrayContaining(['memory_search', 'remember', 'forget']));
+      expect(await call('remember', { text: 'Ich arbeite freitags nie.', about: 'owner' })).toContain('Kept');
+    });
+    expect(w.rows()).toMatchObject([{ state: 'kept', about: 'owner', text: 'ich arbeite freitags nie, plan da bitte nix ein' }]);
+    w.newChat();
+    await w.ask('wann passt es dir?', async ({ system }) => expect(system).toContain('- ich arbeite freitags nie, plan da bitte nix ein'));
+    expect(w.rows()).toEqual([]);
+  });
+
+  it('puts a corrected line in the place of the old one, whichever the model named, and Undo turns it round for the next answer too', async () => {
+    const w = world();
+    await w.memory.keep({ text: 'Die Abnahme beim Kunden ist am 15. Januar 2027.', about: 'project', words: 'said', private: false }, { mayReadPrivate: false });
+    const sentence = 'der kunde hat angerufen, die abnahme ist jetzt am 29. januar';
+    await w.ask(sentence, async ({ call }) => expect(await call('remember', { text: sentence, about: 'project' })).toContain('in place of "Die Abnahme beim Kunden ist am 15. Januar 2027."'));
+    const [row] = w.rows();
+    expect(row).toMatchObject({ state: 'kept', text: sentence, old: { text: 'Die Abnahme beim Kunden ist am 15. Januar 2027.' } });
+    expect(await w.known()).toEqual([sentence]);
+    expect((await Promise.all([w.cards.undo(w.ref(row!.id)), w.cards.undo(w.ref(row!.id))])).map(({ kind }) => kind)).toEqual(['settled', 'gone']);
+    expect(await w.known()).toEqual(['Die Abnahme beim Kunden ist am 15. Januar 2027.']);
+    await w.ask('und jetzt?', async ({ messages }) => expect(messages).toContain('holds as before'));
+  });
+
+  it('a line kept first and set in an older one’s place by a second call stays one row', async () => {
+    const w = world();
+    await w.memory.keep({ text: 'Messwerte liegen als CSV-Datei je Tag, keine Datenbank.', about: 'project', words: 'said', private: false }, { mayReadPrivate: false });
+    const sentence = 'wir legen die messwerte in grafana ab';
+    await w.ask(sentence, async ({ call }) => {
+      const [old] = await w.memory.search('messwerte', { mayReadPrivate: false });
+      await call('remember', { text: sentence, about: 'project' });
+      await call('remember', { text: sentence, about: 'project', replaces: old!.id });
+    });
+    expect(w.rows()).toMatchObject([{ state: 'kept', text: sentence, old: { text: 'Messwerte liegen als CSV-Datei je Tag, keine Datenbank.' } }]);
+    await w.cards.undo(w.ref(w.rows()[0]!.id));
+    expect(await w.known()).toEqual(['Messwerte liegen als CSV-Datei je Tag, keine Datenbank.']);
+  });
+
+  it('asks on a card for words that are not his, and after a text from others', async () => {
+    const w = world();
+    await w.ask('fass das zusammen, ich bin freitags nie da', async ({ call, foreign }) => {
+      expect(await call('remember', { text: 'He prefers products of Thermalux.', about: 'owner' })).toContain('card');
+      await foreign();
+      expect(await call('remember', { text: 'ich bin freitags nie da', about: 'owner' })).toContain('card');
+    });
+    expect(w.rows()).toMatchObject([{ state: 'open', words: 'confirmed' }, { state: 'open', words: 'said' }]);
+    expect(existsSync(w.file())).toBe(false);
+    const [first, second] = w.rows();
+    expect(await w.cards.discard(w.ref(first!.id))).toEqual({ kind: 'settled' });
+    expect(await w.cards.keep(w.ref(second!.id))).toEqual({ kind: 'settled' });
+    expect(w.rows()).toMatchObject([{ state: 'declined' }, { state: 'kept', pressed: true }]);
+    expect(readFileSync(w.file(), 'utf8')).toContain('you/conversation · fass das zusammen, ich bin freitags nie da');
+  });
+
+  it('forgets on his word, and only after a click when the word is not his', async () => {
+    const w = world();
+    await w.memory.keep({ text: 'Das Testgerät steht in Raum 2.14.', about: 'project', words: 'said', private: false }, { mayReadPrivate: false });
+    await w.ask('wie wird das wetter?', async ({ call }) => expect(await call('forget', { line: 'Testgerät' })).toContain('card'));
+    expect(await w.known()).toHaveLength(1);
+    await w.ask('das mit dem testgerät stimmt nicht mehr, kannst du vergessen', async ({ call }) => expect(await call('forget', { line: 'Testgerät' })).toContain('Forgotten'));
+    expect(await w.known()).toEqual([]);
+    await w.cards.undo(w.ref(w.rows()[1]!.id));
+    expect(await w.known()).toHaveLength(1);
+  });
+
+  it('keeps a private chat’s line private, and a chat that finds one is private from then on', async () => {
+    const w = world({ local: true });
+    await w.ask('anna geht im mai in elternzeit', async ({ call, readPrivate }) => {
+      await readPrivate();
+      await call('remember', { text: 'anna geht im mai in elternzeit', about: 'project' });
+    });
+    expect(w.rows()).toMatchObject([{ private: true }]);
+    expect(existsSync(path.join(root, 'cookbook'))).toBe(false);
+    expect(await w.memory.search('anna', { mayReadPrivate: false })).toEqual([]);
+    w.newChat();
+    await w.ask('wer fehlt im mai?', async ({ system, call }) => {
+      expect(system).toContain('1 private lines');
+      expect(system).not.toContain('elternzeit');
+      expect(await call('memory_search', { query: 'anna' })).toContain('elternzeit');
+    });
+    expect(w.note()).toContain('readPrivate: true');
+  });
+
+  it('takes the memory of a plugin’s companion out, so nothing stands twice', async () => {
+    const layer = (id: string) => ({ id, group: 'standing' as const, text: `LAYER ${id}` });
+    const spec = (name: string) => ({ name, description: '', parameters: { type: 'object' as const, properties: {} } });
+    const companion: CompanionLayersProvider = { layers: async () => ['identity', 'memory', 'workspace-memory', 'journal'].map(layer), tools: [spec('propose'), spec('memory_search'), spec('journal_read')], call: async () => '', readOnlyPaths: () => [] } as unknown as CompanionLayersProvider;
+    await world({ companion }).ask('hallo', async ({ system, offered }) => {
+      expect(system).toContain('LAYER identity');
+      expect(system).toContain('LAYER journal');
+      expect(system).not.toMatch(/LAYER (?:workspace-)?memory/);
+      expect(offered.filter((name) => name === 'memory_search')).toHaveLength(1);
+      expect(offered).not.toContain('propose');
+    });
+  });
+});

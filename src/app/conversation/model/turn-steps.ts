@@ -96,7 +96,7 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
     if (hidden.has(i) || paired.has(i) || (written && entry.kind === 'edit')) {
       return;
     }
-    if (entry.kind === 'written' || entry.kind === 'report' || entry.kind === 'card') {
+    if (entry.kind === 'written' || entry.kind === 'report' || entry.kind === 'card' || entry.kind === 'memory') {
       return; // the note's own record of what the turn wrote or handed over, not a step
     }
     if (entry.kind === 'edit') {

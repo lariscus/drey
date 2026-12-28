@@ -310,7 +310,7 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
 const NO_PLACE = { ok: false, why: 'no-place', error: 'this Drey has no memory' } as const;
 /** A host without a memory. */
 const NO_MEMORY: PluginMemory = {
-  standing: async () => ({ owner: [], ownerMore: 0, project: null, private: 0 }),
+  standing: async () => null,
   search: async () => [],
   older: async () => ({ replaced: null, near: [] }),
   keep: async () => NO_PLACE,

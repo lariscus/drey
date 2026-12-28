@@ -208,8 +208,11 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['needs_web', none],
   ['crew_request', none],
   ['journal_read', ({ answer }) => (answer.startsWith('Journal of ') ? [{ path: '', daily: true, of: 'folder' }] : [])],
-  // A line for Pia's own memory, which is no file of a vault.
+  // Pia's memory lies in no vault, and a chat that read a private line of it is private itself.
   ['propose', none],
+  ['memory_search', none],
+  ['remember', none],
+  ['forget', none],
 ]);
 
 /** The lines with an indented one below them: a search and a listing put a file's name over what they show of it. */

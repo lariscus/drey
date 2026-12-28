@@ -75,7 +75,7 @@ function notMeant(sentence: string, after: string, small: readonly string[]): bo
 
 const asks = (sentence: string, small: readonly string[]): boolean => sentence.includes('?') || ASKS.has(small[0] ?? '');
 
-function judged(sentences: readonly string[], i: number, next: string): SaidReply {
+function judged(sentences: readonly string[], i: number, next: string, max: number): SaidReply {
   const sentence = sentences[i]!;
   const small = (sentence.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((word) => !FILLERS.has(word));
   if (asks(sentence, small)) {
@@ -86,7 +86,7 @@ function judged(sentences: readonly string[], i: number, next: string): SaidRepl
   if (statement === null || statement.includes('?') || notMeant(sentence, sentences[i + 1] ?? next, small)) {
     return { ok: false, why: 'unclear' };
   }
-  return statement.length > OWNER_LINE_MAX ? { ok: false, why: 'long' } : { ok: true, statement };
+  return statement.length > max ? { ok: false, why: 'long' } : { ok: true, statement };
 }
 
 /** How much of `wanted` stands in `sentence`, 0 to 1; a word with a slip counts. */
@@ -108,8 +108,8 @@ function placeOf(sentences: readonly string[], wanted: readonly string[]): { rea
   return { joined, at: from, held: heldIn(wanted, joined[from] ?? '') };
 }
 
-/** `messages`: his own, oldest first; the newest that holds the passage counts. */
-export function saidByOwner(messages: readonly string[], passage: string): SaidReply {
+/** `messages`: his own, oldest first; the newest that holds the passage counts. `max`: what the place it goes to takes. */
+export function saidByOwner(messages: readonly string[], passage: string, max: number = OWNER_LINE_MAX): SaidReply {
   const wanted = wordsIn(flat(passage));
   if (wanted.length === 0) {
     return { ok: false, why: 'unsaid' };
@@ -120,7 +120,7 @@ export function saidByOwner(messages: readonly string[], passage: string): SaidR
     const best = Math.max(0, ...places.map(({ held }) => held));
     if (best >= HELD) {
       const found = places.flatMap(({ joined, at, held }, i): SaidReply[] =>
-        held < best ? [] : [paragraphs[i]!.his ? judged(joined, at, paragraphs[i + 1]?.text ?? '') : { ok: false, why: 'unclear' }],
+        held < best ? [] : [paragraphs[i]!.his ? judged(joined, at, paragraphs[i + 1]?.text ?? '', max) : { ok: false, why: 'unclear' }],
       );
       // The same words quoted and said: the quotation decides, for nobody can tell which was meant.
       return found.find((reply) => !reply.ok) ?? found.at(-1)!;

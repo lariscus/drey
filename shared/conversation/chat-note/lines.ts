@@ -3,6 +3,7 @@
  * the ```drey-tool and ```drey-context fence lines. Each parse is defensive: a mangled piece is dropped.
  */
 import { parseCard, parseDone } from './card-line.js';
+import { parseMemory } from './memory-line.js';
 import type {
   ChatContextEntry,
   ChatContextStatus,
@@ -115,6 +116,9 @@ export function parseToolLine(line: string): ChatToolEntry | null {
   const written = obj['written'];
   if (obj['card'] !== undefined) {
     return parseCard(obj['card']);
+  }
+  if (obj['memory'] !== undefined) {
+    return parseMemory(obj['memory']);
   }
   if (obj['report'] !== undefined) {
     return parseReport(obj['report']);

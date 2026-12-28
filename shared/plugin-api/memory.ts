@@ -7,10 +7,12 @@ import type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords } from '../../
 
 export type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords };
 
-/** Who asks. */
+/** Who asks, and where. */
 export interface MemoryReader {
   /** Whether the model may read private folders. What is private is neither given nor named to one that may not. */
   readonly mayReadPrivate: boolean;
+  /** The workspace meant, by its id; absent = the one the running turn belongs to, else the one in front. */
+  readonly project?: string;
 }
 
 export interface MemoryLine extends MemoryItem {
@@ -62,7 +64,8 @@ export interface MemoryKeep {
 }
 
 export interface PluginMemory {
-  standing(reader: MemoryReader): Promise<MemoryStanding>;
+  /** Null: there is no place for a memory on this device yet. */
+  standing(reader: MemoryReader): Promise<MemoryStanding | null>;
   /** Words in any order, or an id. Nothing asked for: everything. */
   search(query: string, reader: MemoryReader): Promise<readonly MemoryLine[]>;
   /** The line `sentence` puts right, found by the program; `named`: an id or some words of it, '' = none. `near`: others about the same. */
