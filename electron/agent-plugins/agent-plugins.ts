@@ -5,7 +5,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
-import type { PackageContent, PackageReading } from '../../shared/agent-plugins';
+import { refused, type PackageContent, type PackageReading, type PackageServer } from '../../shared/agent-plugins';
 import type { McpClientServer, ToolApprovalMode } from '../../shared/app-config';
 import { deepEqual } from '../../shared/deep-equal';
 import type { AgentPluginLook, AgentPluginOutcome, AgentPluginPick, AgentPluginView } from '../../shared/ipc/agent-plugins';
@@ -13,6 +13,7 @@ import { comparableText } from '../../shared/skills';
 import type { ShelvedSkill, SkillVerdict } from '../skills';
 import type { AgreedPackage, AgreedStore } from './agreed-store';
 import { foreignSourceOf, packagedServerId, packageOfPlace, serversOf, skillsOf } from './joins';
+import { FolderReadings } from './folder-readings';
 import { readPackage } from './package-reader';
 
 export interface AgentPluginsDeps {
@@ -21,24 +22,40 @@ export interface AgentPluginsDeps {
   readonly judge: (folder: string, reader: { readonly mayReadPrivate: boolean }) => Promise<SkillVerdict>;
   /** Something else is in force; resolves when the servers that went have ended. */
   readonly changed: () => Promise<void>;
+  /** The list says something else about a folder; nothing in force changed. */
+  readonly news: () => void;
   /** Moves a folder to the recycle bin. */
   readonly discard: (folder: string) => Promise<unknown>;
   readonly log: (message: string) => void;
   readonly now?: () => number;
 }
 
-/** Names what he looked at. Line ends make no difference, everything else does. */
-const seenOf = ({ name, title, skills, servers }: PackageContent): string => createHash('sha256').update(JSON.stringify([name, title, skills.map(({ path: at, text }) => [at, comparableText(text)]), servers])).digest('hex');
+type Look = { readonly kind: 'read'; readonly look: AgentPluginLook } | Extract<PackageReading, { kind: 'refused' }>;
+
+const inOrder = (map: Readonly<Record<string, string>>): readonly (readonly [string, string])[] => Object.entries(map).sort(([a], [b]) => (a < b ? -1 : 1));
+const entryOf = (server: PackageServer): unknown => (server.kind === 'http' ? [server.name, server.url, inOrder(server.headers)] : [server.name, server.command, server.args, inOrder(server.env), server.cwd]);
+
+/** Names what he looked at. Line ends and the order of variables and headers make no difference, everything else does. */
+const seenOf = ({ name, title, skills, servers }: PackageContent): string => createHash('sha256').update(JSON.stringify([name, title, skills.map(({ path: at, text }) => [at, comparableText(text)]), servers.map(entryOf)])).digest('hex');
 
 const sameFolder = (a: string, b: string): boolean => path.relative(a, b) === '';
 
 export class AgentPlugins {
   private agreed: readonly AgreedPackage[] = [];
   private picked: string | null = null;
+  private readonly readings: FolderReadings<Look>;
   /** Resolves when what he agreed to before is known. */
   readonly ready: Promise<void>;
 
   constructor(private readonly deps: AgentPluginsDeps) {
+    this.readings = new FolderReadings(
+      (folder) =>
+        this.look(folder).catch((error: unknown) => {
+          deps.log(`agent plugins: ${String(error)}`);
+          return refused(folder, 'unreadable');
+        }),
+      deps.news,
+    );
     this.ready = deps.store.read().then(
       (all) => void (this.agreed = all),
       (error: unknown) => deps.log(`agent plugins: ${String(error)}`),
@@ -52,9 +69,16 @@ export class AgentPlugins {
     return read.kind === 'refused' ? read : { kind: 'look', look: read.look };
   }
 
+  /** What he agreed to, at once, with what is known of each folder; `news` tells when more is. */
   async list(): Promise<readonly AgentPluginView[]> {
     await this.ready;
-    return Promise.all(this.agreed.map((one) => this.viewOf(one)));
+    this.agreed.forEach(({ folder }) => this.readings.refresh(folder));
+    return this.agreed.map((one) => this.viewOf(one));
+  }
+
+  /** Resolves when no folder is being read. */
+  idle(): Promise<void> {
+    return this.readings.idle();
   }
 
   /** Puts what the folder holds into force when it is what he looked at; what is kept is the text read here, once. */
@@ -65,6 +89,7 @@ export class AgentPlugins {
       return { kind: 'not-picked' };
     }
     const read = await this.look(at);
+    this.readings.put(at, read);
     if (read.kind === 'refused') {
       return read;
     }
@@ -147,7 +172,7 @@ export class AgentPlugins {
     return this.agreed.filter(({ enabled }) => enabled);
   }
 
-  private async look(folder: string): Promise<{ readonly kind: 'read'; readonly look: AgentPluginLook } | Extract<PackageReading, { kind: 'refused' }>> {
+  private async look(folder: string): Promise<Look> {
     const read = await readPackage(folder);
     if (read.kind === 'refused') {
       return read;
@@ -156,10 +181,13 @@ export class AgentPlugins {
     return { kind: 'read', look: { folder, content: read.value, findings: read.findings, seen: seenOf(read.value), ...(foreign === undefined ? {} : { foreign }) } };
   }
 
-  private async viewOf(one: AgreedPackage): Promise<AgentPluginView> {
+  private viewOf(one: AgreedPackage): AgentPluginView {
     const { data: _data, allowed, foreign: _foreign, ...rest } = one;
     const agreed = { ...rest, approvals: one.servers.map(({ name }) => ({ server: name, id: packagedServerId(one.name, name), approval: allowed.includes(name) ? ('allow' as const) : ('ask' as const) })) };
-    const read = await this.look(one.folder);
+    const read = this.readings.of(one.folder);
+    if (read === null) {
+      return { agreed, now: { kind: 'reading' } };
+    }
     if (read.kind === 'refused') {
       return { agreed, now: { kind: 'unread', finding: read.finding } };
     }

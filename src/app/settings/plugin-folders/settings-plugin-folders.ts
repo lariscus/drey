@@ -52,16 +52,14 @@ export class SettingsPluginFolders {
   }
 
   private rowOf(view: AgentPluginView): FolderRow {
-    const { agreed, now } = view;
-    const day = pressDay(this.i18n.locale, agreed.agreedAt);
+    const { agreed } = view;
     return {
       view,
       name: agreed.name,
       title: visibleLine(agreed.title),
       folder: visibleLine(agreed.folder),
       open: this.folders.unfolded().has(agreed.name),
-      line: now.kind === 'same' ? this.countOf(view) : this.i18n.t(now.kind === 'changed' ? 'settings.folders.old_stays' : 'settings.folders.agreed_stays', { day }),
-      warning: now.kind === 'same' ? '' : this.i18n.t(now.kind === 'changed' ? 'settings.folders.changed' : now.finding.reason === 'renamed' ? 'settings.folders.renamed' : now.finding.reason === 'missing' ? 'settings.folders.gone' : 'settings.folders.unreadable'),
+      ...this.stateOf(view),
       skills: agreed.skills.map(shownSkill),
       servers: agreed.servers.map((server) => ({
         name: server.name,
@@ -71,6 +69,19 @@ export class SettingsPluginFolders {
         allowed: agreed.approvals.some((one) => one.server === server.name && one.approval === 'allow'),
       })),
     };
+  }
+
+  private stateOf(view: AgentPluginView): Pick<FolderRow, 'line' | 'warning'> {
+    const { agreed, now } = view;
+    if (now.kind === 'same' || now.kind === 'reading') {
+      return { line: this.countOf(view), warning: '' };
+    }
+    const day = pressDay(this.i18n.locale, agreed.agreedAt);
+    if (now.kind === 'changed') {
+      return { line: this.i18n.t('settings.folders.old_stays', { day }), warning: this.i18n.t('settings.folders.changed') };
+    }
+    const { reason } = now.finding;
+    return { line: this.i18n.t('settings.folders.agreed_stays', { day }), warning: this.i18n.t(reason === 'renamed' ? 'settings.folders.renamed' : reason === 'missing' ? 'settings.folders.gone' : 'settings.folders.unreadable') };
   }
 
   private countOf({ agreed: { skills, servers } }: AgentPluginView): string {

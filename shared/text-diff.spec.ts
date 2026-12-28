@@ -1,4 +1,4 @@
-import { diffStats, lineDiff, pickPreviewStyle } from './text-diff';
+import { diffStats, lineDiff, oneSided, pickPreviewStyle } from './text-diff';
 
 describe('lineDiff', () => {
   it('marks added and removed lines and keeps common context aligned', () => {
@@ -23,6 +23,14 @@ describe('lineDiff', () => {
     expect(lineDiff('a', 'a\n')).toEqual([
       { type: 'context', text: 'a', beforeLine: 1, afterLine: 1 },
     ]);
+  });
+});
+
+describe('oneSided', () => {
+  it('gives every line of a new or a gone text without comparing it, however long it is', () => {
+    expect(oneSided('a\nb\n', 'add')).toEqual([{ type: 'add', text: 'a', beforeLine: null, afterLine: 1 }, { type: 'add', text: 'b', beforeLine: null, afterLine: 2 }]);
+    expect(oneSided('a', 'del')).toEqual([{ type: 'del', text: 'a', beforeLine: 1, afterLine: null }]);
+    expect(oneSided('line\n'.repeat(100_000), 'add')).toHaveLength(100_000);
   });
 });
 

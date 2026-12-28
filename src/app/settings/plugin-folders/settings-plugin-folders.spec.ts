@@ -87,6 +87,15 @@ describe('Settings, Assistant, Plugin folders', () => {
     expect(root.querySelector('[data-action="show-changes"]')).not.toBeNull();
   });
 
+  it('lists a folder that gives no answer yet, and keeps a refusal while the list is read again', async () => {
+    const { root, press, text } = await draw([view({ kind: 'reading' })], { pick: { kind: 'refused', finding: { at: 'plugin.json', reason: 'missing' } } });
+    expect(text()).toContain('1 skill, 1 server');
+    expect(root.querySelector('.warning')).toBeNull();
+    await press('[data-action="add-folder"]');
+    await TestBed.inject(PluginFolders).load();
+    expect(TestBed.inject(PluginFolders).fault()).toContain('It is missing.');
+  });
+
   it('switches a folder, sets a server and removes the folder', async () => {
     const { api, root, press, text } = await draw([view({ kind: 'unread', finding: { at: 'D:\\tides', reason: 'missing' } })]);
     expect(text()).toContain('The folder is gone.');

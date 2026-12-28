@@ -24,8 +24,17 @@ export interface Offerable {
 /** The name as the list has it. A colon ends the name there, so it has none itself, and a very long one leaves room for the line. */
 const listed = (name: string): string => cutLine(onOneLine(name.replace(/:/g, ' ')) || onOneLine(name), 80);
 
+/** Its name and its line as the list has them. The owner reads the same before he agrees to a skill of others. */
+export function offered(skill: Offerable): Offerable {
+  const name = listed(skill.name);
+  return { name, line: cutLine(onOneLine(skill.line), LINE_MAX - `- ${name}: `.length) };
+}
+
 /** The skill as the model reads it in the list. */
-export const offerLine = ({ name, line }: Offerable): string => cutLine(`- ${listed(name)}${line === '' ? '' : `: ${onOneLine(line)}`}`, LINE_MAX);
+export function offerLine(skill: Offerable): string {
+  const { name, line } = offered(skill);
+  return `- ${name}${line === '' ? '' : `: ${line}`}`;
+}
 
 /** What the model calls a skill by; two of one key cannot both be offered. */
 export const nameKey = (name: string): string => listed(name).toLowerCase();

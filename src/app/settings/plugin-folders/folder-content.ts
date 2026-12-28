@@ -1,9 +1,9 @@
 import type { PackageContent, PackageServer, PackageSkill } from '../../../../shared/agent-plugins';
 import { deepEqual } from '../../../../shared/deep-equal';
-import { comparableText, parseSkill } from '../../../../shared/skills';
+import { comparableText, offered, parseSkill } from '../../../../shared/skills';
 import { visibleLine, visibleText } from '../../../../shared/visible-text';
 
-/** What of a plugin folder the owner reads before he agrees: hidden signs are written out, nothing is shortened. */
+/** A skill as the owner reads it before he agrees: name and line as the model is offered them, the whole text, hidden signs written out. */
 export interface ShownSkill {
   readonly path: string;
   readonly name: string;
@@ -12,22 +12,31 @@ export interface ShownSkill {
 }
 
 export function shownSkill({ path, text }: PackageSkill): ShownSkill {
-  const { line, body } = parseSkill(path, text);
-  return { path, name: visibleLine(path.split('/')[1] ?? path), line: visibleLine(line), body: visibleText(body) };
+  const skill = parseSkill(path, text);
+  const { name, line } = offered(skill);
+  return { path, name: visibleLine(name), line: visibleLine(line), body: visibleText(skill.body) };
 }
 
 /** An argument with a space stands in quotes, so that two never read as one. */
 const quoted = (part: string): string => (part === '' || /[\s"]/.test(part) ? JSON.stringify(part) : part);
 
 /** The command or the address of a server, as its entry has it. */
-export const startOf = (server: PackageServer): string => visibleLine(server.kind === 'http' ? server.url : [server.command, ...server.args].map(quoted).join(' '));
+export const startOf = (server: PackageServer): string => visibleLine(server.kind === 'http' ? addressOf(server.url) : [server.command, ...server.args].map(quoted).join(' '));
+
+/** The address as it was typed, and the one that is reached where they differ: a foreign letter can look like another one. */
+function addressOf(url: string): string {
+  const { href } = new URL(url);
+  return href === url || href === `${url}/` ? url : `${url} (${href})`;
+}
+
+const inOrder = (map: Readonly<Record<string, string>>): readonly (readonly [string, string])[] => Object.entries(map).sort(([a], [b]) => (a < b ? -1 : 1));
 
 /** Everything the entry of a server says. */
 export function entryOf(server: PackageServer): string {
   const more =
     server.kind === 'http'
-      ? Object.entries(server.headers).map(([name, value]) => `${name}: ${value}`)
-      : [...(server.cwd === '${PLUGIN_ROOT}' ? [] : [`cd ${quoted(server.cwd)}`]), ...Object.entries(server.env).map(([name, value]) => `${name}=${value}`)];
+      ? inOrder(server.headers).map(([name, value]) => `${name}: ${value}`)
+      : [...(server.cwd === '${PLUGIN_ROOT}' ? [] : [`cd ${quoted(server.cwd)}`]), ...inOrder(server.env).map(([name, value]) => `${name}=${value}`)];
   return [startOf(server), ...more.map(visibleLine)].join('\n');
 }
 

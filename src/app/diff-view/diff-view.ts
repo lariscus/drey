@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { DiffRow, lineDiff } from '../../../shared/text-diff';
+import { DiffRow, lineDiff, oneSided } from '../../../shared/text-diff';
 
 /** A side without text has no line, not an empty one: a new file only adds, one that is gone only removes. */
 function rowsOf(before: string, after: string): readonly DiffRow[] {
   if (before === '') {
-    return lineDiff(after, after).map((row) => ({ ...row, type: 'add', beforeLine: null }));
+    return oneSided(after, 'add');
   }
-  return after === '' ? lineDiff(before, before).map((row) => ({ ...row, type: 'del', afterLine: null })) : lineDiff(before, after);
+  return after === '' ? oneSided(before, 'del') : lineDiff(before, after);
 }
 
 /** A collapsed run of unchanged lines between edits. */

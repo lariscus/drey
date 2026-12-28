@@ -48,10 +48,12 @@ export class PluginFolders {
   }
 
   async load(): Promise<void> {
-    await this.trying(async () => {
+    try {
       this.views.set((await window.dreyApi?.listAgentPlugins?.()) ?? []);
       this.read.set(true);
-    });
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   reasonOf({ reason }: PackageFinding): string {
@@ -125,12 +127,10 @@ export class PluginFolders {
 
   private async changing(work: () => Promise<void> | undefined): Promise<void> {
     await this.trying(async () => work());
-    const said = this.fault();
-    if (said !== '') {
+    if (this.fault() !== '') {
       this.views.set([]); // drawn anew, so that the switch he pressed shows again what counts
     }
     await this.load();
-    this.fault.update((now) => now || said);
   }
 
   private async trying(work: () => Promise<void> | undefined): Promise<void> {
@@ -138,8 +138,12 @@ export class PluginFolders {
     try {
       await work();
     } catch (error) {
-      this.fault.set(this.i18n.t('settings.folders.failed', { reason: error instanceof Error ? error.message : String(error) }));
+      this.fail(error);
     }
+  }
+
+  private fail(error: unknown): void {
+    this.fault.set(this.i18n.t('settings.folders.failed', { reason: error instanceof Error ? error.message : String(error) }));
   }
 
   private refuse(finding: PackageFinding): void {

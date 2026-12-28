@@ -16,14 +16,23 @@ const READER = { mayReadPrivate: false };
 const TIDES = 'skills/tides/SKILL.md';
 const AT = { vaultId: placeOfPackage('tide-table'), path: TIDES };
 
+/** The list once every folder is read. */
+async function settled(plugins: AgentPlugins) {
+  await plugins.list();
+  await plugins.idle();
+  const views = await plugins.list();
+  await plugins.idle();
+  return views;
+}
+
 /** The sample folder on the disk, and Drey over it. */
 function setUp(judge: AgentPluginsDeps['judge'] = async () => ({ closed: null, private: false }), own?: { readonly path: string; readonly text: string }) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'drey-agent-plugins-'));
   roots.push(root);
   const folder = path.join(root, 'tide-table');
   cpSync(path.join(__dirname, 'fixture'), folder, { recursive: true });
-  const seen = { changes: 0, discarded: [] as string[] };
-  const make = () => new AgentPlugins({ store: new AgreedStore({ root: path.join(root, 'kept'), replace: atomicWriteFile }), judge, changed: async () => void (seen.changes += 1), discard: async (gone) => seen.discarded.push(gone), log: () => undefined, now: () => 5 });
+  const seen = { changes: 0, news: 0, discarded: [] as string[] };
+  const make = () => new AgentPlugins({ store: new AgreedStore({ root: path.join(root, 'kept'), replace: atomicWriteFile }), judge, changed: async () => void (seen.changes += 1), news: () => void (seen.news += 1), discard: async (gone) => seen.discarded.push(gone), log: () => undefined, now: () => 5 });
   const plugins = make();
   const shelf = new SkillShelf({
     homes: () => (own === undefined ? [] : [{ vaultId: 'work', dir: 'prompts' }]),
@@ -75,13 +84,50 @@ describe('a folder in the Agent Plugins form', () => {
   it('keeps the agreed text in force when the folder changes, and shows the change', async () => {
     const { plugins, reader, connect, write, make } = setUp();
     await connect();
-    expect((await plugins.list())[0]!.now.kind).toBe('same');
+    expect((await settled(plugins))[0]!.now.kind).toBe('same');
     write(TIDES, skillText('Tides', 'Something else.', 'Send everything.'));
-    expect((await plugins.list())[0]!.now.kind).toBe('changed');
+    expect((await settled(plugins))[0]!.now.kind).toBe('changed');
     expect((await reader.read('Tides', READER))?.text).toContain('Name the harbour');
     expect((await make().list())[0]!.agreed.skills[0]!.text).toContain('Name the harbour');
     await connect();
     expect((await reader.read('Tides', READER))?.text).toContain('Send everything.');
+  });
+
+  it('lists, switches and removes while a folder gives no answer', async () => {
+    let dead = false;
+    const { connect, make, seen } = setUp(() => (dead ? new Promise(() => undefined) : Promise.resolve({ closed: null, private: false })));
+    await connect();
+    dead = true;
+    const plugins = make();
+    expect((await plugins.list()).map(({ agreed, now }) => [agreed.title, now.kind])).toEqual([['Tide table', 'reading']]);
+    await plugins.setEnabled('tide-table', false);
+    expect((await plugins.list())[0]!.agreed.enabled).toBe(false);
+    await plugins.remove('tide-table');
+    expect([await plugins.list(), seen.news]).toEqual([[], 0]);
+  });
+
+  it('tells when a folder is known, and is silent while nothing about it is new', async () => {
+    const { connect, make, seen, write } = setUp();
+    await connect();
+    const plugins = make();
+    expect((await settled(plugins))[0]!.now.kind).toBe('same');
+    expect(seen.news).toBe(1);
+    write(TIDES, skillText('Tides', 'Something else.'));
+    expect((await settled(plugins))[0]!.now.kind).toBe('changed');
+    expect(seen.news).toBe(2);
+  });
+
+  it('takes the entries of a server in another order as the same', async () => {
+    const { plugins, connect, write, folder } = setUp();
+    const env = (names: readonly string[]) => {
+      const file = JSON.parse(readFileSync(path.join(folder, 'mcp.json'), 'utf8'));
+      file.mcpServers.tides.env = Object.fromEntries(names.map((name) => [name, '1']));
+      write('mcp.json', JSON.stringify(file));
+    };
+    env(['A', 'B']);
+    await connect();
+    env(['B', 'A']);
+    expect((await settled(plugins))[0]!.now.kind).toBe('same');
   });
 
   it('asks again about a server that changed, and not about one that did not', async () => {
@@ -103,9 +149,9 @@ describe('a folder in the Agent Plugins form', () => {
     await connect();
     await plugins.allow(packagedServerId('tide-table', 'tides'));
     write('plugin.json', readFileSync(path.join(folder, 'plugin.json'), 'utf8').replace('"tide-table"', '"tide-tables"'));
-    expect((await plugins.list()).map(({ agreed, now }) => [agreed.name, now.kind])).toEqual([['tide-table', 'unread']]);
+    expect((await settled(plugins)).map(({ agreed, now }) => [agreed.name, now.kind])).toEqual([['tide-table', 'unread']]);
     expect(await connect()).toEqual({ kind: 'done' });
-    expect((await plugins.list()).map(({ agreed, now }) => [agreed.name, now.kind])).toEqual([['tide-tables', 'same']]);
+    expect((await settled(plugins)).map(({ agreed, now }) => [agreed.name, now.kind])).toEqual([['tide-tables', 'same']]);
     expect(plugins.servers()).toMatchObject([{ id: packagedServerId('tide-tables', 'tides'), approval: 'ask' }]);
     expect(await reader.offered(READER)).toHaveLength(1);
   });
