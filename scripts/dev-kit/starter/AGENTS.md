@@ -28,6 +28,7 @@ dev kit. It loads and does nothing yet.
 
 ## Rules
 
+- A stylesheet lies under `plugin/renderer/` and is named in `plugin/plugin.json`: `"css": ["renderer/panel.css"]`.
 - Texts on screen are English and stand in `plugin/strings.en.json`. A key is the plugin's id, with `_` for `-`, and words of
   small letters, joined by underscores: `{{key}}.copy_all`, not `{{key}}.copyAll`.
 - Buttons take Drey's classes `btn` or `icon-btn`, an empty panel shows `api.ui.state`. The example has all three.

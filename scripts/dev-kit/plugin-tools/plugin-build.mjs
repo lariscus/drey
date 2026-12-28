@@ -12,6 +12,7 @@ import { TextAreas, checkPluginCatalog } from '../../../electron/plugin-host/plu
 import { hostVersions } from '../../../electron/plugin-host/plugin-requirements';
 import { copyStaticFiles } from '../../plugin-renderer.mjs';
 import { iconWarnings } from './icon-check.mjs';
+import { unloadedSheets } from './stylesheet-check.mjs';
 
 const SHARED_OPTIONS = { bundle: true, target: 'es2022', sourcemap: true, logLevel: 'silent' };
 
@@ -20,17 +21,19 @@ const kitHost = () => JSON.parse(readFileSync(new URL('./drey.json', import.meta
 
 /**
  * Builds the folder `plugin` into `out`, which is replaced; default is `dist/<id>` beside it. Returns id, version and
- * `out`. Throws with every reason Drey would have to refuse it, and leaves no build behind then. What Drey takes and
- * then shows otherwise than meant is said on stderr and returned as `warnings`.
+ * `out`. Throws with every reason Drey would have to refuse it, or for a stylesheet Drey would never load, and leaves no
+ * build behind then. What Drey takes and then shows otherwise than meant is said on stderr and returned as `warnings`.
  */
 export async function buildPlugin({ plugin, out, host = kitHost() }) {
   const manifest = manifestOf(plugin);
   const target = path.resolve(out ?? path.join(plugin, '..', 'dist', manifest.id));
   clear(target, manifest.id);
-  const sources = await writeFiles(path.resolve(plugin), target);
+  const { sources, bundled } = await writeFiles(path.resolve(plugin), target);
   const problems = await refusals(target, manifest, host);
-  if (problems.length > 0) {
+  const unloaded = problems.length > 0 ? null : unloadedSheets(path.resolve(plugin), target, manifest.css ?? [], bundled);
+  if (problems.length > 0 || unloaded !== null) {
     rmSync(target, { recursive: true, force: true });
+    if (unloaded !== null) throw new Error(unloaded);
     refuse(problems);
   }
   const warnings = iconWarnings(sources, host.icons);
@@ -50,9 +53,9 @@ function manifestOf(plugin) {
   return read.manifest;
 }
 
-/** Writes the build and returns the files of the plugin itself that went into its window side. */
+/** Writes the build and returns the files of the plugin itself that went into its window side, and the stylesheets its code imports. */
 async function writeFiles(plugin, out) {
-  let sources = [];
+  let [sources, bundled] = [[], []];
   mkdirSync(out, { recursive: true });
   cpSync(path.join(plugin, 'plugin.json'), path.join(out, 'plugin.json')); // first, so that a build that fails is known as one
   const [main, renderer] = ['main', 'renderer'].map((side) => path.join(plugin, side, 'index.ts'));
@@ -63,11 +66,12 @@ async function writeFiles(plugin, out) {
   if (existsSync(renderer)) {
     const { metafile } = await build({ ...SHARED_OPTIONS, entryPoints: [renderer], outfile: path.join(out, 'renderer', 'index.js'), platform: 'browser', format: 'esm', plugins: [onlyDrey], metafile: true });
     sources = ownSources(plugin, Object.keys(metafile.inputs));
+    bundled = Object.keys(metafile.inputs).filter((file) => file.endsWith('.css'));
     copyStaticFiles(path.join(plugin, 'renderer'), path.join(out, 'renderer'));
   }
   for (const file of ['strings.en.json', 'prompts']) if (existsSync(path.join(plugin, file))) cpSync(path.join(plugin, file), path.join(out, file), { recursive: true });
   if (existsSync(path.join(plugin, 'vendor'))) cpSync(path.join(plugin, 'vendor'), out, { recursive: true });
-  return sources;
+  return { sources, bundled };
 }
 
 /** Of the files a bundle read, those in the plugin's folder: what `@drey/*` brings is not the author's. */
