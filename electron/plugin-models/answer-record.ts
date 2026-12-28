@@ -1,8 +1,11 @@
 /** What a program's answer was made of so far: its replies, the calls of each and what they answered (ADR-0211). */
 import { addUsage, answerText, type ChatMessage, type LlmChatResult, type LlmUsage, type ToolAnswer } from '../../shared/llm';
 
-/** What stands for a call whose program closed the connection, or that the end of the answer cut off. Prompt text. */
-export const GIVEN_UP = 'Error: this call was given up before it was answered.';
+/**
+ * What stands for a call that ended without an answer: the program gave it up, or the answer was over. Prompt text. A call
+ * to a foreign server can have been done all the same.
+ */
+export const GIVEN_UP = 'Error: this call was given up before it was answered. If it was to change something, look whether that happened before you call it again.';
 
 interface Call {
   readonly id: string;
@@ -24,17 +27,22 @@ export class AnswerRecord {
   private readonly replies: Reply[] = [newReply()];
   private readonly usage: LlmUsage = {};
   private calls = 0;
-  /** How often the model began a reply. */
-  steps = 0;
+  private round = 0;
+  /** The next call belongs to a new round. */
+  private roundOver = true;
+  /** A call came since the reply began. */
+  private called = false;
+  /** How often the model surely began a reply: the plugin said so, or words came after a call. */
+  begun = 0;
   /** The user's round budget ran out. */
   budgetUsedUp = false;
 
   text(piece: string): void {
-    this.afterCalls().text += piece;
+    this.speaking().text += piece;
   }
 
   reasoning(piece: string): void {
-    this.afterCalls().reasoning += piece;
+    this.speaking().reasoning += piece;
   }
 
   used(usage: LlmUsage): void {
@@ -43,16 +51,32 @@ export class AnswerRecord {
 
   /** The model begins a new reply. */
   step(): void {
-    this.steps++;
-    const { text, reasoning, calls } = this.last;
-    if (text !== '' || reasoning !== '' || calls.length > 0) {
-      this.replies.push(newReply());
-    }
+    this.begun++;
+    this.called = false;
+    this.roundOver = true;
+    this.newReply();
   }
 
-  /** Which reply asks now, counted from 1 over those with calls: the round of a tool loop. */
-  round(): number {
-    return this.replies.filter((reply) => reply.calls.length > 0 || reply === this.last).length;
+  /**
+   * A call came in; answers its round, counted from 1. Calls that come before one of them is over are one round. After
+   * that Drey takes the next for the model's next reply, whether the plugin says `step` or not: a program that brings the
+   * calls of one reply one after the other uses a round for each.
+   */
+  came(): number {
+    this.called = true;
+    if (this.roundOver) {
+      this.round++;
+      this.roundOver = false;
+      if (this.last.calls.length > 0) {
+        this.newReply();
+      }
+    }
+    return this.round;
+  }
+
+  /** A call was answered or given up. */
+  callOver(): void {
+    this.roundOver = true;
   }
 
   call(name: string, argsJson: string): { readonly id: string; answered(answer: ToolAnswer): void } {
@@ -78,9 +102,16 @@ export class AnswerRecord {
     return this.replies.at(-1)!;
   }
 
-  /** Words after answered calls are a new reply, also where the plugin did not say so. */
-  private afterCalls(): Reply {
-    if (this.last.calls.length > 0 && this.last.calls.every(({ answer }) => answer !== undefined)) {
+  private newReply(): void {
+    const { text, reasoning, calls } = this.last;
+    if (text !== '' || reasoning !== '' || calls.length > 0) {
+      this.replies.push(newReply());
+    }
+  }
+
+  /** Words after a call are a new reply, also where the plugin did not say so or the call has no answer yet. */
+  private speaking(): Reply {
+    if (this.called) {
       this.step();
     }
     return this.last;

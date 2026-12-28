@@ -48,7 +48,7 @@ Option C.
 2. **Drey keeps the loop's rules, and the program runs the loop.** For one answer Drey hands over the prompt with the whole conversation. The plugin starts the program and hands back a stream: text, thoughts, replies, usage, the end, or the refusal of the account.
 3. **The tools come over a server for this answer alone**: loopback, a random port, a key that is never used again, gone with the answer. A call runs through the same function as in Drey's own loop, one after the other, within the same round budget.
 4. **A call waits for his click as long as it takes.** Its answer is a stream that is open at once and says every 20 seconds that the call runs. The plugin also gives the program the limit that Drey names, because a program can have one that no sign of life lifts.
-5. **When nobody waits any more, the question goes.** That is so when the program closes the connection of the call, when he presses Stop, and when the plugin or Drey ends. A call that was still waiting behind another never starts.
+5. **When nobody waits any more, the question goes.** That is so when the program closes the connection of the call or cancels it, when he presses Stop, and when the plugin or Drey ends. A call that was still waiting behind another never starts. One that he had agreed to and that runs already is waited for, and the chat keeps what came of it.
 6. **Such a model is judged as a hosted provider is**, whatever it says of itself: *May read private folders* is a switch for each source, off at first and separate from the provider's. Drey asks before the start and before each result that goes out; a change of the switch or of the model ends the answer.
 7. **What a model lacks is said and not worked around.** The menu names it with the plugin's reason. A model that is not there is an error and never replaced by another.
 
@@ -58,5 +58,6 @@ Option C.
 - The whole conversation goes out with each question. The provider's cache makes up for most of it only where the program uses it.
 - The program adds a few lines of its own to the prompt, which Drey cannot remove.
 - Drey cannot see what the program sends to its model. That it brings no tools and no text of its own is the plugin's duty.
+- Drey counts the rounds by the calls that come in. A program that brings the calls of one reply one after the other uses a round for each.
 - Old tool results are not shortened during an answer; the program does that in its own way, or its window is full.
 - A plugin that forgets the time limit still works with a program that listens to signs of life. With another one its calls end early, and the model says that it got no answer.

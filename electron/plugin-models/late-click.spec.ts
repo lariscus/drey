@@ -17,7 +17,7 @@ import { VaultTools, type VaultToolDeps } from '../mcp/vault-tools';
 import { buildLlmContext } from '../plugin-host';
 import { TabReleases } from '../web-tabs/tab-releases';
 import { ModelSources, PluginModelClient } from './index';
-import { MODEL, call, says, sourceOf } from './program-double.spec-support';
+import { MODEL, call, cancel, says, sourceOf } from './program-double.spec-support';
 
 vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => '' } }));
 
@@ -48,7 +48,7 @@ function world() {
       listMarkdownFiles: async () => Object.keys(notes),
       readFile: async (path: string) => (path in notes ? { content: notes[path]!, modifiedMs: 1 } : Promise.reject(new Error(`not found: ${path}`))),
       writeFile: async (path: string, content: string) => ((notes[path] = content), 2),
-      deleteEntry: async (path: string) => (delete notes[path], { trashed: true }),
+      deleteEntry: async (path: string) => (await slow.until, delete notes[path], { trashed: true }),
     } as unknown as VaultToolDeps['vault'],
     getSearchProvider: () => null,
     getTaskProvider: () => null,
@@ -59,10 +59,12 @@ function world() {
     announce: () => undefined,
     announceRefresh: () => undefined,
   });
+  /** What an agreed action waits for before it is done. */
+  const slow: { until: Promise<void> } = { until: Promise.resolve() };
   const worldRuns: string[] = [];
   const abilities = abilityHost();
   Object.assign((abilities.host as unknown as { ports: object }).ports, { askWorld: (question: { readonly tool: string; readonly args: object }, signal: AbortSignal) => approvals.request({ source: 'plugin', sourceName: 'Demo', ...question } as never, signal) });
-  abilities.register({ tools: [tool('forecast', { outside: 'world', run: async () => (worldRuns.push('asked'), 'Rain.') })] });
+  abilities.register({ tools: [tool('forecast', { outside: 'world', run: async () => (await slow.until, worldRuns.push('asked'), 'Rain.') })] });
   const releases = new TabReleases(() => '');
   const needs: (WebTabNeed | null)[] = [];
   const opened: string[] = [];
@@ -90,7 +92,7 @@ function world() {
     const id = (asked?.payload as { id: number } | undefined)?.id;
     return id === undefined ? null : { press: () => approvals.resolveDecision(id, true), gone: () => window.sent.some(({ payload }) => payload === id) };
   };
-  return { config, notes, worldRuns, opened, sources, llm, options, card, ask: (more: Partial<MainChatOptions> = {}) => llm.chat([{ role: 'user', content: 'Do it.' }], { ...options, ...more }) };
+  return { config, notes, slow, worldRuns, opened, sources, llm, options, card, ask: (more: Partial<MainChatOptions> = {}) => llm.chat([{ role: 'user', content: 'Do it.' }], { ...options, ...more }) };
 }
 
 type World = ReturnType<typeof world>;
@@ -113,13 +115,21 @@ describe('a question to the owner inside a call of a program', () => {
   });
 
   describe.each(KINDS)('%s', (_kind, name, args, happened) => {
-    it('goes when the program closes the connection, and a late click does nothing', async () => {
+    it.each([
+      ['closes the connection', false],
+      ['cancels the call and leaves the stream open', true],
+    ])('goes when the program %s, and a late click does nothing', async (_way, cancels) => {
       const w = world();
       const giveUp = new AbortController();
+      const gaveUp = new Promise<string>((resolve) => giveUp.signal.addEventListener('abort', () => resolve('I gave up.')));
       // The program goes on with other things; the answer runs until after the click.
       let click: () => void = () => undefined;
       const clicked = new Promise<void>((resolve) => (click = resolve));
-      const source = sourceOf(async function* ({ tools }) { const heard = await call(tools, name, args, giveUp.signal).catch(() => 'I gave up.'); await clicked; yield { kind: 'step' }; yield* says(heard); });
+      const source = sourceOf(async function* ({ tools }) {
+        const waiting = call(tools, name, args, cancels ? undefined : giveUp.signal).catch(() => 'I gave up.');
+        const heard = await Promise.race([waiting, gaveUp]);
+        if (cancels) { await cancel(tools!); }
+        await clicked; yield { kind: 'step' }; yield* says(heard); });
       w.sources.register('demo', source);
       const events: string[] = [];
       const answer = w.ask({ onToolEvent: ({ phase }) => void events.push(phase) });
@@ -150,6 +160,62 @@ describe('a question to the owner inside a call of a program', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(happened(w)).toBe(false);
     });
+  });
+
+  describe.each([
+    ['a deletion', 'vault_delete', { path: 'pond.md' }, 'recycle bin', (w: World) => !('pond.md' in w.notes)],
+    ['a call of a plugin', 'forecast', {}, 'Rain.', (w: World) => w.worldRuns.length > 0],
+  ])('%s he agreed to and that runs already', (_kind, name, args, said, happened) => {
+    const begun = async (after: (w: World, waiting: Promise<string>, giveUp: AbortController) => Promise<void>) => {
+      const w = world();
+      let finish: () => void = () => undefined;
+      w.slow.until = new Promise((resolve) => (finish = resolve));
+      const giveUp = new AbortController();
+      let pressed: () => void = () => undefined;
+      const agreed = new Promise<void>((resolve) => (pressed = resolve));
+      w.sources.register('demo', sourceOf(async function* ({ tools }) {
+        const waiting = call(tools, name, args, giveUp.signal).catch(() => '');
+        await agreed;
+        await after(w, waiting, giveUp);
+        yield* says('Over.');
+      }));
+      const steps: (boolean | undefined)[] = [];
+      const answer = w.ask({ onToolEvent: (event) => void (event.phase === 'end' && steps.push(event.ok)) });
+      let over = false;
+      void answer.then(() => (over = true), () => (over = true));
+      await expect.poll(() => w.card()).not.toBeNull();
+      w.card()!.press();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      pressed();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      return { w, finish, answer, steps, over: () => over };
+    };
+
+    it.each([
+      ['the program gives the call up', async (_w: World, waiting: Promise<string>, giveUp: AbortController) => (giveUp.abort(), void (await waiting))],
+      ['the answer ends', async () => undefined],
+    ])('is waited for when %s, and stands in the chat as it was', async (_end, after) => {
+      const { w, finish, answer, steps, over } = await begun(after);
+      expect([over(), happened(w), steps]).toEqual([false, false, []]);
+      finish();
+      expect(await answer).toMatchObject({ text: 'Over.', toolTrace: [{}, { content: expect.stringContaining(said) }] });
+      expect([happened(w), steps]).toEqual([true, [true]]);
+    });
+  });
+
+  it('his Stop ends the wait for a plugin that never comes back', async () => {
+    const w = world();
+    w.slow.until = new Promise(() => undefined);
+    const giveUp = new AbortController();
+    w.sources.register('demo', sourceOf(async function* ({ tools }) { await call(tools, 'forecast', {}, giveUp.signal).catch(() => ''); yield* says('Over.'); }));
+    const answer = w.ask().catch((error: unknown) => (error as Error).name);
+    await expect.poll(() => w.card()).not.toBeNull();
+    w.card()!.press();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    giveUp.abort();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    w.llm.cancelTask('answer');
+    expect(await answer).toBe('AbortError');
   });
 
   it('a call that waits behind another and is given up never asks at all', async () => {

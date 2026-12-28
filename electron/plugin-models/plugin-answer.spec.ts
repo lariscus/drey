@@ -125,6 +125,58 @@ describe('an answer of a model a plugin brings', () => {
     expect(result).toMatchObject({ text: '', toolBudgetExhausted: true });
   });
 
+  it('holds the rounds of the user also where the plugin never says that a reply begins', async () => {
+    const run = vi.fn(async () => 'frog');
+    const told: string[] = [];
+    const source = sourceOf(async function* ({ tools }) {
+      for (let at = 0; at < 60; at++) {
+        told.push(await call(tools, 'look', { at: `${at}` }));
+      }
+      yield* says('x');
+    });
+    const result = await world(source).ask({ tools: [LOOK], onToolCall: run, maxToolRounds: 3 });
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(told).toHaveLength(6);
+    expect(result).toMatchObject({ text: '', toolBudgetExhausted: true });
+  });
+
+  it('calls that come together are one round, and a program that heard of the end can still say its words', async () => {
+    const run = vi.fn(async () => (await new Promise((resolve) => setTimeout(resolve, 40)), 'frog'));
+    const source = sourceOf(async function* ({ tools }) {
+      await Promise.all(['a', 'b', 'c'].map((at) => call(tools, 'look', { at })));
+      await call(tools, 'look', { at: 'd' });
+      yield* says('Three frogs.');
+    });
+    const result = await world(source).ask({ tools: [LOOK], onToolCall: run, maxToolRounds: 1 });
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(result).toMatchObject({ text: 'Three frogs.', toolBudgetExhausted: true });
+  });
+
+  it('words after a call without an answer are the answer', async () => {
+    const source = sourceOf(async function* ({ tools }) {
+      void call(tools, 'look', { at: 'pond' }).catch(() => '');
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      yield* says('I could not look.');
+    });
+    const result = await world(source).ask({ tools: [LOOK], onToolCall: (_name, _args, signal) => never(signal) });
+    expect(result).toMatchObject({ text: 'I could not look.', toolTrace: [{ content: null }, { content: expect.stringContaining('given up') }] });
+  });
+
+  it('nothing leaves Drey when the plugin goes while the server starts', async () => {
+    const source = sourceOf(async function* () { yield* says('x'); });
+    const { ask, off } = world(source);
+    const answer = ask({ tools: [LOOK], onToolCall: async () => '' });
+    off();
+    await expect(answer).rejects.toThrow('Demo was switched off');
+    expect(source.got).toEqual([]);
+  });
+
+  it('leaves out what has the wrong type', async () => {
+    const events: unknown[] = [null, { kind: 'text' }, { kind: 'reasoning', text: 7 }, { kind: 'usage', usage: { inputTokens: '10', outputTokens: 2 } }, { kind: 'usage' }, { kind: 'news' }, { kind: 'text', text: 'Yes.' }, { kind: 'end', cut: 'x' }];
+    const source = sourceOf(async function* () { yield* events as ModelEvent[]; });
+    expect(await world(source).ask()).toEqual({ text: 'Yes.', usage: { outputTokens: 2, rounds: 1 } });
+  });
+
   it('a tool that ends the turn is the answer', async () => {
     const source = sourceOf(async function* ({ tools }) {
       yield { kind: 'text', text: 'I hand it over.' };
@@ -142,7 +194,7 @@ describe('an answer of a model a plugin brings', () => {
     const first = new AbortController();
     let finish: (text: string) => void = () => undefined;
     const second = new Promise<string>((resolve) => (finish = resolve));
-    const one = ask({ tools: [LOOK], onToolCall: () => never(), signal: first.signal });
+    const one = ask({ tools: [LOOK], onToolCall: (_name, _args, signal) => never(signal), signal: first.signal });
     const two = ask({ tools: [LOOK], onToolCall: () => second });
     await expect.poll(() => source.got.length).toBe(2);
     const [a, b] = source.got.map(({ tools }) => tools!);

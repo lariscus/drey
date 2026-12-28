@@ -7,14 +7,14 @@
  * {@link KEEP_ALIVE_MS} that the call still runs. The other half is the program's own limit, which the plugin sets
  * (`ModelTools.callTimeoutMs`).
  *
- * A program that gives up closes the connection of the call. Then its signal aborts: the question to the owner goes, and
- * nothing he presses afterwards does anything.
+ * A program that gives up closes the connection of the call, or sends `notifications/cancelled` and leaves it open. Then
+ * the call's signal aborts: the question to the owner goes, and nothing he presses afterwards does anything.
  */
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult, type ServerNotification } from '@modelcontextprotocol/sdk/types.js';
+import { CallToolRequestSchema, CancelledNotificationSchema, ListToolsRequestSchema, type CallToolResult, type RequestId, type ServerNotification } from '@modelcontextprotocol/sdk/types.js';
 import { PICTURES_NOTE, answerPictures, answerText, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import { isLocalHost, isLocalOrigin } from '../../shared/loopback-request';
 import { keySent, newAccessKey } from '../mcp';
@@ -26,7 +26,7 @@ const PATH = '/mcp';
 export interface AnswerToolsPort {
   /** Read anew for every list: a tool can come while the answer is written. */
   specs(): readonly ToolSpec[];
-  /** One call. `signal` aborts when its connection closes or the server does. A reject leaves the call without an answer. */
+  /** One call. `signal` aborts when the program gives it up or the server closes. A reject leaves the call without an answer. */
   call(name: string, argsJson: string, signal: AbortSignal): Promise<ToolAnswer>;
 }
 
@@ -34,6 +34,8 @@ export interface AnswerToolsPort {
 interface OpenRequest {
   readonly res: http.ServerResponse;
   readonly gone: AbortController;
+  /** The calls it brought, by the ids the program gave them. */
+  readonly calls: Set<RequestId>;
 }
 
 export class AnswerTools {
@@ -77,7 +79,7 @@ export class AnswerTools {
       res.writeHead(refused).end();
       return;
     }
-    const request: OpenRequest = { res, gone: new AbortController() };
+    const request: OpenRequest = { res, gone: new AbortController(), calls: new Set() };
     this.open.add(request);
     const mcp = this.serverOf(request);
     // Stateless: a transport and a server for each request, as Drey's own MCP server has them.
@@ -107,10 +109,22 @@ export class AnswerTools {
     return req.url !== PATH ? 404 : req.method === 'POST' ? null : 405;
   }
 
-  private serverOf({ res, gone }: OpenRequest): Server {
+  /** The program waits no longer for the call `id`; that comes as a request of its own, so the call is looked up among all that are open. */
+  private givenUp(id: RequestId | undefined): void {
+    for (const { res, gone, calls } of this.open) {
+      if (id !== undefined && calls.has(id)) {
+        gone.abort();
+        res.destroy();
+      }
+    }
+  }
+
+  private serverOf({ res, gone, calls }: OpenRequest): Server {
     const mcp = new Server({ name: 'drey', version: '1' }, { capabilities: { tools: { listChanged: true } } });
     mcp.setRequestHandler(ListToolsRequestSchema, () => ({ tools: this.port.specs().map(({ name, description, parameters }) => ({ name, description, inputSchema: { ...parameters } })) }));
-    mcp.setRequestHandler(CallToolRequestSchema, async ({ params }, { sendNotification }) => {
+    mcp.setNotificationHandler(CancelledNotificationSchema, ({ params }) => this.givenUp(params.requestId));
+    mcp.setRequestHandler(CallToolRequestSchema, async ({ params }, { requestId, sendNotification }) => {
+      calls.add(requestId);
       const quiet = this.keepAlive(res, params._meta?.progressToken, sendNotification);
       const before = this.port.specs().length;
       try {
@@ -120,7 +134,7 @@ export class AnswerTools {
         }
         return resultOf(answer);
       } catch (error) {
-        // No answer: the call ended with its connection, or with the whole answer.
+        // No answer: the program gave the call up, or the whole answer is over.
         res.destroy();
         throw error;
       } finally {

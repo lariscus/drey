@@ -103,7 +103,7 @@ export interface ModelTools {
   /**
    * How long one call may take, in milliseconds. The server tells every 20 seconds that a call still runs, but a program
    * can give up all the same: Claude Code needs this as `timeout` beside the `url`. When a program closes the connection
-   * of a call, its question to the user goes and nothing runs.
+   * of a call or cancels it (`notifications/cancelled`), its question to the user goes and nothing runs.
    */
   readonly callTimeoutMs: number;
 }
@@ -113,7 +113,7 @@ export type ModelEvent =
   | { readonly kind: 'text'; readonly text: string }
   /** The next piece of what the model thinks. Shown, and never part of the answer. */
   | { readonly kind: 'reasoning'; readonly text: string }
-  /** The model begins a new reply: say it for each, before its first word. The text after the last one is the answer; without it, words can land with the calls before them. */
+  /** The model begins a new reply: say it for each, before its first word. The text after the last one is the answer. Drey counts the rounds by the calls it sees; without this, words of two replies can run together. */
   | { readonly kind: 'step' }
   /** What one request to the model used; Drey adds them up. */
   | { readonly kind: 'usage'; readonly usage: Omit<LlmUsage, 'rounds'> }

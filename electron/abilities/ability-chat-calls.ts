@@ -58,7 +58,8 @@ export interface ChatCalls {
   /** What comes once it read the guide `id`; each tool once. */
   afterGuide(id: string): readonly ToolSpec[];
   has(name: string): boolean;
-  run(name: string, args: AbilityArgs, signal: AbortSignal): Promise<ChatCallResult>;
+  /** `signal`: nobody waits for the call any more. `stop`: his Stop, which also ends the wait for a call that runs; absent: `signal` is that too. */
+  run(name: string, args: AbilityArgs, signal: AbortSignal, stop?: AbortSignal): Promise<ChatCallResult>;
 }
 
 const PRIVATE = 'Error: this chat read something private, and this call would hand words of it on. It does not run here. Tell the user what you would have done instead.';
@@ -112,7 +113,7 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     conversation.onAsk(made.ask);
     return { ...marksOf(made.marks), text: waits(made.ask.button) };
   };
-  const run = async (one: OwnedTool, args: AbilityArgs, stop: AbortSignal): Promise<ChatCallResult> => {
+  const run = async (one: OwnedTool, args: AbilityArgs, stop: AbortSignal, cut?: AbortSignal): Promise<ChatCallResult> => {
     const nature = natureOf(one.tool, args);
     const rule = ruleInChat(nature, stands());
     if (rule === 'private' || rule === 'no-web') {
@@ -126,7 +127,7 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     if (nature.outside === 'world' && !(await ports.askWorld({ ability: ability.id, source: ability.name, tool: one.tool.name, title: one.tool.title, args, once: foreign.includes(OWN_TABS_SOURCE), foreign }, stop))) {
       return { text: 'The user declined this call.' };
     }
-    const { judged, done } = await runAbility(ports, one, args, { facts: facts(), stop, nature });
+    const { judged, done } = await runAbility(ports, one, args, { facts: facts(), stop, cut, nature });
     conversation.onDone(done);
     return { ...marksOf(judged), text: judged.text };
   };
@@ -134,13 +135,13 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     specs,
     afterGuide: (id) => ports.abilities().flatMap((owner) => (owner.guided && owner.ability.guide?.id === id ? add(owner, () => true) : [])),
     has: (name) => offered.has(name),
-    run: async (name, args, signal) => {
+    run: async (name, args, signal, stop) => {
       const one = offered.get(name);
       if (one === undefined) {
         return { text: `Error: there is no tool "${name}" in this call.` };
       }
       try {
-        return await run(one, args, signal);
+        return await run(one, args, signal, stop);
       } catch (error) {
         if (error instanceof AbilityGone) {
           return { text: goneText(one.owner.ability.name) };

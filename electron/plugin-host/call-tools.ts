@@ -477,7 +477,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       return text;
     }
     if (tools.abilities?.has(name) === true) {
-      return reporting({ name, argsJson, readPrivate, workedIn: undefined, reads }, tools.abilities.run(name, argsShown(argsJson), callSignal ?? signal ?? new AbortController().signal));
+      return reporting({ name, argsJson, readPrivate, workedIn: undefined, reads }, tools.abilities.run(name, argsShown(argsJson), callSignal ?? signal ?? new AbortController().signal, signal));
     }
     if (offers(tools.vaultSpecs, name)) {
       return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, callSignal === undefined ? vaultOptions : { ...vaultOptions, signal: callSignal }));

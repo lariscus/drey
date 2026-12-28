@@ -30,15 +30,18 @@ export type CallFacts = Omit<AbilityCall, 'signal'>;
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** `work` with a signal that ends with the ability; rejects with {@link AbilityGone} then, and as an abort at his Stop, whether the plugin listens or not. */
-async function whileThere<T>(owner: RegisteredAbility, stop: AbortSignal, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+/**
+ * `work` with a signal that ends with the ability; rejects with {@link AbilityGone} then, and as an abort at `cut`, whether
+ * the plugin listens or not. `stop` alone only tells the plugin: what it did all the same is waited for.
+ */
+async function whileThere<T>(owner: RegisteredAbility, stop: AbortSignal, work: (signal: AbortSignal) => Promise<T>, cut = stop): Promise<T> {
   if (owner.gone.aborted) {
     throw new AbilityGone();
   }
   stop.throwIfAborted();
-  const signal = AbortSignal.any([stop, owner.gone]);
+  const signal = AbortSignal.any([stop, cut, owner.gone]);
   try {
-    return await raceSignal(new Promise<T>((resolve) => resolve(work(signal))), signal);
+    return await raceSignal(new Promise<T>((resolve) => resolve(work(signal))), AbortSignal.any([cut, owner.gone]));
   } catch (error) {
     if (owner.gone.aborted && !stop.aborted) {
       throw new AbilityGone();
@@ -48,8 +51,8 @@ async function whileThere<T>(owner: RegisteredAbility, stop: AbortSignal, work: 
 }
 
 /** Runs the tool. Rejects when it was stopped or its plugin went; a throw of the plugin's is an answer that failed. */
-export async function runAbility(deps: TextJudge, { owner, tool }: OwnedTool, args: AbilityArgs, { facts, stop, nature }: { readonly facts: CallFacts; readonly stop: AbortSignal; readonly nature: CallNature }): Promise<Answered> {
-  const answer = await whileThere(owner, stop, (signal) => tool.run(args, { ...facts, signal })).catch((error: unknown): UnjudgedText & Pick<AbilityAnswer, 'isError'> => {
+export async function runAbility(deps: TextJudge, { owner, tool }: OwnedTool, args: AbilityArgs, { facts, stop, cut, nature }: { readonly facts: CallFacts; readonly stop: AbortSignal; readonly cut?: AbortSignal; readonly nature: CallNature }): Promise<Answered> {
+  const answer = await whileThere(owner, stop, (signal) => tool.run(args, { ...facts, signal }), cut).catch((error: unknown): UnjudgedText & Pick<AbilityAnswer, 'isError'> => {
     if (stop.aborted || error instanceof AbilityGone) {
       throw error;
     }

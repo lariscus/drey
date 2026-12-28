@@ -2,7 +2,7 @@ import * as http from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ToolSpec } from '../../shared/llm';
 import { AnswerTools, type AnswerToolsPort } from './answer-tools';
-import { post } from './program-double.spec-support';
+import { cancel, post } from './program-double.spec-support';
 
 const spec = (name: string): ToolSpec => ({ name, description: `About ${name}`, parameters: { type: 'object', properties: { what: { type: 'string' } } } });
 
@@ -72,6 +72,18 @@ describe('the tool server of one answer', () => {
     giveUp.abort();
     expect(await waiting).toBe('given up');
     await expect.poll(() => gone!.aborted).toBe(true);
+  });
+
+  it('ends the call a program cancels while its stream stays open, and no other', async () => {
+    const gone: Record<string, AbortSignal> = {};
+    const tools = await server({ call: (name, _args, signal) => ((gone[name] = signal), new Promise(() => undefined)) });
+    const waiting = post(tools, 'tools/call', { name: 'look' }).catch(() => 'closed');
+    await expect.poll(() => gone['look']).toBeDefined();
+    await cancel(tools, 2);
+    expect(gone['look']!.aborted).toBe(false);
+    expect((await cancel(tools)).status).toBe(202);
+    await expect.poll(() => gone['look']!.aborted).toBe(true);
+    expect(await waiting).toBe('closed');
   });
 
   it('hands over pictures with a word about them, marks a failure, and tells of a tool that came', async () => {

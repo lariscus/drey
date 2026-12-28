@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { ElectronApplication, Page } from '@playwright/test';
+import { _electron, type ElectronApplication, type Page } from '@playwright/test';
 import { openAssistant } from './fixtures/assistant-head';
-import { expect, test as base, vaultDirOf } from './fixtures/drey';
+import { expect, test as base, vaultDirOf, waitForStartupReady } from './fixtures/drey';
 import { ensureOut, OUT } from './fixtures/fidelity-desk';
 import { PLUGIN_API_VERSION } from '../shared/plugin-api/versions';
 
@@ -97,4 +97,30 @@ test('a model of a plugin is picked, reads a note, and deletes one only on his c
   await expect(page.locator('[data-setting-key="llm.provider"]')).toContainText('Talker 1 · Script');
   await own.scrollIntoViewIfNeeded();
   await shot(page, 'settings');
+});
+
+test('Drey is killed while a deletion waits: after the start no question stands there, and the note is kept', async ({ page, electronApp, userDataDir }, testInfo) => {
+  test.setTimeout(120_000);
+  const note = path.join(vaultDirOf(testInfo), 'pond.md');
+  await openAssistant(page);
+  await page.locator('.assistant-panel .model-btn').first().click();
+  await row(page, 'Reader 1 · Script').click();
+  await ask(page, 'call vault_delete {"path":"pond.md"}');
+  await expect(page.locator('app-tool-approval-dialog [role="dialog"]')).toContainText('pond.md', { timeout: 30_000 });
+  const { env, pid } = await electronApp.evaluate(() => ({ env: { ...process.env } as Record<string, string>, pid: process.pid }));
+  const gone = electronApp.waitForEvent('close');
+  process.kill(pid, 'SIGKILL');
+  await gone;
+  const app = await _electron.launch({ args: [path.resolve(__dirname, '..'), `--user-data-dir=${userDataDir}`], env });
+  try {
+    const isMain = (candidate: Page): boolean => candidate.url().startsWith('app://');
+    const again = app.windows().find(isMain) ?? (await app.waitForEvent('window', { predicate: isMain, timeout: 60_000 }));
+    await waitForStartupReady(again, app);
+    await again.waitForTimeout(1_000);
+    await expect(again.locator('app-tool-approval-dialog [role="dialog"]')).toHaveCount(0);
+    await expect(again.locator('.assistant-panel button.stop')).toHaveCount(0);
+    expect(fs.existsSync(note)).toBe(true);
+  } finally {
+    await app.close();
+  }
 });

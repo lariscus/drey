@@ -32,6 +32,14 @@ export async function post(tools: Pick<ModelTools, 'url' | 'key'>, method: strin
 export const call = async (tools: ModelTools | null, name: string, args: object = {}, signal?: AbortSignal): Promise<string> =>
   (await post(tools!, 'tools/call', { name, arguments: args }, signal === undefined ? {} : { signal })).text;
 
+/** What an MCP client does at its own time limit: it says so in a request of its own, and leaves the stream of the call open. */
+export const cancel = (tools: Pick<ModelTools, 'url' | 'key'>, requestId = 1): Promise<Response> =>
+  fetch(tools.url, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${tools.key}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId, reason: 'Request timed out' } }),
+  });
+
 export const says = (text: string): ModelEvent[] => [{ kind: 'text', text }, { kind: 'end' }];
 
 /** A source with one model, and the requests it got. */

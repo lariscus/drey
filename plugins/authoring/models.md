@@ -159,7 +159,7 @@ The types with all they ask of you are in [`shared/plugin-api/models.ts`](../../
   ```
 
 - **If the program puts something before a tool's name**, such as `mcp__pia__`, put it there in `system` too. `tools.names` has the names to look for.
-- **Yield `step` before each reply of the model**, `usage` for each request, and `end` last. `refused` is for an account that takes nothing now; its reason is shown.
+- **Yield `step` before each reply of the model**, `usage` for each request, and `end` last. What has the wrong type is left out. `refused` is for an account that takes nothing now; its reason is shown.
 - **When `request.signal` aborts**, ask the program to stop, and end its process if it does not.
 - **What a model cannot do** is a sentence for the user in place of `true`. A model with `unavailable` stays in the list, greyed. Call the `changed` of `onChange` when something of this changes.
 - The user decides for each source whether it may read *Private* folders. Drey judges each request; there is nothing for you to check.
