@@ -20,6 +20,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
+import { keepOwnComputerDirect } from '../../../shared/node/own-computer-direct';
 import { searchProgramsOnPathOnly } from '../../../shared/node/program-search';
 import type { ServicePart } from '../../../shared/plugin-api/service-part';
 import { buildStamp, type StampedCode } from './build-stamp';
@@ -101,6 +102,7 @@ export async function runServiceProgram(opts: CliOptions, program: ServiceProgra
 /** The process: runs the command line and leaves with its code, or stays while the service runs. */
 export function startServiceProgram(program: ServiceProgram, argv: readonly string[] = process.argv.slice(2)): void {
   searchProgramsOnPathOnly();
+  keepOwnComputerDirect();
   runServiceProgram(parseServiceArgs(argv), program).then(
     (code) => {
       if (code >= 0) {

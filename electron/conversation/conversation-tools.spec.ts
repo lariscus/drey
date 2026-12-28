@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ConversationToolProvider } from '../../shared/plugin-api';
-import type { PluginMcpToolProvider } from '../../shared/plugin-api';
+import type { McpToolCaller, PluginMcpToolProvider } from '../../shared/plugin-api';
 import { PluginMcpTools } from '../mcp';
 import { ConversationTools, mcpProviderOf, registerToolGroup } from './conversation-tools';
 
@@ -93,7 +93,7 @@ describe('the conversation tools registry (req-883)', () => {
     const before = new PluginMcpTools(() => undefined);
     before.register('tickets', direct);
     const after = new PluginMcpTools(() => undefined);
-    after.register('tickets#tickets.fleet', mcpProviderOf(group));
+    after.register('tickets#tickets.fleet', mcpProviderOf(group, () => undefined));
     expect(after.list()).toEqual(before.list());
     for (const run of ['r1', 'gone', 'boom']) {
       expect(await after.call('fleet_watch', { run })).toEqual(await before.call('fleet_watch', { run }));
@@ -104,11 +104,23 @@ describe('the conversation tools registry (req-883)', () => {
     expect(after.list()).toEqual([]);
   });
 
+  it('tells a tool on the MCP server which program calls, read at the call, and a model call nothing', async () => {
+    const heard: unknown[] = [];
+    let caller: McpToolCaller | undefined;
+    const tools = new ConversationTools();
+    const mcp = new PluginMcpTools(() => undefined);
+    registerToolGroup({ tools, mcp, caller: () => caller }, 'tickets', provider('tickets.fleet', ['ask'], { mcp: true, call: async (_name, _args, _signal, who) => (heard.push(who), 'ok') }));
+    caller = { program: 'Claude Code', folder: 'C:\\work\\cookbook', branch: 'share-picture' };
+    await mcp.call('ask', {});
+    await tools.forCall({ groups: 'all', writable: true, taken: none }).run('ask', '{}');
+    expect(heard).toEqual([caller, undefined]);
+  });
+
   it('ctx.tools.register: a group onto the registry and the MCP server, and off both with the plugin; a duplicate nowhere', () => {
     const tools = new ConversationTools(() => undefined);
     const mcp = new PluginMcpTools(() => undefined);
-    const off = registerToolGroup({ tools, mcp }, 'tickets', provider('tickets.fleet', ['fleet_run'], { chat: false, mcp: true }));
-    const twin = registerToolGroup({ tools, mcp }, 'other', provider('tickets.fleet', ['other_run'], { mcp: true }));
+    const off = registerToolGroup({ tools, mcp, caller: () => undefined }, 'tickets', provider('tickets.fleet', ['fleet_run'], { chat: false, mcp: true }));
+    const twin = registerToolGroup({ tools, mcp, caller: () => undefined }, 'other', provider('tickets.fleet', ['other_run'], { mcp: true }));
     expect(mcp.list().map((tool) => tool.name)).toEqual(['fleet_run']);
     twin();
     expect(mcp.has('fleet_run')).toBe(true);

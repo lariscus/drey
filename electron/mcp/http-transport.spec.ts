@@ -6,7 +6,7 @@ import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { McpKey } from '../../shared/app-config';
 import { newAccessKey } from './access-key';
-import { askForCaller } from './caller';
+import { askForCaller, toolCaller } from './caller';
 import { McpHttpTransport } from './http-transport';
 
 const LIST = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
@@ -174,6 +174,23 @@ describe('the MCP endpoint with a key asked for', () => {
     askKey = true;
     await transport.start(port);
     await open.closed;
+  });
+
+  it('tells a tool the name of the key and the place the program says it works in', async () => {
+    const heard: unknown[] = [];
+    duringCall = async () => heard.push(toolCaller());
+    await ask({ key: cursor.key, headers: { 'X-Drey-Folder': encodeURIComponent('C:\\Küche\\100% share'), 'X-Drey-Branch': 'share%2Fpicture' } });
+    await ask({ key: cursor.key, headers: { 'X-Drey-Folder': '%E0%A4', 'X-Drey-Branch': 'main%0AAccept' } });
+    expect(heard).toEqual([
+      { program: 'Cursor', folder: 'C:\\Küche\\100% share', branch: 'share/picture' },
+      { program: 'Cursor', folder: null, branch: null },
+    ]);
+    expect(toolCaller()).toBeUndefined();
+  });
+
+  it('lets nobody in for the place it names', async () => {
+    const refused = await ask({ headers: { 'X-Drey-Folder': encodeURIComponent('C:\\Küche') } });
+    expect(refused.status).toBe(401);
   });
 
   it('names the program that asks by its key, and a yes no longer counts once the key is gone', async () => {

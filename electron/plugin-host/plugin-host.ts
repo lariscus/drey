@@ -84,6 +84,7 @@ import type { GuideRegistry } from '../guides';
 import type { PluginAbilities } from '../../shared/plugin-api/ability-chat';
 import type { PluginSkills } from '../../shared/plugin-api/skills';
 import { registerToolGroup, type ConversationTools, type ConversationTurns, type TurnProject, chatNotesFor } from '../conversation';
+import { toolCaller } from '../mcp';
 import {
   discoverPlugins,
   pluginIdPattern,
@@ -1167,7 +1168,7 @@ export class PluginHost {
       tools: {
         register: (provider) => {
           const tools = this.deps.conversationTools;
-          return tools === undefined ? () => undefined : track(registerToolGroup({ tools, mcp: this.deps.mcpTools }, id, provider));
+          return tools === undefined ? () => undefined : track(registerToolGroup({ tools, mcp: this.deps.mcpTools, caller: toolCaller }, id, provider));
         },
       },
       // SDK 1.236 (ADR-0163): the plugin's documents that take comments; they go with the plugin.

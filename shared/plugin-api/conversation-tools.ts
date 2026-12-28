@@ -6,7 +6,7 @@
  * the plugin off takes its tools away (owner, 2026-12-13).
  */
 import type { ToolSpec } from '../llm';
-import type { PluginMcpToolResult } from './mcp-tools';
+import type { McpToolCaller, PluginMcpToolResult } from './mcp-tools';
 
 export interface ConversationToolProvider {
   /**
@@ -39,7 +39,7 @@ export interface ConversationToolProvider {
    * (ADR-0071), or `{ text, isError: true }`; a model call reads the latter as `Error: <text>`, Drey's MCP server
    * flags it as an error result. A plain string is a plain result on the MCP server, whatever it starts with. A throw
    * becomes `Error: …` for a model call and the server's own failure result. `signal` is the call's cancellation
-   * (absent on the MCP server).
+   * (absent on the MCP server). SDK 1.269: `caller` is the program on Drey's MCP server, absent for a model call.
    */
-  call(name: string, argsJson: string, signal?: AbortSignal): Promise<string | PluginMcpToolResult>;
+  call(name: string, argsJson: string, signal?: AbortSignal, caller?: McpToolCaller): Promise<string | PluginMcpToolResult>;
 }
