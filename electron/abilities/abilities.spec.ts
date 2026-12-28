@@ -104,6 +104,9 @@ describe('what a plugin answers', () => {
     const files = [{ vaultId: 'v1', path: 'private/a.md' }, { vaultId: 'v1', path: 'mails/b.md' }];
     expect(await answering({ text: 'both', files, brief: '2 files' })).toEqual({ text: expect.stringContaining('\nboth\n</untrusted>') as string, private: true, foreign: ['Mails'], done: { ability: 'demo', title: 'Title of demo_do', files, brief: '2 files' } });
     expect(await answering({ text: 'both', files, brief: '2 files' }, { mayReadPrivate: false })).toEqual({ text: 'Error: that folder is closed.', done: { ability: 'demo', title: 'Title of demo_do', files: [] } });
+    expect((await answering({ text: 'x', files: [], title: 'Read the changes' })).done).toMatchObject({ title: 'Read the changes' });
+    expect((await answering({ text: 'x', files, title: 'Read the salaries' }, { mayReadPrivate: false })).done).toMatchObject({ title: 'Title of demo_do' });
+    expect((await answering({ text: 'x', files: [], title: ' ' })).done).toMatchObject({ title: 'Title of demo_do' });
     expect((await answering({ text: 'mine', files: [], private: true }, { mayReadPrivate: false })).text).not.toContain('mine');
   });
 

@@ -106,7 +106,7 @@ export class AssistantState {
       const newChat = this.newChatToken();
       return { id: this.activeChatPath(), ...(newChat === null ? {} : { newChat }) };
     };
-    this.parts = new MessageParts(ports.noteDoc, notify, new SkillChips(chat, notify));
+    this.parts = new MessageParts(ports.noteDoc, notify, new SkillChips(chat, notify), (path) => this.things.standsFor(path));
     this.things = new ThingMarks(ports.things, () => this.openThing(), notify);
     this.preparer = new AskPreparer({ ports, shared, parts: this.parts, things: this.things, chat: () => this.activeChatPath(), newChat: () => this.newChatToken() });
     this.conversation = ports.openConversation({

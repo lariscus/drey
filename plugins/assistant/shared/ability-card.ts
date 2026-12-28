@@ -25,6 +25,12 @@ export type CardPressed = { readonly kind: 'settled' } | { readonly kind: 'chang
 
 export type { ThingRef };
 
+/** The tab in front: its key, for a text file its path and its vault. */
+export interface TabRef {
+  readonly key: string;
+  readonly vaultId?: string | undefined;
+}
+
 export const ABILITY_IPC = { look: 'ability:look', press: 'ability:press', stop: 'ability:stop', discard: 'ability:discard', thing: 'ability:thing', openThing: 'ability:openThing', ofTab: 'ability:ofTab' } as const;
 
 /** Pushed when a thing may have changed, or an ability came or went. */

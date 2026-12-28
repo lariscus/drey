@@ -71,9 +71,9 @@ export class Abilities {
     this.registry.find(ability)?.ability.things?.open?.(id, windowId);
   }
 
-  thingOfTab(key: string): { readonly ability: string; readonly id: string } | null {
+  thingOfTab(key: string, vaultId?: string): { readonly ability: string; readonly id: string } | null {
     for (const { ability } of this.registry.all()) {
-      const id = this.guarded(ability.id, () => ability.things?.ofTab?.(key));
+      const id = this.guarded(ability.id, () => ability.things?.ofTab?.(key, vaultId));
       if (typeof id === 'string' && id !== '') {
         return { ability: ability.id, id };
       }

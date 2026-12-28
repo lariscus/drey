@@ -29,23 +29,27 @@ export class MessageParts {
     private readonly noteDoc: NoteDoc,
     private readonly changed: () => void,
     readonly skills: SkillChips,
+    /** The page at this path stands for a thing of an ability, whose mark goes along in its place. */
+    private readonly isThing: (path: string) => boolean = () => false,
   ) {
     this.attached = new AttachedFiles(() => this.activePath ?? '', changed);
   }
 
-  /** The active note's path (null = no text document open). */
+  /** The active note's path (null = no text document open, or one that shows a thing). */
   notePath(): string | null {
-    return this.activePath;
+    return this.activePath !== null && this.isThing(this.activePath) ? null : this.activePath;
   }
 
   /** The vault of the active note; null: none, or a tab of no vault. */
   noteVault(): string | null {
-    return this.activePath === null ? null : (this.noteDoc(this.activePath)?.vaultId ?? null);
+    const path = this.notePath();
+    return path === null ? null : (this.noteDoc(path)?.vaultId ?? null);
   }
 
   /** Whether the open note itself rides along (default on); not the file of a skill the message carries: its text goes along already. */
   noteIncluded(): boolean {
-    return this.activePath !== null && !this.excluded.has(this.activePath) && !this.skills.all().some(({ vaultId, path }) => path === this.activePath && (this.noteDoc(path)?.vaultId ?? vaultId) === vaultId);
+    const active = this.notePath();
+    return active !== null && !this.excluded.has(active) && !this.skills.all().some(({ vaultId, path }) => path === active && (this.noteDoc(path)?.vaultId ?? vaultId) === vaultId);
   }
 
   /** Review of 95f3e3f18: why main left the open note out of the last turn (a catalog sentence), or null. */
@@ -79,12 +83,12 @@ export class MessageParts {
   }
 
   addFile(path: string): Attached {
-    return path === this.activePath ? this.includeAgain('This note is already attached.') : this.attached.addFile(path);
+    return path === this.notePath() ? this.includeAgain('This note is already attached.') : this.attached.addFile(path);
   }
 
   addScratch(docPath: string): Attached {
     // The focused document may BE this tab: the note chip already carries its live buffer.
-    return docPath === this.activePath ? this.includeAgain('This document is already attached.') : this.attached.addScratch(docPath);
+    return docPath === this.notePath() ? this.includeAgain('This document is already attached.') : this.attached.addScratch(docPath);
   }
 
   addImage(path: string): Attached {

@@ -1,7 +1,8 @@
 /**
  * What the abilities of other plugins show under an answer (ADR-0204): the card of a call that waits for the owner's
- * click, with the whole input the click runs, and a row for each thing an answer is about, read anew each time it is
- * drawn. What a card says after the click stands in the chat's note; only a running call is known here.
+ * click, with all of the input the click runs, in its title or below it, and a row for each thing an answer is about,
+ * read anew each time it is drawn. What a card says after the click stands in the chat's note; only a running call is
+ * known here.
  */
 import { withNamedSigns } from '../../../shared/architecture-change/hidden-signs';
 import type { MessageKey } from '../../../shared/i18n';
@@ -12,6 +13,7 @@ import { ABILITY_IPC, THINGS_CHANGED, type CardPressed, type CardRef, type Press
 import type { ChatCardEntry } from '../shared/chat-note.js';
 import { cardData } from './card-data.js';
 import { el } from './dom.js';
+import { unnamedIn } from './named-in.js';
 import { buttonOf } from './report-form.js';
 
 export const ABILITY_RENDERER = 'assistant.ability';
@@ -45,9 +47,9 @@ export function abilityCards({ id, chat, turn }: ModelTurn): ConversationCard[] 
   return [...cards, ...things.values()];
 }
 
-/** The input as rows of name and value, the whole of it: the click runs exactly this. */
-function inputRows(args: Readonly<Record<string, unknown>>): HTMLElement | null {
-  const names = Object.keys(args);
+/** The input as rows of name and value, but for what the title says: the click runs exactly this. */
+function inputRows({ args, title, button }: ChatCardEntry['ask']): HTMLElement | null {
+  const names = button === undefined ? Object.keys(args) : unnamedIn(title, args); // the tool's own title says nothing of this call
   if (names.length === 0) {
     return null;
   }
@@ -125,19 +127,23 @@ export class AbilityCardViews {
     if (ask.text !== undefined) {
       box.append(line(shown(ask.text), 'ability-text'));
     }
-    const input = inputRows(ask.args);
+    const input = inputRows(ask);
     if (input !== null) {
       box.append(input);
     }
     const open = card.state === 'open' && !runs;
     if (open) {
+      const source = shown(ask.source);
       const says = [
-        t('assistant.ability.from', { source: shown(ask.source) }),
-        ...(ask.does === 'deletes' ? [t('assistant.ability.deletes')] : []),
-        ...(ask.outside === undefined ? [] : [t(ask.outside === 'world' ? 'assistant.ability.world' : 'assistant.ability.model')]),
+        ...(ask.does === 'deletes' ? [t('assistant.ability.deletes', { source })] : []),
+        ...(ask.outside === 'world' ? [t('assistant.ability.world', { source })] : []),
+        // A title that names all of it says already what is handed over.
+        ...(ask.outside === 'model' && input !== null ? [t('assistant.ability.model', { source })] : []),
         ...(ask.foreign.length === 0 ? [] : [t('assistant.report.foreign', { sources: shown(ask.foreign.join(', ')) })]),
       ];
-      box.append(line(says.join(' ')));
+      if (says.length > 0) {
+        box.append(line(says.join(' ')));
+      }
     } else {
       const said = line(runs ? t('assistant.ability.running') : outcome(t, card));
       said.setAttribute('role', 'status');

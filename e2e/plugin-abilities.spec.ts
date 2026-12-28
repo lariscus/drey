@@ -18,6 +18,8 @@ const model = new ScriptedModel([
   { name: 'title', when: { noTools: true }, reply: { content: 'Garden' } },
   { name: 'waits', when: { toolResult: /has not run yet/ }, reply: { content: 'It waits for your click.' } },
   { name: 'dig', when: { user: /Dig/, offers: 'garden_dig' }, reply: { toolCalls: [{ name: 'garden_dig', args: { where: 'beside the pond' } }] } },
+  { name: 'looked', when: { toolResult: /Six red ones/ }, reply: { content: 'All six roses bloom.' } },
+  { name: 'look', when: { user: /How are/, offers: 'garden_look' }, reply: { toolCalls: [{ name: 'garden_look', args: {} }] } },
   { name: 'hello', when: { user: /Hello/ }, reply: { content: 'Hello.' } },
   { name: 'plant', when: { user: /Plant/, offers: 'garden_plant' }, reply: { toolCalls: [{ name: 'garden_plant', args: { what: 'an oak' } }] } },
 ]);
@@ -37,7 +39,7 @@ module.exports = { activate(ctx) {
     onChange: (tell) => { changed = tell; return () => {}; },
     things: {
       read: async (id) => (id === 'garden' ? { title: 'The garden', state: trees === 1 ? '1 tree' : trees + ' trees' } : id === 'bed-1' ? { title: 'The rose bed' } : null),
-      ofTab: (key) => (key === 'garden://bed-1' ? 'bed-1' : null),
+      ofTab: (key) => (key === 'garden://bed-1' || key === 'beds/rose.md' ? 'bed-1' : null),
       tell: async (id) => (id === 'bed-1' ? 'Six roses, ' + trees + ' oaks beside them.' : null),
       waiting: (ids) => fs.writeFileSync(process.env.GARDEN_WAITS, JSON.stringify(ids)),
     },
@@ -45,8 +47,10 @@ module.exports = { activate(ctx) {
       { name: 'garden_plant', title: 'Plant a tree', description: 'Plants a tree.', parameters: text('what'), does: 'changes',
         card: async ({ what }) => ({ title: 'Plant ' + what, button: 'Plant' }),
         run: async ({ what }) => { fs.appendFileSync(runs, 'plant ' + what + '\\n'); trees++; changed(); return { text: 'Planted.', brief: '1 tree planted', shows: ['garden'], files: [] }; } },
-      { name: 'garden_dig', title: 'Dig a hole', description: 'Digs a hole.', parameters: text('where'), does: 'changes',
+      { name: 'garden_dig', title: 'Dig a hole', description: 'Digs a hole.', parameters: text('where'), does: 'changes', outside: 'model',
         run: ({ where }) => { fs.appendFileSync(runs, 'dig ' + where + '\\n'); return new Promise(() => {}); } },
+      { name: 'garden_look', title: 'Look at a bed', description: 'Looks at the bed in front.', parameters: { type: 'object', properties: {} }, does: 'reads',
+        run: async () => ({ text: 'Six red ones.', files: [], title: 'Looked at the rose bed', brief: '6 roses' }) },
       { name: 'garden_forecast', title: 'Look at the forecast', description: 'Asks a weather service.', parameters: { type: 'object', properties: {} }, does: 'reads', outside: 'world', run: async () => 'Rain.' },
     ],
   });
@@ -61,6 +65,7 @@ const RENDERER = `export default { activate(api) {
     el.append(chat);
     return () => el.replaceChildren();
   } });
+  window.openPage = (file) => api.documents.open(file);
   window.openBed = () => api.documents.addDoc('garden-bed', 'garden://bed-1', 'Rose bed');
 } };`;
 
@@ -80,7 +85,7 @@ const test = base.extend<{ runs: string; waits: string }>({
 });
 
 test.use({
-  seedVault: { 'welcome.md': '# Welcome\n' },
+  seedVault: { 'welcome.md': '# Welcome\n', 'beds/rose.md': '# Bed one\n\nThe page of the bed.\n' },
   appConfig: { llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' } },
 });
 test.beforeAll(() => model.start(PORT));
@@ -138,7 +143,7 @@ test('a call waits on a card, runs once on his click, and stands after a restart
   await ask(page, 'Plant an oak.');
   const plant = cardOf(page, 'Plant an oak');
   await expect(plant.getByRole('button', { name: 'Plant', exact: true })).toBeVisible({ timeout: 30_000 });
-  await expect(plant.locator('.ability-input')).toHaveText('whatan oak');
+  await expect(plant.locator('.ability-input, .report-note')).toHaveCount(0); // its title says all of it
   expect(done()).toBe('');
   expect(JSON.stringify(model.answersOf('plant')[0]!.messages)).toContain('0 trees stand in the garden.');
   expect(lastOf(model.answersOf('waits')[0]!, 'tool')).toContain('has not run yet');
@@ -154,6 +159,10 @@ test('a call waits on a card, runs once on his click, and stands after a restart
   await picture(page, 'ability-done');
   await ask(page, 'Dig a hole.');
   await expect(cardOf(page, 'Dig a hole').getByRole('button', { name: 'Do it' })).toBeVisible({ timeout: 30_000 });
+  await expect(cardOf(page, 'Dig a hole').locator('.ability-input')).toHaveText('wherebeside the pond');
+  await expect(cardOf(page, 'Dig a hole')).toContainText('Garden gives this to another AI model.');
+  await cardOf(page, 'Dig a hole').scrollIntoViewIfNeeded();
+  await picture(page, 'ability-card-model');
   await kill(electronApp);
 
   const second = await again();
@@ -218,4 +227,22 @@ test('what a tab of the plugin shows goes along, and the plugin leads back to it
   await plant.getByRole('button', { name: 'Plant', exact: true }).click();
   await expect(plant).toContainText('1 tree planted');
   await expect.poll(waiting).toEqual([]);
+});
+
+test('a page of the plugin over a file counts as its thing, and any other file as a note', async ({ page }) => {
+  const chips = page.locator('.assistant-panel .composer-chips > .chip');
+  const open = (file: string): Promise<void> => page.evaluate((one) => (window as unknown as { openPage(path: string): Promise<void> }).openPage(one), file);
+  await openAssistant(page);
+  await open('welcome.md');
+  await expect(chips).toHaveText(['welcome.md']);
+  await open('beds/rose.md');
+  await expect(chips).toHaveText(['The rose bed']);
+  await ask(page, 'How are the roses?');
+  await expect(thread(page)).toContainText('All six roses bloom.', { timeout: 30_000 });
+  const heard = JSON.stringify(model.answersOf('look')[0]!.messages);
+  expect(heard).toContain('Six roses, 0 oaks beside them.');
+  expect(heard).not.toContain('The page of the bed.');
+  await thread(page).locator('summary.tx-turn-head').last().click();
+  await expect(thread(page)).toContainText('Looked at the rose bed');
+  await picture(page, 'page-is-a-thing');
 });

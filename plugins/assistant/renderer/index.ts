@@ -34,7 +34,7 @@ import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
 import type { ViewChoice } from './view-card.js';
 import { ReportCards } from './report-card.js';
-import { ABILITY_IPC, OPEN_THING_CHAT, THINGS_CHANGED, type ThingRef } from '../shared/ability-card.js';
+import { ABILITY_IPC, OPEN_THING_CHAT, THINGS_CHANGED, type TabRef, type ThingRef } from '../shared/ability-card.js';
 import { refusedNotice, afterWriteLine, keyOfThing } from '../../../shared/conversation';
 import { contentHash } from '../../../shared/review/diagram-change';
 
@@ -133,7 +133,7 @@ const plugin: PluginRendererModule = {
         return open.kind === 'text' ? { path: open.path, body: open.buffer, vaultId: open.vaultId, ...(open.readOnly === true ? { readOnly: true } : {}) } : null;
       },
       things: {
-        ofTab: (tab) => api.backend.invoke(ABILITY_IPC.ofTab, tab) as Promise<ThingRef | null>,
+        ofTab: (key, vaultId) => api.backend.invoke(ABILITY_IPC.ofTab, { key, vaultId } satisfies TabRef) as Promise<ThingRef | null>,
         titleOf: async (thing) => ((await api.backend.invoke(ABILITY_IPC.thing, thing)) as { readonly title: string } | null)?.title ?? null,
       },
       // req-404: a proposed rewrite becomes suggestions in the Comments panel (ADR-0113), not a dialog.

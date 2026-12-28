@@ -119,7 +119,7 @@ export interface PluginAbilities {
   thing(ability: string, id: string): Promise<AbilityThing | null>;
   openThing(ability: string, id: string, windowId: number): void;
   /** SDK 1.268: the thing a tab shows; null: none. */
-  thingOfTab(key: string): { readonly ability: string; readonly id: string } | null;
+  thingOfTab(key: string, vaultId?: string): { readonly ability: string; readonly id: string } | null;
   /** SDK 1.268: what the plugin says of a thing for one message, `text` empty where it says nothing. Null: the ability is gone. */
   told(ability: string, id: string, request: AbilityRequest): Promise<AbilityState | null>;
   /** SDK 1.268: hands over the chats that belong to things. Refused and logged for every plugin but `assistant`. */

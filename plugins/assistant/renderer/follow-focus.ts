@@ -17,7 +17,7 @@ export function followFocus(api: DreyPluginApi, parts: MessageParts, things: Pic
   const syncNote = (): void => {
     const focus = api.documents.focus();
     // SDK 1.179: a read-only claimed file (a worker's, untrusted) is not followed; the chip stays empty.
-    things.follow(focus === null || focus.kind === 'text' ? null : focus.path);
+    things.follow(focus?.path ?? null, focus?.kind === 'text' ? (focus.vaultId ?? undefined) : undefined);
     const drawing = focus === null ? null : drawingShown(focus);
     if (drawing !== null) {
       parts.openNote(drawing.path);

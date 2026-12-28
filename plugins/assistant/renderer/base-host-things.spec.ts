@@ -40,6 +40,36 @@ describe('a chat beside a thing of an ability', () => {
     expect(sent(w)).toMatchObject({ about: 'demo::1', things: [{ ability: 'demo', id: '1' }], note: null });
   });
 
+  it('takes a page over a file for the thing its plugin says it is, and any other file for a note', async () => {
+    const page = doc('orders/1/order.md');
+    const w = await start({ open: [doc('notes/a.md')], things: { [page.path]: { id: '1', title: 'Print a recipe' } } });
+    const chips = (): readonly string[] => [...w.body.querySelectorAll('.composer-chips > .chip')].map((node) => node.textContent ?? '');
+    expect(chips()).toEqual(['notes/a.md']);
+    await w.open([page]);
+    expect(chips()).toEqual(['Print a recipe']);
+    await w.ask('How far?');
+    expect(sent(w)).toMatchObject({ about: 'demo::1', things: [{ ability: 'demo', id: '1' }], note: null });
+    await w.started.at(-1)!.answer();
+    takeOff(w);
+    expect(chips()).toEqual([]);
+    await w.open([doc('notes/a.md')]);
+    expect(chips()).toEqual(['notes/a.md']);
+  });
+
+  it('leaves a page a note while its thing cannot be read', async () => {
+    const page = doc('orders/1/order.md');
+    const things: Record<string, { id: string; title?: string }> = { [page.path]: { id: '1' } };
+    const w = await start({ open: [page], things });
+    await w.ask('Hm?');
+    expect(sent(w)).toMatchObject({ note: { path: page.path } });
+    await w.started.at(-1)!.answer();
+    things[page.path] = { id: '1', title: 'Back' };
+    await w.push(THINGS_CHANGED);
+    expect(marks(w)).toEqual(['Back']);
+    await w.ask('And now?');
+    expect(sent(w).note).toBeNull();
+  });
+
   it('leaves out what he took off, until he looks at another one', async () => {
     const w = await start({ open: [TAB] });
     takeOff(w);
