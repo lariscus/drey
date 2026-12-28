@@ -13,6 +13,7 @@ export type LlmErrorCode =
   | 'http' // any other non-2xx, including OpenRouter's 200-with-error-body.
   | 'bad-reply' // unparseable/empty response body.
   | 'spawn' // CLI executable missing, or it exited nonzero.
+  | 'refused' // the account behind a plugin's model does not take the request (ADR-0211).
   | 'unsupported'; // a capability was used that this provider lacks.
 
 export class LlmError extends Error {

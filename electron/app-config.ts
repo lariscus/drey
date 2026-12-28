@@ -23,6 +23,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { AppConfig, newInstallConfig, normalizeAppConfig, withFormerNames } from '../shared/app-config';
 import { changedFields, withConfigChange, withFields, type ConfigChange } from '../shared/config/config-change';
+import { withoutOvertaken } from '../shared/config/plugin-model';
 import { connectionMoved, withPrivateReset } from '../shared/config/private-reset';
 import { keepUnknownSettings } from '../shared/config/unknown-keys';
 import { withKeysInPlace } from '../shared/config/provider-keys';
@@ -190,7 +191,7 @@ export class AppConfigStore {
     const wanted = normalizeAppConfig(next);
     const before = this.config;
     const normalized = this.takeOverFile() ? normalizeAppConfig(withFields(this.config, changedFields(before, wanted))) : wanted;
-    const llm = withPrivateReset(this.device.llm, normalized.llm);
+    const llm = withoutOvertaken(this.device.llm, withPrivateReset(this.device.llm, normalized.llm));
     if (connectionMoved(this.device.llm, llm)) {
       this.stored = { ...this.stored, llm: {} }; // what a newer Drey allowed the old connection is not the new one's
     }

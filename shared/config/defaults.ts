@@ -90,6 +90,8 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     maxOutputTokens: null,
     contextWindows: {},
     mayReadPrivate: false,
+    pluginModel: null,
+    privateSources: [],
   },
   assistant: DEFAULT_ASSISTANT_CONFIG,
   spellcheck: {

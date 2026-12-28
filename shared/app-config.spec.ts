@@ -128,6 +128,8 @@ describe('normalizeAppConfig', () => {
     expect(config.llm).toEqual({
       enabled: true,
       provider: 'lmstudio',
+      pluginModel: null,
+      privateSources: [],
       baseUrl: 'http://127.0.0.1:8888/v1',
       apiKeys: { lmstudio: 'sk-unsloth-KEY' },
       model: 'Bonsai-27B-GGUF',

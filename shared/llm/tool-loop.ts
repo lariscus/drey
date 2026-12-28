@@ -129,7 +129,8 @@ export interface ToolLoopPort {
   emptyReply(message: string): Error;
 }
 
-const CLOSING_NOTE =
+/** What the model reads when its tool budget is used up. Prompt text. */
+export const CLOSING_NOTE =
   'The tool budget for this question is used up. Do not call any more tools. Answer now from what you have found so far, and say plainly what you could not check.';
 
 const CUT_OFF_ERROR =
@@ -172,7 +173,8 @@ function isValidJson(text: string): boolean {
   }
 }
 
-function addUsage(total: LlmUsage, usage: LlmUsage | undefined): void {
+/** Adds what one request used to the total of an answer. */
+export function addUsage(total: LlmUsage, usage: LlmUsage | undefined): void {
   if (usage?.inputTokens !== undefined) {
     total.inputTokens = (total.inputTokens ?? 0) + usage.inputTokens;
   }
@@ -195,8 +197,11 @@ function refused(call: ChatToolCall, options: ToolLoopOptions, answer: string): 
   return options.onRefusedCall === undefined ? answer : options.onRefusedCall(call.function.name, call.function.arguments, answer);
 }
 
-/** Runs one call the model asked for; always resolves to what the model gets back. */
-async function runCall(
+/**
+ * Runs one call the model asked for, and resolves to what the model gets back; only a stop rejects. The loop below runs
+ * every call through it, and so does the answer of a program with a loop of its own (`electron/plugin-models/`).
+ */
+export async function runToolCall(
   call: ChatToolCall,
   specs: ReadonlyMap<string, ToolSpec>,
   options: ToolLoopOptions,
@@ -362,7 +367,7 @@ export async function runToolLoop(
       let final: string | null = null;
       const shown: ChatAttachment[] = [];
       for (const call of toolCalls) {
-        const answer = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runCall(call, specsNow(), options);
+        const answer = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runToolCall(call, specsNow(), options);
         const result = answerText(answer);
         const pictures = answerPictures(answer);
         const toolTurn: ChatMessage = { role: 'tool', tool_call_id: call.id, content: room.full ? result : room.take(call, result, pictures.length) };

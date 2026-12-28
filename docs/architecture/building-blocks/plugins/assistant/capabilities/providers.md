@@ -1,26 +1,29 @@
 # Providers: how a request reaches the model
 
-You can use a model on your own computer, one from a provider on the internet, or Claude Code, the program of Anthropic. The Assistant does not care which. How is that possible, and where does it still make a difference?
+You can use a model on your own computer, one from a provider on the internet, Claude Code, the program of Anthropic, or a model that a plugin brings. The Assistant does not care which. How is that possible, and where does it still make a difference?
 
 ## The idea
 
-The Assistant hands over a prompt and a list of tools and gets a text back. In between is a **provider**, a small part of the core that speaks the language of one kind of model server. There are three:
+The Assistant hands over a prompt and a list of tools and gets a text back. In between is a **provider**, a small part of the core that speaks the language of one kind of model server. There are four:
 
 | Provider | Speaks to | How |
 |---|---|---|
 | `OpenAiCompatProvider` | LM Studio, OpenRouter, and every server that understands the interface of OpenAI | web requests |
 | `AnthropicMessagesProvider` | Anthropic, and GLM from z.ai | web requests |
 | `ClaudeCodeCliProvider` | Claude Code | starts a program |
+| `PluginModelClient` | the program or service behind a plugin | asks the plugin, which hands back a stream |
 
-All three have the same interface, `LlmClient`, and `buildClients` makes them from Settings. Each provider says what it can do (`capabilities`): run tools, stream the answer word by word, keep a conversation itself, list its models, take pictures. The Assistant asks for these abilities and never for the name. A new provider therefore works without a change to the Assistant.
+All four have the same interface, `LlmClient`, and `buildClients` makes the first three from Settings. Each provider says what it can do (`capabilities`): run tools, stream the answer word by word, keep a conversation itself, list its models, take pictures. The Assistant asks for these abilities and never for the name. A new provider therefore works without a change to the Assistant.
 
 One connection from Settings holds for all chats. You can switch in the middle of a chat, because the conversation is in the chat note and not with the provider. Only a [bound chat](../../../../capabilities/private-folders.md#a-conversation-that-has-read-private) refuses a connection that you have not trusted with private folders.
 
-## Two ways to an answer
+## Three ways to an answer
 
 **With a web request**, Drey is in charge. It sends the prompt, the model asks for a tool, Drey runs it and sends the result. All that the model reads goes through Drey's hands.
 
 **With Claude Code**, a program talks to the model. Drey starts it, passes the prompt in and reads the answer. The program gets no tools, neither Drey's nor its own. Its own would read files past Drey's checks, and it offers no way to run Drey's in this call. So it answers from the prompt alone.
+
+**With a model of a plugin**, a program talks to the model too, but it has Drey's tools. You pick it in the composer, beside the models of the provider: "Sonnet 5.5 · Claude Code". Drey opens a small server for this one answer, and the program calls the tools there. Each call passes the same checks as with a web request and asks you where the others ask. It waits for your click as long as it takes. If the program gives up, you press Stop, or the plugin is switched off, the question disappears and nothing happens any more. Drey sends the whole chat each time and leaves no session with the program ([how](../../../model-connection/README.md#pluginmodelclient-a-model-a-plugin-brings)).
 
 ```mermaid
 sequenceDiagram
@@ -127,6 +130,7 @@ For web requests, `LlmDebugLog` keeps the last 50 exchanges in memory, without t
 
 | Rule | Why | Held by |
 |---|---|---|
+| **A question of a call nobody waits for any more goes from the screen.** | Your late click would delete a note after the model has said that it could not. | `late-click.spec.ts` |
 | **Nothing you or a model wrote goes into a command line.** The prompt goes through standard input, everything else through `isValidCliToken`. | A question could start a program on your computer. | *No test.* |
 | **Claude Code starts without tools and without your settings.** | It would read files past the check for private folders. | `claude-code-cli.spec.ts` |
 | **Stop ends everything the program started.** | A helper would go on working, and costing money, unseen. | `cli-base.process.spec.ts`, `shared/node/process-tree.spec.ts` |
@@ -141,10 +145,13 @@ For web requests, `LlmDebugLog` keeps the last 50 exchanges in memory, without t
 
 **A provider with a language of its own:** a new class with the interface `LlmClient`. If it can use tools, give each round to `runToolLoop` and do not write a second loop.
 
-**Another program like Claude Code:** a class based on `CliProviderBase`. It brings starting, stopping and reading line by line. You add the arguments and the reading of one line.
+**A program with a tool loop of its own:** a plugin that registers it with `ctx.models` ([guide](../../../../../../plugins/authoring/models.md#models-for-pia)).
+
+**Another program like Claude Code, without tools:** a class based on `CliProviderBase`. It brings starting, stopping and reading line by line. You add the arguments and the reading of one line.
 
 ## Architecture decisions
 
 - [Providers behind one interface](../../../../../09_architecture_decisions/0047-llm-provider-abstraction.md)
 - [No time limit](../../../../../09_architecture_decisions/0014-no-chat-timeout-cancellable-tasks.md)
+- [Models a plugin brings](../../../../../09_architecture_decisions/0211-a-plugin-brings-models-and-drey-lends-them-its-tools.md)
 - [Trust belongs to the connection](../../../../../09_architecture_decisions/0138-private-is-a-connection-flag.md)

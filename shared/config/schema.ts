@@ -20,6 +20,7 @@
  * `config:change` -- so the shape lives here once, the same rule as
  * `shared/ipc-api.ts`.
  */
+import type { PluginModelPick } from './plugin-model';
 import type { BudgetEntry } from '../budget';
 import type { AbilityApproval } from './ability-approval';
 import type { LlmProviderId, ProviderKeys } from './providers';
@@ -101,6 +102,10 @@ export interface LlmConfig {
    * rule (a local preset on a loopback address, `normalizeLlm`). Pushed to the tickets engine as `chat.mayReadPrivate`.
    */
   mayReadPrivate: boolean;
+  /** The model of a plugin the user chose in the composer (ADR-0211); null: the provider answers. */
+  pluginModel: PluginModelPick | null;
+  /** The model sources of plugins that have *May read private folders*, by `ModelSource.id`. */
+  privateSources: readonly string[];
 }
 
 /** The selected connection as a call needs it: with the key of its address, without all others. */

@@ -17,17 +17,20 @@ export class LlmRouter implements LlmClient {
   constructor(
     private readonly config: AppConfigStore,
     private readonly clients: Map<string, LlmClient>,
+    /** The models plugins bring (ADR-0211); absent in specs. */
+    private readonly plugins?: LlmClient,
   ) {}
 
   /** The active provider id -- what the debug log and errors should name. */
-  get id(): LlmProviderId {
-    return this.config.get().llm.provider;
+  get id(): string {
+    return this.active().id;
   }
 
   capabilities(): LlmCapabilities {
-    return this.pick().capabilities();
+    return this.active().capabilities();
   }
 
+  /** The provider's, also while a plugin's model answers. */
   listModels(override?: LlmEndpoint): Promise<string[]> {
     return this.pick(override?.provider).listModels(override);
   }
@@ -46,7 +49,12 @@ export class LlmRouter implements LlmClient {
   }
 
   chat(messages: ChatMessage[], options?: LlmChatOptions): Promise<LlmChatResult> {
-    return this.pick().chat(messages, options);
+    return this.active().chat(messages, options);
+  }
+
+  /** Who answers now: the plugin's model the user chose, or the provider. */
+  private active(): LlmClient {
+    return this.plugins !== undefined && this.config.get().llm.pluginModel != null ? this.plugins : this.pick();
   }
 
   /** `named`: the provider of an unsaved connection that Settings tests; its key and address belong to it, not to the saved one. */

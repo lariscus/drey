@@ -21,7 +21,7 @@ interface Asked {
   readonly system: string;
   readonly messages: string;
   readonly offered: readonly string[];
-  readonly call: (name: string, args: Record<string, unknown>) => Promise<string>;
+  readonly call: (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<string>;
   readonly foreign: () => Promise<void>;
   readonly readPrivate: () => Promise<void>;
 }
@@ -64,10 +64,10 @@ function world(options: { readonly local?: boolean; readonly companion?: Compani
         offered: (call?.tools ?? []).map(({ name }) => name),
         foreign: async () => void (await call?.vaultToolsReadForeign?.(['example.com'])),
         readPrivate: async () => void (await call?.vaultToolsReadPrivate?.({ name: 'vault_read', argsJson: '{}' })),
-        call: async (name, args) => {
+        call: async (name, args, signal) => {
           const id = `t${++calls}`;
           call!.onToolEvent?.({ phase: 'start', id, name, argsJson: JSON.stringify(args) });
-          const content = String(await call!.onToolCall!(name, JSON.stringify(args)));
+          const content = String(await call!.onToolCall!(name, JSON.stringify(args), signal));
           toolTrace.push({ role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] }, { role: 'tool', tool_call_id: id, content });
           return content;
         },
@@ -299,5 +299,30 @@ describe("Pia's memory in a chat", () => {
       expect(offered.filter((name) => name === 'memory_search')).toHaveLength(1);
       expect(offered).not.toContain('propose');
     });
+  });
+
+  it('a stopped answer takes its cards along; what was kept already stays with its Undo', async () => {
+    const w = world();
+    await w.memory.keep({ text: 'Keine Meetings am Freitag.', about: 'owner', words: 'said', private: false }, { mayReadPrivate: false });
+    const stopped = (): Error => Object.assign(new Error('Generation cancelled.'), { name: 'AbortError' });
+    await w.ask('das meeting ist jetzt um 10', async ({ call }) => {
+      await call('remember', { text: 'das meeting ist jetzt um 10', about: 'project' });
+      await call('remember', { text: 'Er mag Meetings.', about: 'owner' });
+      throw stopped();
+    });
+    expect(w.rows()).toMatchObject([{ state: 'kept', text: 'das meeting ist jetzt um 10', change: { kept: expect.any(String) } }]);
+    expect(await w.cards.keep(w.ref(w.rows()[0]!.id))).toEqual({ kind: 'gone' });
+    expect(await w.known()).toHaveLength(2);
+    expect(await w.cards.undo(w.ref(w.rows()[0]!.id))).toEqual({ kind: 'settled' });
+  });
+
+  it('a call that was given up makes no card and keeps nothing', async () => {
+    const w = world();
+    const over = AbortSignal.abort();
+    await w.ask('ich arbeite freitags nie', async ({ call }) => {
+      await expect(call('remember', { text: 'ich arbeite freitags nie', about: 'owner' }, over)).rejects.toThrow();
+      await expect(call('forget', { line: 'x' }, over)).rejects.toThrow();
+    });
+    expect([w.rows(), await w.known()]).toEqual([[], []]);
   });
 });

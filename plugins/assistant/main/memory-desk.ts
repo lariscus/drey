@@ -36,6 +36,9 @@ const shown = ({ id, text, title, date }: MemoryLine): string => `[${id}] ${date
 /** The old line on a card. */
 const asks = ({ id, text, private: hidden }: MemoryLine): Pick<ChatMemoryEntry, 'old' | 'private'> => ({ old: { id, text }, ...(hidden ? { private: true } : {}) });
 
+/** A line that was kept, without the card's question about the old one. */
+const keptOf = ({ old: _old, project: _project, ...row }: ChatMemoryEntry): ChatMemoryEntry => ({ ...row, state: 'kept' });
+
 function argsOf(argsJson: string): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(argsJson);
@@ -55,16 +58,23 @@ export class MemoryDesk {
     return this.lines;
   }
 
-  /** One call; the answer the model reads. */
-  run(name: string, argsJson: string): Promise<string> {
+  /** The answer was stopped: what waited for his click goes. What is kept already stays, with its Undo. */
+  stopped(): void {
+    const left = this.lines.filter(({ state, change }) => state !== 'open' || change !== undefined);
+    this.lines.splice(0, this.lines.length, ...left.map((one) => (one.state === 'open' ? keptOf(one) : one)));
+  }
+
+  /** One call; the answer the model reads. A call that was given up makes no card. */
+  async run(name: string, argsJson: string, signal?: AbortSignal): Promise<string> {
+    signal?.throwIfAborted();
     const args = argsOf(argsJson);
     switch (name) {
       case MEMORY_SEARCH_TOOL:
         return this.search(line(args['query']));
       case REMEMBER_TOOL:
-        return this.remember(line(args['text']), args['about'] === 'project' ? 'project' : 'owner', line(args['replaces']));
+        return this.remember(line(args['text']), args['about'] === 'project' ? 'project' : 'owner', line(args['replaces']), signal);
       case FORGET_TOOL:
-        return this.forget(line(args['line']));
+        return this.forget(line(args['line']), signal);
       default:
         return Promise.resolve(`Error: there is no tool "${name}" in this call.`);
     }
@@ -82,7 +92,7 @@ export class MemoryDesk {
     return [...texts.map(shown), ...(rest.length === 0 ? [] : [`More, by title:\n${rest.map(({ id, title }) => `[${id}] ${title}`).join('\n')}`])].join('\n\n');
   }
 
-  private async remember(text: string, about: MemoryAbout, named: string): Promise<string> {
+  private async remember(text: string, about: MemoryAbout, named: string, signal: AbortSignal | undefined): Promise<string> {
     if (text === '') {
       return 'Error: `text` is missing: pass his sentence.';
     }
@@ -93,6 +103,7 @@ export class MemoryDesk {
       return `Error: a line has at most ${max} characters. Call again with the one sentence that matters.`;
     }
     const { replaced: old, near } = await this.deps.memory.older(words, named, this.deps.reader);
+    signal?.throwIfAborted();
     if (said.ok && this.deps.foreign().length === 0) {
       return old === null ? this.keep(words, about, near) : this.keepBeside(words, about, old);
     }
@@ -102,6 +113,7 @@ export class MemoryDesk {
     if (old !== null) {
       await this.gives([old]);
     }
+    signal?.throwIfAborted();
     this.put({ state: 'open', about, text: words, words: said.ok ? 'said' : 'confirmed', ...(old === null ? {} : asks(old)), ...this.project() });
     return `This waits on a card under your answer until the owner decides: ${said.ok ? 'a text from others was read in this chat' : 'it is not a sentence he wrote himself'}. It is not in your memory yet.`;
   }
@@ -143,13 +155,14 @@ export class MemoryDesk {
     return `Kept: "${text}". You still remember "${old.text}" too. The owner decides on a card under your answer whether the new line replaces it: Replace or Keep both.`;
   }
 
-  private async forget(named: string): Promise<string> {
+  private async forget(named: string, signal: AbortSignal | undefined): Promise<string> {
     const { replaced, near } = named === '' ? { replaced: null, near: [] } : await this.deps.memory.older(named, named, this.deps.reader);
     if (replaced === null) {
       await this.gives(near);
       return near.length === 0 ? `Error: nothing you remember fits "${named}". Look with ${MEMORY_SEARCH_TOOL}.` : `Error: more than one line fits. Call again with the id of the one he means:\n${near.map(shown).join('\n')}`;
     }
     await this.gives([replaced]);
+    signal?.throwIfAborted();
     this.put({ state: 'open', about: replaced.about, words: 'confirmed', ...asks(replaced), ...this.project() });
     return 'This waits on a card under your answer until the owner presses Forget. It is still in your memory.';
   }

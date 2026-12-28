@@ -36,7 +36,7 @@ import type { TurnAttachment } from '../conversation/attachments';
 import type { ConversationModels, ConversationRef, ConversationResponder, ModelChoice, TurnHandle, TurnRequest, TurnResult, TurnSink } from '../conversation/responder';
 import type { ConversationMeta } from '../conversation/conversation';
 
-export type { ConversationModels, ModelChoice } from '../conversation/responder';
+export type { ConversationModels, ModelChoice, ModelOption } from '../conversation/responder';
 /* eslint-enable drey/module-barrel */
 import type {
   FilesContextMenuItem,
@@ -2738,7 +2738,7 @@ export interface DiffRequest {
   readonly afterLabel?: string;
 }
 
-export type { LlmModelListing } from '../llm';
+export type { LlmModelListing, PluginModelRow } from '../llm';
 import type { LlmModelListing } from '../llm';
 
 /**
@@ -3574,7 +3574,7 @@ export interface DreyPluginApi {
      * `modelListing: false`; the model id stays hand-enterable either way.
      */
     listModels(): Promise<LlmModelListing>;
-    /** Chooses the model of the Assistant's connection, as Settings does; null = none. */
+    /** Chooses the model of the Assistant's connection, as Settings does; null = none. SDK 1.273: or one a plugin brings, by its `PluginModelRow.id`. */
     chooseModel(model: string | null): Promise<void>;
     /** What the ACTIVE provider can and cannot do (ADR-0047) — gate UI, don't hardcode provider ids. */
     capabilities(): Promise<LlmCapabilities>;

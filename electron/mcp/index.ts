@@ -15,7 +15,7 @@ export type {
   VaultWriteRule,
 } from './vault-tools';
 export { createVaultMcpServer, ForeignReads, MCP_SERVER_NAME } from './server';
-export { newAccessKey } from './access-key';
+export { keySent, newAccessKey } from './access-key';
 export { askForCaller, mcpCaller, toolCaller } from './caller';
 export { McpHttpTransport } from './http-transport';
 export { PluginMcpTools } from './plugin-tools';

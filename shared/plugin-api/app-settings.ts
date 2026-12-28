@@ -8,6 +8,8 @@ export interface AppSettings {
     readonly enabled: boolean;
     /** Null until one is chosen. `llm.chooseModel` changes it. */
     readonly model: string | null;
+    /** SDK 1.273. The name of a model a plugin brings, as the user reads it; absent: `model` is one. */
+    readonly modelName?: string;
   };
   /** SDK 1.245. The name the owner chose for the Assistant, also while a companion answers; empty: none. */
   readonly assistant: { readonly name: string };
@@ -43,6 +45,10 @@ export interface MainAppSettings {
     readonly contextWindows: Readonly<Record<string, number>>;
     /** *May read private folders* of this connection. */
     readonly mayReadPrivate: boolean;
+    /** SDK 1.273 (ADR-0211). The name of a model a plugin brings; `provider` is `plugin:<source>` then, and `baseUrl` is empty. */
+    readonly modelName?: string;
+    /** SDK 1.273. The use of a plugin's model stays on this computer. */
+    readonly local?: true;
   };
   /** SDK 1.245. The name the owner chose for the Assistant, also while a companion answers; empty: none. */
   readonly assistant: { readonly name: string };

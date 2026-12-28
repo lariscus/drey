@@ -679,7 +679,7 @@ export class ChatEngine {
       chatPath = await this.store.create({
         text: request.question,
         provider: config.llm.provider,
-        model: config.llm.model,
+        model: config.llm.modelName ?? config.llm.model,
         document: request.noteKey,
         ...(request.about === undefined ? {} : { about: request.about }),
       });
@@ -1116,7 +1116,7 @@ export class ChatEngine {
                     return reports.run(argsJson);
                   }
                   if (memory !== null && MEMORY_TOOLS.has(name)) {
-                    return memory.run(name, argsJson);
+                    return memory.run(name, argsJson, signal);
                   }
                   if (name === NEEDS_WEB_TOOL_NAME && webMissing()) {
                     needsWeb = true;
@@ -1247,8 +1247,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         images = await turnImages(this.ports, request, caps.imageAttachments, taskId);
         imagesMade = true;
       }
-      if (!withTools && caps.imageAttachments && scans === NO_SCANS) {
-        scans = await turnScans(this.ports, outgoing.extraFiles, Math.max(0, MAX_WITH_SCANS - images.attachments.length), taskId);
+      if ((caps.pdfAttachments === true || (!withTools && caps.imageAttachments)) && scans === NO_SCANS) {
+        scans = await turnScans(this.ports, outgoing.extraFiles, Math.max(0, MAX_WITH_SCANS - images.attachments.length), { taskId, whole: caps.pdfAttachments === true });
       }
       const messages = await buildMessages(useSession, withTools);
       if (connectionKey(this.getConfig().llm) !== judged) {
@@ -1299,6 +1299,9 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       }
     } catch (err) {
       await read.settled();
+      if (isAbort(err)) {
+        memory?.stopped();
+      }
       // A report is whole and stays, however the turn ended. What the tools did stays too, a change in a note as well, so
       // the turn that says it stays with it. A question from a comment has no chat to go on in: there the error is the answer.
       const reported = (reports?.entries().length ?? 0) > 0;
@@ -1468,7 +1471,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       role: 'assistant',
       at: formatDateTime(endedAt),
       meta: {
-        ...(config.llm.model ? { model: config.llm.model } : {}),
+        ...(config.llm.model ? { model: config.llm.modelName ?? config.llm.model } : {}),
         durationMs,
         ...clock.spans(),
         // A provider with its own sessions (the Claude Code CLI) reports the counters of its own
@@ -1523,7 +1526,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // The session this answer belongs to, or none: one from before it does not hold this turn.
     const answered = result.sessionRef ?? (resumed ? session : null);
     await this.store.append(chatPath, assistantTurn, {
-      ...(config.llm.model ? { model: config.llm.model } : {}),
+      ...(config.llm.model ? { model: config.llm.modelName ?? config.llm.model } : {}),
       provider: config.llm.provider,
       session: answered,
     });
@@ -1750,8 +1753,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         turnAt: started,
         conversation: chatPath,
         provider: config.llm.provider,
-        model: config.llm.model ?? '',
-        local: isLocalEndpoint(config.llm.provider, config.llm.baseUrl, config.llm.model),
+        model: config.llm.modelName ?? config.llm.model ?? '',
+        local: config.llm.local === true || isLocalEndpoint(config.llm.provider, config.llm.baseUrl, config.llm.model),
         contextWindow: this.windowOf(config),
         assembly: built.assembly,
         tools: { offered: built.offered, called },

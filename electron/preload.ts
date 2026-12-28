@@ -305,6 +305,7 @@ const dreyApi: DreyApi = {
     ipcRenderer.invoke(IPC_CHANNELS.llmListModels, override),
   testLlmConnection: (override?: LlmEndpoint): Promise<LlmConnectionTest> =>
     ipcRenderer.invoke(IPC_CHANNELS.llmTestConnection, override),
+  listModelSources: () => ipcRenderer.invoke(IPC_CHANNELS.llmModelSources),
   getLlmDebugLog: (): Promise<LlmDebugEntry[]> => ipcRenderer.invoke(IPC_CHANNELS.llmDebugList),
   clearLlmDebugLog: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.llmDebugClear),
   onLlmDebugEntry: (listener: (entry: LlmDebugEntry) => void): (() => void) => {

@@ -3,7 +3,7 @@ import type { AppConfig } from './schema';
 type Fields = Readonly<Record<string, unknown>>;
 
 /** Maps whose keys the owner makes (a model id, a provider's key, a language, a command): a key that is gone was removed. */
-const OWNER_KEYED = new Set(['llm.contextWindows', 'llm.apiKeys', 'tools.webSearch.apiKeys', 'tools.abilities', 'spellcheck.languageWords', 'keybindings.overrides', 'tools.servers.transport.env', 'tools.servers.transport.headers']);
+const OWNER_KEYED = new Set(['llm.contextWindows', 'llm.pluginModel', 'llm.apiKeys', 'tools.webSearch.apiKeys', 'tools.abilities', 'spellcheck.languageWords', 'keybindings.overrides', 'tools.servers.transport.env', 'tools.servers.transport.headers']);
 
 /** Settings this Drey removed: known, and dropped with the next save. `tools.vault.enabled` still means something when read. */
 const RETIRED = new Set(['entry', 'templates.snippets', 'editor.trackChanges', 'editor.fontScale', 'tools.vault.enabled']);

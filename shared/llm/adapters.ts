@@ -22,6 +22,9 @@ export function toOpenAiTools(specs: readonly ToolSpec[]): OpenAiToolWire[] {
   }));
 }
 
+/** Neither dialect is sent a PDF: only a plugin's model takes one (`LlmCapabilities.pdfAttachments`). */
+const isImage = ({ kind }: ChatAttachment): boolean => kind === 'image';
+
 /** One OpenAI content part: text, or a data-URL image for vision models. */
 export type OpenAiContentPart =
   | { type: 'text'; text: string }
@@ -36,11 +39,12 @@ export function buildOpenAiUserContent(
   text: string,
   attachments?: readonly ChatAttachment[],
 ): string | OpenAiContentPart[] {
-  if (!attachments || attachments.length === 0) {
+  const images = attachments?.filter(isImage) ?? [];
+  if (images.length === 0) {
     return text;
   }
   return [
-    ...attachments.map(
+    ...images.map(
       (attachment): OpenAiContentPart => ({
         type: 'image_url',
         image_url: { url: `data:${attachment.mediaType};base64,${attachment.base64}` },
@@ -151,7 +155,7 @@ export function toAnthropicMessages(
         }
         break;
       case 'user': {
-        const blocks: AnthropicBlock[] = [...(index === imageTurn ? attachments : []), ...(message.pictures ?? [])].map(toAnthropicImage);
+        const blocks: AnthropicBlock[] = [...(index === imageTurn ? attachments : []), ...(message.pictures ?? [])].filter(isImage).map(toAnthropicImage);
         if (message.content !== null && message.content !== '') {
           blocks.push({ type: 'text', text: message.content });
         }

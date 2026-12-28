@@ -13,7 +13,7 @@ import { workerPort } from './fixtures/worker-port';
  * drawing in the text (`src/app/changes-view`), the result with a bar beside each place, and old and new inside the
  * text and the table. The model is scripted. With `DREY_FIDELITY_SHOTS=1` it writes the pictures.
  */
-const PORT = workerPort(41963);
+const PORT = workerPort(42003);
 const model = new ScriptedModel(CHANGING_MODEL);
 test.beforeAll(() => model.start(PORT));
 test.afterAll(() => model.stop());

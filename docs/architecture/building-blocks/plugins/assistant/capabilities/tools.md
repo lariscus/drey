@@ -61,7 +61,7 @@ Both reach one note only: `ChatEngine` hands over that note and an empty list of
 
 **An errand gets less too.** It reads notes, code and your skills in use, searches the web if the **Web** button is on, and writes at its one place. A change anywhere else waits as a suggestion, a new note is asked. It gets nothing that moves, deletes or comments, no templates, no cards, no connected servers and nothing of Crew.
 
-**A model that cannot use tools gets none.** That is Claude Code, and a server that has just refused them. It can still [change the note you attached](providers.md#how-a-model-without-tools-changes-a-note).
+**A model that cannot use tools gets none.** That is Claude Code chosen in Settings, a model of a plugin that says so, and a server that has just refused them. It can still [change the note you attached](providers.md#how-a-model-without-tools-changes-a-note).
 
 ## Who takes part
 

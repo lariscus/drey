@@ -40,6 +40,7 @@ import type { DrawingsApi } from './drawings';
 import type { GuideCall, GuideEntry, PluginGuide } from './guides';
 import type { NoteFilingApi } from './note-filing';
 import type { PluginMemory } from './memory';
+import type { PluginModels } from './models';
 import type { PluginSkills } from './skills';
 import type { AskOptions, PickFileOptions } from './dialogs';
 import type {
@@ -1259,7 +1260,10 @@ export interface MainPluginContext {
      * is stopped.
      */
     picturesFor(files: readonly string[], options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly (ChatAttachment | null)[] | null>;
-    /** SDK 1.252 (ADR-0186): at most the first `count` pages of a PDF, as `picturesFor` gives files; none where they cannot be drawn. */
+    /**
+     * SDK 1.252 (ADR-0186): at most the first `count` pages of a PDF, as `picturesFor` gives files; none where they cannot be drawn.
+     * SDK 1.273: the whole file as one attachment of the kind `pdf`, for a model that takes PDFs (`capabilities().pdfAttachments`).
+     */
     pagesFor(file: string, count: number, options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly ChatAttachment[] | null>;
     /** What the ACTIVE provider can and cannot do (ADR-0047 capability descriptor). */
     capabilities(): LlmCapabilities;
@@ -1328,6 +1332,9 @@ export interface MainPluginContext {
 
   /** SDK 1.270 (ADR-0208): what Pia remembers about the owner and about the project in front. */
   readonly memory: PluginMemory;
+
+  /** SDK 1.273 (ADR-0211): models the plugin brings for Pia. They go with the plugin. */
+  readonly models: PluginModels;
 
   /** SDK 1.250 (ADR-0181): the owner's skills, as far as a model may have them. */
   readonly skills: PluginSkills;

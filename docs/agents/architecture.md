@@ -19,6 +19,7 @@ The binding detail behind the invariants in `AGENTS.md`. Read the bullet of the 
 ## LLM
 
 - **Provider abstraction** (ADR-0047): `LlmClient` plus a per-call `LlmRouter` over `electron/llm/providers/`. Default is the local OpenAI-compatible endpoint; hosted and CLI providers are opt-in, off by default. No hardcoded model id; never assume `/v1/models` exists (the id stays hand-enterable). API keys and MCP env/header values are encrypted (`electron/config-secrets.ts`). **No timeout on generation** (ADR-0014): the user cancels. Node's `fetch` ends a request after 300 s of silence, so every request that waits for a model's text goes through `modelFetch` (`shared/llm`), never the plain `fetch`; it also refuses a redirect to another address.
+- **Models of plugins** (ADR-0211, `electron/plugin-models/`): `ctx.models`; the owner's pick `llm.pluginModel` lies over the connection, so whatever asks where a request goes takes `activeLlm(config.llm)`, never `config.llm` itself. Their program calls the tools over `AnswerTools`, one server per answer. A tool that asks the owner must end its question with the `signal` of its call.
 - **Prompts are English**, and the prompt's source file is the truth.
 - **Nothing leaves the machine unasked.** One call is automatic: the update check (ADR-0074, no user content; download and install ask).
 - **No vault context by itself:** the model searches with the vault tools; no note rides a request unless attached. **No embedding model, no vector index, no automatic pre-turn retrieval** (ADR-0072, not to be re-proposed).

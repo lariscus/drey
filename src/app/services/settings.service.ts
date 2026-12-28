@@ -32,6 +32,7 @@ import type { AbilityNames } from '../../../shared/config/ability-approval';
 import { changedFields, withConfigChange, type ConfigChange } from '../../../shared/config/config-change';
 import { deepEqual } from '../../../shared/deep-equal';
 import { withPrivateReset } from '../../../shared/config/private-reset';
+import { withoutOvertaken } from '../../../shared/config/plugin-model';
 import { connectionOf, withLlmKey, withOfferedKey } from '../../../shared/config/provider-keys';
 import { LlmConnectionTest, McpKeyChange } from '../../../shared/ipc-api';
 
@@ -417,8 +418,9 @@ export class SettingsService {
    */
   patchLlm(patch: Partial<LlmConfig>): void {
     this.mutate((config) => {
-      // req-1007: the same rule main's config store applies to every write (`withPrivateReset`).
-      config.llm = withPrivateReset(config.llm, { ...config.llm, ...patch });
+      // req-1007: the same rules main's config store applies to every write.
+      const before = config.llm;
+      config.llm = withoutOvertaken(before, withPrivateReset(before, { ...before, ...patch }));
     });
   }
 

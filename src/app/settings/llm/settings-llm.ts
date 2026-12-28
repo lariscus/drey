@@ -27,6 +27,7 @@ import { I18nPipe, I18nService } from '../../i18n';
 import { LlmDebugService } from '../../llm';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
+import { SettingsPluginModels } from './settings-plugin-models';
 
 /**
  * "LLM" settings category: the provider select (ADR-0047), then the
@@ -41,7 +42,7 @@ import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
 @Component({
   selector: 'app-settings-llm',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, SettingsCard, SettingsRow],
+  imports: [I18nPipe, SettingsCard, SettingsPluginModels, SettingsRow],
   host: { style: 'display: contents' }, // i18n-ignore: a style, not text
   templateUrl: './settings-llm.html',
   styleUrls: ['./settings-llm.css'],

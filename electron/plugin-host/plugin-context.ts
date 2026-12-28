@@ -9,7 +9,8 @@
 import type { MainChatOptions, MainPluginContext, MarkdownListOptions, Unsubscribe, VaultChangeEvent } from '../../shared/plugin-api';
 import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar, waitingProposals } from '../../shared/review';
 import { NoteSweeper } from '../note-sweeper';
-import { DEFAULT_MAX_OUTPUT_TOKENS, knownContextWindow, type LlmConfig } from '../../shared/app-config';
+import { DEFAULT_MAX_OUTPUT_TOKENS, knownContextWindow } from '../../shared/app-config';
+import { activeLlm, type ActiveLlm } from '../../shared/config/plugin-model';
 import type { ChatAttachment, ContextRoom } from '../../shared/llm';
 import { readSingleLinkBytes } from '../../packages/workspace/src/deny/single-link-read';
 import { PICTURE_MAX_BYTES, PICTURES_AT_ONCE, type PictureMaker } from '../../shared/pictures';
@@ -227,7 +228,7 @@ export function buildVaultContext(
 
 
 /** The model's context window for the call's tool loop, where it is known. */
-function loopRoom(llm: LlmConfig, options: MainChatOptions | undefined): { readonly room?: ContextRoom } {
+function loopRoom(llm: ActiveLlm, options: MainChatOptions | undefined): { readonly room?: ContextRoom } {
   const contextTokens = knownContextWindow(llm, options?.model?.trim() || llm.model);
   return contextTokens === null ? {} : { room: { contextTokens, replyTokens: options?.maxOutputTokens ?? llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS, pictures: options?.attachments?.length ?? 0 } };
 }
@@ -259,6 +260,12 @@ async function picturesOf(maker: PictureMaker, files: readonly string[], signal:
 async function pagesOf(maker: PictureMaker, file: string, count: number, signal: AbortSignal): Promise<readonly ChatAttachment[]> {
   const made = await maker.pages(bytesOf(file), { from: 1, count: Math.min(PICTURES_AT_ONCE, count) }, signal);
   return made.kind === 'made' ? made.pictures.map(({ attachment }) => attachment) : [];
+}
+
+/** The PDF as the file it is, for a model that takes one; none where it is too large or cannot be read. */
+async function wholePdf(file: string): Promise<readonly ChatAttachment[]> {
+  const bytes = await bytesOf(file)();
+  return bytes === null || bytes.length === 0 ? [] : [{ kind: 'pdf', mediaType: 'application/pdf', base64: Buffer.from(bytes).toString('base64') }];
 }
 
 /** `ctx.llm`: the provider router, with the tool sets a call opts into merged in. */
@@ -308,7 +315,7 @@ export function buildLlmContext(
                 onToolCall: tools.run,
                 onCleared: tools.cleared,
                 maxToolRounds: tools.maxToolRounds,
-                ...loopRoom(appConfig.get().llm, options),
+                ...loopRoom(activeLlm(appConfig.get().llm), options),
                 ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),
                 ...(options?.onToolEvent !== undefined ? { onToolEvent: options.onToolEvent } : {}),
               }),
@@ -328,7 +335,7 @@ export function buildLlmContext(
     confirmCall: async ({ tool, args, foreign, signal }) =>
       deps.vaultTools === undefined ? nobodyToAsk(foreign) : deps.vaultTools.askForeign({ tool, args: { ...args } }, foreign, signal),
     picturesFor: (files, options) => llmTasks.run(options?.taskId, (signal) => shownTo(deps, options?.model, signal, (maker) => picturesOf(maker, files, signal))),
-    pagesFor: (file, count, options) => llmTasks.run(options?.taskId, (signal) => shownTo(deps, options?.model, signal, (maker) => pagesOf(maker, file, count, signal))),
+    pagesFor: (file, count, options) => llmTasks.run(options?.taskId, (signal) => llm.capabilities().pdfAttachments === true ? wholePdf(file) : shownTo(deps, options?.model, signal, (maker) => pagesOf(maker, file, count, signal))),
     capabilities: () => llm.capabilities(),
     // req-878 (SDK 1.160): a responder's Stop reaches its generation.
     cancelTask: (taskId) => llmTasks.cancel(taskId),
