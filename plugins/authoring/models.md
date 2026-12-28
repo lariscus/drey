@@ -3,6 +3,7 @@
 Part of the [plugin guide](../AUTHORING.md). `MainChatOptions` is in [`shared/plugin-api/main-plugin-api.ts`](../../shared/plugin-api/main-plugin-api.ts), the messages and results in [`shared/llm/llm.ts`](../../shared/llm/llm.ts).
 
 - [Calling the model](#calling-the-model)
+- [Abilities](#abilities): what the Assistant can do with your plugin
 - [Tools of your own](#tools-of-your-own) for one call, [tool groups](#tool-groups) for every chat and for the MCP server
 - [Guides](#guides): what a model should know of your plugin
 - [Skills](#skills): how the user wants a kind of request answered
@@ -76,6 +77,46 @@ ctx.tools.register({
 - Name group and tools after your plugin. A second registration of a group is refused and logged. The user has no switch for a group; it goes with your plugin.
 - On the MCP server a plain text is a plain result, also with `Error:` in front. Answer `{ text, isError: true }` for a failure; it works for both.
 - The example reads a note without a check. A real tool asks [`judgeRead`](#private-folders) first.
+
+## Abilities
+
+An ability gives the Assistant something your plugin can do, with cards, a line on how things stand and rows in the chat ([ADR-0204](../../docs/09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)). Take it when the user works with your plugin by talking; take a [tool group](#tool-groups) for tools that only look something up.
+
+```ts
+ctx.abilities.register({
+  id: 'garden',
+  name: ctx.i18n.t('garden.name'),
+  state: async () => `${beds.length} beds, ${dry()} need water.`,
+  tools: [
+    {
+      name: 'garden_water',
+      title: ctx.i18n.t('garden.water'),
+      description: 'Waters a bed. Answers with the litres used.',
+      parameters: { type: 'object', properties: { bed: { type: 'string' } }, required: ['bed'] },
+      does: 'changes',
+      run: async ({ bed }, { signal }) => water(String(bed), signal),
+    },
+  ],
+});
+```
+
+You say what a call does, and Drey decides what follows from it. In a chat:
+
+| The call | What happens |
+|---|---|
+| `reads` | It runs. |
+| `prepares`: nothing has an effect before the user confirms it | It runs. After the user pointed at an element of a web page in the chat it waits on a card. |
+| `changes`, `deletes`, or `asks: true` | It waits on a card, and the user's click runs it once. |
+| `outside: 'world'`: it reaches the internet or an outside service | Only with the Web button. The user is asked as before a call of a connected server, and the answer counts as text from others. |
+| `outside: 'model'`: its words go to another model, or are kept where one reads them later | Not in a chat that read something *Private*. The same holds for `world`. |
+
+- **Say it honestly.** Drey cannot see what your code does. If one tool does several kinds of work, `does` and `outside` are functions of the arguments.
+- **`run` may come days after the call**, with `from: 'click'`. Check that it still fits, and work in the workspace `workspaceId` names. Drey makes the card again first: if it would say something else, the user sees the new one and nothing runs.
+- **After Stop, or when your plugin goes while a call runs, nobody knows whether it was done.** Drey says so and never repeats a call, so stop at `signal` and leave nothing half done.
+- **Name the files your answer holds something of** in `files`, with `of: 'name'` for a name alone. Drey judges them for the reader of the chat and marks the chat. A plain string says that the answer holds nothing of any file.
+- **`guide`** says when to use the tools. They come into the chat once the model has read it; `first: true` is there before. A rule that must hold belongs into the code, for a model can skip the guide.
+- **`things`** are what your ability is about. Name their ids in `shows`, and each stands as a row under the answer, read anew when `onChange` tells so.
+- `mcp: true` offers a tool on Drey's MCP server as well. A program gets no card: a deletion, and a tool with `asks`, are asked in Drey.
 
 ## Guides
 

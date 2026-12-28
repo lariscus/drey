@@ -561,6 +561,8 @@
   "settings.tools.templates_hint": "Reads, creates and deletes templates. Deleted ones go to the recycle bin.",
   "settings.tools.templates_write": "When it changes a template",
   "settings.tools.ask_first": "Ask first",
+  "settings.tools.ability_allowed": "Always allowed: {tool}",
+  "settings.tools.ability_ask": "Ask again",
   "settings.tools.without_asking": "Without asking",
   "settings.tools.web_search": "Web search",
   "settings.tools.web_search_hint": "Search words go to the provider below.",

@@ -75,4 +75,16 @@ describe('Settings, web search: one key per search provider', () => {
     await settings.flush();
     expect(disk.tools.webSearch).toMatchObject({ provider: 'brave', apiKeys: { tavily: 'invented-tavily-key' } });
   });
+
+  it('names a tool of a plugin he always allows, and asks about it again once he says so', async () => {
+    expect(field('tools-ability-0')).toBeNull();
+    settings.patchTools((tools) => void (tools.abilities['demo/demo_look'] = 'allow'));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('demo/demo_look');
+    field('tools-ability-0').click();
+    fixture.detectChanges();
+    expect(field('tools-ability-0')).toBeNull();
+    await settings.flush();
+    expect(disk.tools.abilities).toEqual({});
+  });
 });

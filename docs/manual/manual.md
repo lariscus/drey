@@ -973,6 +973,21 @@ Some changes are asked first: when *Notes* is set to *Read only*, when the
 chat has read a private folder and the note lies outside it, and after
 [text from others](#access). The result of an [errand](#errands) you started is not asked again.
 
+### What a plugin adds {#plugin-abilities}
+
+A plugin can let the Assistant do more, for example start work or change something outside
+Drey. When that changes or deletes something, a card stands under the answer. It shows
+everything that goes to the plugin, and nothing happens until you click its button. **Discard** drops it.
+You can click later, also after you closed Drey.
+
+A call runs once. While it runs, **Stop** ends it. If you stop it, or Drey closes meanwhile, the card
+says that it may have been done, because nobody knows for sure. If something is different by
+now, the card shows the new state and asks for another click.
+
+Before a plugin reaches the internet, you are asked, and only while the **Web** button is on.
+If you chose *Always allow*, Settings → Assistant → **Web** lists it, with **Ask again**.
+After the chat has read a private folder, nothing goes out this way.
+
 ### Errands in a note {#errands}
 
 You can leave a task for the Assistant right where you need the result. Write `!assistant`

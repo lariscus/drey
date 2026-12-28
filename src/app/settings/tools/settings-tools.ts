@@ -218,6 +218,15 @@ export class SettingsTools {
     this.settings.patchTools((t) => void (t.webFetch.approval = this.approvalMode(mode)));
   }
 
+  /** The tools of plugins he chose *Always allow* for, by their keys (ADR-0204). */
+  protected allowedAbilities(): readonly string[] {
+    return Object.keys(this.tools()?.abilities ?? {}).sort();
+  }
+
+  protected askAgain(key: string): void {
+    this.settings.patchTools((t) => void delete t.abilities[key]);
+  }
+
   protected addServer(): void {
     this.settings.patchTools((t) => {
       const id = this.uniqueId('server', t.servers, null);
