@@ -23,6 +23,11 @@
   color: var(--text-primary);
 }
 
+/* As wide as its longest level, so that the one in force can be read. */
+#profile-notes {
+  width: auto;
+}
+
 .ends {
   display: flex;
   justify-content: space-between;
