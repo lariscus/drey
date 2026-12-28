@@ -14,8 +14,8 @@ plugin/
 `npm run build` (`@drey/plugin-tools/build-plugin.mjs`) writes `dist/<id>/`, and that folder is what Drey loads:
 
 - `main/index.ts` becomes one CommonJS file with everything it imports, `renderer/index.ts` one ES module.
-- Every `.css` file under `renderer/` is copied to the same place. A file named in the manifest's `css` that is not there
-  fails the build.
+- Every `.css` file under `renderer/` is copied to the same place. Name each one in the manifest, such as
+  `"css": ["renderer/panel.css"]`, or `@import` it from a named one: Drey loads these, and the build checks it.
 - What comes out is judged by the same code as Drey's installer. The build refuses a wrong manifest, a text key or message
   that is not allowed, a missing file and a version Drey does not have, each with the rule and an allowed example.
 - `prompts/` is copied. The content of `vendor/` lands at the plugin's root, so `vendor/webapp/` is `plugin://<id>/webapp/`.
