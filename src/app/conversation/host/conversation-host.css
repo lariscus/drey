@@ -1904,6 +1904,12 @@ input.assistant-picker-input {
   color: var(--text-4);
 }
 
+/* Why the picked model takes no level, once over the greyed ones. */
+.assistant-model-why {
+  padding: 0 var(--space-2) var(--space-1);
+  color: var(--text-6);
+}
+
 .assistant-attach-menu .attach-menu-section + .attach-menu-section {
   margin-top: var(--space-1);
   border-top: 1px solid var(--divider-faint);

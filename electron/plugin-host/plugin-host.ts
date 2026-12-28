@@ -720,6 +720,11 @@ export class PluginHost {
         } catch (err) {
           error = err instanceof Error ? err.message : String(err);
         }
+        // While a plugin's model is chosen, the provider's own is the way back, listed or not.
+        const own = llmConfig.pluginModel == null ? null : llmConfig.model;
+        if (own !== null && own !== '' && !models.includes(own)) {
+          models = [...models, own];
+        }
         return {
           providerLabel: preset.label,
           modelListing: preset.capabilities.modelListing,

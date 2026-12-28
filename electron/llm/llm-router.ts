@@ -54,7 +54,7 @@ export class LlmRouter implements LlmClient {
 
   /** Who answers now: the plugin's model the user chose, or the provider. */
   private active(): LlmClient {
-    return this.plugins !== undefined && this.config.get().llm.pluginModel !== null ? this.plugins : this.pick();
+    return this.plugins !== undefined && this.config.get().llm.pluginModel != null ? this.plugins : this.pick();
   }
 
   /** `named`: the provider of an unsaved connection that Settings tests; its key and address belong to it, not to the saved one. */

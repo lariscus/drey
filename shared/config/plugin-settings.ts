@@ -7,7 +7,7 @@ import type { AppConfig } from './schema';
 /** `others`: something else reaches the internet too, a server of a folder the owner connected or an ability's tool (ADR-0204). */
 export function windowSettingsOf({ assistant, llm, templates, tools }: AppConfig, others = false): AppSettings {
   return {
-    llm: { enabled: llm.enabled, ...(llm.pluginModel === null ? { model: llm.model } : { model: pluginModelId(llm.pluginModel), modelName: llm.pluginModel.name }) },
+    llm: { enabled: llm.enabled, ...(llm.pluginModel == null ? { model: llm.model } : { model: pluginModelId(llm.pluginModel), modelName: llm.pluginModel.name }) },
     assistant: { name: assistant.name },
     templates: { dir: templates.dir, promptsDir: templates.promptsDir },
     tools: { external: others || hasExternalTools(tools), webSearch: externalToolSources(tools).webSearch },

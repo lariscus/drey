@@ -182,7 +182,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     if (efforts.length > 0) {
       const effortHead = el('div', 'assistant-model-section-head', api.i18n.t('conversation.composer.effort_section'));
       effortHead.setAttribute('aria-hidden', 'true');
-      listBox.append(effortHead, ...(models.effort?.unavailable === undefined ? [] : [el('div', 'assistant-picker-note', models.effort.unavailable)]), section(api.i18n.t('conversation.composer.effort_section'), efforts, shown.length));
+      listBox.append(effortHead, ...(models.effort?.unavailable === undefined ? [] : [el('div', 'assistant-model-why', models.effort.unavailable)]), section(api.i18n.t('conversation.composer.effort_section'), efforts, shown.length));
     }
   };
 

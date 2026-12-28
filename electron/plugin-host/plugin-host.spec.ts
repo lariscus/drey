@@ -7,6 +7,7 @@ import { PLUGIN_API_VERSION, type SectionSearchProvider, type TaskQueryProvider 
 import { ConversationTools } from '../conversation';
 import { PluginMcpTools } from '../mcp';
 import { assistantVaultOptions, PluginHost, type PluginHostDeps } from './plugin-host';
+import { ModelSources } from '../plugin-models';
 
 vi.mock('electron', () => ({ app: { getVersion: () => '1.0.0', getPath: () => '' }, webContents: { fromId: () => undefined } }));
 
@@ -117,10 +118,10 @@ describe('drey.config', () => {
 });
 
 describe('drey.llm.chooseModel', () => {
-  const chooser = () => {
+  const chooser = (modelSources?: ModelSources) => {
     const config = { now: { llm: { enabled: true, model: 'a', mayReadPrivate: false }, daily: { dir: 'daily' } } };
     const patch = vi.fn((part: object) => void (config.now = { ...config.now, ...part }));
-    const host = new PluginHost({ userRoot: os.tmpdir(), appConfig: { get: () => config.now, patch }, log: () => undefined } as unknown as PluginHostDeps);
+    const host = new PluginHost({ userRoot: os.tmpdir(), appConfig: { get: () => config.now, patch }, modelSources, log: () => undefined } as unknown as PluginHostDeps);
     const choose = (model: unknown): Promise<unknown> => host.handleInvoke({ pluginId: 'assistant', method: 'drey.llm.chooseModel', payload: { model } }, 1);
     return { config, patch, choose };
   };
@@ -130,9 +131,20 @@ describe('drey.llm.chooseModel', () => {
     const chosen = choose('b');
     config.now = { ...config.now, llm: { ...config.now.llm, mayReadPrivate: true } };
     await chosen;
-    expect(config.now).toEqual({ llm: { enabled: true, model: 'b', mayReadPrivate: true }, daily: { dir: 'daily' } });
+    expect(config.now).toEqual({ llm: { enabled: true, model: 'b', mayReadPrivate: true, pluginModel: null }, daily: { dir: 'daily' } });
     await choose(null);
     expect(config.now.llm.model).toBeNull();
+  });
+
+  it('takes a model a plugin brings beside the provider’s own, which stays as it is; one that is not there is refused', async () => {
+    const sources = new ModelSources(() => undefined);
+    sources.register('demo', { id: 'demo', name: 'Demo', leavesComputer: true, models: () => [{ id: 'm', name: 'M 1', tools: true, pictures: true, pdfs: true, efforts: [] }], answer: async function* () { /* never asked */ } });
+    const { config, choose } = chooser(sources);
+    await choose('plugin:demo/m');
+    expect(config.now.llm).toMatchObject({ model: 'a', pluginModel: { source: 'demo', model: 'm', name: 'M 1 · Demo' } });
+    await expect(choose('plugin:demo/gone')).rejects.toThrow();
+    await choose('b');
+    expect(config.now.llm).toMatchObject({ model: 'b', pluginModel: null });
   });
 
   it('refuses what is no model', async () => {

@@ -44,7 +44,7 @@ export function pluginModelOf(id: string): Pick<PluginModelPick, 'source' | 'mod
 
 /** The connection a request takes now. A plugin's model never inherits what he allowed the provider. */
 export function activeLlm({ pluginModel, privateSources, ...llm }: LlmConfig): ActiveLlm {
-  if (pluginModel === null) {
+  if (pluginModel == null) {
     return llm;
   }
   const { source, model, name, contextTokens, local } = pluginModel;

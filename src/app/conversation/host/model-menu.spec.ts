@@ -173,7 +173,7 @@ describe('the one model and effort menu (req-880; req-400, req-873)', () => {
     expect(a!.textContent).toBe('A · CworkNo PDF files: too old');
     expect([b!.getAttribute('aria-disabled'), b!.title, b!.querySelector('.model-row-lack')?.textContent]).toEqual(['true', 'Not signed in.', 'Not signed in.']);
     expect([low!.getAttribute('aria-disabled'), low!.title]).toEqual(['true', none]);
-    expect([...document.querySelectorAll('.assistant-picker-note')].map((note) => note.textContent)).toEqual([none]);
+    expect([...document.querySelectorAll('.assistant-model-why')].map((note) => note.textContent)).toEqual([none]);
     expect(document.querySelector<HTMLInputElement>('.assistant-picker-hand input')!.value).toBe('');
     b!.click();
     low!.click();
