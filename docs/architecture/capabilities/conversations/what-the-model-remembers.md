@@ -45,7 +45,7 @@ The Assistant sends the whole chat, but not everything in the form it once had:
 
 | Of an earlier turn | What the model gets again |
 |---|---|
-| Your words | unchanged |
+| Your words | unchanged, with the time you sent them |
 | The open note | one line that names it |
 | An attached file | its text, or its name if it is long and the model reads files itself. The text is that of then, as long as Drey still has the message in memory, and after that the file as it is now, or a remark that it is gone |
 | A picture | its path |

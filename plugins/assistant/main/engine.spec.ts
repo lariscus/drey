@@ -10,7 +10,6 @@ import {
   runTasksListTool,
   taskArgsCarryScopeRestriction,
 } from './tasks-tool';
-import { buildDateNote } from './ask-prompts';
 import { DEFAULT_APP_CONFIG, normalizeAppConfig, AppConfig } from '../../../shared/app-config';
 import type { LlmChatResult, ChatMessage, LlmCapabilities, ToolSpec } from '../../../shared/llm';
 import type { SdkTaskRecord } from '../../../shared/plugin-api';
@@ -1296,18 +1295,13 @@ describe('assistant plugin — task evaluation fixes (57d)', () => {
     expect(taskArgsCarryScopeRestriction('{"includeDone":true}')).toBe(false);
   });
 
-  it('the system prompt carries today and the task rule', async () => {
+  it('the system prompt carries the task rule', async () => {
     const h = chatHarness();
     h.tasksTool = { spec: TASKS_LIST_SPEC, run: async () => '', query: async () => [] };
     await h.engine.ask(ASK);
     const system = String(h.calls[0]?.messages[0]?.content);
-    expect(system).toMatch(/Today is \d{4}-\d{2}-\d{2} \(\w+day\)\./);
     expect(system).toContain('is answered from this tool');
     expect(system).toContain('only when the owner asks you to modify');
-  });
-
-  it('buildDateNote names the local date and weekday', () => {
-    expect(buildDateNote(new Date(2026, 9, 10))).toBe('Today is 2026-10-10 (Saturday).');
   });
 
   it('a fence that changes nothing is an answer, not a proposal', async () => {

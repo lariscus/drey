@@ -905,7 +905,6 @@ export class ChatEngine {
       skills: withTools ? skills.lines : [],
       ...(skillOpen ? { skillOpen: true } : {}),
       ...(reach !== undefined ? { reach } : {}),
-      now: new Date(),
     });
     // req-674: what the owner changed in the document since Pia's last turn in this chat, against
     // the text that turn saw — before the document, so she need not find it. A resumed session gets
@@ -1162,7 +1161,7 @@ export class ChatEngine {
       ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming, scans));
       const { label } = naming;
       const asks = errand !== null && note !== null ? errandBlock(note, errand, names) : action === 'ask' ? openErrands([...(note === null ? [] : [note]), ...sent.extraFiles], names) : '';
-      const userBody = [`${buildAskUserMessage(sent, { changes, questions: questionsLine, naming, skills: skillsBlock(picked) })}${waiting}${standing}`, ...(asks === '' ? [] : [asks])].join('\n\n');
+      const userBody = [`${buildAskUserMessage(sent, { at: userTurn.at, changes, questions: questionsLine, naming, skills: skillsBlock(picked) })}${waiting}${standing}`, ...(asks === '' ? [] : [asks])].join('\n\n');
       const replay = useSession
         ? []
         : (
@@ -1510,7 +1509,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // 6b · What the next turn needs of this one (req-349): the message as it was sent, but for the document's text
     // (req-674), which a past turn names in one line: one call carries the document once, in its newest message.
     this.sessions.record(chatPath, userTurnIndex, {
-      message: buildAskUserMessage(sent, { changes, documentInline: false, naming, skills: skillsBlock(picked) }),
+      message: buildAskUserMessage(sent, { at: userTurn.at, changes, documentInline: false, naming, skills: skillsBlock(picked) }),
       naming: naming.files.some((name) => name !== null),
     });
     // The document's text reached the model: it rode the message, it was read, or the model's own changes made it.
