@@ -679,9 +679,13 @@ export class ChatEngine {
     return profile.id === this.getConfig({}).profile?.id;
   }
 
-  /** Whether the model of the default profile may read *Private* folders. */
-  mayReadPrivate(): boolean {
-    return readsPrivate(this.getConfig({}).llm);
+  /** Whether the model that answers the chat may read *Private* folders; null: the one of the default profile. */
+  async mayReadPrivate(chat: string | null): Promise<boolean> {
+    if (chat === null) {
+      return readsPrivate(this.getConfig({}).llm);
+    }
+    const view = await this.store.read(chat).catch(() => null);
+    return view !== null && this.chatReadsPrivate(view.frontmatter);
   }
 
   /** The next turn on `chatPath` waits for `turn`. */

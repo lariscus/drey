@@ -4,12 +4,13 @@
  * comes of something he asked for stands in the chat he asked in, all else in the chat of the thing or in the general chat of the day, and never in a chat in which he writes or she answers: that is looked at again after.
  */
 import { dayOfChat, keyOfThing, newsText, type ChatNoteStore, type ConversationMeta } from '../../../shared/conversation';
-import type { AbilityDone, AbilityNewsSaid, PluginAbilities } from '../../../shared/plugin-api';
+import type { AbilityDone, AbilityNewsList, AbilityNewsSaid, PluginAbilities } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
 import type { ChatNewsMeta } from '../shared/chat-note.js';
 import type { NewsTold } from '../shared/news.js';
 import { AskedIn } from './asked-in';
 import type { NewsBooks } from './news-books';
+import { occasionOf, partsOf, thingOfTold, toldEntry, toldOf, type Told } from './told-news';
 
 /** Reports of one piece of work come one after the other: those of this time are one message. */
 export const TOGETHER_MS = 2_000;
@@ -36,7 +37,8 @@ export interface PluginNewsDeps {
   readonly store: Pick<ChatNoteStore, 'list' | 'read' | 'create' | 'append'>;
   readonly newChat: () => { readonly provider: string; readonly model: string | null };
   readonly turns: {
-    mayReadPrivate(): boolean;
+    /** Whether the model that answers the chat may; null: the default profile's. */
+    mayReadPrivate(chat: string | null): Promise<boolean>;
     /** Ends with the turns of the chat; null: none runs. */
     answering(chat: string): Promise<unknown> | null;
     between(chat: string, write: () => Promise<void>): Promise<void>;
@@ -50,33 +52,9 @@ export interface PluginNewsDeps {
   readonly now?: () => Date;
 }
 
-const occasionOf = ({ id, key }: Pick<AbilityNewsSaid, 'id' | 'key'>): string => JSON.stringify([id, key]);
+const HELD_BACK = { text: null, private: false, foreign: [] } as const;
 const placeOf = ({ workspaceId, vaultId }: Home): string => workspaceId ?? vaultId;
 const bookOf = (home: Home, ability: string): string => JSON.stringify([placeOf(home), ability]);
-
-/** A list as one of the books keeps it; the file may have been written by anybody. */
-function partsOf(text: string): readonly unknown[] {
-  try {
-    const parts: unknown = JSON.parse(text);
-    return Array.isArray(parts) ? parts : [];
-  } catch {
-    return [];
-  }
-}
-
-/** An occasion that was said, with the turn that said it. */
-interface Told {
-  readonly occasion: string;
-  readonly chat: unknown;
-  readonly at: unknown;
-}
-
-const toldEntry = (item: Item, chat: string, at: string): string => JSON.stringify([occasionOf(item), chat, at]);
-function toldOf(entry: string): Told {
-  const [occasion, chat, at] = partsOf(entry);
-  return { occasion: String(occasion), chat, at };
-}
-const thingOfTold = (told: Told): unknown => partsOf(told.occasion)[0];
 
 function groupedBy<K>(items: readonly Item[], keyOf: (item: Item) => K): ReadonlyMap<K, readonly Item[]> {
   const groups = new Map<K, Item[]>();
@@ -193,7 +171,8 @@ export class PluginNews {
     if (home === null) {
       return;
     }
-    const due = await this.due(home);
+    const may = await this.deps.turns.mayReadPrivate(null);
+    const due = await this.due(home, may);
     if (due.length === 0 || this.ending.signal.aborted) {
       return;
     }
@@ -206,16 +185,32 @@ export class PluginNews {
     const day = formatDateTime(this.now()).slice(0, 10);
     const byChat = groupedBy(due, (item) => chatFor(item, chats, day));
     for (const [chat, items] of byChat) {
+      const reader = chat === null ? may : await this.deps.turns.mayReadPrivate(chat);
+      const judged = reader === may ? items : await this.judgedFor(home, items, reader);
       if (this.free(chat)) {
-        await this.say(home, { chat, day: chats.find(({ id }) => id === chat)?.about === undefined, known: chats.map(({ id }) => id) }, items);
+        await this.say(home, { chat, reader, day: chats.find(({ id }) => id === chat)?.about === undefined, known: chats.map(({ id }) => id) }, judged);
       }
     }
   }
 
+  private read({ workspaceId, vaultIds }: Home, mayReadPrivate: boolean): Promise<readonly AbilityNewsList[]> {
+    return this.deps.abilities.news({ workspaceId, vaultIds, mayReadPrivate, signal: this.ending.signal });
+  }
+
+  /** The items as the model of another chat may have them. One that is not listed for it is held back. */
+  private async judgedFor(home: Home, items: readonly Item[], reader: boolean): Promise<readonly Item[]> {
+    const lists = await this.read(home, reader);
+    return items.map((item) => {
+      const news = lists.find(({ ability }) => ability === item.ability)?.news ?? [];
+      const found = news.find((one): one is AbilityNewsSaid => !('unknown' in one) && occasionOf(one) === occasionOf(item));
+      return { ...item, ...(found ?? (reader ? {} : HELD_BACK)) };
+    });
+  }
+
   /** What was not said yet. What is off the list by now is forgotten, so it is said again when it comes back; of a thing the plugin does not know yet, nothing changes. */
-  private async due(home: Home): Promise<readonly Item[]> {
-    const { abilities, books, turns } = this.deps;
-    const lists = await abilities.news({ workspaceId: home.workspaceId, vaultIds: home.vaultIds, mayReadPrivate: turns.mayReadPrivate(), signal: this.ending.signal });
+  private async due(home: Home, may: boolean): Promise<readonly Item[]> {
+    const { books } = this.deps;
+    const lists = await this.read(home, may);
     const due: Item[] = [];
     for (const { ability, news } of lists) {
       if (news === null) {
@@ -257,7 +252,7 @@ export class PluginNews {
     return true;
   }
 
-  private async say(home: Home, to: { readonly chat: string | null; readonly day: boolean; readonly known: readonly string[] }, items: readonly Item[]): Promise<void> {
+  private async say(home: Home, to: { readonly chat: string | null; readonly reader: boolean; readonly day: boolean; readonly known: readonly string[] }, items: readonly Item[]): Promise<void> {
     const { store, turns, sentence, log } = this.deps;
     const words = (item: Item): string => item.text ?? sentence(item.why);
     const first = items[0]!;
@@ -265,6 +260,9 @@ export class PluginNews {
     try {
       const into = to.chat ?? (await store.create({ text: first.private ? sentence(first.why) : words(first), ...this.deps.newChat() }));
       await turns.between(into, async () => {
+        if ((await turns.mayReadPrivate(into)) !== to.reader) {
+          return; // a turn before this gave the chat another model
+        }
         const reads = { private: items.some((item) => item.private), foreign: [...new Set(items.flatMap(({ foreign }) => foreign))] };
         if (reads.private || reads.foreign.length > 0) {
           await turns.noteReads(into, reads);
@@ -273,6 +271,10 @@ export class PluginNews {
         at = formatDateTime(this.now());
         await store.append(into, { role: 'assistant', at, meta: { news }, text: newsText(items.map(words)), attachments: [], tool: [], context: [], contextStatus: null, start: 0 });
       });
+      if (at === '') {
+        this.look();
+        return;
+      }
       for (const [ability, said] of groupedBy(items, (item) => item.ability)) {
         const book = bookOf(home, ability);
         await this.keep('told', book, [...(await this.deps.books.list('told', book)), ...said.map((item) => toldEntry(item, into, at))]);

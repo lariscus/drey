@@ -18,7 +18,7 @@ afterEach(() => vi.useRealTimers());
 function setUp(notes: Record<string, string> = {}, config = new Map<string, unknown>()) {
   const files = new Map(Object.entries(notes));
   const lists: Record<string, AbilityNewsList['news']> = {};
-  const says = { enabled: true, workspace: 'w1' as string | null, vault: 'v1', switchTo: null as string | null, mayReadPrivate: true, failing: false };
+  const says = { enabled: true, workspace: 'w1' as string | null, vault: 'v1', switchTo: null as string | null, defaultMay: true, cloud: [] as string[], turnsCloud: false, failing: false };
   const reads: unknown[] = [];
   const told: NewsTold[] = [];
   const log: string[] = [];
@@ -36,15 +36,15 @@ function setUp(notes: Record<string, string> = {}, config = new Map<string, unkn
   const start = () =>
     new PluginNews({
       enabled: () => says.enabled,
-      abilities: { news: async ({ workspaceId, vaultIds }) => {
-        const all = workspaceId === 'w1' || (workspaceId === null && vaultIds[0] === 'v1') ? Object.entries(lists).map(([ability, news]) => ({ ability, news })) : [];
+      abilities: { news: async ({ workspaceId, vaultIds, mayReadPrivate }) => {
+        const all = workspaceId === 'w1' || (workspaceId === null && vaultIds[0] === 'v1') ? Object.entries(lists).map(([ability, news]) => ({ ability, news: news?.map((one) => ('unknown' in one || !one.private || mayReadPrivate ? one : { ...one, text: null, private: false, foreign: [] })) ?? null })) : [];
         says.vault = says.switchTo ?? says.vault;
         return all;
       } },
       home: async () => ({ vaultId: says.vault, vaultIds: [says.vault], workspaceId: says.workspace }),
       store,
       newChat: () => ({ provider: 'openai-compat', model: 'm' }),
-      turns: { mayReadPrivate: () => says.mayReadPrivate, answering: () => running, between: async (_chat, write) => write(), noteReads: async (into, read) => void reads.push([into, read]) },
+      turns: { mayReadPrivate: async (into) => (into === null ? says.defaultMay : !says.cloud.includes(into)), answering: () => running, between: async (into, write) => (says.turnsCloud ? void says.cloud.push(into) : undefined, write()), noteReads: async (into, read) => void reads.push([into, read]) },
       books: new NewsBooks({ get: async <T>(key: string) => structuredClone(config.get(key)) as T, set: async (key, value) => void config.set(key, structuredClone(value)) }),
       sentence: (why) => `Something ${why}.`,
       told: (one) => void told.push(one),
@@ -189,6 +189,33 @@ describe('Pia speaks by herself', () => {
     expect(w.reads).toEqual([[TODAY, { private: true, foreign: ['Mails'] }]]);
     expect(w.lastOf(TODAY).text).toBe('Plan 1 is ready.\n\nSomething waits.');
     expect(w.lastOf(TODAY).meta.news![1]).toEqual({ ability: 'demo', id: '2', why: 'waits', closed: true });
+  });
+
+  it('a private sentence only where the model of that chat may read it, whatever the default one may', async () => {
+    const own = 'chats/2026/12/2026-12-20-own.md';
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00'), [own]: chat('2026-12-20T08:00:00', 'about: "demo::1"\n') });
+    w.says.cloud = [own];
+    w.lists['demo'] = [item('1', { private: true }), item('2', { private: true })];
+    await w.pass();
+    expect([w.lastOf(own).text, w.lastOf(own).meta.news]).toEqual(['Something waits.', [{ ability: 'demo', id: '1', why: 'waits', closed: true }]]);
+    expect(w.lastOf(TODAY).text).toBe('Plan 2 is ready.');
+    expect(w.reads).toEqual([[TODAY, { private: true, foreign: [] }]]);
+    // The other way round: the default one may not, the one of the chat may.
+    const v = setUp({ [own]: chat('2026-12-20T08:00:00', 'about: "demo::1"\n') });
+    v.says.defaultMay = false;
+    v.lists['demo'] = [item('1', { private: true })];
+    await v.pass();
+    expect(v.lastOf(own).text).toBe('Plan 1 is ready.');
+  });
+
+  it('a private sentence not into a chat that got another model while the lists were read', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    w.says.turnsCloud = true;
+    w.lists['demo'] = [item('1', { private: true })];
+    await w.pass();
+    expect(w.turnsOf(TODAY)).toHaveLength(2);
+    await w.pass();
+    expect(w.lastOf(TODAY).text).toBe('Something waits.');
   });
 
   it('not while models are off, and not in the chats of another workspace', async () => {
