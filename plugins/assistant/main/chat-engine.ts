@@ -54,7 +54,7 @@ import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } 
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
-import type { AskForPicture, CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, SdkTaskRecord, WebPictureQuestion, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
+import type { AbilityConversation, AbilityRequest, AbilityState, AskForPicture, CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, SdkTaskRecord, WebPictureQuestion, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow,
@@ -111,6 +111,7 @@ import { isAbort, normalizeDoc } from './doc-reply';
 import { afterWrite } from './after-write';
 import { NO_IMAGES, turnImages, type ImagePorts } from './turn-images';
 import { NO_SCANS, turnScans, type ScanPorts } from './turn-scans';
+import { AbilityTurn, guidesReadIn, pointedAt, statesBlock } from './ability-turn';
 import { CallVaults } from './call-vaults';
 import { TurnChanges, type TurnChange } from './turn-changes';
 import { TurnPages } from './turn-pages';
@@ -158,6 +159,8 @@ export type ChatFn = (
     toolGroups?: readonly string[] | 'all';
     /** ADR-0175: the call may read the guides (SDK 1.243). */
     guides?: true;
+    /** ADR-0204: the tools other plugins gave the Assistant (SDK 1.267). */
+    abilities?: AbilityConversation;
     sessionRef?: string;
     attachments?: ChatAttachment[];
     onDelta?: (text: string) => void;
@@ -289,6 +292,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   toolSpecs?(options: ChatCallOptions): readonly ToolSpec[];
   /** ADR-0175: the guides there are now (`ctx.guides.list`). Absent: none is named. */
   guides?(): readonly GuideEntry[];
+  /** ADR-0204: how things stand with what other plugins added (`ctx.abilities.states`). Absent: nothing did. */
+  abilityStates?(request: Omit<AbilityRequest, 'workspaceId'>): Promise<readonly AbilityState[]>;
   /** ADR-0181: the owner's skills (`ctx.skills`). Absent: there are none. */
   skills?: PluginSkills;
   /** ADR-0181: the tool that makes the draft of a new skill, under this turn's reader; null, or absent: no folder takes one. */
@@ -788,6 +793,8 @@ export class ChatEngine {
     // What the tools did to the note in this turn, in order.
     const changed = new TurnChanges();
     const callVaults = new CallVaults();
+    // ADR-0204: only where he sees the chat, for a call may wait for his click.
+    const abilities = action === 'ask' ? new AbilityTurn(guidesReadIn(view.turns), pointedAt(view.turns, attachments)) : null;
     const attachedAt = noteFile === null ? null : { vaultId: noteFile.vaultId ?? '', path: noteFile.path };
     const noteChanges = (): readonly TurnChange[] => (attachedAt === null ? [] : changed.of(attachedAt.vaultId, attachedAt.path));
     // External tools (ADR-0063): web_search, web_fetch and the user's MCP
@@ -929,6 +936,8 @@ export class ChatEngine {
 
     let images = NO_IMAGES;
     let imagesMade = false;
+    /** How things stand with what other plugins added; null: not read yet. */
+    let standing: string | null = null;
     /** The pages of attached scans, for the calls that take no tools. */
     let scans = NO_SCANS;
     const clock = new TurnClock();
@@ -995,6 +1004,7 @@ export class ChatEngine {
       ...(withTools && !oneNote ? { toolGroups: 'all' as const } : {}),
       // ADR-0175: a comment may ask for a tag or a task too; a review pass changes neither.
       ...(withTools && action !== 'review' ? { guides: true as const } : {}),
+      ...(withTools && abilities !== null ? { abilities } : {}),
       // req-677, D-155: crew_request's sentence ends the turn word for word — the model gets no round to add promises.
       ...(withTools && crewSentence !== undefined ? { finalTools: [CREW_REQUEST_TOOL_NAME] } : {}),
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
@@ -1109,6 +1119,7 @@ export class ChatEngine {
               // req-746: a path a call names is a file she has seen, for a view she proposes later in this turn.
               if (event.phase === 'start') {
                 callVaults.started(event);
+                abilities?.started(event);
                 seenFiles.add(event.argsJson);
               }
               if (taskId !== undefined) {
@@ -1145,7 +1156,7 @@ export class ChatEngine {
       ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming, scans));
       const { label } = naming;
       const asks = errand !== null && note !== null ? errandBlock(note, errand, names) : action === 'ask' ? openErrands([...(note === null ? [] : [note]), ...sent.extraFiles], names) : '';
-      const userBody = [`${buildAskUserMessage(sent, { changes, questions: questionsLine, naming, skills: skillsBlock(picked) })}${waiting}`, ...(asks === '' ? [] : [asks])].join('\n\n');
+      const userBody = [`${buildAskUserMessage(sent, { changes, questions: questionsLine, naming, skills: skillsBlock(picked) })}${waiting}${standing}`, ...(asks === '' ? [] : [asks])].join('\n\n');
       const replay = useSession
         ? []
         : (
@@ -1202,6 +1213,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       }
     };
     const send = async (useSession: boolean, withTools: boolean): Promise<LlmChatResult> => {
+      // Read here, so a stop ends it like the answer, and once per turn, so a retry sends the same.
+      standing ??= abilities === null ? '' : await this.standing({ vaultIds: targets, mayReadPrivate: local, signal: stop ?? new AbortController().signal }, { notePrivate, noteForeign: foreign.note });
       // Here, where a stop ends the turn like one during the answer: a model never shown a picture is asked first.
       if (!imagesMade) {
         images = await turnImages(this.ports, request, caps.imageAttachments, taskId);
@@ -1383,7 +1396,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // the answer's subset. Best-effort overall: an index failure never
     // fails the ask.
     const posthocEntries: ChatToolEntry[] = [];
-    let toolEntries = withoutTabTexts(callVaults.kept(toolEntriesFromTrace(result.toolTrace)));
+    let toolEntries = withoutTabTexts(callVaults.kept(abilities?.kept(toolEntriesFromTrace(result.toolTrace)) ?? toolEntriesFromTrace(result.toolTrace)));
     if (tasksTool !== null && answerText.trim() !== '') {
       toolEntries = refineTasksEntries(toolEntries, answerText);
       if (!modelCalledTasks) {
@@ -1461,6 +1474,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       tool: [
         ...(reports?.withoutTexts(toolEntries) ?? toolEntries),
         ...(reports?.entries() ?? []),
+        ...(abilities?.cards() ?? []),
         ...changed.written(attachedAt),
         ...posthocEntries,
       ],
@@ -1552,6 +1566,32 @@ ${openCommentsBlock(noteFile.path, openComments)}`
   async readsOf(chat: string, view: ChatNoteView): Promise<FilingReads> {
     const foreign = await this.foreignReads.turn(chat, view.frontmatter.readForeign ?? []);
     return { mayReadPrivate: readsPrivate(this.getConfig().llm), private: isBound(view) || this.privateReads.holds(chat), foreign: foreign.sources() };
+  }
+
+  /** Records with the chat what a call read that ran on his click; rejects where its note cannot say it. */
+  async noteReads(chat: string, reads: { readonly private: boolean; readonly foreign: readonly string[] }): Promise<void> {
+    if (reads.private && !(await this.privateReads.record(chat))) {
+      throw new Error(this.sentence(UNRECORDED_KEY));
+    }
+    await (await this.foreignReads.turn(chat, [])).note(reads.foreign);
+  }
+
+  /** The lines of the abilities for a message, once what they hold is recorded with the chat. A failure leaves them out, never the message. */
+  private async standing(request: Omit<AbilityRequest, 'workspaceId'>, reads: { readonly notePrivate: () => Promise<void>; readonly noteForeign: (sources: readonly string[]) => Promise<void> }): Promise<string> {
+    try {
+      const states = (await this.ports.abilityStates?.(request)) ?? [];
+      if (states.some((state) => state.private)) {
+        await reads.notePrivate();
+      }
+      await reads.noteForeign(states.flatMap((state) => state.foreign));
+      return statesBlock(states);
+    } catch (error) {
+      if (request.signal.aborted) {
+        throw error;
+      }
+      this.ports.log?.(`how things stand with the abilities was not read: ${String(error)}`, 'warn');
+      return '';
+    }
   }
 
   /** A first question that failed leaves no chat behind, unless somebody wrote into its note meanwhile. */

@@ -33,6 +33,7 @@ export {
   type ChatSkillMeta,
   type ChatNoteTurn,
   type ChatNoteView,
+  type ChatCardEntry,
   type ChatToolEntry,
   type ChatTurnUsage,
   EDIT_PROPOSAL_MARKER,

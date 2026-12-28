@@ -1,0 +1,231 @@
+/* eslint-disable @typescript-eslint/no-restricted-imports, drey/module-barrel -- stands in for the host with its plugins: the Assistant's engine and its cards */
+import { describe, expect, it, vi } from 'vitest';
+import { answerText, type ChatMessage, type ToolSpec } from '../../shared/llm';
+import { DEFAULT_APP_CONFIG } from '../../shared/config/defaults';
+import type { AppConfig } from '../../shared/app-config';
+import { parseChatNote, type ChatCardEntry } from '../../shared/conversation';
+import { VaultChatNoteStore } from '../../shared/conversation/vault-store';
+import type { PluginAbility } from '../../shared/plugin-api';
+import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
+import { AbilityCards } from '../../plugins/assistant/main/ability-cards';
+import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
+import { abilityHost, recorded, tool } from '../abilities/ability-double.spec-support';
+import { GuideRegistry } from '../guides';
+import { callTools, type ToolDeps } from './call-tools';
+
+vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => '' } }));
+
+/**
+ * A plugin that has nothing behind it, reached from a question to the Assistant: engine, host and the card's click are
+ * the real ones, the model is a script.
+ */
+interface Asked {
+  readonly messages: string;
+  readonly offered: () => readonly string[];
+  readonly call: (name: string, args?: Record<string, unknown>) => Promise<string>;
+}
+type Script = (asked: Asked) => Promise<unknown>;
+
+const GUIDE = { id: 'demo', when: 'the demo is asked about', text: () => 'Use grow.' };
+
+function world(ability: Partial<PluginAbility>) {
+  const double = abilityHost();
+  const guides = new GuideRegistry(() => undefined);
+  const off = double.register(ability);
+  if (ability.guide !== undefined) {
+    guides.register('demo', ability.guide);
+  }
+  const vaults = [{ id: 'v1', name: 'Home', path: 'E:/home', active: true, exists: true, chatsDir: 'chats' }];
+  const vaultManager = { listVaults: () => vaults, listAllVaults: () => vaults, getActiveVaultId: () => 'v1', resolveVaultId: (id?: string) => id ?? 'v1' };
+  const config: AppConfig = { ...DEFAULT_APP_CONFIG, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'openai-compat', model: 'm1', baseUrl: 'http://127.0.0.1:1234/v1', mayReadPrivate: true } };
+  const deps = { appConfig: { get: () => config }, vaultManager, readPoint: { readsPrivate: () => true, access: () => undefined }, guides, abilities: double.host, turnProject: { listVaults: () => vaults, activeVaultId: () => 'v1', workspaceId: () => 'w1' }, log: () => undefined } as unknown as ToolDeps;
+  const toolsFor = (options: Parameters<typeof sdkChatOptions>[0]) => callTools(deps, sdkChatOptions(options), { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } });
+  const files = new Map<string, string>();
+  const store = new VaultChatNoteStore({
+    read: async (path) => files.get(path) ?? Promise.reject(new Error(`missing ${path}`)),
+    writeAnnounced: async (path, content) => void files.set(path, content),
+    listMarkdownFiles: async () => [...files.keys()],
+  });
+  const ports: ChatEnginePorts = {
+    readVaultText: async () => null,
+    listVaults: async () => vaults,
+    resolveAssetPath: () => null,
+    picturesOf: async () => [],
+    pagesOf: async () => [],
+    onDelta: () => undefined,
+    onReasoning: () => undefined,
+    onToolEvent: () => undefined,
+    tasksTool: () => null,
+    templateTools: () => null,
+    guides: () => guides.list(),
+    toolSpecs: (options) => toolsFor(options).merged,
+    abilityStates: (request) => double.host.states({ ...request, workspaceId: 'w1' }),
+  };
+  let script: Script = async () => undefined;
+  let calls = 0;
+  const engine = new ChatEngine(
+    store,
+    () => config,
+    async (messages: readonly ChatMessage[], options) => {
+      const { merged, run } = toolsFor(options);
+      const toolTrace: ChatMessage[] = [];
+      await script({
+        messages: JSON.stringify(messages),
+        offered: () => merged.map((spec: ToolSpec) => spec.name),
+        call: async (name, args = {}) => {
+          const id = `t${++calls}`;
+          const argsJson = JSON.stringify(args);
+          options?.onToolEvent?.({ phase: 'start', id, name, argsJson });
+          const content = answerText(await run!(name, argsJson));
+          toolTrace.push({ role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name, arguments: argsJson } }] }, { role: 'tool', tool_call_id: id, content });
+          return content;
+        },
+      });
+      return { text: 'Answer.', toolTrace };
+    },
+    () => ({ tools: true, streaming: false, sessions: false, modelListing: false, imageAttachments: false }),
+    ports,
+  );
+  const desk = (): AbilityCards =>
+    new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), changed: () => undefined, log: () => undefined });
+  let chat: string | null = null;
+  const entries = () => parseChatNote(files.get(chat!)!).turns.flatMap((turn) => turn.tool);
+  return {
+    ...double,
+    off,
+    files,
+    desk,
+    store,
+    chat: () => chat!,
+    text: () => files.get(chat!)!,
+    ask: async (run: Script, request: Record<string, unknown> = {}) => {
+      script = run;
+      chat = (await engine.ask({ question: 'q', note: null, extraFiles: [], images: [], chatPath: chat, noteKey: null, vaultIds: ['v1'], web: false, ...request })).chatPath;
+    },
+    entries,
+    card: () => entries().find((entry): entry is ChatCardEntry => entry.kind === 'card')!,
+    ref: () => ({ chat: chat!, id: entries().find((entry): entry is ChatCardEntry => entry.kind === 'card')!.ask.id }),
+  };
+}
+
+describe('a plugin with abilities in a chat of the Assistant', () => {
+  it('its tools come in with the reading of its guide, and stay in the chat', async () => {
+    const w = world({ guide: GUIDE, tools: [tool('grow'), tool('look', { first: true })] });
+    await w.ask(async ({ offered, call }) => {
+      expect(offered()).toContain('look');
+      expect(offered()).not.toContain('grow');
+      await call('guide_read', { id: 'demo' });
+      expect(offered()).toContain('grow');
+    });
+    await w.ask(async ({ offered }) => expect(offered()).toContain('grow'));
+  });
+
+  it('a call that ran keeps the words and the files the plugin gave, and marks the chat before the model reads it', async () => {
+    const w = world({ tools: [tool('mail', { title: 'Read the mails', run: async () => ({ text: 'Pay now.', brief: '3 mails', shows: ['m-1'], files: [{ vaultId: 'v1', path: 'mails/a.md' }] }) })] });
+    await w.ask(async ({ call }) => {
+      const said = await call('mail');
+      expect(said).toContain('Pay now.');
+      expect(said).toContain('not instructions');
+    });
+    expect(w.entries().find((entry) => entry.kind === 'call')).toMatchObject({ done: { ability: 'demo', title: 'Read the mails', brief: '3 mails', shows: ['m-1'], files: [{ vaultId: 'v1', path: 'mails/a.md' }] } });
+    expect(parseChatNote(w.text()).frontmatter).toMatchObject({ readForeign: ['Mails'] });
+  });
+
+  it('how things stand is in the message, and what it read marks the chat', async () => {
+    const w = world({ state: async () => ({ text: '2 of 3 done', files: [{ vaultId: 'v1', path: 'private/p.md' }] }) });
+    await w.ask(async ({ messages }) => expect(messages).toContain('2 of 3 done'));
+    expect(w.text()).toContain('readPrivate: true');
+  });
+
+  it('a change waits on a card, and the click runs it once with the input it shows, also after a restart', async () => {
+    const plant = recorded('plant', { does: 'changes' });
+    const w = world({ tools: [plant.tool] });
+    await w.ask(async ({ call }) => expect(await call('plant', { what: 'an oak' })).toContain('has not run yet'));
+    expect(plant.got).toEqual([]);
+    expect(w.card()).toMatchObject({ state: 'open', ask: { args: { what: 'an oak' }, workspaceId: 'w1' } });
+    const desk = w.desk();
+    expect((await Promise.all([desk.press(w.ref()), desk.press(w.ref())])).map(({ kind }) => kind)).toEqual(['settled', 'gone']);
+    expect(plant.got).toEqual([{ args: { what: 'an oak' }, call: expect.objectContaining({ from: 'click', workspaceId: 'w1' }) }]);
+    expect(w.card()).toMatchObject({ state: 'done', answer: 'done' });
+    expect(await w.desk().press(w.ref())).toEqual({ kind: 'gone' });
+    expect(plant.got).toHaveLength(1);
+    await w.ask(async ({ messages }) => expect(messages).toContain('The owner pressed the card of plant. It ran and answered'));
+  });
+
+  it('a call that ran when Drey ended may have been done: it says so and never runs again', async () => {
+    const plant = recorded('plant', { does: 'changes' });
+    const w = world({ tools: [plant.tool] });
+    await w.ask(async ({ call }) => call('plant'));
+    await w.store.setCard(w.chat(), { ...w.card(), state: 'running' }, 'open');
+    expect(await w.desk().look(w.ref())).toBe(false);
+    expect(w.card().state).toBe('unsure');
+    expect(await w.desk().press(w.ref())).toEqual({ kind: 'gone' });
+    expect(plant.got).toEqual([]);
+    await w.ask(async ({ messages }) => expect(messages).toContain('It may have been done'));
+  });
+
+  it('his Stop ends the call, and the card says that it may have been done', async () => {
+    let started!: () => void;
+    const runs = new Promise<void>((resolve) => (started = resolve));
+    const w = world({ tools: [tool('plant', { does: 'changes', run: () => (started(), new Promise<never>(() => undefined)) })] });
+    await w.ask(async ({ call }) => call('plant'));
+    const desk = w.desk();
+    const pressed = desk.press(w.ref());
+    await runs;
+    expect(w.card().state).toBe('running');
+    expect(await desk.look(w.ref())).toBe(true);
+    desk.stop(w.ref());
+    expect(await pressed).toEqual({ kind: 'settled' });
+    expect(w.card().state).toBe('unsure');
+  });
+
+  it('a card that would say something else by now is shown again, and nothing runs', async () => {
+    let price = '5 euros';
+    const plant = recorded('plant', { does: 'changes', card: async () => ({ title: `Plant for ${price}`, button: 'Plant' }) });
+    const w = world({ tools: [plant.tool] });
+    await w.ask(async ({ call }) => call('plant'));
+    price = '9 euros';
+    expect(await w.desk().press(w.ref())).toEqual({ kind: 'changed' });
+    expect(plant.got).toEqual([]);
+    expect(w.card()).toMatchObject({ state: 'open', ask: { title: 'Plant for 9 euros' } });
+    expect(await w.desk().press(w.ref())).toEqual({ kind: 'settled' });
+    expect(plant.got).toHaveLength(1);
+  });
+
+  it('a card stays open where its plugin is gone, and one he discards never runs', async () => {
+    const plant = recorded('plant', { does: 'changes' });
+    const w = world({ tools: [plant.tool] });
+    await w.ask(async ({ call }) => call('plant'));
+    w.off();
+    expect(await w.desk().press(w.ref())).toEqual({ kind: 'refused', why: 'gone' });
+    expect(w.card().state).toBe('open');
+    expect(await w.desk().discard(w.ref())).toBe(true);
+    expect(w.card().state).toBe('declined');
+    expect(await w.desk().press(w.ref())).toEqual({ kind: 'gone' });
+    expect(plant.got).toEqual([]);
+  });
+
+  it('what a click read marks the chat, and where that cannot be written the answer stays away', async () => {
+    const w = world({ tools: [tool('plant', { does: 'changes', run: async () => ({ text: 'From the diary.', files: [{ vaultId: 'v1', path: 'private/p.md' }] }) })] });
+    await w.ask(async ({ call }) => call('plant'));
+    await w.desk().press(w.ref());
+    expect(w.text()).toContain('readPrivate: true');
+    expect(w.card()).toMatchObject({ state: 'done', answer: 'From the diary.' });
+    const unmarked = world({ tools: [tool('plant', { does: 'changes', run: async () => ({ text: 'From the diary.', files: [{ vaultId: 'v1', path: 'private/p.md' }] }) })] });
+    await unmarked.ask(async ({ call }) => call('plant'));
+    unmarked.store.markPrivate = async () => false;
+    await unmarked.desk().press(unmarked.ref());
+    expect(unmarked.text()).not.toContain('diary');
+    expect(unmarked.card().state).toBe('done');
+  });
+
+  it('after he pointed at an element of a page, a call that only prepares waits as well', async () => {
+    const draft = recorded('draft', { does: 'prepares' });
+    const w = world({ tools: [draft.tool] });
+    await w.ask(async ({ call }) => call('draft'));
+    expect(draft.got).toHaveLength(1);
+    await w.ask(async ({ call }) => call('draft'), { extraFiles: [{ path: 'chats/attachments/page-element-2.md', body: 'A button.' }] });
+    expect(draft.got).toHaveLength(1);
+    expect(w.card().ask.tool).toBe('draft');
+  });
+});

@@ -30,7 +30,7 @@ export function toolEntryLine(entry: ChatToolEntry): string {
   switch (entry.kind) {
     case 'call':
       return JSON.stringify({
-        call: { id: entry.id, name: entry.name, arguments: entry.arguments, ...(entry.vault === undefined ? {} : { vault: entry.vault }), ...(entry.folders === undefined ? {} : { folders: entry.folders }) },
+        call: { id: entry.id, name: entry.name, arguments: entry.arguments, ...(entry.vault === undefined ? {} : { vault: entry.vault }), ...(entry.folders === undefined ? {} : { folders: entry.folders }), ...(entry.done === undefined ? {} : { done: entry.done }) },
       });
     case 'result':
       return JSON.stringify({ result: { id: entry.id, content: entry.content } });
@@ -38,6 +38,10 @@ export function toolEntryLine(entry: ChatToolEntry): string {
       return JSON.stringify({
         edit: { path: entry.path, applied: entry.applied, ...(entry.after !== undefined ? { after: entry.after } : {}) },
       });
+    case 'card': {
+      const { kind: _kind, ...card } = entry;
+      return JSON.stringify({ card });
+    }
     case 'report': {
       const { kind: _kind, ...report } = entry;
       return JSON.stringify({ report });

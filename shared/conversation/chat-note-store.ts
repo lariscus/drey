@@ -7,7 +7,7 @@
 import type { ConversationStore, SetTitleOptions } from './conversation-store';
 import type { NewConversation, StoredConversation } from './conversation';
 // eslint-disable-next-line drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs)
-import type { ChatNoteTurn, ChatNoteView } from './chat-note/types';
+import type { ChatCardEntry, ChatNoteTurn, ChatNoteView } from './chat-note/types';
 // eslint-disable-next-line drey/module-barrel -- as above
 import type { ReportAt, ReportOutcome } from './chat-note/report';
 
@@ -91,6 +91,11 @@ export interface ChatNoteStore extends ConversationStore<ChatNoteTurn, NewChatNo
    * and the chat lets go of its text, or it stays in the answer. False when it is settled already or gone.
    */
   settleReport(id: string, at: ReportAt, outcome: ReportOutcome): Promise<boolean>;
+  /**
+   * SDK 1.267 (ADR-0204): puts `card` in place of the chat's card with its id, while that one is still `from`. False
+   * where it is not: another click came first, or the card is gone.
+   */
+  setCard(id: string, card: ChatCardEntry, from: ChatCardEntry['state']): Promise<boolean>;
   /** Renames the chat and bumps `updated:`, so lists re-sort; `ifTitle` as the port says (req-874). */
   setTitle(id: string, title: string, options?: SetTitleOptions): Promise<boolean>;
 }

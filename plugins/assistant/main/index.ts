@@ -22,6 +22,8 @@ import {
 } from '../shared/stage.js';
 import { ChatEngine } from './chat-engine';
 import { fromOthers } from './errand-turn';
+import { THINGS_CHANGED } from '../shared/ability-card.js';
+import { AbilityCards, handleAbilities } from './ability-cards';
 import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
@@ -170,6 +172,17 @@ const plugin: MainPluginModule = {
       }
     });
 
+    const abilityCards = new AbilityCards({
+      store: chatStore,
+      abilities: ctx.abilities,
+      readsOf: (chat, view) => chatEngine.readsOf(chat, view),
+      noteReads: (chat, reads) => chatEngine.noteReads(chat, reads),
+      changed: () => ctx.ipc.emit(THINGS_CHANGED),
+      log: (message) => ctx.log(message, 'warn'),
+    });
+    handleAbilities((channel, run) => ctx.ipc.handle(channel, run), abilityCards, ctx.abilities);
+    ctx.abilities.onChange(() => ctx.ipc.emit(THINGS_CHANGED));
+
     if (ctx.vault.filing !== undefined) {
       const reports = new ReportFiling({
         store: chatStore,
@@ -239,6 +252,7 @@ const plugin: MainPluginModule = {
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
         guides: () => ctx.guides.list(),
+        abilityStates: async (request) => ctx.abilities.states({ ...request, workspaceId: (await turnWorkspaces()).find(({ active }) => active)?.id ?? null }),
         skills: ctx.skills,
         toolSpecs: (options) => ctx.llm.toolSpecs(sdkChatOptions(options)),
         manifests,

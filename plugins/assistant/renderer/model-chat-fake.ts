@@ -82,7 +82,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     llm: { enabled: () => true },
     editor: { handOverCard, openHandOver: (ref: string) => void calls.openHandOver.push(ref) },
     links: { onChange: () => () => undefined, parseInline: (text: string) => [{ kind: 'text', text }], open: () => Promise.resolve() },
-    backend: { invoke: async (channel: string, text: string) => (channel === 'chat:noteText' ? (setup.noteText === undefined ? text : setup.noteText) : undefined) },
+    backend: { invoke: async (channel: string, text: string) => (channel === 'chat:noteText' ? (setup.noteText === undefined ? text : setup.noteText) : undefined), on: () => () => undefined },
     documents: { onChange: () => () => undefined, active: () => (setup.openNote ?? null) === null ? null : { path: setup.openNote }, open, insertAtCursor, list: () => [], get: () => ({ buffer: setup.openText ?? '' }) },
     conversations: { cardRenderer: (id: string) => renderers.find((one) => one.id === id) ?? null, onCardRenderers: () => () => undefined },
   } as unknown as ConversationPanelApi;

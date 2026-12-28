@@ -57,7 +57,7 @@ const WRITES: ReadonlySet<string> = new Set(['vault_write', 'vault_edit', 'vault
 
 /** Whether the answer is long and ordered like a report, and its turn left no note. Counts only, reads no words. */
 export function looksLikeReport({ text, tool }: Pick<ChatNoteTurn, 'text' | 'tool'>): boolean {
-  if (text.length < LONG_ANSWER_CHARS || tool.some((entry) => entry.kind === 'edit' || entry.kind === 'written' || entry.kind === 'report' || (entry.kind === 'call' && WRITES.has(entry.name)))) {
+  if (text.length < LONG_ANSWER_CHARS || tool.some((entry) => entry.kind === 'edit' || entry.kind === 'written' || entry.kind === 'report' || entry.kind === 'card' || (entry.kind === 'call' && WRITES.has(entry.name)))) {
     return false;
   }
   return (text.replace(FENCED, '').match(HEADING) ?? []).length >= LONG_ANSWER_HEADINGS;

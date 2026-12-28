@@ -3,7 +3,7 @@
  * that waits. Who may call it is decided before (`ability-rule.ts`).
  */
 import type { AbilityAnswer, AbilityArgs, AbilityAsk, AbilityCall, AbilityCard, AbilityDone, AbilityTool } from '../../shared/plugin-api';
-import type { ToolSpec } from '../../shared/llm';
+import { untrustedResult, type ToolSpec } from '../../shared/llm';
 import { raceSignal } from '../../shared/vault-tools';
 import type { RegisteredAbility } from './ability-registry';
 import type { CallNature } from './ability-rule';
@@ -60,10 +60,19 @@ export async function runAbility(deps: TextJudge, { owner, tool }: OwnedTool, ar
   const failed = said.isError === true;
   const shown = judged.closed ? {} : { ...(said.brief === undefined ? {} : { brief: said.brief }), ...(said.shows === undefined ? {} : { shows: said.shows }) };
   return {
-    judged: failed && !judged.text.startsWith('Error:') ? { ...judged, text: `Error: ${judged.text}` } : judged,
+    judged: { ...judged, text: forModel(judged, failed) },
     failed: failed || judged.closed,
     done: { ability: owner.ability.id, title: tool.title, files: judged.files, ...shown },
   };
+}
+
+/** A failure begins as every tool's does; text from others stands in a block that says so. */
+function forModel({ text, closed, foreign }: JudgedText, failed: boolean): string {
+  if (closed) {
+    return text;
+  }
+  const marked = foreign.length === 0 ? text : untrustedResult('others', foreign.join(', '), text);
+  return failed && !marked.startsWith('Error:') ? `Error: ${marked}` : marked;
 }
 
 /** The card of a call, or in its place the plugin's word that it cannot be made. */

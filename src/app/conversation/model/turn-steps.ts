@@ -48,6 +48,9 @@ function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>,
   if (entry.name === 'vault_read' && result !== undefined && saysNoText(result)) {
     return { name: t('conversation.step.no_text', { file: named }), icon: stepIcon(entry.name), state: 'done', detail };
   }
+  if (entry.done !== undefined && !failed) {
+    return { name: entry.done.title, icon: stepIcon(kind), state: 'done', ...(entry.done.brief === undefined ? {} : { result: entry.done.brief }), detail };
+  }
   const target = pictures === undefined ? named : lookedTarget(t, result, named);
   const read = failed ? null : readNote(entry.name, entry.arguments, result);
   const meta = kept ? t('conversation.step.not_sent') : pictures !== undefined || kind === '__sought' ? undefined : read?.meta ?? (failed ? null : stepMeta(t, entry.name, result)) ?? said;
@@ -93,7 +96,7 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
     if (hidden.has(i) || paired.has(i) || (written && entry.kind === 'edit')) {
       return;
     }
-    if (entry.kind === 'written' || entry.kind === 'report') {
+    if (entry.kind === 'written' || entry.kind === 'report' || entry.kind === 'card') {
       return; // the note's own record of what the turn wrote or handed over, not a step
     }
     if (entry.kind === 'edit') {

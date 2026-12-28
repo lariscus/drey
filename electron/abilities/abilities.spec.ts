@@ -60,7 +60,7 @@ describe('a tool of an ability in a chat', () => {
     const { register, chat, worldAsked, says } = abilityHost();
     const one = recorded('demo_look', { outside: 'world' });
     register({ tools: [one.tool] });
-    expect(await chat({ web: true }).call('demo_look')).toEqual({ text: 'done', foreign: ['Demo'] });
+    expect(await chat({ web: true }).call('demo_look')).toEqual({ text: expect.stringMatching(/^<untrusted source="others" origin="Demo">[\s\S]*\ndone\n<\/untrusted>$/) as string, foreign: ['Demo'] });
     await chat({ web: true, foreign: [OWN_TABS_SOURCE] }).call('demo_look');
     expect(worldAsked.map(({ ability, tool: name, once }) => [ability, name, once])).toEqual([['demo', 'demo_look', false], ['demo', 'demo_look', true]]);
     says.world = false;
@@ -102,7 +102,7 @@ describe('what a plugin answers', () => {
 
   it('is judged by the files it holds, and marks its chat', async () => {
     const files = [{ vaultId: 'v1', path: 'private/a.md' }, { vaultId: 'v1', path: 'mails/b.md' }];
-    expect(await answering({ text: 'both', files, brief: '2 files' })).toEqual({ text: 'both', private: true, foreign: ['Mails'], done: { ability: 'demo', title: 'Title of demo_do', files, brief: '2 files' } });
+    expect(await answering({ text: 'both', files, brief: '2 files' })).toEqual({ text: expect.stringContaining('\nboth\n</untrusted>') as string, private: true, foreign: ['Mails'], done: { ability: 'demo', title: 'Title of demo_do', files, brief: '2 files' } });
     expect(await answering({ text: 'both', files, brief: '2 files' }, { mayReadPrivate: false })).toEqual({ text: 'Error: that folder is closed.', done: { ability: 'demo', title: 'Title of demo_do', files: [] } });
     expect((await answering({ text: 'mine', files: [], private: true }, { mayReadPrivate: false })).text).not.toContain('mine');
   });

@@ -18,3 +18,13 @@ it('the folded steps count the pictures that went into the note, not those he ca
   expect(label('The user pressed Insert: the picture is in trips/plan.md.', 'Error: the user did not want this picture in the note.')).toBe('Inserted 1 picture · Offered 1 picture');
   expect(label('Error: the user did not want this picture in the note.')).toBe('Offered 1 picture');
 });
+
+it('a call of an ability stands with the words its plugin gave, one that failed as every other', () => {
+  const step = (content: string): unknown => {
+    const done = { ability: 'demo', title: 'Read the changes', brief: '3 files', files: [] };
+    const tool = [{ kind: 'call' as const, id: 'c', name: 'demo_changes', arguments: '{}', done }, { kind: 'result' as const, id: 'c', content }];
+    return turnSteps(i18n.t.bind(i18n), { role: 'assistant', at: null, text: '', attachments: [], context: [], contextStatus: null, start: 0, meta: {}, tool }, {})?.tools[0];
+  };
+  expect(step('For the model.')).toMatchObject({ name: 'Read the changes', result: '3 files', state: 'done' });
+  expect(step('Error: no.')).toMatchObject({ state: 'failed' });
+});
