@@ -4,6 +4,7 @@ Part of the [plugin guide](../AUTHORING.md). `MainChatOptions` is in [`shared/pl
 
 - [Calling the model](#calling-the-model)
 - [Abilities](#abilities): what the Assistant can do with your plugin
+- [Pia's memory](#pias-memory): what she remembers about the user and the project
 - [Tools of your own](#tools-of-your-own) for one call, [tool groups](#tool-groups) for every chat and for the MCP server
 - [Guides](#guides): what a model should know of your plugin
 - [Skills](#skills): how the user wants a kind of request answered
@@ -125,6 +126,25 @@ You say what a call does, and Drey decides what follows from it. In a chat:
   | `ctx.abilities.openChat(ability, id, windowId)` | Shows the chat of a thing, for example from your own list. False: no assistant is switched on. |
 
 - `mcp: true` offers a tool on Drey's MCP server as well. A program gets no card: a deletion, and a tool with `asks`, are asked in Drey.
+
+## Pia's memory
+
+What Pia remembers belongs to Drey ([ADR-0208](../../docs/09_architecture_decisions/0208-the-memory-belongs-to-drey.md)). A plugin reads and changes it through `ctx.memory`:
+
+```ts
+const reader = { mayReadPrivate: false };
+const found = await ctx.memory.search('acceptance', reader);
+const reply = await ctx.memory.keep({ text: 'The acceptance is on 29 January.', about: 'project', words: 'confirmed', replaces: found[0]?.id, private: false }, reader);
+if (reply.ok) {
+  await ctx.memory.undo(reply.change);
+}
+```
+
+- `reader.mayReadPrivate` says whether the model that gets the answer may read *Private* folders. A line with `private: true` makes the conversation private.
+- Pass `private: true` to `keep` when the conversation has read something private.
+- `words: 'said'` is for a sentence the user wrote himself, `'confirmed'` for one he agreed to. Keep nothing else.
+- `standing` is null while there is no folder for a memory yet.
+- Code that runs outside Drey, such as a part of Drey Service, works on the files with the stores in `packages/workspace/src/memory/stores/`: `ProjectMemory`, with the lock name `projectMemoryLock(folder)`.
 
 ## Guides
 

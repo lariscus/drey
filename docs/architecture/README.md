@@ -307,6 +307,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | **Workspaces and files** | | |
 | Work with several folders and repositories as one workspace | [`WorkspaceManager`](building-blocks/vault-layer/README.md#workspacemanager-workspaces) | Vault layer, Shell |
 | Mark a folder as private | [Private folders](capabilities/private-folders.md) | Read point |
+| Have something remembered for later chats | [Pia's memory](capabilities/pias-memory.md) | Plugin host, Plugins (Assistant) |
 | Have a task done that stands in a note | [Errands](capabilities/errands.md) | Plugins (Assistant), Vault toolset, Shell |
 | Be asked before a change after foreign text was read | [Text from others](capabilities/text-from-others.md) | Vault toolset, Plugins (Assistant), MCP server |
 | Open a file from outside the vaults | [`ExternalFileGate`](building-blocks/vault-layer/README.md#externalfilegate-files-outside-vaults) | Vault layer |
@@ -710,6 +711,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
     - [Writing a link](capabilities/links/writing-a-link.md)
   - [The calendar and daily notes](capabilities/daily-notes.md)
   - [Drawn blocks in a note](capabilities/drawn-blocks.md)
+  - [Pia's memory](capabilities/pias-memory.md)
   - [Pictures and PDF](capabilities/pictures-and-pdf.md)
   - [Private folders](capabilities/private-folders.md)
     - [Judging a read](capabilities/private-folders/judging-a-read.md)

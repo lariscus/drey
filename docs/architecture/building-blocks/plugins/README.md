@@ -93,7 +93,7 @@ One plugin depends on what another registered only at the places below. A change
 | Colors and roles of tags (`registerTagStyles`) | Tags | the core, for the editor and the Search panel | pills have automatic colors, and no tag has a role |
 | All tasks (`TaskQueryProvider`) | Tasks | the Assistant, the vault toolset | the Assistant does not offer its task tool. The vault tool says that Tasks is switched off |
 | Running a command in a real terminal (`CommandRunnerSlot`) | Terminal | Crew, for the steps to try a ticket | Crew refuses to run the step |
-| Who Pia is, and what she remembers (`CompanionLayersProvider`) | Crew | the Assistant, Blender | the Assistant answers under its own name, or the one from Settings, with the short identity `seedIdentity` |
+| Who Pia is (`CompanionLayersProvider`) | Crew | the Assistant, Blender | the Assistant answers under its own name, or the one from Settings, with the short identity `seedIdentity` |
 | What earlier work learned (`lessons` of the same provider) | Crew | the Assistant, for the architect of a concept and its reviewers | the prompt has no such block, and the chat no line about it |
 | Making a ticket: the command `tickets.createTicket` | Crew | Blender | the tool for it is not offered |
 | Building from a note or an order (`HandOverService`) | Crew | the Assistant's tool `build` | the tool is not offered |

@@ -21,6 +21,7 @@ Look up one thing and read only that section. If you have never written a plugin
 | let work go on after Drey has closed, in Drey's background service | [authoring/main.md](authoring/main.md#work-that-outlives-the-window) |
 | call a model, offer it tools, respect *Private* folders | [authoring/models.md](authoring/models.md) |
 | let the Assistant do something with your plugin | [authoring/models.md](authoring/models.md#abilities) |
+| read or change what Pia remembers | [authoring/models.md](authoring/models.md#pias-memory) |
 | tell a model how to work with your plugin and its files | [authoring/models.md](authoring/models.md#guides) |
 | take part in a chat: a conversation of your own, cards, composer, context, chat notes | [authoring/conversations.md](authoring/conversations.md) |
 

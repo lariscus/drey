@@ -1,0 +1,52 @@
+# Pia's memory
+
+You tell the Assistant once that you never work on Fridays. Next week, in another chat, it should know. And when the acceptance moves from the 15th to the 29th, the old date must not come back.
+
+## The idea
+
+The memory is a few plain files with two compartments: what is about you, for all workspaces, and what is about one project. You say `the acceptance is on 29 January now`. The row under the answer shows *Old* and *New* with *Undo*, and from then on only the new line holds.
+
+```mermaid
+flowchart LR
+    Y["Your sentence"] --> D["MemoryDesk<br/>is it yours?"]
+    D -->|"yes"| M["PiaMemory<br/>which line does it correct?"]
+    D -->|"no, or after foreign text"| C["Card: Keep, Discard"]
+    C -->|"your click"| M
+    M --> O[("About you<br/>.drey/pia/")]
+    M --> P[("About the project<br/>.drey/memory/")]
+    A["Crew's agents"] --> P
+    O & P --> L["The next chat"]
+```
+
+*The model hands over a sentence. The program decides whether it is kept at once.*
+
+## Who takes part
+
+| Component | Decides | Does not decide |
+|---|---|---|
+| `MemoryDesk` in the Assistant | whether a line is kept at once or waits on a card, and what the row under the answer says | where the line goes |
+| `PiaMemory` in `electron/memory/` (`ctx.memory`) | what travels along, what a search finds, which line is replaced, and how a change is taken back | whose words they are |
+| `MemoryPlaces` | which folders a reader has, and which of them are private or closed | what stands in them |
+| `OwnerMemory`, `ProjectMemory` in `packages/workspace` | how the files are read and written | who may read them |
+| `MemoryCommits` | that a change of a project's memory in a repository is one commit of that folder | when there is a change |
+| `MemoryCards` | what a click on *Undo*, *Keep* or *Discard* does, from the chat note | anything the window says |
+| `MemoryPage` | what the settings show: all lines, also those no model may have | |
+
+## Rules for changes
+
+| Rule | Why | Held by |
+|---|---|---|
+| **Kept at once is only a sentence you wrote in this chat, and only while the chat read no text from others.** | A web page could tell the model what to remember about you, and every later chat would follow it. | `memory-chat.spec.ts` |
+| **A line from a private chat never lies in the folder of an open project.** It goes to `.drey/pia/private/`. A project that is private as a whole keeps its entries itself. | Agents read the project's memory, and it is committed. | `memory-chat.spec.ts`, `pia-memory.spec.ts` |
+| **A chat that is given a private line is private from then on**, before the model reads it. | The next question could carry the line to a model that may not have it. | `memory-chat.spec.ts` |
+| **Each change reads the files anew, under a lock across processes.** | An agent writes the same folder in the same minute. | `stores.spec.ts` for changes made in between; no test runs two processes |
+| **A file that would lose something is not rewritten.** | The entries are yours, and some are written by hand. | `stores.spec.ts` |
+| **Nothing leaves because of its age.** | A rule that is seldom needed is still a rule. Use decides only which titles travel along. | `memory-dream.spec.ts` |
+
+## Where a change goes
+
+**What the model is told about the memory:** `memory-tools.ts` in the Assistant. **When a sentence counts as yours:** `packages/workspace/src/memory/own-words/`. **Which old line a sentence corrects:** `memory-match.ts` beside it. **The files:** the stores there, and with them the [format](../../../specs/frontmatter-schema.md).
+
+## Architecture decisions
+
+- [The memory belongs to Drey, as shared files](../../09_architecture_decisions/0208-the-memory-belongs-to-drey.md)

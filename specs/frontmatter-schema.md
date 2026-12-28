@@ -268,7 +268,10 @@ file name says nothing (a skill's `SKILL.md`). A report the model handed over wi
 `{"report":{"id":…,"vault":…,"path":…,"state":"open","text":…}}`: `path` is the place the model suggests, `text` the
 report, which is nowhere else until the owner says where it goes. Filed, the line is rewritten to `"state":"filed"` with the
 note's `vault` and `path` and without `text`; kept in the chat, to `"state":"kept"`, and the text stands in the answer.
-An answer the owner saved as a note carries such a filed line too. The written entry
+An answer the owner saved as a note carries such a filed line too. What Pia keeps in the memory in an answer is
+`{"memory":{"id":…,"state":…,"about":"owner"|"project","words":"said"|"confirmed","text":…,"old":{"id":…,"text":…},"change":…}}` (ADR-0208):
+`text` is the new line, absent when one was only forgotten; `old` the line that left. `state` is `kept` (`change` holds the ids that
+Undo needs), `undone`, `open` (a card that waits; `project` is its workspace) or `declined`; `"pressed":true` marks one kept by his click, `"private":true` a private one. The written entry
 is not replayed to the model — only metadata, never the diff. An owner's turn with attachments carries `"attachmentVaults":{"<path>":"<vault id>"}` in its meta comment (ADR-0141): the vault main read each attached file in, so a replay judges and reads that same file again; an attachment without an entry (a turn from before) is read in the active vault, never in another one. A turn with skills (ADR-0181) carries `"skills":[{"name":…,"vaultId":…,"path":…}]` in the same comment: on an owner's turn those he put on the message, on an answer every one whose text the model was given; `"draft":true` marks one tried before it was in use. The text of a skill he put on a message is not in the chat; one the model read stands in the answer's tool entry, like every tool result. Both are judged again where the file lies now before anything of them is sent again, and so is every tool entry that holds the text or the name of a vault's or a repository's file. A tool line is `{"call":{"id":…,"name":…,"arguments":…,"vault":…,"folders":[…]}}` or `{"result":{"id":…,"content":…}}`: `"vault"` is the id of the one vault the call worked in, and its files are judged there. It is optional: a call over several vaults has none (its answer labels each path), nor has one of a tool that knows no vaults, and without it the vault the arguments name counts, else the active one. `"folders"`, also optional, says where the files lie that the result speaks of without naming them (the commits of `git_log`). An owner's turn on a concept note may carry `"lessons":[{"text":…,"from":…}]` in the same comment (ADR-0166): what earlier work learned, as it stood in the prompt of this turn (one line each, at most 200 characters, `from` as the chat shows it). It is written where the lines differ from the ones recorded before it in the chat, `[]` where there are none any more, and is not replayed. (The user turn's
 `{"hand":…}` line of an old turn is
 ignored on read.) An
@@ -533,10 +536,20 @@ git-ignored. Its format is specified with Crew.
   names an older version than the shipped one (none counts as 0) gives a notice with the
   difference in Settings, and a line in the log. An empty file
   adds nothing. Parsed by `packages/workspace/src/prompts/layer-file.ts`.
+- `.drey/pia/`: what Pia remembers **about the owner** (ADR-0208), for all workspaces, in the *New workspaces in* folder.
+  Read and written by `OwnerMemory` in `packages/workspace/src/memory/stores/`.
+  - `memory.md`: one list line per thing, `- <YYYY-MM-DD> · <ticket or a long dash> · <who>/<how> · <text>`, at most 300
+    characters of text and 200 lines. `you/conversation` stands for his own words from a chat; `- <date> · you · <text>` is
+    what he wrote on the Memory page; `pia/assistant` is what he confirmed on a card. ` [pinned]` at the end keeps a line in place
+    when room is made. A line of another form counts as his and is kept as it is.
+  - `memory-removed.md`: the lines that left, newest first, each `- <date> <why> · <the old line>` with `deleted`, `replaced`
+    or `undone`, at most 200.
+  - `private/`: what a chat learned after it read something *Private*, in the same form: `memory.md` about him, and
+    `projects/<workspace id>/` with the files of `.drey/memory/`. Only a model that may read *Private* gets it.
 - `.drey/memory/` — the **workspace memory** (ADR-0127), in the main
   folder only; read and written through
-  `packages/workspace/src/memory/` (the format) and the tickets engine's
-  `WorkspaceMemory` (the one writer). It is not in `.drey/.gitignore`, so a main
+  `packages/workspace/src/memory/`: the format, and `ProjectMemory` for Drey. Crew's engine
+  writes the same files (`WorkspaceMemory`). It is not in `.drey/.gitignore`, so a main
   folder that is a repository tracks it and it travels with the workspace;
   there **every write is one commit** of `.drey/memory/` alone (ADR-0127's commit rule: a stored, edited or deleted insight, the dream's
   whole change; `git commit -- .drey/memory`, so what the owner staged stays
@@ -596,9 +609,9 @@ git-ignored. Its format is specified with Crew.
     id gets `-2`, `-3` …). The same file, read by nobody, with three keys added after the
     known ones: `archived` (`YYYY-MM-DD`), `archived-why` (`merged` |
     `resolved` | `unused` | `over-cap` | `dream` | `refuted` | `deleted`) and, for a merge, a
-    resolved contradiction or a refuted insight, `merged-into` (the new insight's id). **Unused**
-    = no use or creation in the last 30 days and never rated useful; **over
-    the cap** = the lowest-ranked beyond 50 live insights. **Deleted** = the owner deleted it on the Memory page.
+    resolved contradiction or a refuted insight, `merged-into` (the new insight's id). `unused` stands
+    only on older files: nothing leaves because of its age (ADR-0208). **Over
+    the cap** = the lowest-ranked beyond 50 live insights, never one of the owner's own (`source: owner`). **Deleted** = the owner deleted it on the Memory page.
 - `.drey/agents-memory/` — the **memory for all workspaces** (ADR-0166), in the
   *New workspaces in* folder: the same files as `.drey/memory/`, with `index.md` and `archive/`. Only the owner
   writes there, on the Memory page; there is no dream, no use count and no commit.

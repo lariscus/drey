@@ -28,7 +28,7 @@ A text goes along at any length where no tool can fetch it: a tab that was never
 
 ```mermaid
 flowchart TB
-    CO["Companion (Crew)<br/>who she is, what she remembers"]
+    CO["Companion<br/>who she is, what she remembers"]
     SL["systemLayers<br/>role, tools, rules"]
     RE["buildReplayMessages<br/>the conversation so far"]
     UM["buildAskUserMessage<br/>your message"]
@@ -64,7 +64,8 @@ flowchart TB
 
 | Layer | Says |
 |---|---|
-| Companion | Who is speaking in a question or a reply about an ordinary note. Without Crew it is the short built-in identity of Drey's own assistant (`seedIdentity`), with the name from Settings, which claims no memory. With Crew it is Pia, with what she knows about you. |
+| Companion | Who is speaking in a question or a reply about an ordinary note. Without Crew it is the short built-in identity of Drey's own assistant (`seedIdentity`), with the name from Settings. With Crew it is Pia. |
+| Memory (`memoryLayer`) | [What is remembered](../../../../capabilities/pias-memory.md): the lines about you, and the titles of what is known about the project. It goes along in every question, for the architect too, but not in a review. When and how to keep something stands there only while the tools for it go along. What Crew brings of a memory of its own is left out (`withoutOwnMemory`). |
 | Architect (`conceptArchitect`) | Who is speaking on a concept note, and how a concept is worked out. Its last step, building, goes along only while `build` is offered. |
 | Role | What this conversation is: a question about a note or a question without one. In a review (`REVIEW_SYSTEM`) it says who is speaking: the reviewer of this document. |
 | Your instructions | Only for the architect and the reviewer: what you wrote on your page in Crew for everybody who writes for you. In the other cases it is among the companion's parts. |
@@ -113,7 +114,7 @@ If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`)
 | **Name a tool only if it goes along.** Text about a tool belongs into `systemLayers`, with a check for this tool. | The model would promise something and then fail, or claim that it had done it. | `system-prompt.spec.ts` for tools in general, `engine.spec.ts` for the web, `chat-engine-one-note.spec.ts` for a tool server that is not connected, `chat-engine-companion.spec.ts` for Pia's journal |
 | **Nothing that changes from question to question belongs into the instructions.** | The provider could no longer reuse its work. Every question would be slower and cost more. | `system-prompt.spec.ts` compares two times of one day, `context-assembler.spec.ts` two different messages, `chat-engine.spec.ts` the tools of two turns |
 | **One identity, and it comes first.** The companion, the architect and the reviewer never speak in the same request. | A model that reads two descriptions of itself answers as a mixture: the architect becomes a helper. | `chat-engine-companion.spec.ts`, "who answers" |
-| **Of the companion, the architect and the reviewer get two parts by name:** your instructions, and what earlier work learned. | Her character, her memory of you or her journal would speak in their place. | `chat-engine-companion.spec.ts`, "what earlier work learned" |
+| **Of the companion, the architect and the reviewer get two parts by name:** your instructions, and what earlier work learned. | Her character or her journal would speak in their place. The memory goes along with the architect as facts, not as a voice. | `chat-engine-companion.spec.ts`, "what earlier work learned" |
 | **Never cut who the model is, or what you just wrote.** | An answer to half a question is worse than a refusal. | `context-assembler.spec.ts` |
 | **Drop an old turn whole.** | A result without its call is refused by some providers. | `context-assembler.spec.ts` |
 | **Name a file only where `vault_read` reaches it in this request.** | The model would be sent to a file it cannot open, and would answer without it. | `chat-engine-naming.spec.ts` |

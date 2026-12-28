@@ -13,7 +13,8 @@ So the question on Tuesday is not only "may this model read the folder". It is a
 | A turn on a connection that is not trusted | refused in one sentence, before a model is called |
 | Web search, web pages, foreign tool servers | closed, on a trusted connection too: a search word can carry a text away |
 | A plugin's tool that changes something without asking | closed |
-| Pia's memory, a ticket, a build | closed, because models that are not trusted read these later |
+| [Pia's memory](../pias-memory.md) | open: the line is kept apart, and only a trusted connection gets it |
+| A ticket, a build | closed, because models that are not trusted read these later |
 | The title of the chat | your first words. No model is asked for one |
 | A change outside private folders, and every move | you are asked first, even if you switched the asking off |
 | The draft of your next message | not written to disk |

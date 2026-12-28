@@ -83,7 +83,7 @@ The read point consists of pure rules and a small object in the main process tha
 
 ## A conversation that has read Private
 
-One private text is enough to bind a conversation: the content of a note, an attached file, or just a file name in a search result. From then on it continues only on trusted connections. It reaches no web search and no foreign tool server, gives nothing to Crew and nothing to Pia's memory, and asks you before it changes anything outside a private folder. It stays bound for good. For another model, start a new conversation.
+One private text is enough to bind a conversation: the content of a note, an attached file, or just a file name in a search result. From then on it continues only on trusted connections. It reaches no web search and no foreign tool server, gives nothing to Crew, keeps what it adds to [Pia's memory](pias-memory.md) apart for trusted connections, and asks you before it changes anything outside a private folder. It stays bound for good. For another model, start a new conversation.
 
 How this is recorded before anything can go wrong is on [Private content in a conversation](private-folders/private-in-a-conversation.md).
 
