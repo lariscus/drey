@@ -238,6 +238,7 @@ describe('normalizeAppConfig', () => {
       webSearch: { enabled: false, provider: 'duckduckgo', apiKeys: {}, baseUrl: '', approval: 'ask' },
       servers: [],
       maxRounds: 50,
+      abilities: {},
     });
     // The round budget (ADR-0071) is clamped to its range; junk falls back.
     expect(normalizeAppConfig({ tools: { maxRounds: 0 } }).tools.maxRounds).toBe(1);

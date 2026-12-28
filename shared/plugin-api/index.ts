@@ -100,6 +100,7 @@ export type { CommandRunEvents, CommandRunHandle, CommandRunner, CommandRunReque
 
 export type {
   PluginMcpTool,
+  McpToolCaller,
   PluginMcpToolProvider,
   PluginMcpToolResult,
 } from './mcp-tools';

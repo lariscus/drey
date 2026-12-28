@@ -28,6 +28,19 @@ export interface PluginMcpToolResult {
   readonly foreign?: readonly string[];
 }
 
+/**
+ * SDK 1.269: who calls a tool on Drey's MCP server. Only `program` is known to Drey. The place is what the caller says
+ * of itself: show it or look something up by it, and never let it open anything.
+ */
+export interface McpToolCaller {
+  /** The name the owner gave the key the program sent; null when it sent none. */
+  readonly program: string | null;
+  /** The folder the program says it works in, as it wrote it; null when it said none. */
+  readonly folder: string | null;
+  /** The Git branch it says is checked out there; null when it said none. */
+  readonly branch: string | null;
+}
+
 /** The plugin-side half of the seam. */
 export interface PluginMcpToolProvider {
   /** The current tool list — read fresh on every `tools/list`. */

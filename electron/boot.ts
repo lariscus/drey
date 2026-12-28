@@ -9,9 +9,11 @@
  * memory.
  */
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { keepOwnComputerDirect } from '../shared/node/own-computer-direct';
 import { searchProgramsOnPathOnly } from '../shared/node/program-search';
 
 searchProgramsOnPathOnly();
+keepOwnComputerDirect();
 if (process.argv.includes('--drey-service-window')) {
   require('./service-window/service-window-main');
 } else {
