@@ -10,8 +10,13 @@ const NOW = new Date('2026-12-28T10:00:00Z');
 let folder: string;
 let locks: string[];
 let said: string[];
-const alone: MemoryAlone = (name, task) => (locks.push(name), task());
-const memory = (): ProjectMemory => new ProjectMemory(new FolderFiles(folder), alone, () => NOW, async (what) => void said.push(what));
+let held = false;
+const alone: MemoryAlone = async (name, task) => {
+  locks.push(name);
+  held = true;
+  return task().finally(() => (held = false));
+};
+const memory = (): ProjectMemory => new ProjectMemory(new FolderFiles(folder), alone, () => NOW, { changed: async (what) => void said.push(held ? `locked: ${what}` : what) });
 const file = (name: string): string => readFileSync(path.join(folder, name), 'utf8');
 const entry = (id: string, source: string, more = ''): void => writeFileSync(path.join(folder, `${id}.md`), `---\ntitle: ${id}\n${more}source: ${source}\ncreated: 2026-12-01\nused: 2\nuseful: 1\nlater-key: 7\n---\n\nText of ${id}.\n`);
 const all = (): Record<string, string> => Object.fromEntries(readdirSync(folder).filter((name) => name.endsWith('.md') && name !== 'index.md').map((name) => [name, file(name)]));
@@ -81,6 +86,33 @@ it.each([['his', 'owner', ''], ['one he confirmed', 'pia', ''], ['one for who ju
   await expect(memory().putAway([merged.id], 'dream')).rejects.toMatchObject({ id: merged.id });
 });
 
+it('neither the tidying nor an agent touches an entry that waits for his click, or the one it corrects', async () => {
+  entry('his', 'owner');
+  entry('a-run', 'run');
+  entry('free', 'run');
+  const agent = { word: 'agent', body: 'It is so.' } as const;
+  const { entry: one } = await memory().store({ ...agent, by: 'run', title: 'One', replaces: 'his' });
+  const { entry: two } = await memory().store({ ...agent, by: 'pia', title: 'Two', replaces: 'a-run' });
+  for (const id of [one.id, two.id, 'a-run']) {
+    await expect(memory().merge({ ids: ['free', id], why: 'merged', title: 'Both', body: 'Text.' }, 'agent')).rejects.toMatchObject({ name: 'OwnersEntry', id });
+    await expect(memory().putAway([id], 'over-cap')).rejects.toMatchObject({ name: 'OwnersEntry', id });
+  }
+  expect((await memory().corrections()).map(({ entry: { id } }) => id).sort()).toEqual([one.id, two.id].sort());
+  // Another run finds the waiting one wrong too: it stands beside it, and once he takes it, the first question goes on.
+  const { entry: three, stays } = await memory().store({ ...agent, by: 'run', title: 'Three', replaces: one.id });
+  expect(stays?.id).toBe(one.id);
+  await memory().settle(three.id, 'replace');
+  expect((await memory().corrections()).map((waiting) => [waiting.entry.id, waiting.old.id])).toContainEqual([three.id, 'his']);
+});
+
+it('what he brings back stays: neither the tidying nor an agent puts it away again', async () => {
+  entry('a', 'run');
+  await memory().putAway(['a'], 'over-cap');
+  await memory().restore('a');
+  await expect(memory().putAway(['a'], 'over-cap')).rejects.toMatchObject({ id: 'a' });
+  expect((await memory().store({ word: 'agent', by: 'run', title: 'New', body: 'It is so.', replaces: 'a' })).stays?.id).toBe('a');
+});
+
 it('merges the entries of agents, and each can be brought back as it was', async () => {
   entry('a', 'run', 'roles:\n  - architect\n');
   entry('b', 'dream', 'roles:\n  - builder\n');
@@ -90,7 +122,7 @@ it('merges the entries of agents, and each can be brought back as it was', async
   expect(file('archive/a.md')).toContain(`merged-into: ${merged.id}`);
   await memory().restore('a');
   await memory().restore('b');
-  expect(all()).toMatchObject(before);
+  expect(all()).toMatchObject(Object.fromEntries(Object.entries(before).map(([name, text]) => [name, text.replace('later-key: 7\n', "later-key: 7\nbrought-back: 2026-12-28\n")])));
 });
 
 it('counts that an entry helped, and his roles make it his', async () => {

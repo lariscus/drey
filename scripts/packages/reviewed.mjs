@@ -44,6 +44,8 @@ export const REVIEWED = {
   'packages/workspace/src/memory/stores/memory-store.ts': 'what a compartment offers',
   'packages/workspace/src/memory/stores/owner-memory.ts': 'not in the barrel: the lines about the owner, with Node',
   'packages/workspace/src/memory/stores/project-memory.ts': 'the entries of a project, for the runs outside Drey',
+  'packages/workspace/src/memory/stores/owner-ticks.ts': 'not in the barrel: what he ticked for who judges, written by both processes',
+  'packages/workspace/src/memory/stores/memory-commits.ts': 'not in the barrel: the commits of the memory, in turns of both processes',
   'packages/workspace/src/deny/built-in-deny.ts': 'the engine builds deny rules of its harnesses from the shipped names',
   'packages/workspace/src/deny/linked-file.ts': 'not in the barrel: how a link is refused, with its error class',
   'packages/workspace/src/deny/real-place.ts': 'not in the barrel: where a file really lies, asked by the engine and the service',

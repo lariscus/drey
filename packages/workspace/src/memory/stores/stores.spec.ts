@@ -75,7 +75,7 @@ describe('the entries of a project', () => {
     expect(file('index.md')).not.toContain('2026-12-01-abnahme');
     expect(file('archive/2026-12-01-abnahme.md')).toContain(`merged-into: ${item.id}`);
     await memory().restore(old.id);
-    expect(file('2026-12-01-abnahme.md')).toBe(RUN);
+    expect(file('2026-12-01-abnahme.md')).toBe(RUN.replace('later-key: 7\n', "later-key: 7\nbrought-back: 2026-12-28\n"));
     expect(await memory().removed()).toEqual([]);
   });
 

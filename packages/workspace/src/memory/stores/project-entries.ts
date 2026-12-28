@@ -28,21 +28,22 @@ export class ProjectEntries {
     private readonly changed: (what: string) => Promise<void>,
   ) {}
 
-  /** One read and write, and the index after it from what stands there then. */
-  step<T>(task: (entries: readonly MemoryEntry[], date: string) => Promise<T>, what: (done: T) => string | null = () => null): Promise<T> {
-    return this.alone(projectMemoryLock(this.files.folder), async () => {
+  /** One read and write, and the index after it from what stands there then. `changed` hears of it once the lock is free: a commit may take long. */
+  async step<T>(task: (entries: readonly MemoryEntry[], date: string) => Promise<T>, what: (done: T) => string | null = () => null): Promise<T> {
+    const done = await this.alone(projectMemoryLock(this.files.folder), async () => {
       const date = this.date();
       const done = await task(await this.entries(), date);
       const text = memoryIndexOf(await this.entries(), date).text;
       if ((await this.files.read(MEMORY_INDEX_FILE).catch(() => null)) !== text) {
         await this.files.write(MEMORY_INDEX_FILE, text);
       }
-      const said = what(done);
-      if (said !== null) {
-        await this.changed(said);
-      }
       return done;
     });
+    const said = what(done);
+    if (said !== null) {
+      await this.changed(said);
+    }
+    return done;
   }
 
   /** In the order by use, the new ones first. */

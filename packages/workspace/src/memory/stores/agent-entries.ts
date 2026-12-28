@@ -7,7 +7,7 @@ export type MakingRole = Exclude<MemoryRole, 'reviewer' | 'tester'>;
 /**
  * On whose word entries change. `pressed`: the owner clicked exactly that, and every entry may be meant. `agent`: nobody
  * did, so only entries an agent or the tidying wrote; one that names him or Pia as its source, or a role that judges, is
- * refused with {@link OwnersEntry}.
+ * refused with {@link OwnersEntry}. So is one he brought back, and one that is part of a correction that waits for him.
  */
 export type MemoryWord = 'pressed' | 'agent';
 
@@ -56,11 +56,20 @@ export class OwnersEntry extends Error {
   }
 }
 
-/** Written by an agent or the tidying, and not for who judges: such an entry changes without a click. */
-export const isAgentsEntry = ({ source, roles }: MemoryEntry): boolean => (source.kind === 'run' || source.kind === 'dream') && !(roles ?? []).some(isJudgingRole);
+/** The header key of an entry he took out of the archive, with the day: it stays until he says otherwise. */
+export const BROUGHT_BACK = 'brought-back';
 
-export function askWord(entries: readonly MemoryEntry[], word: MemoryWord): void {
-  const his = word === 'pressed' ? undefined : entries.find((entry) => !isAgentsEntry(entry));
+const isAgents = ({ source, roles, extra }: MemoryEntry): boolean => (source.kind === 'run' || source.kind === 'dream') && !(roles ?? []).some(isJudgingRole) && extra[BROUGHT_BACK] === undefined;
+
+/** Those of all entries that change without a click: an agent or the tidying wrote them, for nobody who judges, and he has nothing to decide about them. */
+export function agentsEntries(all: readonly MemoryEntry[]): readonly MemoryEntry[] {
+  const waiting = new Set(correctionsIn(all).flatMap(({ entry, old }) => [entry.id, old.id]));
+  return all.filter((entry) => isAgents(entry) && !waiting.has(entry.id));
+}
+
+export function askWord(meant: readonly MemoryEntry[], all: readonly MemoryEntry[], word: MemoryWord): void {
+  const free = word === 'pressed' ? all : agentsEntries(all);
+  const his = meant.find((entry) => !free.includes(entry));
   if (his !== undefined) {
     throw new OwnersEntry(his.id);
   }
@@ -69,9 +78,11 @@ export function askWord(entries: readonly MemoryEntry[], word: MemoryWord): void
 /** The header key of an entry that waits for his word: the id of the one it would replace. */
 const CORRECTS = 'corrects';
 export const correcting = (entry: MemoryEntry, old: string): MemoryEntry => ({ ...entry, extra: { ...entry.extra, [CORRECTS]: old } });
-export function settled(entry: MemoryEntry): MemoryEntry {
+/** It waits no longer. Where what it `replaced` waited itself, it goes on with that one's question. */
+export function settled(entry: MemoryEntry, replaced?: MemoryEntry): MemoryEntry {
   const { [CORRECTS]: _old, ...extra } = entry.extra;
-  return { ...entry, extra };
+  const open = replaced?.extra[CORRECTS];
+  return { ...entry, extra: open === undefined ? extra : { ...extra, [CORRECTS]: open } };
 }
 
 /** An entry, and the one it says is wrong. Both stand until the owner decides. */

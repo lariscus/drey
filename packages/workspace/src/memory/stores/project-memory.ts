@@ -1,6 +1,6 @@
 import { MEMORY_ARCHIVE_DIR, MEMORY_BODY_MAX, MEMORY_TITLE_MAX, NO_USE, isJudgingRole, isMemoryId, memoryIdFor, memoryLine, memoryText, type MemoryEntry } from '../memory-entry';
 import { entryOfDraft } from '../memory-file';
-import { askWord, correcting, correctionsIn, isAgentsEntry, mergedEntry, rolesInOrder, settled, type Correction, type EntryDraft, type EntryMerge, type EntryStored, type MemoryWord, type RolesChange, type TidiedWhy } from './agent-entries';
+import { BROUGHT_BACK, agentsEntries, askWord, correcting, correctionsIn, mergedEntry, rolesInOrder, settled, type Correction, type EntryDraft, type EntryMerge, type EntryStored, type MemoryWord, type RolesChange, type TidiedWhy } from './agent-entries';
 import { MemoryRefused, type MemoryAlone, type MemoryFiles, type MemoryItem, type MemoryLeft, type MemoryStore, type MemoryWords } from './memory-store';
 import { ProjectEntries, foundIn, gone, refuseUnsavable, type EntryRead } from './project-entries';
 
@@ -21,21 +21,43 @@ function itemOf(entry: MemoryEntry): MemoryItem {
 const key = (text: string): string => text.replace(/\s+/g, ' ').trim().replace(/[.!…]+$/, '').toLowerCase();
 
 /**
+ * Who judges the work of others gets a line only from the owner, and the file does not prove that he ticked the role
+ * (`OwnerTicks`). What he presses in this store goes along with his ticks.
+ */
+export interface JudgeTicks {
+  /** Why an entry with these roles may not change now; null when it may. */
+  refusal(entry: MemoryEntry): Promise<string | null>;
+  /** He changed the entry: what he had ticked counts for its new text. */
+  carry(before: MemoryEntry, after: MemoryEntry): Promise<void>;
+  /** It lies in the archive as `left`: a file with the same words that turns up again is not his. */
+  withdraw(entry: MemoryEntry, left: MemoryEntry): Promise<void>;
+  putBack(left: MemoryEntry, back: MemoryEntry): Promise<void>;
+}
+
+export interface ProjectMemoryHooks {
+  /** After each change, in the words a commit says it with, and with the lock free again; a use count is no change. */
+  readonly changed?: (what: string) => Promise<void>;
+  /** Absent: no role that judges is ticked anywhere. */
+  readonly ticks?: JudgeTicks;
+}
+
+/**
  * What is known about a project: `.drey/memory/` in its main folder, one file per entry, the index over them and
  * `archive/` for what left. Crew's agents read and write the same files, so each change reads them again, touches only
  * the files it means and writes the index from what stands there then.
  */
 export class ProjectMemory implements MemoryStore {
   private readonly at: ProjectEntries;
+  private readonly ticks: JudgeTicks | undefined;
 
   constructor(
     files: MemoryFiles,
     alone: MemoryAlone,
     now: () => Date,
-    /** After each change, in the words a commit says it with; a use count is no change. */
-    changed: (what: string) => Promise<void> = async () => undefined,
+    { changed = async () => undefined, ticks }: ProjectMemoryHooks = {},
   ) {
     this.at = new ProjectEntries(files, alone, now, changed);
+    this.ticks = ticks;
   }
 
   /** In the order by use, the new ones first. */
@@ -89,10 +111,11 @@ export class ProjectMemory implements MemoryStore {
         return { entry: same, already: true };
       }
       const entry = await this.drafted(draft, title, date);
-      return draft.word === 'pressed' || draft.replaces === undefined ? { entry: await this.at.put(entry), already: false } : this.corrected(entry, foundIn(entries, draft.replaces), draft.by === 'run', date);
+      return draft.word === 'pressed' || draft.replaces === undefined ? { entry: await this.at.put(entry), already: false } : this.corrected(entry, foundIn(entries, draft.replaces), { free: draft.by === 'run' ? agentsEntries(entries) : [], date });
     }, ({ entry, already }) => (already ? null : `store ${entry.id}`));
   }
 
+  /** He pressed: the entry is his from then on, and what he ticked for who judges goes along. */
   change(id: string, words: { readonly title?: string; readonly text: string }): Promise<MemoryItem> {
     return this.at.step(async (entries, date) => {
       const entry = foundIn(entries, id);
@@ -100,12 +123,14 @@ export class ProjectMemory implements MemoryStore {
       const body = fitting(words.text, named);
       const title = named || memoryLine(body, TITLE_SHOWN);
       const changed: MemoryEntry = { ...entry, title, body, source: { ...entry.source, kind: 'owner' }, updated: date };
+      await this.refuseUnproven(entry);
       await this.at.refuseBroken(id);
       if (title !== entry.title || body !== entry.body) {
         refuseUnsavable(changed);
         await this.at.archive(entry, 'refuted', date);
       }
       await this.at.put(changed);
+      await this.ticks?.carry(entry, foundIn(await this.at.entries(), id));
       return itemOf(changed);
     }, () => `edit ${id}`);
   }
@@ -114,7 +139,7 @@ export class ProjectMemory implements MemoryStore {
   setRoles(id: string, { word, roles }: RolesChange): Promise<MemoryEntry> {
     return this.at.step(async (entries, date) => {
       const entry = foundIn(entries, id);
-      askWord([entry], word);
+      askWord([entry], entries, word);
       await this.at.refuseBroken(id);
       const changed: MemoryEntry = { ...entry, roles: rolesInOrder(word === 'pressed' ? roles : making(roles)), ...(word === 'pressed' ? { source: { ...entry.source, kind: 'owner' as const }, updated: date } : {}) };
       await this.at.put(changed);
@@ -132,9 +157,10 @@ export class ProjectMemory implements MemoryStore {
       await this.at.refuseBroken(id);
       if (how === 'replace') {
         await this.at.refuseBroken(found.old.id);
-        await this.at.leave(found.old, 'refuted', date, id);
+        const left = await this.at.leave(found.old, 'refuted', date, id);
+        await this.ticks?.withdraw(found.old, left);
       }
-      await this.at.put(settled(found.entry));
+      await this.at.put(settled(found.entry, how === 'replace' ? found.old : undefined));
     }, () => (how === 'replace' ? `correct with ${id}` : `keep both beside ${id}`));
   }
 
@@ -166,23 +192,30 @@ export class ProjectMemory implements MemoryStore {
 
   remove(id: string, why: MemoryLeft, by?: string): Promise<MemoryItem> {
     return this.at.step(async (entries, date) => {
-      const [entry] = await this.going(entries, [id], 'pressed');
-      return itemOf(await this.at.leave(entry!, WHY[why], date, by));
+      const entry = foundIn(entries, id);
+      await this.refuseUnproven(entry);
+      await this.at.refuseBroken(id);
+      const left = await this.at.leave(entry, WHY[why], date, by);
+      await this.ticks?.withdraw(entry, left);
+      return itemOf(left);
     }, () => (by === undefined ? `delete ${id}` : `correct ${id} with ${by}`));
   }
 
+  /** He takes it out of the archive: from then on no tidying and no agent puts it away again. */
   restore(id: string): Promise<MemoryItem> {
     return this.at.step(async (entries, date) => {
       const old = isMemoryId(id) ? (await this.at.entries(MEMORY_ARCHIVE_DIR)).find((entry) => entry.id === id) : undefined;
       if (old === undefined) {
         throw gone(id);
       }
+      await this.refuseUnproven(old);
       await this.at.refuseBroken(id, MEMORY_ARCHIVE_DIR);
       const { extra, ...entry } = old;
       const kept = Object.fromEntries(Object.entries(extra).filter(([name]) => !['archived', 'archived-why', 'merged-into'].includes(name)));
-      const back: MemoryEntry = { ...entry, id: entries.some((live) => live.id === id) ? memoryIdFor(entry.title, date, new Set([...entries.map((live) => live.id), id])) : id, extra: kept };
+      const back: MemoryEntry = { ...entry, id: entries.some((live) => live.id === id) ? memoryIdFor(entry.title, date, new Set([...entries.map((live) => live.id), id])) : id, extra: { ...kept, [BROUGHT_BACK]: date } };
       await this.at.put(back);
       await this.at.forget(id);
+      await this.ticks?.putBack(old, back);
       return itemOf(back);
     }, (item) => `restore ${item.id}`);
   }
@@ -220,8 +253,8 @@ export class ProjectMemory implements MemoryStore {
   }
 
   /** The new entry in the place of `old`, or beside it where only his click may take that one out. */
-  private async corrected(entry: MemoryEntry, old: MemoryEntry, byRun: boolean, date: string): Promise<EntryStored> {
-    if (!byRun || !isAgentsEntry(old)) {
+  private async corrected(entry: MemoryEntry, old: MemoryEntry, { free, date }: { readonly free: readonly MemoryEntry[]; readonly date: string }): Promise<EntryStored> {
+    if (!free.includes(old)) {
       return { entry: await this.at.put(correcting(entry, old.id)), already: false, stays: old };
     }
     await this.at.refuseBroken(old.id);
@@ -230,10 +263,17 @@ export class ProjectMemory implements MemoryStore {
     return { entry: put, already: false };
   }
 
+  private async refuseUnproven(entry: MemoryEntry): Promise<void> {
+    const why = (await this.ticks?.refusal(entry)) ?? null;
+    if (why !== null) {
+      throw new MemoryRefused('unreadable', why);
+    }
+  }
+
   /** The entries that are about to leave, each asked first, so that either all go or none. */
   private async going(entries: readonly MemoryEntry[], ids: readonly string[], word: MemoryWord): Promise<readonly MemoryEntry[]> {
     const meant = [...new Set(ids)].map((id) => foundIn(entries, id));
-    askWord(meant, word);
+    askWord(meant, entries, word);
     for (const { id } of meant) {
       await this.at.refuseBroken(id);
     }
