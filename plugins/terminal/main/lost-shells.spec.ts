@@ -27,7 +27,7 @@ function machine(running: readonly ProcessInfo[], takes = { list: 0, end: 0 }): 
     ports: {
       alive: (pid) => running.some((entry) => entry.pid === pid) && !ended.includes(pid),
       processes: (timeout) => (spend(takes.list, timeout) ? running : []),
-      end: (pids, timeout) => void (spend(takes.end, timeout) && ended.push(...pids)),
+      end: (procs, timeout) => void (spend(takes.end, timeout) && ended.push(...procs.map(({ pid }) => pid))),
     },
   };
 }

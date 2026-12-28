@@ -29,12 +29,19 @@ describe('classifyLock (D-43)', () => {
 });
 
 describe('isEngineCommandLine', () => {
+  const home = 'C:\\t\\drey-e2e-home-a1';
+
   it('accepts only the service entry (and the pre-service engine entry)', () => {
-    expect(isEngineCommandLine('C:\\x\\electron.exe E:\\r\\dist-electron\\packages\\tickets-engine\\src\\service\\service-main.js --home h --vault v')).toBe(true);
-    expect(isEngineCommandLine('electron.exe E:\\kit\\app\\dist-electron\\packages\\drey-service\\src\\service-entry.js --home h')).toBe(true);
-    expect(isEngineCommandLine('C:\\x\\electron.exe E:\\r\\dist-electron\\packages\\tickets-engine\\src\\server\\engine-main.js --vault v')).toBe(true);
-    expect(isEngineCommandLine('node fleet/runner.js --root r')).toBe(false);
-    expect(isEngineCommandLine(null)).toBe(false);
+    expect(isEngineCommandLine(`C:\\x\\electron.exe E:\\r\\dist-electron\\packages\\tickets-engine\\src\\service\\service-main.js --home ${home}\\.drey-engine --vault v`, home)).toBe(true);
+    expect(isEngineCommandLine(`electron.exe E:\\kit\\app\\dist-electron\\packages\\drey-service\\src\\service-entry.js --home ${home}\\.drey-engine`, home)).toBe(true);
+    expect(isEngineCommandLine(`C:\\x\\electron.exe E:\\r\\dist-electron\\packages\\tickets-engine\\src\\server\\engine-main.js --home ${home}\\.drey-engine`, home)).toBe(true);
+    expect(isEngineCommandLine(`node fleet/runner.js --root ${home}`, home)).toBe(false);
+    expect(isEngineCommandLine(null, home)).toBe(false);
+  });
+
+  it('refuses the service of another home, which may have got the number', () => {
+    expect(isEngineCommandLine('electron.exe C:\\Drey\\service-entry.js --home C:\\Users\\me\\.drey-engine', home)).toBe(false);
+    expect(isEngineCommandLine(`electron.exe C:\\Drey\\service-entry.js --home ${home}2\\.drey-engine`, home)).toBe(false);
   });
 });
 

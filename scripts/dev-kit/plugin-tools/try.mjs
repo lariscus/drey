@@ -73,7 +73,7 @@ export async function tryPlugin(project, [plugins, ...switches]) {
   try {
     return await ended(child);
   } finally {
-    stopEngineOf(places.home);
+    await stopEngineOf(places.home);
     remove(root);
   }
 }

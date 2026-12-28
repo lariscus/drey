@@ -182,7 +182,7 @@ All of this is in the folder `.drey-engine` in your user folder.
 | `runtime/` | what the service runs from, Windows only ([below](#the-folder-the-service-runs-from)) | Copied by Drey before a start, removed by the service when nobody uses it. The uninstaller removes it |
 | `parts/<id>/` | the data of a part. Crew is older than the parts and has its files directly in the folder | The part decides |
 | `start-service.vbs` | starts the service when you sign in to Windows, without a window | Written when *Start with Windows* is switched on |
-| `service-start.log` | what the program prints while it starts, and later only what goes past its log, such as the error of a crash. For a start that broke down before there was a log it is the only trace | Written anew at each start |
+| `service-start.log` | when each service started, what it prints while it starts, and later only what goes past its log, such as the error of a crash. How it ended stands there too, with the exit code, if the Drey that started it still runs. For a start that broke down before there was a log it is the only trace | Each start adds to it. When it is over 1 MB at a start, only the last half stays |
 | `logs/` | what the service and its parts say, one file for each component and day | Kept for 14 days |
 | `service.log` | the same lines, all together | When it grows over 1 MB, only the last half stays |
 

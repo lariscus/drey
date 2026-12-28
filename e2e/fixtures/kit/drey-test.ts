@@ -211,7 +211,7 @@ export const test = base.extend<DreyFixtures>({
     // timed-out tests get here too; a teardown Playwright cuts off leaves it to the next run's sweep.
     endLaunchShells(shellRecord, (line) => console.warn(line));
     if (ownedByFixture) {
-      stopEngineOf(home, stopped);
+      await stopEngineOf(home, stopped);
       fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
     // `userDataDir` (own fixture) does the cleanup.

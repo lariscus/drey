@@ -74,7 +74,7 @@ function fakePorts(live: Set<number>, children: ProcessInfo[]): ShellSweepPorts 
     ended,
     alive: (pid) => live.has(pid),
     childrenOf: (parents) => children.filter((c) => parents.includes(c.parentPid) && live.has(c.pid)),
-    endTree: (pid) => {
+    endTree: ({ pid }) => {
       ended.push(pid);
       live.delete(pid);
       return true;

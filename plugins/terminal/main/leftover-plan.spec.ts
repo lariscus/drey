@@ -86,7 +86,7 @@ function ports(live: Set<number>, procs: ProcessInfo[], endOk = true): AppSweepP
       out.asked.push([...parents]);
       return procs.filter((p) => parents.includes(p.parentPid) && live.has(p.pid));
     },
-    end: async (pid: number) => {
+    end: async ({ pid }: ProcessInfo) => {
       out.ended.push(pid);
       if (endOk) {
         live.delete(pid);

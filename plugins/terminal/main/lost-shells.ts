@@ -6,7 +6,7 @@ export interface LostShellPorts {
   /** Every process now; none when the listing fails or takes longer. */
   processes(timeoutMs: number): readonly ProcessInfo[];
   /** Ends exactly these processes, in one call; gives up waiting after `timeoutMs`. */
-  end(pids: readonly number[], timeoutMs: number): void;
+  end(processes: readonly ProcessInfo[], timeoutMs: number): void;
 }
 
 export interface LostShellsDeps {
@@ -77,7 +77,7 @@ export class LostShells {
     });
     const left = deadline - now();
     if (roots.length > 0 && left > 0) {
-      ports.end(withDescendants(roots, processes).map((proc) => proc.pid), left);
+      ports.end(withDescendants(roots, processes), left);
     }
   }
 }
