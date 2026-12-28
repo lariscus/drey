@@ -59,11 +59,13 @@ export function mountPrefixCards(api: DreyPluginApi, onChange: () => void): Pref
     try {
       await api.settings.set('prefixRoles', roles);
       await api.settings.set('prefixColors', rows.filter((r) => r.prefix !== ''));
-      await api.backend.invoke('colors-changed', {});
     } catch {
-      // Config store unavailable — the page keeps its local state.
+      onChange();
+      await api.ui.showMessage(t('tags.settings.not_saved'), t('tags.settings.section.colors')); // the page keeps what he entered
+      return;
     }
     onChange();
+    await api.backend.invoke('colors-changed', {}).catch(() => undefined); // open notes take the colours when they are drawn next
   };
   const save = (): void => {
     void persist();

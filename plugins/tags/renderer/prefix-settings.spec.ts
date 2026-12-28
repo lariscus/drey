@@ -7,26 +7,32 @@ interface Harness {
   cards: PrefixCards;
   store: Map<string, unknown>;
   ready: Promise<void>;
+  said: string[];
 }
 
-function mount(stored: Record<string, unknown>): Harness {
+function mount(stored: Record<string, unknown>, isLocked = false): Harness {
   const store = new Map<string, unknown>(Object.entries(stored));
   let settle: () => void = () => {};
   const ready = new Promise<void>((resolve) => {
     settle = resolve;
   });
   let first = true;
+  const said: string[] = [];
   const api = {
     i18n: { t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key) },
     settings: {
       get: async (key: string) => store.get(key),
       set: async (key: string, value: unknown) => {
+        if (isLocked) {
+          throw new Error('locked');
+        }
         store.set(key, JSON.parse(JSON.stringify(value)));
       },
     },
     backend: { invoke: async () => ({}) },
     ui: {
       pickColor: () => {},
+      showMessage: async (text: string) => void said.push(text),
       settings: {
         card: () => {
           const element = document.createElement('section');
@@ -42,7 +48,7 @@ function mount(stored: Record<string, unknown>): Harness {
     }
   });
   document.body.append(cards.roles, cards.colors);
-  return { cards, store, ready };
+  return { cards, store, ready, said };
 }
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -93,6 +99,15 @@ describe('mountPrefixCards (req-595)', () => {
     const roles = h.store.get('prefixRoles') as Array<{ role: string; prefix: string }>;
     expect(roles.map((r) => r.prefix)).toEqual(['mtg', 'p', 't']);
     h.cards.dispose();
+  });
+
+  it('says so when the prefixes cannot be saved, and keeps what he entered', async () => {
+    const h = mount({}, true);
+    await h.ready;
+    setField(h.cards.roles.querySelector<HTMLInputElement>('.tags-settings-prefix')!, 'meet');
+    await flush();
+    expect(h.said).toEqual(['tags.settings.not_saved']);
+    expect(h.cards.roles.querySelector<HTMLInputElement>('.tags-settings-prefix')!.value).toBe('meet');
   });
 
   it('saves a description for a role and drops an empty one', async () => {

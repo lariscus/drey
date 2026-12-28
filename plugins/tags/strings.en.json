@@ -49,5 +49,6 @@
   "tags.settings.apply_merge": "Merge {occurrences, plural, one {# occurrence} other {# occurrences}} in {files, plural, one {# file} other {# files}}",
   "tags.settings.renamed": "Renamed #{from} → #{to} in {files, plural, one {# file} other {# files}} ({occurrences, plural, one {# occurrence} other {# occurrences}}).",
   "tags.settings.invalid_name": "The new name is not a valid tag name (and \"task\" is reserved).",
+  "tags.settings.not_saved": "Not saved: the settings file cannot be written or was not readable.",
   "tags.settings.same_name": "The new name is the same as the old one."
 }
