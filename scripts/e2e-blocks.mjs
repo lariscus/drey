@@ -98,6 +98,7 @@ export const E2E_BLOCKS = {
   'pane-drop.spec.ts': ['base'],
   'panel-workspace-switcher.spec.ts': ['base'],
   'pia-access-card.spec.ts': ['base'],
+  'pia-memory.spec.ts': ['plugin:assistant', 'base'],
   'plantuml.spec.ts': ['base'],
   'plugin-abilities.spec.ts': ['plugin:assistant', 'base'],
   'plugin-folders.spec.ts': ['plugin:assistant', 'base'],

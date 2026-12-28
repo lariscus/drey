@@ -13,12 +13,18 @@
 
 .line {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-1);
 }
 
 .line .sc-text {
   overflow-wrap: anywhere;
+}
+
+.acts {
+  flex: none;
+  margin-left: auto;
 }
 
 .text {

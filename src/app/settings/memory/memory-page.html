@@ -40,8 +40,10 @@
                   <p class="sc-desc">{{ one.meta }}</p>
                 }
               </div>
-              <button type="button" class="icon-btn" data-action="change" [title]="'settings.memory.change' | t" [attr.aria-label]="'settings.memory.change' | t" (click)="edit(one.line)"><app-icon name="pencil" /></button>
-              <button type="button" class="icon-btn" data-action="delete" [title]="'settings.memory.delete' | t" [attr.aria-label]="'settings.memory.delete' | t" (click)="memory.remove(one.line)"><app-icon name="trash" /></button>
+              <span class="acts">
+                <button type="button" class="icon-btn" data-action="change" [title]="'settings.memory.change' | t" [attr.aria-label]="'settings.memory.change' | t" (click)="edit(one.line)"><app-icon name="pencil" /></button>
+                <button type="button" class="icon-btn" data-action="delete" [title]="'settings.memory.delete' | t" [attr.aria-label]="'settings.memory.delete' | t" (click)="memory.remove(one.line)"><app-icon name="trash" /></button>
+              </span>
             </div>
           }
         </div>
@@ -67,7 +69,7 @@
                     <p class="sc-desc">{{ one.meta }}</p>
                   }
                 </div>
-                <button type="button" class="ghost" data-action="bring-back" (click)="memory.restore(one.line)">{{ 'settings.memory.bring_back' | t }}</button>
+                <button type="button" class="ghost acts" data-action="bring-back" (click)="memory.restore(one.line)">{{ 'settings.memory.bring_back' | t }}</button>
               </div>
             }
           }

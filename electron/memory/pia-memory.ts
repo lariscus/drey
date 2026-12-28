@@ -2,7 +2,7 @@ import { olderOf, searchItems } from '../../packages/workspace/src/memory/memory
 import { MemoryRefused, type MemoryItem } from '../../packages/workspace/src/memory/stores/memory-store';
 import { ProjectMemory } from '../../packages/workspace/src/memory/stores/project-memory';
 import type { MemoryChange, MemoryDone, MemoryKeep, MemoryLine, MemoryReader, MemoryReply, MemoryStanding, PluginMemory } from '../../shared/plugin-api/memory';
-import type { MemoryPlace, MemoryPlaces } from './memory-places';
+import type { MemoryPlace, MemoryPlaces, MemoryProject } from './memory-places';
 
 /** Every call of the model carries these again, so the start of a chat stays short; a search finds the rest. */
 const OWNER_CHARS = 3000;
@@ -64,7 +64,7 @@ export class PiaMemory implements PluginMemory {
       const old = line.replaces === undefined ? null : await this.find(places, line.replaces);
       const about = old?.item.about ?? line.about;
       const hidden = line.private || old?.place.private === true;
-      const place = placeFor(places, about, hidden);
+      const place = placeFor(places, about, hidden, project);
       const { item, already } = await place.store.keep(line.text, line.words);
       const left = old === null || old.item.id === item.id ? null : await old.place.store.remove(old.item.id, 'replaced', item.id);
       return {
@@ -171,11 +171,17 @@ function within(lines: readonly string[], chars: number): readonly string[] {
 }
 
 /** Where a new line goes: a private one to the private part, an open one to a private project's own folder when there is no other. */
-function placeFor(places: readonly MemoryPlace[], about: MemoryLine['about'], hidden: boolean): MemoryPlace {
+function placeFor(places: readonly MemoryPlace[], about: MemoryLine['about'], hidden: boolean, project: MemoryProject | null): MemoryPlace {
   const own = places.filter((place) => place.about === about);
   const place = own.find((one) => one.private === hidden) ?? (hidden ? undefined : own[0]);
   if (place === undefined) {
-    throw new NoPlace(about === 'project' ? 'no project is open whose memory may be used here' : 'there is no place for the memory: it comes with the first workspace');
+    throw new NoPlace(
+      about === 'owner'
+        ? 'there is no place for the memory: it comes with the first workspace'
+        : project === null
+          ? 'no project is open, only the notes'
+          : `this model may not read the main folder of ${project.name}, where its memory lies; the workspace's access settings open it`,
+    );
   }
   return place;
 }
