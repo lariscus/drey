@@ -1,11 +1,12 @@
 /**
  * Attached PDFs without text, for a model that has no tools to open them: their first pages go along as pictures, as
- * attached images do. A model with tools looks at the pages itself (`vault_look`).
+ * attached images do. A model with tools looks at the pages itself (`vault_look`). A model that takes PDFs gets every
+ * attached one as the file it is (`LlmCapabilities.pdfAttachments`).
  */
 import type { AttachmentRefusal } from '../../../shared/conversation';
 import { isAbortError } from '../../../shared/abort';
 import type { ChatAttachment } from '../../../shared/llm';
-import { isPdfPath, scannedPages, scanShownLine } from '../../../shared/pdf-text';
+import { PDF_ATTACHED, isPdfPath, scannedPages, scanShownLine } from '../../../shared/pdf-text';
 import { PICTURES_AT_ONCE } from '../../../shared/pictures';
 import type { AskFile } from '../shared/ask';
 import type { ImagePorts } from './turn-images';
@@ -25,13 +26,13 @@ export interface TurnScans {
 
 export const NO_SCANS: TurnScans = { attachments: [], lines: new Map(), refusals: new Map() };
 
-/** `room`: how many pictures the message still takes. */
-export async function turnScans(ports: ScanPorts, files: readonly AskFile[], room: number, taskId?: string): Promise<TurnScans> {
+/** `room`: how many pictures the message still takes. `whole`: the model takes a PDF as a file. */
+export async function turnScans(ports: ScanPorts, files: readonly AskFile[], room: number, { taskId, whole }: { readonly taskId?: string | undefined; readonly whole?: boolean } = {}): Promise<TurnScans> {
   const attachments: ChatAttachment[] = [];
   const lines = new Map<number, string>();
   const refusals = new Map<number, AttachmentRefusal>();
   for (const [index, { path, body, vaultId }] of files.entries()) {
-    const count = isPdfPath(path) ? scannedPages(body) : null;
+    const count = !isPdfPath(path) ? null : whole === true ? 1 : scannedPages(body);
     const left = Math.min(PICTURES_AT_ONCE, room) - attachments.length;
     if (count === null) {
       continue;
@@ -52,7 +53,7 @@ export async function turnScans(ports: ScanPorts, files: readonly AskFile[], roo
       continue;
     }
     attachments.push(...pages);
-    lines.set(index, scanShownLine(count, pages.length));
+    lines.set(index, whole === true ? PDF_ATTACHED : scanShownLine(count, pages.length));
   }
   return { attachments, lines, refusals };
 }

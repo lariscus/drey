@@ -101,6 +101,8 @@ sequenceDiagram
 
 *Nothing is sent, and nothing is written into the chat.*
 
+A model that a plugin brings is a connection of its own here: each source has its own switch *May read private folders*, off at first, and gets nothing of the provider's trust ([Model connection](../../building-blocks/model-connection/README.md#pluginmodelclient-a-model-a-plugin-brings)).
+
 If Drey cannot get the list of your workspaces at all, a chat that carried files is refused in the same way on a connection that is not trusted. A trusted one goes on, but without tools for notes, code and tasks. If only one workspace is closed because its file cannot be read, the chat goes on, and the files of this workspace are left out. If the [list of workspaces itself is damaged](marks-and-lists.md#the-list-of-workspaces-cannot-be-read), this holds for all files.
 
 ### A model that has no tools

@@ -157,4 +157,28 @@ describe('the one model and effort menu (req-880; req-400, req-873)', () => {
     expect(labels()).toEqual(['qwen3', 'gemma']);
     expect(document.querySelector('.assistant-picker-note')?.textContent).toBe('The provider did not answer');
   });
+
+  it('greys what cannot be picked and says why; the field stays empty for a model with a name of its own', async () => {
+    const { api } = fakeApi();
+    const picks: ModelChoice[] = [];
+    const none = 'It has no levels.';
+    openModelMenu(api, anchor(), host(picks), {
+      options: [{ id: 'plugin:c/a', label: 'A · C', detail: 'work', lacks: ['No PDF files: too old'] }, { id: 'plugin:c/b', label: 'B · C', detail: '', unavailable: 'Not signed in.' }],
+      selected: 'plugin:c/a',
+      typed: true,
+      effort: { options: [{ id: 'low', label: 'Low' }], selected: null, unavailable: none },
+    });
+    await settle();
+    const [a, b, , low] = rows();
+    expect(a!.textContent).toBe('A · CworkNo PDF files: too old');
+    expect([b!.getAttribute('aria-disabled'), b!.title, b!.querySelector('.model-row-lack')?.textContent]).toEqual(['true', 'Not signed in.', 'Not signed in.']);
+    expect([low!.getAttribute('aria-disabled'), low!.title]).toEqual(['true', none]);
+    expect([...document.querySelectorAll('.assistant-model-why')].map((note) => note.textContent)).toEqual([none]);
+    expect(document.querySelector<HTMLInputElement>('.assistant-picker-hand input')!.value).toBe('');
+    b!.click();
+    low!.click();
+    await settle();
+    expect(picks).toEqual([]);
+    expect(rows()).toHaveLength(4);
+  });
 });

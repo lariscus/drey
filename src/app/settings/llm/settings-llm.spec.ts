@@ -263,4 +263,25 @@ describe('Settings, model connection: one key per provider and address', () => {
     choose('anthropic');
     expect(settings.draft()?.llm.mayReadPrivate).toBe(false);
   });
+
+  it('each source of a plugin has its own switch for private folders, and the model in use is named', async () => {
+    disk = normalizeAppConfig({ llm: { enabled: true, provider: 'lmstudio', model: 'qwen', pluginModel: { source: 'crew', model: 's', name: 'Sonnet 5.5 · Claude Code' } } });
+    window.dreyApi = { ...window.dreyApi, listModelSources: () => Promise.resolve([{ id: 'crew', name: 'Claude Code', leavesComputer: true }]) } as DreyApi;
+    await settings.load();
+    settings.openScreen();
+    fixture.destroy();
+    fixture = TestBed.createComponent(SettingsLlm);
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(root().querySelector('[data-setting-key="llm.provider"]')?.textContent).toContain('Sonnet 5.5 · Claude Code');
+    const row = root().querySelector('[data-setting-key="llm.plugin-private.crew"]')!;
+    expect(row.textContent).toContain('leaves this computer');
+    row.querySelector<HTMLInputElement>('input')!.click();
+    await settings.flush();
+    expect(disk.llm).toMatchObject({ privateSources: ['crew'], pluginModel: { model: 's' } });
+    settings.patchLlm({ model: 'gemma' });
+    await settings.flush();
+    expect(disk.llm.pluginModel).toBeNull();
+  });
 });

@@ -70,6 +70,8 @@ import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
 import { createAbilities } from './abilities';
+import { ModelSources, PluginModelClient } from './plugin-models';
+import { activeLlm } from '../shared/config/plugin-model';
 import { createMemory, type MemoryPage } from './memory';
 import { createGuides } from './guides';
 import { atomicWriteFile } from './safe-file';
@@ -126,6 +128,8 @@ export interface AppServices {
   readonly llm: LlmRouter;
   readonly llmTasks: LlmTaskRegistry;
   readonly llmDebug: LlmDebugLog;
+  /** The models plugins bring for Pia (ADR-0211). */
+  readonly modelSources: ModelSources;
   readonly vaultTools: VaultTools;
   /** The pictures models are shown (ADR-0186). */
   readonly pictures: ModelPictures;
@@ -250,7 +254,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // The provider router (ADR-0047): one client per implemented backend,
   // picked per call from `llm.provider` -- switching in Settings applies
   // on the next request, no restart.
-  const llm = new LlmRouter(appConfig, buildClients(appConfig, llmDebug));
+  const modelSources = new ModelSources((message) => consoleLog(message, 'warn'));
+  const llm = new LlmRouter(appConfig, buildClients(appConfig, llmDebug), new PluginModelClient(appConfig, modelSources));
   const llmTasks = new LlmTaskRegistry();
   // The vault tool set (ADR-0021): one instance backs both the MCP
   // server and the assistant's in-process tool-calling loop.
@@ -290,7 +295,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     page: deskDistDir,
     sightFile: sightFileIn(app.getPath('userData')),
     llm,
-    connection: () => appConfig.get().llm,
+    connection: () => activeLlm(appConfig.get().llm),
     spend: (report) => budgets.addSpend(report),
     readBytes: (file, vaultId, maxBytes) => vaultManager.readBytes(file, vaultId, maxBytes),
   });
@@ -367,7 +372,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
       },
     },
     // The connection as Settings hold it now — its flag, model, provider and address (`ConnectionView`).
-    connection: () => appConfig.get().llm,
+    connection: () => activeLlm(appConfig.get().llm),
   });
   const syncToolServers = (): Promise<void> => mcpClients.sync([...appConfig.get().tools.servers, ...agentPlugins.servers()]);
   const agentPlugins: AgentPlugins = new AgentPlugins({
@@ -474,7 +479,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const conversationTitles = new ConversationTitleService({
     chat: (messages, options) => llm.chat(messages, options),
     connection: () => {
-      const { enabled, provider, model, baseUrl } = appConfig.get().llm;
+      const { enabled, provider, model, baseUrl } = activeLlm(appConfig.get().llm);
       return { enabled, provider, model: model ?? null, baseUrl };
     },
     spend: (report) => budgets.addSpend(report),
@@ -614,6 +619,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTools,
     guides,
     abilities,
+    modelSources,
     memory,
     skills: skills.reader,
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
@@ -719,6 +725,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     llm,
     llmTasks,
     llmDebug,
+    modelSources,
     vaultTools,
     pictures,
     mcpHttp,

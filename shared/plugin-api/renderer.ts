@@ -47,6 +47,7 @@ export type {
   LlmCapabilities,
   LlmDebugEntry,
   LlmModelListing,
+  PluginModelRow,
 } from '../llm';
 export type { BudgetChange, BudgetsView, BudgetView, SpendReport } from '../budget';
 export type { TagEntry } from './search-types';
@@ -193,6 +194,7 @@ export type {
   ConversationTurnManifest,
   ConversationUsage,
   ConversationModels,
+  ModelOption,
   CommentAnswer,
   CommentMessageInfo,
   CommentReviseRequest,

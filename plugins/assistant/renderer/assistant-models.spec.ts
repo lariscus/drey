@@ -5,8 +5,8 @@ import { AssistantModels, modelsOf } from './assistant-models';
 import { EffortPicks } from './effort-picks';
 
 function fakeApi(model: string | null, listing: LlmModelListing, files: Readonly<Record<string, string>> = {}) {
-  const takes: { effort: EffortUse | undefined } = { effort: undefined };
-  const config = { llm: { model, provider: 'local' } };
+  const takes: { effort: EffortUse | undefined; efforts?: readonly EffortLevel[]; noEffort?: string } = { effort: undefined };
+  const config: { llm: { model: string | null; provider: string; modelName?: string } } = { llm: { model, provider: 'local' } };
   const chosen: unknown[] = [];
   let lists = 0;
   let capabilities: (() => void) | null = null;
@@ -15,7 +15,7 @@ function fakeApi(model: string | null, listing: LlmModelListing, files: Readonly
     appConfig: { get: async () => config },
     vault: { readFile: async (path: string) => (path in files ? { content: files[path]! } : Promise.reject(new Error('missing'))) },
     llm: {
-      capabilities: async () => ({ effort: takes.effort }),
+      capabilities: async () => ({ ...takes }),
       chooseModel: async (next: string | null) => {
         chosen.push(next);
         config.llm.model = next;
@@ -35,14 +35,15 @@ function fakeApi(model: string | null, listing: LlmModelListing, files: Readonly
   return { models: new AssistantModels(api, picks, () => now.effort), picks, now, takes, config, chosen, lists: () => lists, configWritten: () => capabilities?.() };
 }
 
+const I18N = { t: (key: string, params?: Record<string, unknown>) => `${key}${params === undefined ? '' : ` ${String(params['reason'])}`}` } as unknown as DreyPluginApi['i18n'];
 const LISTING: LlmModelListing = { providerLabel: 'LM Studio (local)', modelListing: true, models: ['qwen3', 'gemma'], error: null };
 
 describe("the Assistant's model menu as a responder's (req-880, SDK 1.161)", () => {
   it('the configured model over the list, typed ids allowed, the provider as the head; a typed id is kept as a row', () => {
-    expect(modelsOf('gemma', LISTING)).toEqual({ options: [{ id: 'qwen3', label: 'qwen3' }, { id: 'gemma', label: 'gemma' }], selected: 'gemma', typed: true, source: 'LM Studio (local)' });
-    expect(modelsOf('llama-3', LISTING).options.map((option) => option.id)).toEqual(['qwen3', 'gemma', 'llama-3']);
-    expect(modelsOf(null, { ...LISTING, models: [], error: 'unreachable' })).toEqual({ options: [], selected: null, typed: true, source: 'LM Studio (local)', note: 'unreachable' });
-    expect(modelsOf('gemma', null)).toEqual({ options: [{ id: 'gemma', label: 'gemma' }], selected: 'gemma', typed: true });
+    expect(modelsOf(I18N, { model: 'gemma' }, LISTING)).toEqual({ options: [{ id: 'qwen3', label: 'qwen3' }, { id: 'gemma', label: 'gemma' }], selected: 'gemma', typed: true, source: 'LM Studio (local)' });
+    expect(modelsOf(I18N, { model: 'llama-3' }, LISTING).options.map((option) => option.id)).toEqual(['qwen3', 'gemma', 'llama-3']);
+    expect(modelsOf(I18N, { model: null }, { ...LISTING, models: [], error: 'unreachable' })).toEqual({ options: [], selected: null, typed: true, source: 'LM Studio (local)', note: 'unreachable' });
+    expect(modelsOf(I18N, { model: 'gemma' }, null)).toEqual({ options: [{ id: 'gemma', label: 'gemma' }], selected: 'gemma', typed: true });
   });
 
   it('lists the provider only when the menu opens; the button reads what is kept', async () => {
@@ -98,5 +99,26 @@ describe("the Assistant's model menu as a responder's (req-880, SDK 1.161)", () 
     expect((await models.models(false)).selected).toBe('gemma');
     fake.configWritten();
     expect((await models.models(false)).selected).toBe('qwen3');
+  });
+
+  it('models of plugins stand after the provider’s, with account, reasons and the name on the button', async () => {
+    const id = 'plugin:crew/sonnet';
+    const listing: LlmModelListing = { ...LISTING, pluginModels: [{ id, name: 'Sonnet 5.5 · Claude Code', account: 'work', cannot: {} }, { id: 'plugin:crew/old', name: 'Old', unavailable: 'Not signed in.', cannot: { pdfs: 'too old' } }] };
+    expect(modelsOf(I18N, { model: id, name: 'Sonnet 5.5 · Claude Code' }, listing)).toMatchObject({
+      options: [{ id: 'qwen3' }, { id: 'gemma' }, { id, label: 'Sonnet 5.5 · Claude Code', detail: 'work' }, { label: 'Old', lacks: ['assistant.model.cannot.pdfs too old'], unavailable: 'Not signed in.' }],
+      selected: id,
+    });
+    const fake = fakeApi(id, listing);
+    fake.config.llm.modelName = 'Sonnet 5.5 · Claude Code';
+    expect((await fake.models.models(false)).options).toEqual([{ id, label: 'Sonnet 5.5 · Claude Code', detail: '' }]);
+  });
+
+  it('a level the model does not take is greyed and never stands as picked; without any, the reason stands over all', async () => {
+    const fake = fakeApi('gemma', LISTING, { 'chats/a.md': '---\nkind: chat\neffort: medium\n---\n' });
+    Object.assign(fake.takes, { effort: 'default', efforts: ['low', 'high'] });
+    const effort = async () => (await fake.models.responder().models!({ id: 'chats/a.md' }))?.effort;
+    expect(await effort()).toEqual({ options: [{ id: 'low', label: 'assistant.effort.low' }, { id: 'medium', label: 'assistant.effort.medium', unavailable: 'assistant.effort.not_taken' }, { id: 'high', label: 'assistant.effort.high' }], selected: null });
+    Object.assign(fake.takes, { effort: undefined, noEffort: 'It has no levels.' });
+    expect(await effort()).toMatchObject({ unavailable: 'It has no levels.', selected: null });
   });
 });

@@ -11,7 +11,7 @@ import { workerPort } from './fixtures/worker-port';
  * What Pia remembers (ADR-0208), in the built app: kept at once with Undo, corrected and forgotten on his click, there in a new
  * chat, and read, changed, deleted and brought back in the settings. With `DREY_FIDELITY_SHOTS=1` it writes the pictures.
  */
-const PORT = workerPort(27531);
+const PORT = workerPort(27433);
 const ABOUT_HIM = 'ich arbeite freitags nie, plan da nix ein';
 const FIRST = 'Die Abnahme beim Kunden ist am 15. Januar 2027.';
 const NOW = 'der kunde hat angerufen, die abnahme ist jetzt am 29. januar';

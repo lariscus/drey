@@ -417,6 +417,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       dailyNotes,
       llm,
       llmDebug,
+      modelSources,
       mcpHttp,
       mcpClients,
       webTabs,
@@ -436,8 +437,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     // Push the active provider's capabilities after every config write -- a
     // provider switch changes them, and plugins cache them for
     // synchronously-readable UI gating (the ocr plugin's menu row).
-    appConfig.onChange(() => {
-      mainWindow.current?.webContents.send(IPC_CHANNELS.configChanged);
+    const tellCapabilities = (): void => {
       try {
         mainWindow.current?.webContents.send(
           IPC_CHANNELS.llmCapabilitiesChanged,
@@ -447,7 +447,13 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
         // Unrouted provider id -- capabilities are meaningless until the
         // config is fixed; the next successful write re-pushes.
       }
+    };
+    appConfig.onChange(() => {
+      mainWindow.current?.webContents.send(IPC_CHANNELS.configChanged);
+      tellCapabilities();
     });
+    // ADR-0211: a plugin's models came, went or changed.
+    modelSources.onChange(tellCapabilities);
 
     registerProtocolHandlers(vaultManager, pluginHost, built.pictures.maker);
     // The quick-capture key: it opens a slip over whatever program is in front and leaves the main window where it
@@ -499,6 +505,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       llm,
       llmTasks: built.llmTasks,
       llmDebug,
+      modelSources,
       spellcheck: built.spellcheck,
       plantuml: built.plantuml,
       budgets: built.budgets,

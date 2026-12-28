@@ -827,6 +827,9 @@ line.
   uses *Medium* for chats and changes and *High* for reviews and concepts. A level
   you pick holds for that chat. Models without such a setting show no levels; for
   a local or OpenAI-compatible server a level is sent only once you pick one.
+  A plugin can add models to this menu, such as *Sonnet 5.5 · Claude Code*. A
+  greyed one cannot be used now; the line below it says why, or what a model
+  cannot do.
 - **The microphone** starts Windows voice typing (`Win+H`). Your Windows
   settings decide where the speech is recognized. The button exists on Windows
   only. With the plugin Voice, Drey can [listen itself](#dictating).
@@ -1152,6 +1155,11 @@ Settings → Assistant → **Model** connects one model.
 With **Claude Code** the Assistant has no tools: it sees the attached notes and
 pictures and nothing else of your workspace, and proposes changes to the
 attached note.
+
+A plugin can bring models too. You pick them in the menu under the field of the
+chat, and the provider you set here stays as it is. **Models of plugins** lists
+them; each plugin's has its own switch *May read private folders*, which is off
+at first.
 
 The other settings:
 

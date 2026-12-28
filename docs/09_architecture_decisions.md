@@ -109,6 +109,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0199](09_architecture_decisions/0199-drey-reaches-the-web-through-the-proxy-the-system-names.md) | Drey reaches the web through the proxy the system names, and the gate hands its connections on to it | Proposed |
 | [0204](09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md) | Pia is part of Drey, and anything else gives her abilities: a folder in the open standard, or a registration over the SDK | Proposed |
 | [0208](09_architecture_decisions/0208-the-memory-belongs-to-drey.md) | Pia's memory belongs to Drey, in two compartments of plain files that agents outside Drey read and write too | Proposed |
+| [0211](09_architecture_decisions/0211-a-plugin-brings-models-and-drey-lends-them-its-tools.md) | A plugin brings models for Pia, and Drey lends their program its tools for one answer | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

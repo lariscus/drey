@@ -11,6 +11,8 @@ const NAMES: Readonly<Record<string, MessageKey>> = {
   'llm.maxOutputTokens': 'settings.llm.max_output',
   'llm.contextWindows': 'settings.llm.context_window',
   'llm.mayReadPrivate': 'settings.llm.may_read_private',
+  'llm.pluginModel': 'settings.llm.model',
+  'llm.privateSources': 'settings.llm.may_read_private',
   spellcheck: 'settings.spellcheck.title',
   'editor.fontFamily': 'settings.appearance.editor_font',
   'editor.readableLineLength': 'settings.editor.readable_line',

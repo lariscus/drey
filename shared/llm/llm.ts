@@ -12,7 +12,7 @@
  * imports -- that file type-imports this one.
  */
 
-import type { EffortUse } from './effort';
+import type { EffortLevel, EffortUse } from './effort';
 
 /** Anthropic's stop reason for an answer the model's context window ended. */
 export const CONTEXT_FULL = 'model_context_window_exceeded';
@@ -90,14 +90,15 @@ export interface ToolSpec {
 }
 
 /**
- * An image attached to the outgoing user turn, already resolved to bytes
+ * A picture or a PDF attached to the outgoing user turn, already resolved to bytes
  * by the caller (providers stay vault-ignorant: they embed what they are
  * given and never touch the file system). The chat note references the
  * source file by path separately -- this shape is wire-only.
  */
 export interface ChatAttachment {
-  kind: 'image';
-  /** `image/png` | `image/jpeg` | `image/webp` | `image/gif`. */
+  /** SDK 1.273: `pdf`, only to a model with `LlmCapabilities.pdfAttachments`. */
+  kind: 'image' | 'pdf';
+  /** `image/png` | `image/jpeg` | `image/webp` | `image/gif`, `application/pdf` for a PDF. */
   mediaType: string;
   /** Raw file bytes, base64-encoded. */
   base64: string;
@@ -196,6 +197,25 @@ export interface LlmCapabilities {
   readonly imageAttachments: boolean;
   /** How `options.effort` is taken for the model of Settings; absent: the provider or that model takes none. */
   readonly effort?: EffortUse;
+  /** SDK 1.273: a PDF among `options.attachments` is sent as the file it is. */
+  readonly pdfAttachments?: true;
+  /** SDK 1.273: the only levels the model takes; absent: all, where `effort` says that it takes one. */
+  readonly efforts?: readonly EffortLevel[];
+  /** SDK 1.273: why the model takes no level, for the user. */
+  readonly noEffort?: string;
+}
+
+/** SDK 1.273 (ADR-0211): a model a plugin brings, as the list of models shows it. */
+export interface PluginModelRow {
+  /** For `llm.chooseModel`. */
+  readonly id: string;
+  /** `Sonnet 5.5 · Claude Code`. */
+  readonly name: string;
+  readonly account?: string;
+  /** Why it cannot be used now. */
+  readonly unavailable?: string;
+  /** Why it cannot do something; a key that is absent: it can. */
+  readonly cannot: Readonly<Partial<Record<'tools' | 'pictures' | 'pdfs', string>>>;
 }
 
 /**
@@ -214,6 +234,8 @@ export interface LlmModelListing {
   readonly models: readonly string[];
   /** Why a listing attempt failed (unreachable `/models`, bad key); `null` otherwise. */
   readonly error: string | null;
+  /** SDK 1.273 (ADR-0211): the models plugins bring, whichever provider is active, and a chosen one whose plugin is not there. */
+  readonly pluginModels?: readonly PluginModelRow[];
 }
 
 /**

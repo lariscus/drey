@@ -15,6 +15,7 @@ import { normalizeAbilityApprovals } from './ability-approval';
 import { normalizeAssistant } from './assistant-name';
 import { isLocalEndpoint } from './local-endpoint';
 import { normalizeMcpKeys } from './mcp-keys';
+import { normalizePluginModel, normalizeSources } from './plugin-model';
 import { normalizeProviderKeys, searchKeyOf } from './provider-keys';
 import {
   ACCENT_PRESETS,
@@ -215,6 +216,8 @@ function normalizeLlm(raw: unknown): LlmConfig {
     maxOutputTokens: validMaxOutputTokens(source['maxOutputTokens']),
     contextWindows: validContextWindows(source['contextWindows']),
     mayReadPrivate: mayReadPrivateOf(source, provider, baseUrl),
+    pluginModel: normalizePluginModel(source['pluginModel']),
+    privateSources: normalizeSources(source['privateSources']),
   };
 }
 

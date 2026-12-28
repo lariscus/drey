@@ -15,6 +15,14 @@ export interface LlmConnectionTest {
   models: string[];
 }
 
+/** A plugin's models, for their row in Settings (ADR-0211). */
+export interface ModelSourceRow {
+  /** `ModelSource.id`, as `llm.privateSources` names it. */
+  readonly id: string;
+  readonly name: string;
+  readonly leavesComputer: boolean;
+}
+
 /** The LLM transport as the renderer sees it. */
 export interface LlmIpc {
   /**
@@ -26,6 +34,9 @@ export interface LlmIpc {
 
   /** Probe the LLM endpoint (saved, or `override`); never rejects (failure is `{ ok: false }`). */
   testLlmConnection(override?: LlmEndpoint): Promise<LlmConnectionTest>;
+
+  /** The model sources plugins have registered now; `onLlmCapabilitiesChanged` tells when to ask again. */
+  listModelSources(): Promise<readonly ModelSourceRow[]>;
 
   /**
    * Every LLM HTTP exchange this session, oldest first — what the LLM

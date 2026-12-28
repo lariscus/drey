@@ -150,6 +150,7 @@ export const IPC_CHANNELS = {
   globalShortcutPress: 'shortcuts:global-press',
   llmListModels: 'llm:list-models',
   llmTestConnection: 'llm:test-connection',
+  llmModelSources: 'llm:model-sources',
   llmDebugList: 'llm:debug-list',
   llmDebugClear: 'llm:debug-clear',
   llmDebugEntry: 'llm:debug-entry',

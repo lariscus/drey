@@ -1,5 +1,5 @@
 import { EFFORT_LEVELS, isEffortLevel, type EffortLevel } from '../../../shared/llm';
-import type { ConversationModels, ConversationRef, ConversationResponder, DreyPluginApi, LlmModelListing, ModelChoice } from '../../../shared/plugin-api/renderer';
+import type { ConversationModels, ConversationRef, ConversationResponder, DreyPluginApi, LlmModelListing, ModelChoice, ModelOption, PluginModelRow } from '../../../shared/plugin-api/renderer';
 import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import { readChatNoteFrontmatter } from '../shared/chat-note.js';
 import type { EffortPicks } from './effort-picks.js';
@@ -15,6 +15,8 @@ import type { EffortPicks } from './effort-picks.js';
  */
 export class AssistantModels {
   private model: string | null | undefined = undefined;
+  /** What the user reads for a model of a plugin. */
+  private name: string | undefined = undefined;
   private listing: LlmModelListing | null = null;
 
   constructor(
@@ -50,12 +52,12 @@ export class AssistantModels {
   async models(fresh: boolean): Promise<ConversationModels> {
     if (this.model === undefined) {
       // A failed read names no model; the menu still works.
-      this.model = await this.api.appConfig.get().then((config) => config.llm.model, () => undefined);
+      [this.model, this.name] = await this.api.appConfig.get().then(({ llm }) => [llm.model, llm.modelName], () => [undefined, undefined]);
     }
     if (fresh) {
       this.listing = await this.list();
     }
-    return modelsOf(this.model ?? null, this.listing);
+    return modelsOf(this.api.i18n, { model: this.model ?? null, name: this.name }, this.listing);
   }
 
   async choose(conversation: ConversationRef, choice: ModelChoice): Promise<void> {
@@ -68,21 +70,25 @@ export class AssistantModels {
     }
     const next = (choice.model ?? '').trim() || null;
     await this.api.llm.chooseModel(next);
-    this.model = next;
+    // Read anew: only the settings know the name of a plugin's model.
+    this.model = undefined;
   }
 
   /** The effort section; undefined while the configured model takes no level. */
   private async effort(conversation: ConversationRef): Promise<ConversationModels['effort']> {
-    const use = await this.api.llm.capabilities().then((caps) => caps.effort, () => undefined);
-    if (use === undefined) {
-      return undefined;
-    }
-    const waiting = this.picks.waiting(conversation);
+    const caps = await this.api.llm.capabilities().catch(() => undefined);
     const label = (level: EffortLevel): string => this.api.i18n.t(`assistant.effort.${level}`);
+    if (caps?.effort === undefined) {
+      return caps?.noEffort === undefined ? undefined : { options: EFFORT_LEVELS.map((level) => ({ id: level, label: label(level) })), selected: null, unavailable: caps.noEffort };
+    }
+    const taken = (level: EffortLevel): boolean => caps.efforts?.includes(level) !== false;
+    const waiting = this.picks.waiting(conversation);
+    const picked = waiting === undefined ? await this.kept(conversation.id) : waiting;
     return {
-      options: EFFORT_LEVELS.map((level) => ({ id: level, label: label(level) })),
-      selected: waiting === undefined ? await this.kept(conversation.id) : waiting,
-      ...(use === 'default' ? { default: label(this.effortNow()) } : {}),
+      options: EFFORT_LEVELS.map((level) => ({ id: level, label: label(level), ...(taken(level) ? {} : { unavailable: this.api.i18n.t('assistant.effort.not_taken') }) })),
+      // A level the model does not take is not sent, so it does not stand on the button either.
+      selected: picked !== null && taken(picked) ? picked : null,
+      ...(caps.effort === 'default' && taken(this.effortNow()) ? { default: label(this.effortNow()) } : {}),
     };
   }
 
@@ -102,15 +108,22 @@ export class AssistantModels {
   }
 }
 
-/** The menu for the configured model over a listing (none read yet = no rows, the pick alone). */
-export function modelsOf(model: string | null, listing: LlmModelListing | null): ConversationModels {
+/** The menu for the configured model over a listing (none read yet = no rows, the pick alone): the provider's models, then those of plugins. */
+export function modelsOf(i18n: Pick<DreyPluginApi['i18n'], 't'>, { model, name }: { readonly model: string | null; readonly name?: string | undefined }, listing: LlmModelListing | null): ConversationModels {
+  const plugins = (listing?.pluginModels ?? []).map((row) => optionOf(i18n, row));
   const listed = listing?.models ?? [];
-  const ids = model !== null && model !== '' && !listed.includes(model) ? [...listed, model] : listed;
+  const missing = model !== null && model !== '' && !listed.includes(model) && !plugins.some(({ id }) => id === model);
+  const own = missing ? [...listed, model] : listed;
   return {
-    options: ids.map((id) => ({ id, label: id })),
+    options: [...own.map((id) => ({ id, label: id === model ? (name ?? id) : id, ...(id === model && name !== undefined ? { detail: '' } : {}) })), ...plugins],
     selected: model === '' ? null : model,
     typed: true,
     ...(listing === null || listing.providerLabel === '' ? {} : { source: listing.providerLabel }),
     ...(listing?.error == null ? {} : { note: listing.error }),
   };
+}
+
+function optionOf(i18n: Pick<DreyPluginApi['i18n'], 't'>, { id, name, account, unavailable, cannot }: PluginModelRow): ModelOption {
+  const lacks = (['tools', 'pictures', 'pdfs'] as const).flatMap((what) => (cannot[what] === undefined ? [] : [i18n.t(`assistant.model.cannot.${what}`, { reason: cannot[what] })]));
+  return { id, label: name, detail: account ?? '', ...(lacks.length === 0 ? {} : { lacks }), ...(unavailable === undefined ? {} : { unavailable }) };
 }

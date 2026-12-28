@@ -96,6 +96,7 @@ export type {
   AfterWriteFailure,
   AfterWriteStep,
   ConversationModels,
+  ModelOption,
   ConversationRef,
   ConversationResponder,
   ModelChoice,
