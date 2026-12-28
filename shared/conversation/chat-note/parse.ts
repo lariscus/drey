@@ -134,6 +134,9 @@ export function parseChatNote(noteText: string): ChatNoteView {
           if (typeof meta['model'] === 'string') {
             turn.meta.model = meta['model'];
           }
+          if (typeof meta['profile'] === 'string') {
+            turn.meta.profile = meta['profile'];
+          }
           if (meta['localOnly'] === true) {
             turn.meta.localOnly = true;
           }

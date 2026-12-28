@@ -27,6 +27,8 @@ import {
   normalizeEditorFontFamily,
   normalizeEditorTextSize,
   normalizeTheme,
+  type ProfilesConfig,
+  profileInForce,
 } from '../../../shared/app-config';
 import type { AbilityNames } from '../../../shared/config/ability-approval';
 import { changedFields, withConfigChange, type ConfigChange } from '../../../shared/config/config-change';
@@ -509,6 +511,14 @@ export class SettingsService {
   patchUpdates(patch: Partial<UpdatesConfig>): void {
     this.mutate((config) => {
       config.updates = { ...config.updates, ...patch };
+    });
+  }
+
+  /** Settings -> Assistant, Profiles: one edit. The notes right of the default one is what the settings call `tools.vault`. */
+  patchProfiles(change: (profiles: ProfilesConfig) => void): void {
+    this.mutate((config) => {
+      change(config.profiles);
+      config.tools.vault.write = profileInForce(config).rights.notes;
     });
   }
 

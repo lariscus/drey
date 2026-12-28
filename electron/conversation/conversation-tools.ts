@@ -48,6 +48,8 @@ interface Entry {
 export interface CallGroupTools {
   readonly specs: readonly ToolSpec[];
   run(name: string, argsJson: string, signal?: AbortSignal): Promise<string>;
+  /** The plugin whose tool `name` is. */
+  pluginOf(name: string): string | null;
   /** Whether `name` belongs to a group that changes things (`writes`). */
   writes(name: string): boolean;
   /** The group whose tool `name` answers with text from others; null for any other tool. */
@@ -61,6 +63,8 @@ export interface GroupRequest {
   readonly writable: boolean;
   /** Names the call already offers; registered tools of the same name are left out. */
   readonly taken: ReadonlySet<string>;
+  /** Whether the profile of the turn may use what a plugin adds; absent: all. */
+  readonly mayUse?: (pluginId: string) => boolean;
 }
 
 export class ConversationTools {
@@ -85,12 +89,18 @@ export class ConversationTools {
     };
   }
 
+  /** Whether a plugin has a group the chats take. */
+  isOf(pluginId: string): boolean {
+    return this.entries.some((entry) => entry.pluginId === pluginId && entry.provider.chat !== false);
+  }
+
   /** The registered groups' tools for one call; none when it names no group. */
   forCall(request: GroupRequest): CallGroupTools {
-    const owners = new Map<string, ConversationToolProvider>();
+    const owners = new Map<string, Entry>();
     const specs: ToolSpec[] = [];
-    for (const { pluginId, provider } of this.entries) {
-      if (provider.chat === false || !named(request.groups, provider.group) || (provider.writes && !request.writable)) {
+    for (const entry of this.entries) {
+      const { pluginId, provider } = entry;
+      if (request.mayUse?.(pluginId) === false || provider.chat === false || !named(request.groups, provider.group) || (provider.writes && !request.writable)) {
         continue;
       }
       for (const spec of readSpecs(provider, (error) => this.log(`tool group "${provider.group}" of "${pluginId}" listed nothing: ${error}`))) {
@@ -98,18 +108,19 @@ export class ConversationTools {
           this.log(`tool "${spec.name}" of the group "${provider.group}" is not offered: another tool of the call has that name`);
           continue;
         }
-        owners.set(spec.name, provider);
+        owners.set(spec.name, entry);
         specs.push(spec);
       }
     }
     return {
       specs,
       run: (name, argsJson, signal) => {
-        const provider = owners.get(name);
+        const provider = owners.get(name)?.provider;
         return provider === undefined ? Promise.resolve(`Error: there is no tool "${name}" in this call.`) : runTool(provider, name, argsJson, signal);
       },
-      writes: (name) => owners.get(name)?.writes === true,
-      foreign: (name) => foreignGroup(owners.get(name)),
+      pluginOf: (name) => owners.get(name)?.pluginId ?? null,
+      writes: (name) => owners.get(name)?.provider.writes === true,
+      foreign: (name) => foreignGroup(owners.get(name)?.provider),
     };
   }
 }

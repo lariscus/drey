@@ -35,6 +35,7 @@ export async function awayTurns(turns: readonly ChatNoteTurn[], ports: AwayViewP
     return {
       by: turn.role === 'user' ? 'owner' : isUnasked(turn) ? 'said' : 'assistant',
       at: turn.at,
+      ...(turn.meta.profile === undefined ? {} : { profile: turn.meta.profile }),
       text: turn.text,
       ...(pictures === 0 ? {} : { pictures }),
       rows: await rowsOf(turn, thing),

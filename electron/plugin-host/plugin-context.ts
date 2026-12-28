@@ -6,6 +6,7 @@
  * registries (`app`, `save`, `search`, `tasks`, `ipc`, `config`) stay in
  * `PluginHost.buildContext`.
  */
+import { AsyncResource } from 'node:async_hooks';
 import type { MainChatOptions, MainPluginContext, MarkdownListOptions, Unsubscribe, VaultChangeEvent } from '../../shared/plugin-api';
 import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar, waitingProposals } from '../../shared/review';
 import { NoteSweeper } from '../note-sweeper';
@@ -273,6 +274,7 @@ export function buildLlmContext(
   deps: Pick<
     PluginHostDeps,
     | 'appConfig'
+    | 'turnProfiles'
     | 'llm'
     | 'llmTasks'
     | 'vaultManager'
@@ -312,10 +314,11 @@ export function buildLlmContext(
             : {
                 // Not a copy: a tool may come while the answer is written.
                 tools: tools.merged,
-                onToolCall: tools.run,
+                // A program that runs the loop itself calls from outside the turn.
+                onToolCall: AsyncResource.bind(tools.run),
                 onCleared: tools.cleared,
                 maxToolRounds: tools.maxToolRounds,
-                ...loopRoom(activeLlm(appConfig.get().llm), options),
+                ...loopRoom(activeLlm((deps.turnProfiles ?? appConfig).get().llm), options),
                 ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),
                 ...(options?.onToolEvent !== undefined ? { onToolEvent: options.onToolEvent } : {}),
               }),
@@ -324,10 +327,10 @@ export function buildLlmContext(
             : {}),
           ...(options?.promptCache === true ? { promptCache: true } : {}),
           ...(options?.effort !== undefined ? { effort: options.effort } : {}),
-          beforeRound: () => {
+          beforeRound: AsyncResource.bind(() => {
             route.check();
             tools.nextRound();
-          },
+          }),
           signal,
         });
       }),

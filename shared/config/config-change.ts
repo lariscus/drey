@@ -4,6 +4,7 @@
  */
 import { deepEqual } from '../deep-equal';
 import { abilityKeyOf, type AbilityNames } from './ability-approval';
+import { withoutLateChanges } from './profiles';
 import type { AppConfig } from './schema';
 
 /** Some fields of `T`, at every depth. A list is one value; `undefined` takes an entry of a record away. */
@@ -48,7 +49,9 @@ export function withConfigChange(config: AppConfig, change: ConfigChange): AppCo
 
 /** `config` with every field given, the budgets too. */
 export function withFields(config: AppConfig, fields: Fields<AppConfig>): AppConfig {
-  return structuredClone(merged({ ...config }, { ...fields })) as unknown as AppConfig;
+  const changed = fields.profiles?.all;
+  const profiles = changed === undefined ? {} : { profiles: { ...fields.profiles, all: withoutLateChanges(config.profiles, changed) } };
+  return structuredClone(merged({ ...config }, { ...fields, ...profiles })) as unknown as AppConfig;
 }
 
 function merged(target: Plain, fields: Plain): Plain {

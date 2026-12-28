@@ -242,10 +242,10 @@ export type TranscriptEntry =
       readonly key: string;
       readonly text: string;
       /**
-       * `quiet` is one muted line cut at the width; the others wrap. `working` is the line of a
+       * SDK 1.278: `name` is who speaks, above his words. `quiet` is one muted line cut at the width; the others wrap. `working` is the line of a
        * running turn, led by the accent dot (SDK 1.81, req-423). Default `info`.
        */
-      readonly tone?: 'quiet' | 'info' | 'warn' | 'error' | 'working';
+      readonly tone?: 'name' | 'quiet' | 'info' | 'warn' | 'error' | 'working';
       /**
        * A `working` notice's start (ms since the epoch, SDK 1.143, req-848): the chat look's turn line takes the
        * notice in and its clock counts from here; absent, from when the line first showed.

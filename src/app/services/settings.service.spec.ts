@@ -125,6 +125,8 @@ describe('SettingsService (self-saving draft)', () => {
       maxOutputTokens: null,
       contextWindows: {},
       mayReadPrivate: false,
+      pluginModel: null,
+      privateSources: [],
     });
     expect(service.config()?.llm.apiKeys).toEqual({ 'lmstudio http://127.0.0.1:8888/v1': 'sk-unsloth-KEY' });
     expect(service.isDirty()).toBe(false);

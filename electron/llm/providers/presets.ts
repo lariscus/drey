@@ -8,7 +8,7 @@
  */
 import { app } from 'electron';
 import * as path from 'node:path';
-import { AppConfigStore } from '../../app-config';
+import type { AppConfig } from '../../../shared/app-config';
 import { connectionOf } from '../../../shared/config/provider-keys';
 import { ConnectionSource, LlmClient } from '../llm-client';
 import { LlmDebugLog } from '../llm-debug-log';
@@ -21,7 +21,7 @@ import { OpenAiCompatProvider } from './openai-compat';
  * for every call (the clients are stateless beyond the config/debug
  * references; provider switching happens in the router, not here).
  */
-export function buildClients(config: AppConfigStore, debug: LlmDebugLog): Map<string, LlmClient> {
+export function buildClients(config: { get(): AppConfig }, debug: LlmDebugLog): Map<string, LlmClient> {
   const connection: ConnectionSource = { get: () => ({ llm: connectionOf(config.get().llm) }) };
   const clients: LlmClient[] = [
     new OpenAiCompatProvider('lmstudio', connection, debug),

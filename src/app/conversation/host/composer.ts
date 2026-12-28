@@ -63,6 +63,7 @@ export function mountComposer(panel: HTMLElement, api: ConversationPanelApi, tar
 
 class HostComposer implements Composer {
   private shownKey: string;
+  private profile: string | null = null;
   private view: ComposerView | null = null;
   /** req-850: the reference the composer last showed, so a new one takes the focus once. */
   private shownReference: string | null = null;
@@ -100,7 +101,7 @@ class HostComposer implements Composer {
     const onScreen = (): ReturnType<typeof responderOnScreen> => responderOnScreen(targets);
     this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets, this.sender.side()?.leads?.()) });
     this.sideWatch = new SideWatch(() => this.chips.render());
-    this.model = mountModelButton(api, onScreen, () => this.talk.hold());
+    this.model = mountModelButton(api, onScreen, () => this.talk.hold(), (profile) => this.answersAs(profile));
     this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
     this.signs = new ListeningSigns(api, { box: this.frame.box, button: this.frame.dictation.button, spacer: this.frame.spacer, placeholder: this.placeholder, system: api.dictation.available, written: () => this.view?.requestMeasure({ read: () => undefined, write: () => this.size() }) });
     this.talk = conversation.talk ?? new ComposerTalk(targets);
@@ -125,7 +126,7 @@ class HostComposer implements Composer {
     this.model.show();
     this.sideWatch.follow(this.sender.side());
     const target = this.targets.active();
-    this.signs.placeholder(target === null ? '' : target.placeholder || this.api.i18n.t('conversation.composer.placeholder_target', { target: target.label }));
+    this.invite();
     this.listening.render();
     this.frame.plus.hidden = this.attachRows().length === 0;
     this.frame.box.classList.toggle('is-accent', this.targets.thread()?.reference?.emphasis === 'accent');
@@ -136,6 +137,19 @@ class HostComposer implements Composer {
       this.focus();
     }
     this.shownReference = reference;
+  }
+
+  private answersAs(profile: string | null): void {
+    if (profile !== this.profile) {
+      this.profile = profile;
+      this.invite();
+    }
+  }
+
+  private invite(): void {
+    const target = this.targets.active();
+    const named = this.profile ?? target?.label;
+    this.signs.placeholder(target === null ? '' : (this.profile === null && target.placeholder) || this.api.i18n.t('conversation.composer.placeholder_target', { target: named ?? '' }));
   }
 
   setText(text: string): void {

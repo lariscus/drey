@@ -4,12 +4,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import { keyOfThing, type ChatNoteStore, type TurnRequest, type TurnResult, type TurnSink } from '../../../shared/conversation';
-import type { OwnerChat, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatMessage, OwnerChatSent, OwnerChatView, OwnerChats, OwnerChatsState, PluginAbilities, VaultChangeEvent } from '../../../shared/plugin-api';
+import type { OwnerChat, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatMessage, OwnerChatProfiles, OwnerChatSent, OwnerChatView, OwnerChats, OwnerChatsState, PluginAbilities, VaultChangeEvent } from '../../../shared/plugin-api';
 import { isChatNotePath } from '../../../shared/structural-folders';
 import { seenOf } from '../shared/ability-card.js';
 import type { AwayAsk } from '../shared/ask-turn.js';
 import type { AwayRun } from '../shared/away.js';
-import { findCard } from '../shared/chat-note.js';
+import { findCard, type ChatNoteView } from '../shared/chat-note.js';
 import type { NewsTold } from '../shared/news.js';
 import type { AbilityCards } from './ability-cards';
 import { foundAt, wordsOf } from './away-message';
@@ -19,7 +19,13 @@ import { AskRefused } from './chat-engine';
 import { ChatTurns } from './chat-turns';
 import type { SentBook, SentPlace } from './sent-book';
 
+export type AwayAnswering = Pick<OwnerChatView, 'model' | 'profiles' | 'refused'>;
+
 export interface AwayChatsDeps {
+  /** Who answers the next message of a chat, or why nobody does. */
+  readonly answers?: (view: ChatNoteView) => Promise<AwayAnswering>;
+  /** Who can answer a new chat; absent: there is nothing to choose. */
+  readonly profiles?: () => OwnerChatProfiles | undefined;
   /** The model that answers, as the owner reads it; null: language models are off. */
   readonly model: () => { readonly label?: string } | null;
   /** The chats folder of the workspace in front and its vault; null: none is open. */
@@ -66,7 +72,8 @@ export class AwayChats implements OwnerChats {
 
   state(): Promise<OwnerChatsState> {
     const model = this.deps.model();
-    return Promise.resolve(model === null ? { kind: 'models-off' } : { kind: 'on', ...(model.label === undefined ? {} : { model: model.label }) });
+    const profiles = this.deps.profiles?.();
+    return Promise.resolve(model === null ? { kind: 'models-off' } : { kind: 'on', ...(model.label === undefined ? {} : { model: model.label }), ...(profiles === undefined ? {} : { profiles }) });
   }
 
   async list(): Promise<readonly OwnerChat[]> {
@@ -83,7 +90,8 @@ export class AwayChats implements OwnerChats {
       return null;
     }
     const turns = await awayTurns(view.turns, { pressed: (ask) => this.deps.abilities.pressedAway(ask), thing: ({ ability, id }) => this.deps.abilities.thing(ability, id) });
-    return { chat: awayChat(view.meta, { unread: unread.includes(chat), running: this.deps.answering(chat) }), turns };
+    const answering = await this.deps.answers?.(view);
+    return { chat: awayChat(view.meta, { unread: unread.includes(chat), running: this.deps.answering(chat) }), ...answering, turns };
   }
 
   send(message: OwnerChatMessage): Promise<OwnerChatSent> {
@@ -144,6 +152,14 @@ export class AwayChats implements OwnerChats {
   /** What the message of a turn asks besides its words. */
   askOf(turnId: string): AwayAsk | undefined {
     return this.turns.get(turnId)?.ask;
+  }
+
+  /** Why the message of a turn cannot be answered, before anything was written. */
+  refuse(turnId: string, why: string): void {
+    const turn = this.turns.get(turnId);
+    if (turn !== undefined) {
+      turn.refused = why;
+    }
   }
 
   /** His message of any turn stands in its chat. */
@@ -223,6 +239,8 @@ export class AwayChats implements OwnerChats {
     });
     const own: AwayAsk = {
       typed: true,
+      // Another profile brings its own model and effort.
+      ...(message.profile === undefined ? {} : { profile: message.profile, pickedModel: null, effort: null }),
       ...(message.about === undefined ? {} : { about: keyOfThing(message.about) }),
       ...(message.things === undefined ? {} : { things: [...message.things] }),
       ...(answers.length === 0 ? {} : { answers }),

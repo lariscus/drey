@@ -15,6 +15,7 @@ import { ipcErrorMessage } from '../../../shared/ipc-error';
 import type { RefusedAttachment } from '../../../shared/conversation';
 import { isAutoSavePath } from '../../../shared/structural-folders';
 import type { EffortPicks } from './effort-picks.js';
+import type { ProfilePicks } from './profile-picks.js';
 import { MessageParts, type NoteDoc } from './message-parts.js';
 import { SkillChips } from './skill-chips.js';
 import type { AssistantShared, VaultEntry, WebSetup } from './assistant-shared.js';
@@ -57,6 +58,8 @@ export interface AssistantPorts extends FileReader {
   suggestChange(request: { vaultId: string | null; path: string; after: string; why?: string }): Promise<CommentSuggestResult>;
   /** The effort level picked for a chat and not sent yet. */
   readonly effort?: EffortPicks;
+  /** The profile and the model of each chat, as its composer shows them. */
+  readonly profiles?: ProfilePicks;
   /** Whether Settings has anything switched on that leaves the machine (live); the Web chip shows only then. */
   externalTools(): Promise<WebSetup>;
   /** The registered vaults of the workspace in front. */

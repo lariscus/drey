@@ -74,7 +74,7 @@ export class SettingsPluginFolders {
   private stateOf(view: AgentPluginView): Pick<FolderRow, 'line' | 'warning'> {
     const { agreed, now } = view;
     if (now.kind === 'same' || now.kind === 'reading') {
-      return { line: this.countOf(view), warning: '' };
+      return { line: this.folders.countOf(view), warning: '' };
     }
     const day = pressDay(this.i18n.locale, agreed.agreedAt);
     if (now.kind === 'changed') {
@@ -82,13 +82,5 @@ export class SettingsPluginFolders {
     }
     const { reason } = now.finding;
     return { line: this.i18n.t('settings.folders.agreed_stays', { day }), warning: this.i18n.t(reason === 'renamed' ? 'settings.folders.renamed' : reason === 'missing' ? 'settings.folders.gone' : 'settings.folders.unreadable') };
-  }
-
-  private countOf({ agreed: { skills, servers } }: AgentPluginView): string {
-    const counts = [
-      ...(skills.length === 0 ? [] : [this.i18n.t('settings.folders.skills', { n: skills.length })]),
-      ...(servers.length === 0 ? [] : [this.i18n.t('settings.folders.servers', { n: servers.length })]),
-    ];
-    return counts.length === 0 ? this.i18n.t('settings.folders.nothing') : new Intl.ListFormat(this.i18n.locale, { type: 'unit' }).format(counts);
   }
 }

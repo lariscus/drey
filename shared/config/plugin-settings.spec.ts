@@ -25,7 +25,8 @@ describe('what a plugin reads of the settings', () => {
     const settings = mainSettingsOf(config);
     expect(settings.llm.apiKeys).toEqual({ a: 'KEY-1' });
     expect(settings.llm.apiKeys).not.toBe(config.llm.apiKeys);
-    expect(Object.keys(settings).sort()).toEqual(['assistant', 'daily', 'llm', 'templates', 'tools', 'vault']);
+    expect(Object.keys(settings).sort()).toEqual(['allProfiles', 'assistant', 'daily', 'llm', 'profile', 'templates', 'tools', 'vault']);
     expect(Object.keys(settings.vault)).toEqual(['linkFallbackVaults']);
+    expect(settings.allProfiles).toEqual({ default: 'pia', all: [{ id: 'pia', name: 'Pia', model: null, effort: 'medium', web: true }] });
   });
 });

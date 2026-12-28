@@ -29,6 +29,7 @@ export class BaseModelConversation implements ModelConversation {
   /** Counts the placings, so a slow listing never lands over a later one. */
   private placing = 0;
   private question: string | null = null;
+  private by: string | null = null;
   private startedAt: number | null = null;
   private gone = false;
   private run: AbortController | null = null;
@@ -52,7 +53,7 @@ export class BaseModelConversation implements ModelConversation {
   chat = (): string | null => this.chatId;
   newChatToken = (): string | null => (this.chatId === null ? `${this.id}:${this.fresh}` : null);
   messages = (): readonly ConversationMessage[] => this.drawn.of(this.note.chat(), this.note.view());
-  live = (): readonly ConversationMessage[] => this.drawn.live(this.chatId, this.note.view(), { question: this.question, streaming: this.stream.current() });
+  live = (): readonly ConversationMessage[] => this.drawn.live(this.chatId, this.note.view(), { question: this.question, streaming: this.stream.current(), by: this.by });
   /** The note as read, the words and the stream of the running turn (below): the base's own, not on the SDK. */
   view = (): ChatNoteView | null => this.note.view();
   chats = (): readonly ConversationMeta[] => this.ports.list.all();
@@ -212,12 +213,13 @@ export class BaseModelConversation implements ModelConversation {
     const { turn, data } = options;
     const conversation = { id: this.chatId }; // the chat he sent it in, before anything is waited for
     const ask = { text, document: this.document, signal, ...(this.about === null ? {} : { about: this.about }), ...(turn === undefined ? {} : { turn }), ...(data === undefined ? {} : { data }) };
-    const { parts, notice } = await untilAborted(this.spec.prepare(ask), signal);
+    const { parts, notice, by } = await untilAborted(this.spec.prepare(ask), signal);
     if (!Array.isArray(parts.vaults)) {
       // Main would fall back to what the responder may read at most: wider than the owner's chip says.
       throw new Error(this.ports.t('conversation.model.no_vaults'));
     }
     this.noticeLine = notice ?? null;
+    this.by = by ?? null;
     return this.runInMain({ ...parts, turnId: crypto.randomUUID(), conversation, text }, signal);
   }
 

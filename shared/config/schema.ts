@@ -21,6 +21,7 @@
  * `shared/ipc-api.ts`.
  */
 import type { PluginModelPick } from './plugin-model';
+import type { ProfilesConfig } from './profiles';
 import type { BudgetEntry } from '../budget';
 import type { AbilityApproval } from './ability-approval';
 import type { LlmProviderId, ProviderKeys } from './providers';
@@ -616,6 +617,7 @@ export type WebSearchTarget = Omit<WebSearchConfig, 'apiKeys' | 'approval'> & { 
  * default.
  */
 export interface ToolsConfig {
+  /** The right of the profile in force (`profiles.ts`), put here whenever the settings are read; it is changed there. */
   vault: { write: VaultWriteMode };
   tasks: { enabled: boolean };
   templates: { enabled: boolean; write: ToolWriteMode };
@@ -719,6 +721,7 @@ export interface AppConfig {
   appearance: AppearanceConfig;
   mcp: McpConfig;
   tools: ToolsConfig;
+  profiles: ProfilesConfig;
   daily: DailyConfig;
   templates: TemplatesConfig;
   vault: VaultConfig;

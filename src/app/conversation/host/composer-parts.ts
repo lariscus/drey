@@ -102,9 +102,12 @@ export function responderOnScreen(targets: TargetController): ResponderOnScreen 
   if (target === null) {
     return { id: '', name: '', conversation: { id: null } };
   }
-  return target.responder === undefined
-    ? { id: target.id, name: target.label, conversation: { id: null } }
-    : { id: target.responder, name: '', conversation: { id: targets.thread()?.id ?? null } };
+  if (target.responder === undefined) {
+    return { id: target.id, name: target.label, conversation: { id: null } };
+  }
+  const { id = null, newChat } = targets.thread() ?? {};
+  // A new chat by its token: what is picked for it must be found again when its first message goes out.
+  return { id: target.responder, name: '', conversation: { id, ...(id !== null || newChat === undefined ? {} : { newChat }) } };
 }
 
 /** The chip row over the sender: what a conversation keeps itself, the attachments, the queue, the lead chips. */

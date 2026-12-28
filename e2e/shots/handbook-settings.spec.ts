@@ -50,11 +50,24 @@ async function openSettings(page: Page): Promise<void> {
 test('handbook: assistant and MCP pages', async ({ page }) => {
   await openSettings(page);
   await category(page, 'Assistant');
+  await settings(page).locator('.section-entry', { hasText: 'Model' }).click();
   // The address shown is the provider's usual one; the launch points nowhere, so that no program here is asked.
-  const address = settings(page).locator('input[type="url"], input[type="text"]').first();
+  const address = settings(page).locator('#llm-base-url');
   await expect(address).toHaveValue('http://127.0.0.1:9/v1');
   await address.evaluate((input: HTMLInputElement) => (input.value = 'http://localhost:1234/v1'));
   await screen(page, 'settings-llm');
+
+  await settings(page).locator('.section-entry', { hasText: 'Profiles' }).click();
+  await settings(page).locator('[data-action="new-profile"]').click();
+  await settings(page).locator('#profile-name').fill('Proofreader');
+  await settings(page).locator('#profile-name').press('Tab');
+  await settings(page).locator('[data-effort="low"]').click();
+  await settings(page).locator('#profile-instructions').fill('Correct spelling and grammar. Keep my words and my tone. Name what you changed in one line.');
+  await settings(page).locator('#profile-instructions').blur();
+  await parkMouse(page);
+  await page.waitForTimeout(300);
+  await screen(page, 'settings-assistant-profile');
+  await settings(page).locator('[data-action="back"]').click();
 
   await settings(page).getByText('Tools', { exact: true }).first().click();
   await parkMouse(page);

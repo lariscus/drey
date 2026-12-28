@@ -151,6 +151,8 @@ export const IPC_CHANNELS = {
   llmListModels: 'llm:list-models',
   llmTestConnection: 'llm:test-connection',
   llmModelSources: 'llm:model-sources',
+  profileParts: 'profiles:parts',
+  profileNoEffort: 'profiles:no-effort',
   llmDebugList: 'llm:debug-list',
   llmDebugClear: 'llm:debug-clear',
   llmDebugEntry: 'llm:debug-entry',

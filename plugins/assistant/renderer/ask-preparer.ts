@@ -9,6 +9,7 @@ import type { AskRequest } from '../shared/ask';
 import { gatherFiles, partsOfTurn, type AskParts } from './ask-parts.js';
 import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
+import type { ProfileChoice } from './profile-picks.js';
 import { askSkillsOf, type SkillChip } from './skill-chips.js';
 import type { ThingMarks } from './thing-marks.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
@@ -31,12 +32,14 @@ export class AskPreparer {
   /** The chat the running turn went to and the effort level it carried. */
   private sentEffort: { readonly chat: Pick<ConversationRef, 'id' | 'newChat'>; readonly level: AskRequest['effort'] } | null = null;
 
+  private sentProfile: { readonly chat: Pick<ConversationRef, 'id' | 'newChat'>; readonly choice: ProfileChoice } | null = null;
+
   /** The skills the running turn carried and its chat; given back when it does not land. */
   private sentSkills: { readonly chat: Pick<ConversationRef, 'id' | 'newChat'>; readonly chips: readonly SkillChip[] } | null = null;
 
   constructor(private readonly deps: AskPreparerDeps) {}
 
-  async prepare(ask: ModelAsk): Promise<{ parts: ModelTurnParts; notice?: string }> {
+  async prepare(ask: ModelAsk): Promise<{ parts: ModelTurnParts; notice?: string; by?: string }> {
     const { ports, parts } = this.deps;
     const own = (ask.data ?? {}) as OwnData;
     const carried = this.carried(ask, own);
@@ -61,9 +64,11 @@ export class AskPreparer {
     }
     this.sentNote = carried.note;
     this.sentEffort = { chat, level: request.effort };
+    this.sentProfile = request.profile === undefined ? null : { chat, choice: { profile: request.profile, model: request.pickedModel ?? null } };
     const { parts: turn, notice } = await ports.turnParts(request);
     const said = [...skipped, ...(notice === undefined ? [] : [notice])];
-    return { parts: turn, ...(said.length > 0 ? { notice: said.join(' ') } : {}) };
+    const by = own.errand === undefined ? ports.profiles?.shown(chat)?.name : undefined;
+    return { parts: turn, ...(by === undefined ? {} : { by }), ...(said.length > 0 ? { notice: said.join(' ') } : {}) };
   }
 
   async landed(result: TurnResult): Promise<{ notice?: string }> {
@@ -76,6 +81,9 @@ export class AskPreparer {
     this.sentSkills = null;
     if (this.sentEffort !== null) {
       ports.effort?.carried(this.sentEffort.chat, this.sentEffort.level);
+    }
+    if (this.sentProfile !== null) {
+      ports.profiles?.carried(this.sentProfile.chat, this.sentProfile.choice);
     }
     const left = note === null ? undefined : result.refused?.find((one) => one.path === note.path);
     parts.refuse(left === undefined || ports.describeRefused === undefined ? null : { path: left.path, words: ports.describeRefused([left]) });
@@ -119,7 +127,8 @@ export class AskPreparer {
 
   private request(ask: ModelAsk, { carried, own }: { carried: AskParts; own: OwnData }): Omit<AskRequest, 'extraFiles'> {
     const { ports, shared, chat, parts } = this.deps;
-    const effort = ports.effort?.waiting(this.chatRef());
+    const effort = own.errand === undefined ? ports.effort?.waiting(this.chatRef()) : undefined;
+    const profile = own.errand === undefined ? ports.profiles?.shown(this.chatRef()) : undefined;
     const skills = own.errand === undefined ? askSkillsOf(own.apart === true ? parts.skills.tried() : parts.skills.all()) : [];
     const typed = ask.turn === undefined ? own.typed : ask.turn.typed;
     const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
@@ -132,7 +141,8 @@ export class AskPreparer {
       // The turn names its vaults (`askTurnParts`: every vault of the workspace in front).
       vaultIds: [],
       // Only what the chip shows: with nothing switched on in Settings it is hidden, and a remembered "on" must not ride unseen.
-      web: shared.web() && shared.webAvailable(),
+      web: shared.web() && shared.webAvailable() && profile?.web !== false,
+      ...(profile === undefined ? {} : { profile: profile.profile, pickedModel: profile.model }),
       ...(effort === undefined ? {} : { effort }),
       ...(foreign.length > 0 ? { foreign: [...foreign] } : {}),
       ...(carried.selection !== null ? { selection: carried.selection, ...(carried.selectionIn === null ? {} : { selectionIn: carried.selectionIn }) } : {}),

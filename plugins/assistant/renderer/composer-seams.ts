@@ -9,6 +9,7 @@
 import type { DreyPluginApi, MentionItem } from '../../../shared/plugin-api/renderer';
 import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import type { AssistantShared } from './assistant-shared.js';
+import type { ProfilePicks } from './profile-picks.js';
 import { baseName, dirName } from './dom.js';
 import type { VaultFileCache } from './vault-files.js';
 import { foldText } from '../../../shared/section-search/fold.js';
@@ -32,12 +33,12 @@ export function fileMentions(files: readonly string[], query: string): readonly 
 }
 
 /** Registers the chip and the source; the returned function takes both back. */
-export function registerComposerSeams(api: Pick<DreyPluginApi, 'conversations' | 'i18n'>, shared: AssistantShared, files: VaultFileCache): () => void {
+export function registerComposerSeams(api: Pick<DreyPluginApi, 'conversations' | 'i18n'>, shared: AssistantShared, files: VaultFileCache, profiles: Pick<ProfilePicks, 'shown' | 'onWeb'>): () => void {
   const offChip = api.conversations.registerComposerChip({
     id: 'assistant.web',
     icon: 'globe',
     state: (context) => {
-      if (context.responderId !== ASSISTANT_RESPONDER_ID || !shared.webAvailable()) {
+      if (context.responderId !== ASSISTANT_RESPONDER_ID || !shared.webAvailable() || profiles.shown(context.conversation)?.web === false) {
         return null;
       }
       const on = shared.web();
@@ -47,13 +48,18 @@ export function registerComposerSeams(api: Pick<DreyPluginApi, 'conversations' |
     // Only a change of the chip's own state draws the composers' chips again.
     onChange: (listener) => {
       let last = `${shared.webAvailable()}:${shared.web()}`;
-      return shared.subscribe(() => {
+      const offWeb = profiles.onWeb(listener);
+      const offShared = shared.subscribe(() => {
         const now = `${shared.webAvailable()}:${shared.web()}`;
         if (now !== last) {
           last = now;
           listener();
         }
       });
+      return () => {
+        offWeb();
+        offShared();
+      };
     },
   });
   const offSource = api.conversations.registerMentionSource({

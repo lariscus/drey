@@ -62,6 +62,9 @@ async function chooseOnTarget(target: AdaptedTarget, choice: ModelChoice): Promi
     await target.setModel(choice.model);
     return;
   }
+  if ('profile' in choice) {
+    throw new Error(`${target.label} has no profiles`);
+  }
   if (target.setEffort === undefined) {
     throw new Error(`${target.label} takes no effort`);
   }

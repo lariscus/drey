@@ -55,6 +55,7 @@ export {
   CHAT_NOTE_STORE_ID,
   type ChatCut,
   type ChatNoteConversation,
+  type ChatNotePatch,
   type ChatNoteStore,
   holdsShown,
 } from './chat-note-store';

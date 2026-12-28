@@ -15,7 +15,7 @@ export const tool = (name: string, more: Partial<AbilityTool> = {}): AbilityTool
 /** The things of an ability; every id is one. */
 export const things = (more: Partial<AbilityThings> = {}): { readonly things: AbilityThings } => ({ things: { read: async (id) => ({ title: `Thing ${id}` }), ...more } });
 
-export function abilityHost(more: { readonly stateLimitMs?: number } = {}) {
+export function abilityHost(more: { readonly stateLimitMs?: number; readonly mayUse?: (pluginId: string) => boolean } = {}) {
   const log: string[] = [];
   const worldAsked: WorldQuestion[] = [];
   const programAsked: string[] = [];
@@ -24,6 +24,7 @@ export function abilityHost(more: { readonly stateLimitMs?: number } = {}) {
   const says = { world: true, program: null as string | null, workspaces: ['w1'] };
   const host = new Abilities(
     {
+      ...(more.mayUse === undefined ? {} : { mayUse: more.mayUse }),
       reserved: new Set(['vault_read']),
       log: (message) => void log.push(message),
       guide: (_plugin, guide) => (guides.has(guide.id) ? null : (guides.add(guide.id), () => void guides.delete(guide.id))),
@@ -47,7 +48,7 @@ export function abilityHost(more: { readonly stateLimitMs?: number } = {}) {
     const asks: AbilityAsk[] = [];
     const done: AbilityDone[] = [];
     const conversation: AbilityConversation = { guidesRead, pointed, onAsk: (ask) => void asks.push(ask), onDone: (one) => void done.push(one) };
-    const calls = host.forChat({ conversation, taken: new Set(taken), guides: canRead, web, bound: () => isPrivate, foreign: () => foreign, vaultIds: ['v1'], workspaceId: 'w1', mayReadPrivate });
+    const calls = host.forChat({ conversation, taken: new Set(taken), guides: canRead, web: () => web, bound: () => isPrivate, foreign: () => foreign, vaultIds: ['v1'], workspaceId: 'w1', mayReadPrivate });
     return { calls, asks, done, call: (name: string, args: Record<string, unknown> = {}, signal = new AbortController().signal) => calls.run(name, args, signal) };
   };
   const press = (ask: AbilityAsk, more: { readonly isPrivate?: boolean; readonly signal?: AbortSignal; readonly starting?: () => Promise<void> } = {}) =>

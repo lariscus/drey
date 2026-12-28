@@ -54,6 +54,12 @@ export class HandOverService {
     return this.providers.some((entry) => entry.extras.order !== undefined && (entry.extras.takesOrders?.() ?? true));
   }
 
+  /** SDK 1.278: the plugin that takes orders now, or has the sentence where none does; null when none does either. */
+  workPlugin(): string | null {
+    const taker = this.providers.find((entry) => entry.extras.order !== undefined && (entry.extras.takesOrders?.() ?? true));
+    return (taker ?? this.providers.find((entry) => entry.extras.workAnswer !== undefined))?.owner ?? null;
+  }
+
   /** SDK 1.215: the sentence of the first provider that has one for work only its own places do; null when none has. */
   workAnswer(): string | null {
     return this.providers.find((entry) => entry.extras.workAnswer !== undefined)?.extras.workAnswer?.() ?? null;

@@ -51,6 +51,7 @@ import type { ChangeStepsIpc } from './ipc/change-steps';
 import type { SkillsIpc } from './ipc/skills';
 import type { AgentPluginsIpc } from './ipc/agent-plugins';
 import type { MemoryIpc } from './ipc/memory';
+import type { ProfilesIpc } from './ipc/profiles';
 import type { NotesIpc } from './ipc/notes';
 import type { PluginProjectsIpc } from './ipc/plugin-projects';
 import type { PluginsIpc } from './ipc/plugins';
@@ -73,6 +74,7 @@ export type * from './ipc/skills';
 export type * from './ipc/agent-plugins';
 export type * from './ipc/memory';
 export type * from './ipc/llm';
+export type * from './ipc/profiles';
 export type * from './ipc/tags';
 export type * from './ipc/topic-page';
 export type * from './ipc/spelling';
@@ -109,6 +111,7 @@ export interface DreyApi
     SkillsIpc,
     AgentPluginsIpc,
     MemoryIpc,
+    ProfilesIpc,
     LlmIpc,
     TagsIpc,
     TopicIpc,

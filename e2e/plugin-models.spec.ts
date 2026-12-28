@@ -97,7 +97,6 @@ test('a model of a plugin is picked, reads a note, and deletes one only on his c
   await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
   const own = page.locator('[data-setting-key="llm.plugin-private.scripted"]');
   await expect(own.getByRole('switch')).not.toBeChecked();
-  await expect(page.locator('[data-setting-key="llm.provider"]')).toContainText('Talker 1 · Script');
   await own.scrollIntoViewIfNeeded();
   await shot(page, 'settings');
 });

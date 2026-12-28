@@ -23,6 +23,7 @@ import { answerViewCall } from './view-call.js';
 import { drawingShown, followFocus } from './follow-focus.js';
 import { turnCards } from './turn-cards.js';
 import { EffortPicks } from './effort-picks.js';
+import { ProfilePicks } from './profile-picks.js';
 import { defaultEffort } from '../shared/effort.js';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
 import { uid } from './uid.js';
@@ -60,9 +61,10 @@ const plugin: PluginRendererModule = {
     const turns = createAssistantTurns(api);
     // req-880 (SDK 1.161): the Assistant's name and its model menu, the one the composer draws for every responder.
     const effort = new EffortPicks();
-    const assistantModels = new AssistantModels(api, effort, () => {
+    const profiles = new ProfilePicks();
+    const assistantModels = new AssistantModels(api, { effort, profiles }, (ofProfile) => {
       const note = state.parts.now(undefined).note;
-      return defaultEffort({ review: false, concept: note !== null && isConceptNote(note.body) });
+      return defaultEffort({ review: false, concept: note !== null && isConceptNote(note.body), ofProfile });
     });
     assistantModels.watch();
     api.conversations.registerResponder(assistantModels.responder());
@@ -71,6 +73,7 @@ const plugin: PluginRendererModule = {
     const viewChoices = new Map<string, ViewChoice>();
     const ports: AssistantPorts = {
       effort,
+      profiles,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
       openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
       turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn, (id) => ['kept', 'discarded'].includes(viewChoices.get(id)?.kind ?? '')),
@@ -80,9 +83,10 @@ const plugin: PluginRendererModule = {
         // req-684: with a crew there, the call also carries `build` (its work comes back here, `chat:build`).
         // Another conversation beside this chat (Blender's) is no crew: who takes orders decides.
         const crewAnswer = api.editor.workAnswer();
+        const crewPlugin = api.editor.workPlugin();
         const crew = api.editor.takesOrders() ? 'elsewhere' : crewAnswer !== null ? 'absent' : undefined;
         // req-746: what a proposed view may name now rides the ask, so `propose_view` is handed this call's lists.
-        return askTurnParts(api, { ...request, ...(crew === undefined ? {} : { crew }), ...(crewAnswer === null ? {} : { crewAnswer }), views: api.ui.viewProposals.facts() }).then(({ parts, vaultsUnread }) => ({
+        return askTurnParts(api, { ...request, ...(crew === undefined ? {} : { crew }), ...(crewAnswer === null ? {} : { crewAnswer }), ...(crewPlugin === null ? {} : { crewPlugin }), views: api.ui.viewProposals.facts() }).then(({ parts, vaultsUnread }) => ({
           parts,
           ...(vaultsUnread ? { notice: api.i18n.t('assistant.ask.vaults_unread') } : {}),
         }));
@@ -163,7 +167,7 @@ const plugin: PluginRendererModule = {
     }
     const files = createVaultFileCache(api, '.md', '.pdf');
     // req-944 (SDK 1.169): the Web chip and the vault's notes and PDFs for `@`, on the base's composer seams.
-    const offComposerSeams = registerComposerSeams(api, shared, files);
+    const offComposerSeams = registerComposerSeams(api, shared, files, profiles);
     const state = new AssistantState(ports, shared);
     // req-881 (SDK 1.164): the skills and prompt files in the `/` menu; a chat's commands are the base host's.
     api.conversations.registerSlashSource(
