@@ -1,3 +1,4 @@
+import { hiddenSigns } from '../architecture-change';
 import { isLoopbackHost } from '../config/local-endpoint';
 import { refused, type PackageFinding, type PackageReason, type PackageServer, type Reading } from './form';
 import { formVersionOf, isObject, isText, isTextMap, jsonObject, type FormVersion, type Json } from './manifest';
@@ -13,8 +14,6 @@ const FIELDS: Readonly<Record<'stdio' | 'streamable-http', readonly string[]>> =
 const COMMAND = /^(?:\.\/)?[^\s\\/:]+$|^\.\/[^\s\\:]+$/;
 const FOLDER = /^(?:\.|\$\{PLUGIN_(?:ROOT|DATA)\})(?:\/[^\\]*)?$/;
 const climbs = (path: string): boolean => path.split('/').includes('..');
-/** What a page that shows the entry would not show: control characters and signs that turn the direction. */
-const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e007f}]/u;
 
 /** The entries of an `mcp.json` whose package is of the version `form`. A broken one is named and left out. */
 export function readServers(text: string, form: FormVersion): Reading<readonly PackageServer[]> {
@@ -91,7 +90,7 @@ function readAddress(name: string, { url, headers = {} }: Json): PackageServer |
 /** Whether anything in the entry is not to be seen where it is shown. */
 const signsHidden = (server: PackageServer): boolean => {
   const texts = (value: unknown): readonly string[] => (isText(value) ? [value] : Array.isArray(value) ? value.flatMap(texts) : isObject(value) ? Object.entries(value).flat().flatMap(texts) : []);
-  return texts(server).some((text) => HIDDEN.test(text));
+  return texts(server).some((text) => hiddenSigns(text.split(/\r?\n/)) !== null);
 };
 
 /** Puts the two folders in where an entry names them: once, so that a folder's own name is not read again. */

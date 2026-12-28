@@ -97,6 +97,18 @@ describe('a folder in the Agent Plugins form', () => {
     expect(approval()).toBe('ask');
   });
 
+  it('puts a renamed package in the place of the old one, and asks about its servers again', async () => {
+    const { plugins, reader, connect, write, folder } = setUp();
+    await connect();
+    await plugins.allow(packagedServerId('tide-table', 'tides'));
+    write('plugin.json', readFileSync(path.join(folder, 'plugin.json'), 'utf8').replace('"tide-table"', '"tide-tables"'));
+    expect((await plugins.list()).map(({ agreed, now }) => [agreed.name, now.kind])).toEqual([['tide-table', 'unread']]);
+    expect(await connect()).toEqual({ kind: 'done' });
+    expect((await plugins.list()).map(({ agreed, now }) => [agreed.name, now.kind])).toEqual([['tide-tables', 'same']]);
+    expect(plugins.servers()).toMatchObject([{ id: packagedServerId('tide-tables', 'tides'), approval: 'ask' }]);
+    expect(await reader.offered(READER)).toHaveLength(1);
+  });
+
   it('leaves a broken part out by its name and uses the rest', async () => {
     const { folder, root, look, write } = setUp();
     write('mcp.json', '{');

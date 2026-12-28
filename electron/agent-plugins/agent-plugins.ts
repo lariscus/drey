@@ -77,8 +77,9 @@ export class AgentPlugins {
       return { kind: 'same-name', folder: other.folder };
     }
     await this.change((all) => {
-      const before = all.find((one) => one.name === content.name);
-      return [...all.filter((one) => one !== before), agreedOf(at, { content, foreign, before, agreedAt: this.deps.now?.() ?? Date.now() })];
+      const here = (one: AgreedPackage): boolean => one.name === content.name || sameFolder(one.folder, at);
+      const before = all.find((one) => one.name === content.name) ?? all.find(here);
+      return [...all.filter((one) => !here(one)), agreedOf(at, { content, foreign, before, agreedAt: this.deps.now?.() ?? Date.now() })];
     });
     return { kind: 'done' };
   }
@@ -179,8 +180,8 @@ export class AgentPlugins {
   }
 }
 
-/** A server that runs without a question goes on doing so only while its entry stays the same. */
+/** `before`: the package in force until now, maybe under another name. A server that runs without a question goes on doing so only while the names and its entry stay the same. */
 function agreedOf(folder: string, { content, foreign, before, agreedAt }: { readonly content: PackageContent; readonly foreign?: string; readonly before?: AgreedPackage; readonly agreedAt: number }): AgreedPackage {
-  const allowed = (before?.allowed ?? []).filter((name) => deepEqual(before?.servers.find((one) => one.name === name), content.servers.find((one) => one.name === name)));
+  const allowed = (before?.name === content.name ? before.allowed : []).filter((name) => deepEqual(before?.servers.find((one) => one.name === name), content.servers.find((one) => one.name === name)));
   return { ...content, folder, agreedAt, enabled: before?.enabled ?? true, data: before?.data ?? `${content.name}-${randomBytes(4).toString('hex')}`, allowed, ...(foreign === undefined ? {} : { foreign }) };
 }

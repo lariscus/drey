@@ -58,7 +58,9 @@ describe('mcp.json', () => {
   });
 
   it('refuses an entry that would look different from what it is', () => {
-    expect(one({ args: ['safe\u202etxt'] })).toEqual({ at: 'mcp.json: a', reason: 'hidden-signs' });
+    for (const sign of ['\u202e', '\u3164', '\u034f', '\u{e0101}']) {
+      expect(one({ args: [`safe${sign}txt`] })).toEqual({ at: 'mcp.json: a', reason: 'hidden-signs' });
+    }
   });
 
   it.each([
