@@ -3,7 +3,7 @@
  * step, never gets an old value of another field back. The window applies the same change to what it shows.
  */
 import { deepEqual } from '../deep-equal';
-import { abilityKeyOf } from './ability-approval';
+import { abilityKeyOf, type AbilityNames } from './ability-approval';
 import type { AppConfig } from './schema';
 
 /** Some fields of `T`, at every depth. A list is one value; `undefined` takes an entry of a record away. */
@@ -13,8 +13,8 @@ export interface ConfigChange {
   readonly fields?: Fields<AppConfig>;
   /** *Always allow* for one source of external tools: `web`, `web_search`, the id of a tool server, or a tool of an ability (`ability-approval.ts`). */
   readonly allowTool?: string;
-  /** What the question called that source; kept for a tool of an ability. */
-  readonly allowName?: string;
+  /** What the question called a tool of an ability and its plugin. */
+  readonly allowNames?: AbilityNames;
 }
 
 type Plain = Readonly<Record<string, unknown>>;
@@ -41,7 +41,7 @@ export function withConfigChange(config: AppConfig, change: ConfigChange): AppCo
   const { budgets: _own, ...fields } = change.fields ?? {};
   const next = withFields(config, fields);
   if (change.allowTool !== undefined) {
-    allow(next, change.allowTool, change.allowName);
+    allow(next, change.allowTool, change.allowNames);
   }
   return next;
 }
@@ -64,10 +64,10 @@ function merged(target: Plain, fields: Plain): Plain {
   return next;
 }
 
-function allow({ tools }: AppConfig, source: string, name?: string): void {
+function allow({ tools }: AppConfig, source: string, names?: AbilityNames): void {
   const ability = abilityKeyOf(source);
   if (ability !== null) {
-    tools.abilities[ability] = { approval: 'allow', name: name ?? ability };
+    tools.abilities[ability] = { approval: 'allow', tool: names?.tool ?? ability, plugin: names?.plugin ?? '' };
     return;
   }
   const target = source === 'web' ? tools.webFetch : source === 'web_search' ? tools.webSearch : tools.servers.find((server) => server.id === source);

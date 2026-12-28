@@ -1,0 +1,57 @@
+<!-- i18n: catalog -->
+<app-set-card [title]="'settings.folders.title' | t" [section]="section">
+  <button sc-head type="button" class="ghost" data-action="add-folder" (click)="folders.add($event.currentTarget)">
+    <app-icon name="plus" />
+    {{ 'settings.folders.add' | t }}
+  </button>
+  @if (folders.fault(); as fault) {
+    <div class="sc-block"><p class="sc-desc status-error" role="alert">{{ fault }}</p></div>
+  }
+  @for (row of rows(); track row.name; let at = $index) {
+    <div class="sc-block folder" [attr.data-folder]="row.name">
+      <div class="head">
+        <button type="button" class="fold sc-text" [attr.aria-expanded]="row.open" (click)="folders.fold(row.name)">
+          <span class="title"><app-icon [name]="row.open ? 'chevron-down' : 'chevron-right'" />{{ row.title }}</span>
+          @if (row.warning) {
+            <span class="warning"><app-icon name="triangle-alert" />{{ row.warning }}</span>
+          }
+          <span class="line">{{ row.line }}</span>
+        </button>
+        <span class="acts">
+          @if (row.view.now.kind === 'changed') {
+            <button type="button" class="ghost" data-action="show-changes" (click)="showChanges(row.view, $event.currentTarget)">{{ 'settings.folders.show_changes' | t }}</button>
+          }
+          <input type="checkbox" role="switch" class="sc-switch" [attr.aria-label]="'settings.folders.switch' | t: { name: row.title }" [checked]="row.view.agreed.enabled" (change)="folders.setEnabled(row.name, $any($event.target).checked)" />
+        </span>
+      </div>
+      @if (row.open) {
+        <div class="parts">
+          <app-set-row [label]="'settings.folders.folder' | t">
+            <p sc-desc class="sc-desc mono">{{ row.folder }}</p>
+          </app-set-row>
+          @for (skill of row.skills; track skill.path) {
+            <app-set-row [label]="skill.name" [description]="'settings.folders.skill_line' | t: { line: skill.line }">
+              <button type="button" class="ghost" data-action="open-skill" [attr.aria-label]="'settings.skills.open_of' | t: { name: skill.name }" (click)="folders.open({ kind: 'skill', agreed: row.view.agreed, path: skill.path }, $event.currentTarget)">{{ 'settings.skills.open' | t }}</button>
+            </app-set-row>
+          }
+          @for (server of row.servers; track server.name; let nr = $index) {
+            <app-set-row [for]="'folder-' + at + '-server-' + nr" [label]="server.shown">
+              <p sc-desc class="sc-desc">{{ server.place | t }} <span class="mono">{{ server.start }}</span></p>
+              <select [id]="'folder-' + at + '-server-' + nr" (change)="folders.setApproval(row.name, server.name, $any($event.target).value)">
+                <option value="ask" [selected]="!server.allowed">{{ 'settings.tools.ask_every' | t }}</option>
+                <option value="allow" [selected]="server.allowed">{{ 'settings.tools.allow' | t }}</option>
+              </select>
+            </app-set-row>
+          }
+          <app-set-row [for]="'folder-' + at + '-remove'" [label]="'settings.folders.remove' | t" [description]="'settings.folders.remove_hint' | t">
+            <button [id]="'folder-' + at + '-remove'" type="button" class="ghost" data-action="remove" (click)="folders.remove(row.name)">{{ 'settings.folders.remove' | t }}</button>
+          </app-set-row>
+        </div>
+      }
+    </div>
+  } @empty {
+    @if (folders.read()) {
+      <div class="sc-block"><p class="sc-desc">{{ 'settings.folders.none' | t }}</p></div>
+    }
+  }
+</app-set-card>

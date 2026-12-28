@@ -57,9 +57,9 @@ describe('ToolApprovalService', () => {
   });
 
   it('keeps the name he read with Always allow for a tool of a plugin', async () => {
-    service.enqueue({ ...request(1, 'ability:garden/garden_look'), sourceName: 'Garden: Look at the beds' });
+    service.enqueue({ ...request(1, 'ability:garden/garden_look'), sourceName: 'Garden: Look at the beds', names: { tool: 'Look at the beds', plugin: 'Garden' } });
     await service.answer('always');
-    expect(stored.tools.abilities).toEqual({ 'garden/garden_look': { approval: 'allow', name: 'Garden: Look at the beds' } });
+    expect(stored.tools.abilities).toEqual({ 'garden/garden_look': { approval: 'allow', tool: 'Look at the beds', plugin: 'Garden' } });
   });
 
   it('asks one call at a time, in order', async () => {

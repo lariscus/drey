@@ -68,7 +68,7 @@ describe('a folder in the Agent Plugins form', () => {
     expect(await plugins.agree(folder, 'x')).toEqual({ kind: 'not-picked' });
     const { seen } = await look();
     write(TIDES, skillText('Tides', 'Something else.'));
-    expect(await plugins.agree(folder, seen)).toEqual({ kind: 'changed' });
+    expect(await plugins.agree(folder, seen)).toMatchObject({ kind: 'changed', look: { folder } });
     expect(plugins.servers()).toEqual([]);
   });
 

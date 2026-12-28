@@ -100,6 +100,7 @@ export const E2E_BLOCKS = {
   'pia-access-card.spec.ts': ['base'],
   'plantuml.spec.ts': ['base'],
   'plugin-abilities.spec.ts': ['plugin:assistant', 'base'],
+  'plugin-folders.spec.ts': ['plugin:assistant', 'base'],
   'plugin-disable.spec.ts': ['base', 'plugin:sample'],
   'plugin-drafts.spec.ts': ['base'],
   'plugin-views.spec.ts': ['base', 'plugin:sample'],

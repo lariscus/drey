@@ -70,7 +70,7 @@ export class AgentPlugins {
     }
     const { content, foreign } = read.look;
     if (read.look.seen !== seen) {
-      return { kind: 'changed' };
+      return { kind: 'changed', look: read.look };
     }
     const other = this.agreed.find((one) => one.name === content.name && !sameFolder(one.folder, at));
     if (other !== undefined) {

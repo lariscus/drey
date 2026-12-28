@@ -14,6 +14,7 @@ import { SettingsMcp } from './mcp/settings-mcp';
 import { SettingsShortcuts } from './shortcuts/settings-shortcuts';
 import { SettingsSpellcheck } from './spellcheck/settings-spellcheck';
 import { SettingsVault } from './vault/settings-vault';
+import { PluginFolders, PLUGIN_FOLDERS_SECTION } from './plugin-folders/plugin-folders.service';
 import { WorkspaceSettingsNav } from './vault/workspace-settings-nav';
 import { SettingsCategory } from './settings-category';
 import { CORE_ENTRIES } from './core-settings-entries';
@@ -40,7 +41,7 @@ import type { SettingsSearchEntry, SettingsSearchSource } from './settings-model
 export class SettingsCategoryRegistry {
   private readonly i18n = inject(I18nService);
   private readonly workspaceNav = inject(WorkspaceSettingsNav);
-  private readonly core = coreCategories(this.i18n, this.workspaceNav);
+  private readonly core = coreCategories(this.i18n, this.workspaceNav, inject(PluginFolders));
   private readonly about = aboutCategory(this.i18n);
   private readonly pluginPages = signal<readonly SettingsCategory[]>([]);
   private readonly cards = signal<readonly PluginSettingsCard[]>([]);
@@ -243,7 +244,7 @@ function withCards(widgets: SettingsCategory, cards: readonly PluginSettingsCard
 }
 
 /** Core categories, kept in alphabetical label order (req-33); Panels and plugins heads the Plugins group (req-491). */
-function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav): readonly SettingsCategory[] {
+function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav, folders: PluginFolders): readonly SettingsCategory[] {
   return [
     {
       id: 'appearance',
@@ -258,6 +259,8 @@ function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav): 
       label: i18n.t('settings.assistant.title'),
       hint: i18n.t('settings.assistant.hint'),
       component: SettingsAssistant,
+      // A page of a plugin folder may stand in place of the sections.
+      reveal: () => folders.page.set(null),
       group: 'core',
       sections: [
         { id: 'name', label: i18n.t('settings.assistant.section.name') },
@@ -265,6 +268,7 @@ function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav): 
         { id: 'tools', label: i18n.t('settings.assistant.section.tools') },
         { id: 'web', label: i18n.t('settings.assistant.section.web') },
         { id: 'mcp-servers', label: i18n.t('settings.assistant.section.mcp_servers') },
+        { id: PLUGIN_FOLDERS_SECTION, label: i18n.t('settings.folders.title') },
         { id: 'skills', label: i18n.t('settings.skills.title') },
         { id: 'default-prompts', label: i18n.t('settings.default_prompts.title') },
       ],

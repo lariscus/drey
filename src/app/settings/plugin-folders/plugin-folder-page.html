@@ -1,0 +1,112 @@
+<!-- i18n: catalog -->
+<app-settings-pane [title]="title()">
+  <h2 paneTitle class="crumbs">
+    <button type="button" class="icon-btn" data-action="back" [title]="'settings.folders.back' | t" [attr.aria-label]="'settings.folders.back' | t" (click)="folders.back($event.currentTarget)">
+      <app-icon name="arrow-left" />
+    </button>
+    <span class="from">{{ 'settings.folders.title' | t }} /</span>
+    <span class="here">{{ title() }}</span>
+  </h2>
+  @if (skill(); as one) {
+    <app-set-card>
+      <div class="sc-block part">
+        <p class="sc-desc">{{ one.line }}</p>
+        <pre tabindex="0">{{ one.body }}</pre>
+      </div>
+    </app-set-card>
+  }
+  @if (adding(); as look) {
+    <div class="about">
+      @if (look.description) {
+        <p>{{ look.description }}</p>
+      }
+      <p class="mono">{{ look.folder }}</p>
+    </div>
+    @if (look.skills.length > 0) {
+      <app-set-card [title]="'settings.skills.title' | t">
+        @for (one of look.skills; track one.path) {
+          <div class="sc-block part">
+            <div class="sc-text">
+              <p class="sc-name">{{ one.name }}</p>
+              <p class="sc-desc">{{ one.line }}</p>
+            </div>
+            <pre tabindex="0">{{ one.body }}</pre>
+          </div>
+        }
+      </app-set-card>
+    }
+    @if (look.servers.length > 0) {
+      <app-set-card [title]="'settings.folders.servers_title' | t">
+        <div class="sc-block part">
+          <div class="sc-text">
+            <p class="sc-name">{{ 'settings.folders.only_web' | t }}</p>
+            <p class="sc-desc">{{ 'settings.folders.asked' | t }}</p>
+          </div>
+        </div>
+        @for (one of look.servers; track $index) {
+          <div class="sc-block part">
+            <div class="sc-text">
+              <p class="sc-name">{{ one.name }}</p>
+              <p class="sc-desc">{{ one.place | t }}</p>
+            </div>
+            <pre tabindex="0">{{ one.entry }}</pre>
+          </div>
+        }
+      </app-set-card>
+    }
+  }
+  @if (changes(); as all) {
+    @if (all.title; as name) {
+      <app-set-card [title]="'settings.folders.name' | t">
+        <div class="sc-block part"><app-diff-view class="box" mode="inline" [before]="name.before" [after]="name.after" /></div>
+      </app-set-card>
+    }
+    @if (all.skills.length > 0) {
+      <app-set-card [title]="'settings.skills.title' | t">
+        @for (one of all.skills; track one.name) {
+          <div class="sc-block part" data-change>
+            <div class="sc-text">
+              <p class="sc-name">{{ one.name }}</p>
+              <p class="sc-desc">{{ skillLine(one) }}</p>
+            </div>
+            <app-diff-view class="box" mode="inline" [before]="one.before" [after]="one.after" />
+          </div>
+        }
+      </app-set-card>
+    }
+    @if (all.servers.length > 0) {
+      <app-set-card [title]="'settings.folders.servers_title' | t">
+        @for (one of all.servers; track one.name) {
+          <div class="sc-block part" data-change>
+            <div class="sc-text">
+              <p class="sc-name">{{ one.name }}</p>
+              <p class="sc-desc">{{ serverLine(one) }}</p>
+            </div>
+            <app-diff-view class="box" mode="inline" [before]="one.before" [after]="one.after" />
+          </div>
+        }
+      </app-set-card>
+    }
+  }
+  @if (unused().length > 0) {
+    <app-set-card [title]="'settings.folders.unused' | t">
+      @for (one of unused(); track $index) {
+        <div class="sc-block part">
+          <div class="sc-text">
+            <p class="sc-name">{{ one.at }}</p>
+            <p class="sc-desc">{{ one.reason }}</p>
+          </div>
+        </div>
+      }
+    </app-set-card>
+  }
+  @if (page().kind !== 'skill') {
+    <div class="answer">
+      @if (folders.fault(); as fault) {
+        <p class="status-error" role="alert">{{ fault }}</p>
+      }
+      <button type="button" class="ghost" data-action="keep" (click)="folders.back($event.currentTarget)">{{ (page().kind === 'add' ? 'settings.folders.cancel' : 'settings.folders.keep_old') | t }}</button>
+      <button type="button" class="primary" data-action="agree" (click)="agree($event.currentTarget)">{{ (page().kind === 'add' ? 'settings.folders.agree_add' : 'settings.folders.agree_changes') | t }}</button>
+    </div>
+  }
+</app-settings-pane>

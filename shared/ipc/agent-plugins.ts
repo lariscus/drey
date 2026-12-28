@@ -36,8 +36,8 @@ export type AgentPluginPick = { readonly kind: 'cancelled' } | { readonly kind: 
 
 export type AgentPluginOutcome =
   | { readonly kind: 'done' }
-  /** The folder does not hold what he looked at: nothing was agreed. */
-  | { readonly kind: 'changed' }
+  /** The folder does not hold what he looked at: nothing was agreed. `look`: what it holds now. */
+  | { readonly kind: 'changed'; readonly look: AgentPluginLook }
   /** A package of this name is connected from another folder. */
   | { readonly kind: 'same-name'; readonly folder: string }
   /** Neither picked by him in this session nor connected already. */

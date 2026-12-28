@@ -220,10 +220,10 @@ export class SettingsTools {
   }
 
   /** The tools of plugins he chose *Always allow* for (ADR-0204), under the names he read then. */
-  protected allowedAbilities(): readonly { readonly key: string; readonly name: string }[] {
+  protected allowedAbilities(): readonly { readonly key: string; readonly tool: string; readonly plugin: string }[] {
     return Object.entries(this.tools()?.abilities ?? {})
-      .map(([key, { name }]) => ({ key, name: visibleLine(name) }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .map(([key, { tool, plugin }]) => ({ key, tool: visibleLine(tool), plugin: visibleLine(plugin) }))
+      .sort((a, b) => a.tool.localeCompare(b.tool));
   }
 
   protected askAgain(key: string): void {
