@@ -150,7 +150,7 @@ onChange: (changed) => onBedsChanged(changed),
 ```
 
 1. **Answer with all that waits now**, not with what happened last. Drey asks at the start and after each `changed()`, and says only what is new. Leave out what is settled. An entry without id, key, why or text is left out and logged; the others are said.
-2. **Answer `null` until you know.** `[]` means that nothing waits, and what comes after it is said again.
+2. **Answer `null` until you know.** `[]` means that nothing waits, and what comes after it is said again. If only one thing is not known yet, put `{ id, unknown: true }` in the list for it: what was said of it stays said, and nothing new is said of it until you know (SDK 1.276).
 3. **`key` is the occasion.** With the same key nothing is said twice, also when the text is another one. A second plan for the same thing needs another key.
 4. **`text` is one or two sentences for the user**, true by themselves. No model touches them, and they are shown as plain text: Markdown stays the characters it is, line breaks become spaces. A long text stands in the chat as one long paragraph, cut where an answer of a tool is cut, so keep it short. The title and the state of the thing stand above, so do not repeat them. Name the files it holds something of, as in an answer.
 

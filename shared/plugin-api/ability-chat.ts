@@ -2,7 +2,7 @@
  * The other side of abilities (SDK 1.267, ADR-0204): what the plugin that holds the conversation with the owner needs to
  * offer them. Drey holds the rules. The conversation keeps the cards and the marks of its chat, and hands over his click.
  */
-import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityNews, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
+import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityNews, AbilityNewsUnknown, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
 import type { Unsubscribe } from './main-plugin-api';
 
 /** A call that waits for the owner's click: what its card shows, and all that the click needs. The chat keeps it as it is. */
@@ -97,7 +97,7 @@ export interface AbilityState {
 export interface AbilityNewsList {
   readonly ability: string;
   /** Null: the plugin does not know yet, or could not be asked. */
-  readonly news: readonly AbilityNewsSaid[] | null;
+  readonly news: readonly (AbilityNewsSaid | AbilityNewsUnknown)[] | null;
 }
 
 export interface AbilityNewsSaid extends Pick<AbilityNews, 'id' | 'why' | 'key'> {

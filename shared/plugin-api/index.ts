@@ -34,7 +34,7 @@ export type {
 
 export type { ConversationToolProvider } from './conversation-tools';
 // SDK 1.267 (ADR-0204): what a plugin adds to Pia, and what the conversation needs to offer it.
-export type { AbilityAnswer, AbilityArgs, AbilityCall, AbilityCard, AbilityEffect, AbilityFile, AbilityNews, AbilityOutside, AbilityRequest, AbilityText, AbilityThing, AbilityThings, AbilityTool, PluginAbility } from './abilities';
+export type { AbilityAnswer, AbilityArgs, AbilityCall, AbilityCard, AbilityEffect, AbilityFile, AbilityNews, AbilityNewsUnknown, AbilityOutside, AbilityRequest, AbilityText, AbilityThing, AbilityThings, AbilityTool, PluginAbility } from './abilities';
 export type { OwnerChat, OwnerChatAnswer, OwnerChatCard, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatMessage, OwnerChatQuestion, OwnerChatRow, OwnerChatSent, OwnerChatTurn, OwnerChatView, OwnerChats, OwnerChatsState, PluginOwnerChats } from './owner-chats';
 export type { AbilityAsk, AbilityChats, AbilityConversation, AbilityDone, AbilityNewsList, AbilityNewsSaid, AbilityPress, AbilityPressed, AbilityRefused, AbilityState, PluginAbilities } from './ability-chat';
 // SDK 1.246 (ADR-0177): a page the Assistant reads in a tab.

@@ -205,9 +205,16 @@ export interface AbilityThings {
    * SDK 1.275: all that waits for the owner now, or is broken, in the workspace of `request`. Pia says each of it once by
    * herself, in the chat of the thing or in the one of the day; nothing else makes her speak. Read at the start and
    * whenever `onChange` tells, so nothing is lost while Drey is closed. `[]`: nothing waits. Null: you do not know yet.
-   * The five seconds are as for `state`.
+   * SDK 1.276: an {@link AbilityNewsUnknown} in the list says it of one thing. The five seconds are as for `state`.
    */
-  news?(request: AbilityRequest): Promise<readonly AbilityNews[] | null>;
+  news?(request: AbilityRequest): Promise<readonly (AbilityNews | AbilityNewsUnknown)[] | null>;
+}
+
+/** SDK 1.276: you do not know yet what waits at this thing. What was said of it stays said, and nothing new is said of it. */
+export interface AbilityNewsUnknown {
+  /** The thing. */
+  readonly id: string;
+  readonly unknown: true;
 }
 
 /** SDK 1.275: something about a thing that the owner should know without asking. */
