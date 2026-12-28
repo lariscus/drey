@@ -62,6 +62,7 @@ function world(ability: Partial<PluginAbility>) {
     toolSpecs: (options) => toolsFor(options).merged,
     abilitiesReachWorld: () => double.host.reachesWorld(),
     abilityStates: (request) => double.host.states({ ...request, workspaceId: 'w1' }),
+    thingsTold: async (things, request) => (await Promise.all(things.map(async ({ ability: of, id }) => ({ id, said: await double.host.told(of, id, { ...request, workspaceId: 'w1' }) })))).flatMap(({ id, said }) => (said === null ? [] : [{ id, said }])),
   };
   let script: Script = async () => undefined;
   let calls = 0;
@@ -115,6 +116,27 @@ function world(ability: Partial<PluginAbility>) {
 }
 
 describe('a plugin with abilities in a chat of the Assistant', () => {
+  it('says of the thing a message carries what counts now, and nothing of it stays in the chat', async () => {
+    let step = 'baking';
+    const w = world({ things: { read: async () => ({ title: 'Cake' }), tell: async () => ({ text: `It is ${step}.`, files: [{ vaultId: 'v1', path: 'mails/private.md' }] }) } });
+    const about = { about: 'demo::c-1', things: [{ ability: 'demo', id: 'c-1' }, { ability: 'gone', id: 'x' }] };
+    await w.ask(async ({ messages }) => {
+      expect(messages).toContain('What this message is about, as it is now:');
+      expect(messages).toContain('It is baking.');
+      expect(messages).toContain('origin=\\"Mails\\"');
+      expect(messages).not.toContain('gone');
+    }, about);
+    expect(w.text()).toContain('about: "demo::c-1"');
+    step = 'done';
+    await w.ask(async ({ messages }) => {
+      expect(messages).toContain('It is done.');
+      expect(messages).not.toContain('It is baking.');
+    }, about);
+    expect(w.text()).not.toContain('It is ');
+    expect(parseChatNote(w.text()).frontmatter).toMatchObject({ readForeign: ['Mails'] });
+    await w.ask(async ({ messages }) => expect(messages).not.toContain('What this message is about'));
+  });
+
   it('its tools come in with the reading of its guide, and stay in the chat', async () => {
     const w = world({ guide: GUIDE, tools: [tool('grow'), tool('look', { first: true })] });
     await w.ask(async ({ offered, call }) => {

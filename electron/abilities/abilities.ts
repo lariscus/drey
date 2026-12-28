@@ -2,17 +2,17 @@
  * What plugins add to Pia (ADR-0204): `ctx.abilities` behind the SDK, the tools of an answer, the owner's click, and the
  * tools for connected programs. Nothing here calls an ability by itself.
  */
-import type { AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
-import { raceSignal } from '../../shared/vault-tools';
-import { AbilityRegistry, type RegisteredAbility, type RegistryPorts } from './ability-registry';
+import type { AbilityChats, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
+import { AbilityRegistry, isIdOf, type RegistryPorts } from './ability-registry';
 import { chatCalls, type ChatCallPorts, type ChatCallRequest, type ChatCalls } from './ability-chat-calls';
 import { programTools, type ProgramPorts } from './ability-mcp';
 import { pressCard, type PressPorts } from './ability-press';
 import { mayReachWorld } from './ability-rule';
-import { judgedText } from './judged-text';
+import { STATE_LIMIT_MS, stateOf, toldOf, type AbilityTextPorts } from './ability-texts';
+import { AbilityWaiting } from './ability-waiting';
 
-/** A line on how things stand comes from memory; without a limit a plugin that hangs would hold back every message. */
-export const STATE_LIMIT_MS = 5_000;
+/** The plugin that keeps the owner's chats. */
+const CHATS_OF = 'assistant';
 
 export interface AbilitiesPorts extends RegistryPorts, Omit<ChatCallPorts, 'abilities'>, ProgramPorts, Pick<PressPorts, 'inWorkspace'> {
   readonly mcp: { register(key: string, provider: PluginMcpToolProvider): void; unregister(key: string): void };
@@ -21,12 +21,16 @@ export interface AbilitiesPorts extends RegistryPorts, Omit<ChatCallPorts, 'abil
 export class Abilities {
   private readonly registry: AbilityRegistry;
   private readonly listeners = new Set<() => void>();
+  private readonly waits: AbilityWaiting;
+  private readonly texts: AbilityTextPorts;
 
   constructor(
     private readonly ports: AbilitiesPorts,
-    private readonly stateLimitMs = STATE_LIMIT_MS,
+    stateLimitMs = STATE_LIMIT_MS,
   ) {
     this.registry = new AbilityRegistry(ports);
+    this.waits = new AbilityWaiting(() => this.registry.all(), ports.log);
+    this.texts = { ...ports, limitMs: stateLimitMs };
   }
 
   /** `ctx.abilities.register`; the returned function takes the ability off. */
@@ -54,7 +58,7 @@ export class Abilities {
   }
 
   async states(request: AbilityRequest): Promise<readonly AbilityState[]> {
-    const read = await Promise.all(this.registry.all().map((owner) => this.stateOf(owner, request)));
+    const read = await Promise.all(this.registry.all().map((owner) => stateOf(this.texts, owner, request)));
     return read.filter((state) => state !== null);
   }
 
@@ -66,6 +70,44 @@ export class Abilities {
     this.registry.find(ability)?.ability.things?.open?.(id, windowId);
   }
 
+  thingOfTab(key: string): { readonly ability: string; readonly id: string } | null {
+    for (const { ability } of this.registry.all()) {
+      const id = this.guarded(ability.id, () => ability.things?.ofTab?.(key));
+      if (typeof id === 'string' && id !== '') {
+        return { ability: ability.id, id };
+      }
+    }
+    return null;
+  }
+
+  async told(ability: string, id: string, request: AbilityRequest): Promise<AbilityState | null> {
+    const owner = this.registry.find(ability);
+    return owner === null ? null : toldOf(this.texts, owner, id, request);
+  }
+
+  /** `ctx.abilities.openChat`: only for a thing of the plugin's own ability. */
+  openChat(pluginId: string, thing: { readonly ability: string; readonly id: string }, windowId: number): boolean {
+    const chats = this.waits.held();
+    if (chats === null || !isIdOf(pluginId, thing.ability) || this.registry.find(thing.ability) === null) {
+      return false;
+    }
+    chats.open(thing.ability, thing.id, windowId);
+    return true;
+  }
+
+  holdChats(pluginId: string, chats: AbilityChats): () => void {
+    if (pluginId !== CHATS_OF) {
+      this.ports.log(`the plugin "${pluginId}" may not keep the chats of the abilities`);
+      return () => undefined;
+    }
+    return this.waits.hold(chats);
+  }
+
+  /** Resolves once every ability knows what waits in its chats. */
+  idle(): Promise<void> {
+    return this.waits.idle();
+  }
+
   /** Whether a tool is there that reaches the internet, or may. */
   reachesWorld(): boolean {
     return this.registry.all().some(({ tools }) => tools.some(mayReachWorld));
@@ -74,6 +116,15 @@ export class Abilities {
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
+  }
+
+  private guarded<T>(ability: string, ask: () => T): T | undefined {
+    try {
+      return ask();
+    } catch (error) {
+      this.ports.log(`the ability "${ability}": ${error instanceof Error ? error.message : String(error)}`);
+      return undefined;
+    }
   }
 
   private readonly changed = (): void => this.listeners.forEach((listener) => listener());
@@ -103,39 +154,11 @@ export class Abilities {
       throw error;
     }
     this.changed();
+    this.waits.look();
     return () => {
       takeOff();
       this.changed();
       quiet?.();
     };
-  }
-
-  private async stateOf(owner: RegisteredAbility, request: AbilityRequest): Promise<AbilityState | null> {
-    const { ability } = owner;
-    if (ability.state === undefined) {
-      return null;
-    }
-    const over = new AbortController();
-    const timer = setTimeout(() => over.abort(), this.stateLimitMs);
-    const signal = AbortSignal.any([request.signal, owner.gone, over.signal]);
-    try {
-      const said = await raceSignal(new Promise<Awaited<ReturnType<NonNullable<PluginAbility['state']>>>>((resolve) => resolve(ability.state!({ ...request, signal }))), signal);
-      if (said === null || (typeof said === 'string' ? said : said.text).trim() === '') {
-        return null;
-      }
-      const judged = await judgedText(this.ports, typeof said === 'string' ? { text: said, files: [] } : said, request.mayReadPrivate);
-      return judged.closed ? null : { ability: ability.name, text: judged.text, private: judged.private, foreign: judged.foreign };
-    } catch (error) {
-      if (request.signal.aborted) {
-        throw error;
-      }
-      if (owner.gone.aborted) {
-        return null;
-      }
-      this.ports.log(`the state of the ability "${ability.id}" was left out: ${over.signal.aborted ? `nothing within ${this.stateLimitMs} ms` : error instanceof Error ? error.message : String(error)}`);
-      return { ability: ability.name, text: null, private: false, foreign: [] };
-    } finally {
-      clearTimeout(timer);
-    }
   }
 }

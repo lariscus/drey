@@ -17,12 +17,13 @@ function mount(focus: Partial<FocusDocument> | null) {
     },
   } as unknown as DreyPluginApi;
   const parts = { openNote: vi.fn(), closeNote: vi.fn(), followSelection: vi.fn() };
-  followFocus(api, parts as unknown as MessageParts);
+  const things = { follow: vi.fn() };
+  followFocus(api, parts as unknown as MessageParts, things);
   const change = (next: Partial<FocusDocument> | null): void => {
     state.focus = next;
     listener?.({ type: 'focus-changed' });
   };
-  return { parts, change };
+  return { parts, things, change };
 }
 
 const TEXT = { kind: 'text', path: 'C:/work/T-1/src/MainWindow.xaml', vaultId: null, selection: { text: '<Grid />', from: 0, to: 8 } } as const;
@@ -42,13 +43,15 @@ describe('followFocus', () => {
   });
 
   it('follows a drawing in its editor by the file it shows, but no other tab of a plugin', () => {
-    const { parts, change } = mount({ kind: 'drawio', path: 'v1::a.drawio.svg', vaultId: null, file: { vaultId: 'v1', path: 'a.drawio.svg' } });
+    const { parts, things, change } = mount({ kind: 'drawio', path: 'v1::a.drawio.svg', vaultId: null, file: { vaultId: 'v1', path: 'a.drawio.svg' } });
     expect(parts.openNote).toHaveBeenCalledWith('a.drawio.svg');
     expect(parts.followSelection).toHaveBeenLastCalledWith(null, expect.anything());
     change({ kind: 'drawio', path: 'v1::a.drawio.png', vaultId: null, file: { vaultId: 'v1', path: 'a.drawio.png' } });
     change({ kind: 'browser', path: 'browser://1', vaultId: null });
     expect(parts.openNote).toHaveBeenCalledTimes(1);
     expect(parts.closeNote).toHaveBeenCalledTimes(2);
+    change({ ...TEXT });
+    expect(things.follow.mock.calls).toEqual([['v1::a.drawio.svg'], ['v1::a.drawio.png'], ['browser://1'], [null]]);
   });
 
   it('leaves a read-only claimed tab out: no note, no selection', () => {

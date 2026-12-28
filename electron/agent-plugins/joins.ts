@@ -38,10 +38,10 @@ function transportOf(server: PackageServer, root: string, data: string): McpClie
 }
 
 /** The skills of a package in the form of his own, each with the agreed text in use. */
-export const skillsOf = ({ name, agreedAt, skills }: AgreedPackage): readonly ShelvedSkill[] =>
+export const skillsOf = ({ name, title, agreedAt, skills }: AgreedPackage): readonly ShelvedSkill[] =>
   skills.map(({ path, text }) => {
     const parsed = parseSkill(path, text);
-    return { vaultId: placeOfPackage(name), path, kind: 'skill', fileText: text, draft: parsed, version: { ...parsed, text, pressedAt: agreedAt, foreign: [] }, byItself: true, foreign: [] };
+    return { vaultId: placeOfPackage(name), path, kind: 'skill', fileText: text, draft: parsed, version: { ...parsed, text, pressedAt: agreedAt, foreign: [] }, byItself: true, foreign: [], from: title };
   });
 
 /**

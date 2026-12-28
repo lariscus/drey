@@ -294,6 +294,10 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
     press: (press) => abilities?.press(press) ?? Promise.resolve({ kind: 'refused', why: 'gone' }),
     thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
     openThing: (ability, thing, windowId) => abilities?.openThing(ability, thing, windowId),
+    openChat: (ability, thing, windowId) => abilities?.openChat(pluginId, { ability, id: thing }, windowId) ?? false,
+    thingOfTab: (key) => abilities?.thingOfTab(key) ?? null,
+    told: (ability, thing, request) => abilities?.told(ability, thing, request) ?? Promise.resolve(null),
+    holdChats: (chats) => (abilities === undefined ? () => undefined : track(abilities.holdChats(pluginId, chats))),
     reachesWorld: () => abilities?.reachesWorld() ?? false,
     onChange: (listener) => (abilities === undefined ? () => undefined : track(abilities.onChange(listener))),
   };

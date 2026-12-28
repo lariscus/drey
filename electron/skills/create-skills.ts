@@ -33,6 +33,7 @@ export function createSkills(ports: SkillsPorts): { readonly shelf: SkillShelf; 
     },
     judge: (path, reader) => judgeRead({ readPoint, vaultManager: vault, ...(ports.packagedSkill === undefined ? {} : { packagedSkill: ports.packagedSkill }) }, path, reader),
     readsPrivate: () => readPoint.readsPrivate(),
+    ...(ports.packaged === undefined ? {} : { packaged: ports.packaged }),
     store,
     changed,
     log,

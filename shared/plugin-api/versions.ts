@@ -139,8 +139,11 @@
  * 1.267 (ADR-0204): `ctx.abilities`: a plugin adds tools, each with the rule that keeps it, a guide, a line on how things
  * stand and the things it is about to Pia in one registration (`PluginAbility`). `MainChatOptions.abilities` takes them into
  * a call. `PluginMcpToolProvider.call` gets the sources of text from others the program read.
+ * 1.268 (ADR-0204): a chat can belong to a thing of an ability: `AbilityThings.ofTab`, `tell` and `waiting`, and
+ * `ctx.abilities.openChat`. `NewConversation.about`, `ConversationMeta.about`, `ModelChatPlace` and `ModelAsk` name the
+ * thing. `SkillView.from`: a skill of a plugin folder the owner agreed to, among his own.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 267 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 268 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

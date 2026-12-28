@@ -30,6 +30,7 @@ import type {
   TurnRequest,
   TurnResult,
 } from '../../../shared/plugin-api/renderer';
+import { ABILITY_IPC, type ThingRef } from '../shared/ability-card';
 import { ComposerChipsService } from '../../../src/app/conversation/composer-chips.service';
 import { ConversationPartsService } from '../../../src/app/conversation/conversation-parts.service';
 import { ModelConversations, type ModelConversationsDeps } from '../../../src/app/conversation/model/model-conversations';
@@ -44,7 +45,7 @@ export const settle = async (): Promise<void> => {
 };
 
 export interface OpenDoc {
-  readonly kind: 'text';
+  readonly kind: string;
   readonly path: string;
   readonly vaultId: string | null;
   readonly name: string;
@@ -120,6 +121,8 @@ export interface WorldOptions {
   readonly crew?: boolean;
   /** What the plugin with the crew says of work done in its own places; absent = no such plugin. */
   readonly workAnswer?: string;
+  /** The things of an ability: by the tab that shows each, its id and its title; without a title it is gone. */
+  readonly things?: Readonly<Record<string, { readonly id: string; readonly title?: string }>>;
   /** The open notes lie in a folder with text from others. */
   readonly foreign?: boolean;
   /** What the app draws a thread with, for a spec that reads the nodes; absent, only the entries are kept. */
@@ -167,7 +170,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   let unreadable = options.unreadable === true;
 
   const chats: ModelConversationsDeps['chats'] = {
-    list: () => unreadable ? Promise.reject(new Error('gone')) : Promise.resolve([...notes].map(([id, text]) => ({ id, title: parseChatNote(text).frontmatter.title ?? id, updated: parseChatNote(text).frontmatter.updated, ...(parseChatNote(text).frontmatter.note === null ? {} : { document: parseChatNote(text).frontmatter.note! }) }))),
+    list: () => unreadable ? Promise.reject(new Error('gone')) : Promise.resolve([...notes].map(([id, text]) => ({ id, title: parseChatNote(text).frontmatter.title ?? id, updated: parseChatNote(text).frontmatter.updated, ...(parseChatNote(text).frontmatter.note === null ? {} : { document: parseChatNote(text).frontmatter.note! }), ...(parseChatNote(text).frontmatter.about === undefined ? {} : { about: parseChatNote(text).frontmatter.about! }) }))),
     read: (id: string) => (heldNotes ?? Promise.resolve()).then(() => ({ ...parseChatNote(notes.get(id) ?? ''), meta: { id, title: id, updated: null } })),
     // As main cuts since D-313: only while the note from `turnIndex` on is still what was shown.
     truncate: async (id: string, turnIndex: number, shown: readonly string[]) => {
@@ -190,6 +193,8 @@ export function assistantWorld(options: WorldOptions = {}) {
   /** The menus in the notes' heads, and what the dialogs asked. */
   const menus = new Map<string, MetaBarMenu>();
   const confirmed: string[] = [];
+  const toasts: string[] = [];
+  const pushes: { readonly channel: string; readonly listener: (data: unknown) => void }[] = [];
   const apiOf = (pluginId: string): ConversationPanelApi => {
     const api = {
       i18n,
@@ -208,7 +213,18 @@ export function assistantWorld(options: WorldOptions = {}) {
       appConfig: { get: () => Promise.resolve({ templates: { promptsDir: 'prompts' }, tools: {}, assistant: { name: '' } }) },
       llm: { enabled: () => true, onCapabilitiesChanged: () => off, cancelTask: () => Promise.resolve(true), listModels: () => Promise.resolve([]) },
       settings: { get: () => Promise.resolve(false), set: () => Promise.resolve() },
-      backend: { on: () => off, invoke: async (channel: string) => (channel === 'chat:errandPlace' ? (heldPlaces ?? Promise.resolve()).then(() => ({ foreign: options.foreign === true })) : null) },
+      backend: { on: (channel: string, listener: (data: unknown) => void) => (pushes.push({ channel, listener }), off), invoke: async (channel: string, payload: unknown) => {
+        const things = options.things ?? {};
+        if (channel === ABILITY_IPC.ofTab) {
+          const thing = things[payload as string];
+          return thing === undefined ? null : { ability: 'demo', id: thing.id };
+        }
+        if (channel === ABILITY_IPC.thing) {
+          const title = Object.values(things).find(({ id }) => id === (payload as ThingRef).id)?.title;
+          return title === undefined ? null : { title };
+        }
+        return channel === 'chat:errandPlace' ? (heldPlaces ?? Promise.resolve()).then(() => ({ foreign: options.foreign === true })) : null;
+      } },
       comments: { registerReviser: () => off, registerReviewProfiles: () => off, suggest: () => Promise.resolve({ places: 0, refused: null }), onChange: () => off },
       commands: { register: (command: PluginCommand) => (commands.set(command.id, command), off), run: () => Promise.resolve() },
       ui: {
@@ -217,7 +233,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         registerDefaultPromptSource: () => off,
         revealWidget: (id: string) => revealed.push(id),
         refreshStatus: off,
-        toast: off,
+        toast: ({ text }: { text: string }) => void toasts.push(text),
         confirm: ({ message }: { message: string }) => (confirmed.push(message), Promise.resolve(true)),
         viewProposals: { facts: () => ({}) },
         state: (spec: { kind: string; text: string }) => Object.assign(document.createElement('p'), { className: `is-${spec.kind}`, textContent: spec.text }),
@@ -349,6 +365,12 @@ export function assistantWorld(options: WorldOptions = {}) {
       gone.forEach((one) => one());
       await settle();
     },
+    /** What main pushes to the window. */
+    push: async (channel: string, data?: unknown) => {
+      pushes.filter((one) => one.channel === channel).forEach(({ listener }) => listener(data));
+      await settle();
+    },
+    toasts,
     notes,
     menus,
     slashSources,

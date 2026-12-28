@@ -26,6 +26,8 @@ export interface ConversationMeta {
   readonly updated: string | null;
   /** The document it is bound to, as the app's doc key (`vaultId::relativePath`); absent when unbound. */
   readonly document?: string;
+  /** SDK 1.268: the thing of an ability it belongs to (`thing-key.ts`); absent: none. */
+  readonly about?: string;
 }
 
 /** The part of a stored turn every store keeps; a store's own turn type extends it. */
@@ -49,4 +51,6 @@ export interface NewConversation {
   readonly model?: string | null;
   /** The document to bind it to (a doc key); absent or null = unbound. */
   readonly document?: string | null;
+  /** SDK 1.268: the thing of an ability it belongs to; absent or null: none. */
+  readonly about?: string | null;
 }

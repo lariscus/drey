@@ -7,7 +7,7 @@
 import { liveCards } from './page-card.js';
 import type { AskRequest, AssistantOutcome, ErrandStarted } from '../shared/ask';
 import type { ChatAnswerMeta } from '../shared/chat-question.js';
-import type { CommentSuggestResult, ConversationMessage, ModelConversation, ModelConversationSpec, ModelTurnParts, TurnRequest } from '../../../shared/plugin-api/renderer';
+import type { CommentSuggestResult, ConversationMessage, ModelChatPlace, ModelConversation, ModelConversationSpec, ModelTurnParts, TurnRequest } from '../../../shared/plugin-api/renderer';
 import type { FileReader } from './ask-parts.js';
 import { AskPreparer } from './ask-preparer.js';
 import type { ChatSummary } from '../shared/chat-note.js';
@@ -18,6 +18,7 @@ import type { EffortPicks } from './effort-picks.js';
 import { MessageParts, type NoteDoc } from './message-parts.js';
 import { SkillChips } from './skill-chips.js';
 import type { AssistantShared, VaultEntry, WebSetup } from './assistant-shared.js';
+import { ThingMarks, type ThingPorts } from './thing-marks.js';
 import { docKeyOf, type PanelWork } from './work.js';
 
 /** What a turn of the Assistant hands back beside the base's fields (`TurnResult.detail`, the engine's result). */
@@ -42,6 +43,8 @@ export interface AssistantPorts extends FileReader {
    * turn) keeps its note while the owner looks elsewhere.
    */
   readonly noteDoc: NoteDoc;
+  /** The things of the abilities, as main reads them. */
+  readonly things: ThingPorts;
   /** The Assistant's sentences about the skills of a message. */
   readonly words: { tryEnded(name: string): string };
   /**
@@ -81,6 +84,7 @@ export interface AskOptions {
  */
 export class AssistantState {
   readonly parts: MessageParts;
+  readonly things: ThingMarks;
   private readonly conversation: ModelConversation;
   private readonly preparer: AskPreparer;
   private readonly listeners = new Set<() => void>();
@@ -99,7 +103,8 @@ export class AssistantState {
       return { id: this.activeChatPath(), ...(newChat === null ? {} : { newChat }) };
     };
     this.parts = new MessageParts(ports.noteDoc, notify, new SkillChips(chat, notify));
-    this.preparer = new AskPreparer({ ports, shared, parts: this.parts, chat: () => this.activeChatPath(), newChat: () => this.newChatToken() });
+    this.things = new ThingMarks(ports.things, () => this.openThing(), notify);
+    this.preparer = new AskPreparer({ ports, shared, parts: this.parts, things: this.things, chat: () => this.activeChatPath(), newChat: () => this.newChatToken() });
     this.conversation = ports.openConversation({
       prepare: (ask) => this.preparer.prepare(ask),
       landed: (result) => this.preparer.landed(result),
@@ -115,7 +120,7 @@ export class AssistantState {
   }
 
   chats(): readonly ChatSummary[] {
-    return this.conversation.chats().map((chat) => ({ path: chat.id, title: chat.title, updated: chat.updated, note: chat.document ?? null }));
+    return this.conversation.chats().map((chat) => ({ path: chat.id, title: chat.title, updated: chat.updated, note: chat.document ?? null, ...(chat.about === undefined ? {} : { about: chat.about }) }));
   }
 
   chatsFailed(): boolean {
@@ -141,6 +146,12 @@ export class AssistantState {
   docChats(): readonly ChatSummary[] {
     const key = this.openDocKey();
     return key === null ? [] : this.chats().filter((one) => one.note === key);
+  }
+
+  /** The key of the thing the open chat belongs to, or a new one would. */
+  private openThing(): string | null {
+    const path = this.activeChatPath();
+    return path === null ? (this.bound?.kind === 'thing' ? this.bound.key : null) : (this.conversation.chats().find(({ id }) => id === path)?.about ?? null);
   }
 
   /** The open chat's path, or null when the next ask starts a NEW chat. */
@@ -195,18 +206,20 @@ export class AssistantState {
   }
 
   /**
-   * req-585, req-697: places the chat on a work — a note (its bound chats; a new one binds to it) or the day — opening
+   * req-585, req-697: places the chat on a work — a note or a thing (its chats; a new one binds to it) or the day — opening
    * its newest chat or a new one; `chat` opens that chat instead, `null` a new one. Skipped while a turn runs.
    */
   async followWork(work: PanelWork, chat?: string | null): Promise<void> {
     if (!this.asking()) {
       this.bound = work;
+      this.things.anew();
       await this.conversation.place(placeOf(work), chat);
       this.sayEndedTry();
     }
   }
 
   async openChat(path: string): Promise<void> {
+    this.things.anew();
     await this.conversation.open(path);
     this.sayEndedTry();
   }
@@ -223,6 +236,7 @@ export class AssistantState {
   newChat(): void {
     if (!this.asking()) {
       this.bound = null; // req-697: a chat begun with New chat is general; only a document's own start binds
+      this.things.anew();
       this.conversation.startNew();
     }
   }
@@ -334,7 +348,7 @@ export class AssistantState {
   }
 }
 
-/** How a work places the chat: the base knows documents and days; no chat note is a ticket's. */
-function placeOf(work: PanelWork): { document: string } | { day: string } {
-  return work.kind === 'note' ? { document: work.key } : { day: work.kind === 'day' ? work.day : '' };
+/** How a work places the chat, in the base's words. */
+function placeOf(work: PanelWork): ModelChatPlace {
+  return work.kind === 'note' ? { document: work.key } : work.kind === 'thing' ? { about: work.key } : { day: work.day };
 }

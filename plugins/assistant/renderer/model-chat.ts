@@ -48,7 +48,7 @@ export function createModelThread(api: DreyPluginApi, state: AssistantState, unp
 
 /** What a new chat is bound to, for the host; a day's or a general one is bound to nothing. */
 export const boundTo = (work: PanelWork | null): { readonly boundTo?: string } =>
-  work === null || work.kind === 'day' ? {} : { boundTo: work.kind === 'note' ? work.key : work.id };
+  work === null || work.kind === 'day' ? {} : { boundTo: work.key };
 
 /** An errand sent once more is still that errand; main looks again whether its line stands. */
 const errandOf = (state: AssistantState, messageId: string): [Pick<AskOptions, 'errand'>?] => {

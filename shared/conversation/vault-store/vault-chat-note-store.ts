@@ -103,6 +103,7 @@ export class VaultChatNoteStore implements ChatNoteStore {
       model: init.model ?? null,
       title: firstTitle(init.text),
       note: init.document ?? null,
+      about: init.about ?? null,
       stamp: toTimestamp(now),
     });
     await this.ports.writeAnnounced(path, content);
@@ -343,6 +344,7 @@ function metaOf(path: string, view: ChatNoteView): ConversationMeta {
     title: view.frontmatter.title ?? path,
     updated: view.frontmatter.updated,
     ...(view.frontmatter.note !== null ? { document: view.frontmatter.note } : {}),
+    ...(view.frontmatter.about === undefined ? {} : { about: view.frontmatter.about }),
   };
 }
 

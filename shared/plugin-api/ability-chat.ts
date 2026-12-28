@@ -82,25 +82,46 @@ export type AbilityPressed =
 /** A line on how things stand, judged for the reader of the message. */
 export interface AbilityState {
   readonly ability: string;
-  /** For the model; null: the reading failed. */
+  /** For the model; null: the reading failed. Of a thing whose text is held back: why. */
   readonly text: string | null;
   readonly private: boolean;
   readonly foreign: readonly string[];
 }
 
-/** `ctx.abilities`. All but `register` is for the plugin that holds the conversation. */
+/** SDK 1.268: the chats that belong to things, from the plugin that keeps the chats. */
+export interface AbilityChats {
+  /** Shows the newest chat of the thing in that window, or a new one that belongs to it. */
+  open(ability: string, id: string, windowId: number): void;
+  /** The things of the ability in whose chats something waits for the owner. */
+  waiting(ability: string): Promise<readonly string[]>;
+  /** Told when `waiting` may answer otherwise. */
+  onWaiting(changed: () => void): Unsubscribe;
+}
+
+/** `ctx.abilities`. All but `register` and `openChat` is for the plugin that holds the conversation. */
 export interface PluginAbilities {
   /**
    * Never throws: a part that cannot be taken is left out and logged. The ability goes with the plugin. Once the plugin
    * is switched off, nothing of it is called any more, also in an answer that is being written.
    */
   register(ability: PluginAbility): Unsubscribe;
+  /**
+   * SDK 1.268: shows the chat of a thing of your ability in that window: its newest one, or a new one that belongs to it.
+   * False: the owner has no assistant switched on, or the ability is not yours.
+   */
+  openChat(ability: string, id: string, windowId: number): boolean;
   /** The lines of all abilities for one message. */
   states(request: AbilityRequest): Promise<readonly AbilityState[]>;
   press(press: AbilityPress): Promise<AbilityPressed>;
   /** A thing as it is now; null: it is gone, or its plugin is. */
   thing(ability: string, id: string): Promise<AbilityThing | null>;
   openThing(ability: string, id: string, windowId: number): void;
+  /** SDK 1.268: the thing a tab shows; null: none. */
+  thingOfTab(key: string): { readonly ability: string; readonly id: string } | null;
+  /** SDK 1.268: what the plugin says of a thing for one message, `text` empty where it says nothing. Null: the ability is gone. */
+  told(ability: string, id: string, request: AbilityRequest): Promise<AbilityState | null>;
+  /** SDK 1.268: hands over the chats that belong to things. Refused and logged for every plugin but `assistant`. */
+  holdChats(chats: AbilityChats): Unsubscribe;
   /** Whether a tool is there that reaches the internet, or may: then the Web button has something to open. */
   reachesWorld(): boolean;
   /** Called when things changed or an ability came or went. */

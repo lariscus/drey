@@ -160,12 +160,32 @@ export interface AbilityThing {
   readonly state?: string;
 }
 
-/** What the ability is about, one by one, each with a stable id. A thing stands as a row in a chat. */
+/**
+ * What the ability is about, one by one, each with a stable id. A thing stands as a row in a chat, and a chat can belong
+ * to one: `ctx.abilities.openChat` opens it.
+ */
 export interface AbilityThings {
   /** As it is now; null: it is gone. */
   read(id: string): Promise<AbilityThing | null>;
   /** The owner pressed a row: show the thing in that window. */
   open?(id: string, windowId: number): void;
+  /**
+   * SDK 1.268: the thing a tab shows, by the key your plugin opened it with (`documents.addDoc`); null: none of yours.
+   * While he looks at it, the thing goes along with his message, as a mark he can take off, and a chat he begins there
+   * belongs to it.
+   */
+  ofTab?(key: string): string | null;
+  /**
+   * SDK 1.268: what the model should know of the thing, read anew for each message that carries it and never kept in the
+   * chat. Judged like the answer of a tool. A plain string, and the five seconds, are as for `state`.
+   */
+  tell?(id: string, request: AbilityRequest): Promise<string | AbilityText | null>;
+  /**
+   * SDK 1.268: the ids of all things in whose chats something waits for the owner: a card, a report without a place, a
+   * question. The whole list, for the workspace in front, at the start and whenever it changes. Lead there with
+   * `openChat`.
+   */
+  waiting?(ids: readonly string[]): void;
 }
 
 export interface PluginAbility {

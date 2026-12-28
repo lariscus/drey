@@ -239,6 +239,8 @@ export interface ChatNoteFrontmatter {
   readForeign?: readonly string[];
   /** The effort level the owner picked for the chat (`effort:`), as written; absent = the default of each turn. */
   effort?: string;
+  /** ADR-0204: the thing of an ability the chat belongs to (`about:`), as its key; absent: none. */
+  about?: string;
 }
 
 export interface ChatNoteView {
@@ -258,4 +260,6 @@ export interface ChatSummary {
   updated: string | null;
   /** The bound document's doc key, or null for an unbound chat. */
   note: string | null;
+  /** ADR-0204: the key of the thing it belongs to; absent: none. */
+  about?: string;
 }

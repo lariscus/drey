@@ -29,6 +29,8 @@ export interface SkillShelfDeps {
   readonly judge: (path: string, reader: { readonly vaultId: string; readonly mayReadPrivate: boolean }) => Promise<SkillVerdict>;
   /** Whether the Assistant's connection may read *Private* folders, for the list. */
   readonly readsPrivate: () => boolean;
+  /** The skills of the folders he connected (ADR-0204), behind his own ones. */
+  readonly packaged?: () => Promise<readonly ShelvedSkill[]>;
   readonly store: SkillStore;
   readonly changed: () => void;
   readonly log: (message: string) => void;
@@ -44,6 +46,8 @@ export interface ShelvedSkill extends SkillPlace {
   readonly byItself: boolean;
   /** Whose text went into the file since the last press. */
   readonly foreign: readonly string[];
+  /** The plugin whose folder it comes from. */
+  readonly from?: string;
 }
 
 /** The list's order: the skills in use, the drafts, the prompt files. */
@@ -67,17 +71,17 @@ export class SkillShelf {
 
   async list(): Promise<readonly SkillView[]> {
     const mayReadPrivate = this.deps.readsPrivate();
-    const shelved = await this.shelved();
+    const shelved = [...[...(await this.shelved())].sort(inOrder), ...((await this.deps.packaged?.()) ?? [])];
     const verdicts = new Map(await Promise.all(shelved.map(async (skill) => [skill, await this.verdict(skill, mayReadPrivate)] as const)));
     const offers = new Map(offeredOf(shelved.filter((skill) => verdicts.get(skill)!.closed === null)).map(({ skill, left }) => [skill, left]));
     return Promise.all(
-      [...shelved].sort(inOrder).map(async (skill) => {
-        const { vaultId, path, kind, version, byItself } = skill;
+      shelved.map(async (skill) => {
+        const { vaultId, path, kind, version, byItself, from } = skill;
         const { name, line } = version ?? skill.draft;
         const { body } = kind === 'prompt' ? skill.draft : (version ?? skill.draft);
         const left = version === null || !byItself ? undefined : (offers.get(skill) ?? (await this.closedFor(skill, verdicts.get(skill)!, mayReadPrivate)));
         const state = version === null ? ('draft' as const) : sameSkillText(version.text, skill.fileText) ? ('in-use' as const) : ('changed' as const);
-        return { vaultId, path, kind, name, line, body, state, byItself, private: verdicts.get(skill)!.private, foreign: sourcesOf(skill, verdicts.get(skill)!), ...(kind === 'skill' && isTooLong(skill.draft.body) ? { tooLong: true as const } : {}), ...(version === null ? {} : { pressedAt: version.pressedAt }), ...(left === undefined ? {} : { left }) };
+        return { vaultId, path, kind, name, line, body, state, byItself, private: verdicts.get(skill)!.private, foreign: sourcesOf(skill, verdicts.get(skill)!), ...(kind === 'skill' && isTooLong(skill.draft.body) ? { tooLong: true as const } : {}), ...(version === null ? {} : { pressedAt: version.pressedAt }), ...(left === undefined ? {} : { left }), ...(from === undefined ? {} : { from }) };
       }),
     );
   }

@@ -33,6 +33,7 @@ import type {
   AfterWriteFailure,
   ChatNoteStore,
   ConversationTitles,
+  ThingRef,
 } from '../../../shared/conversation';
 import { seedIdentity } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, SKILL_AWAY_KEY, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
@@ -111,7 +112,7 @@ import { isAbort, normalizeDoc } from './doc-reply';
 import { afterWrite } from './after-write';
 import { NO_IMAGES, turnImages, type ImagePorts } from './turn-images';
 import { NO_SCANS, turnScans, type ScanPorts } from './turn-scans';
-import { AbilityTurn, guidesReadIn, pointedAt, statesBlock } from './ability-turn';
+import { AbilityTurn, guidesReadIn, pointedAt, statesBlock, thingsBlock, type ToldThing } from './ability-turn';
 import { CallVaults } from './call-vaults';
 import { TurnChanges, type TurnChange } from './turn-changes';
 import { TurnPages } from './turn-pages';
@@ -296,6 +297,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   abilitiesReachWorld?(): boolean;
   /** ADR-0204: how things stand with what other plugins added (`ctx.abilities.states`). Absent: nothing did. */
   abilityStates?(request: Omit<AbilityRequest, 'workspaceId'>): Promise<readonly AbilityState[]>;
+  /** ADR-0204: what the plugins say of the things a message carries (`ctx.abilities.told`); one that is gone is left out. */
+  thingsTold?(things: readonly ThingRef[], request: Omit<AbilityRequest, 'workspaceId'>): Promise<readonly ToldThing[]>;
   /** ADR-0181: the owner's skills (`ctx.skills`). Absent: there are none. */
   skills?: PluginSkills;
   /** ADR-0181: the tool that makes the draft of a new skill, under this turn's reader; null, or absent: no folder takes one. */
@@ -672,6 +675,7 @@ export class ChatEngine {
         provider: config.llm.provider,
         model: config.llm.model,
         document: request.noteKey,
+        ...(request.about === undefined ? {} : { about: request.about }),
       });
       created = true;
       onCreated?.(chatPath);
@@ -1216,7 +1220,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     };
     const send = async (useSession: boolean, withTools: boolean): Promise<LlmChatResult> => {
       // Read here, so a stop ends it like the answer, and once per turn, so a retry sends the same.
-      standing ??= abilities === null ? '' : await this.standing({ vaultIds: targets, mayReadPrivate: local, signal: stop ?? new AbortController().signal }, { notePrivate, noteForeign: foreign.note });
+      standing ??= abilities === null ? '' : await this.standing(request.things ?? [], { vaultIds: targets, mayReadPrivate: local, signal: stop ?? new AbortController().signal }, { notePrivate, noteForeign: foreign.note });
       // Here, where a stop ends the turn like one during the answer: a model never shown a picture is asked first.
       if (!imagesMade) {
         images = await turnImages(this.ports, request, caps.imageAttachments, taskId);
@@ -1578,15 +1582,16 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     await (await this.foreignReads.turn(chat, [])).note(reads.foreign);
   }
 
-  /** The lines of the abilities for a message, once what they hold is recorded with the chat. A failure leaves them out, never the message. */
-  private async standing(request: Omit<AbilityRequest, 'workspaceId'>, reads: { readonly notePrivate: () => Promise<void>; readonly noteForeign: (sources: readonly string[]) => Promise<void> }): Promise<string> {
+  /** The lines of the abilities for a message and what they say of its things, once what they hold is recorded with the chat. A failure leaves them out, never the message. */
+  private async standing(things: readonly ThingRef[], request: Omit<AbilityRequest, 'workspaceId'>, reads: { readonly notePrivate: () => Promise<void>; readonly noteForeign: (sources: readonly string[]) => Promise<void> }): Promise<string> {
     try {
-      const states = (await this.ports.abilityStates?.(request)) ?? [];
-      if (states.some((state) => state.private)) {
+      const [states, told] = await Promise.all([this.ports.abilityStates?.(request) ?? [], this.ports.thingsTold?.(things, request) ?? []]);
+      const all = [...states, ...told.map(({ said }) => said)];
+      if (all.some((state) => state.private)) {
         await reads.notePrivate();
       }
-      await reads.noteForeign(states.flatMap((state) => state.foreign));
-      return statesBlock(states);
+      await reads.noteForeign(all.flatMap((state) => state.foreign));
+      return `${statesBlock(states)}${thingsBlock(told)}`;
     } catch (error) {
       if (request.signal.aborted) {
         throw error;

@@ -28,6 +28,7 @@ export interface NewChatFrontmatter {
   readonly model: string | null;
   readonly title: string;
   readonly note: string | null;
+  readonly about: string | null;
   readonly stamp: string;
 }
 
@@ -42,6 +43,9 @@ export function newChatNoteText(init: NewChatFrontmatter): string {
   if (init.note !== null) {
     // Quoted: the `::` separator must not parse as a YAML mapping.
     doc.set('note', quotedScalar(init.note));
+  }
+  if (init.about !== null) {
+    doc.set('about', quotedScalar(init.about));
   }
   doc.set('created', quotedScalar(init.stamp));
   doc.set('updated', quotedScalar(init.stamp));

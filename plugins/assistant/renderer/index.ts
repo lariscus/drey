@@ -34,8 +34,8 @@ import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
 import type { ViewChoice } from './view-card.js';
 import { ReportCards } from './report-card.js';
-import { THINGS_CHANGED } from '../shared/ability-card.js';
-import { refusedNotice, afterWriteLine } from '../../../shared/conversation';
+import { ABILITY_IPC, OPEN_THING_CHAT, THINGS_CHANGED, type ThingRef } from '../shared/ability-card.js';
+import { refusedNotice, afterWriteLine, keyOfThing } from '../../../shared/conversation';
 import { contentHash } from '../../../shared/review/diagram-change';
 
 /**
@@ -132,6 +132,10 @@ const plugin: PluginRendererModule = {
         }
         return open.kind === 'text' ? { path: open.path, body: open.buffer, vaultId: open.vaultId, ...(open.readOnly === true ? { readOnly: true } : {}) } : null;
       },
+      things: {
+        ofTab: (tab) => api.backend.invoke(ABILITY_IPC.ofTab, tab) as Promise<ThingRef | null>,
+        titleOf: async (thing) => ((await api.backend.invoke(ABILITY_IPC.thing, thing)) as { readonly title: string } | null)?.title ?? null,
+      },
       // req-404: a proposed rewrite becomes suggestions in the Comments panel (ADR-0113), not a dialog.
       suggestChange: (request) => api.comments.suggest({ vaultId: request.vaultId, path: request.path, after: request.after, why: request.why }),
       externalTools: async () => (await api.appConfig.get()).tools,
@@ -195,7 +199,18 @@ const plugin: PluginRendererModule = {
     void api.backend.invoke('chat:windowStarted');
     void shared.refreshWeb();
     // An ability that came or went may be the only thing the Web button opens.
-    api.backend.on(THINGS_CHANGED, () => void shared.refreshWeb());
+    api.backend.on(THINGS_CHANGED, () => {
+      void shared.refreshWeb();
+      state.things.refresh();
+    });
+    // A plugin leads to the chat of one of its things (`ctx.abilities.openChat`).
+    api.backend.on(OPEN_THING_CHAT, (data) => {
+      void chat.openThing(keyOfThing(data as ThingRef)).then((opened) => {
+        if (!opened) {
+          api.ui.toast({ text: api.i18n.t(state.asking() ? 'assistant.skill.busy' : 'assistant.no_chats') });
+        }
+      });
+    });
     // Vault writes elsewhere (or our own chat-note appends) stale the
     // picker cache; the lazy cache reloads on the next open. The same
     // round covers registry mutations (add/remove).
@@ -204,7 +219,7 @@ const plugin: PluginRendererModule = {
       void shared.refreshVaults();
     });
 
-    followFocus(api, state.parts);
+    followFocus(api, state.parts, state.things);
 
     // req-348 (New concept): the seam other plugins reach through the base command registry. A new chat with the
     // Model, the note attached (since req-404 without live edit: changes arrive as suggestions); `path` names the note (default: the open one). The note is opened

@@ -185,6 +185,7 @@ function setup(options: { llm?: boolean; chatAnnotations?: FakeMain['chatAnnotat
   const ports: AssistantPorts = {
     ...conversations,
     turnParts: async (request) => ({ ...(await conversations.turnParts(request)), ...(h.partsNotice === null ? {} : { notice: h.partsNotice }) }),
+    things: { ofTab: () => Promise.resolve(null), titleOf: () => Promise.resolve(null) },
     attachExternal: async () => ({ staged: [], skipped: [] }),
     readVaultFile: async (path) => vaultFiles.get(path) ?? null,
     scratchBody: (docPath) => scratchDocs.get(docPath) ?? null,

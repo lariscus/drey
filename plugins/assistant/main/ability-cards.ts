@@ -138,7 +138,7 @@ export class AbilityCards {
 const keyOf = ({ chat, id }: CardRef): string => JSON.stringify([chat, id]);
 
 /** The window's calls, each with the shape it must have; anything else rejects. */
-export function handleAbilities(handle: (channel: string, run: (payload: unknown, windowId: number) => unknown) => void, cards: AbilityCards, abilities: Pick<PluginAbilities, 'thing' | 'openThing'>): void {
+export function handleAbilities(handle: (channel: string, run: (payload: unknown, windowId: number) => unknown) => void, cards: AbilityCards, abilities: Pick<PluginAbilities, 'thing' | 'openThing' | 'thingOfTab'>): void {
   handle(ABILITY_IPC.look, (payload) => cards.look(cardOf(payload)));
   handle(ABILITY_IPC.press, (payload) => cards.press(pressOf(payload)));
   handle(ABILITY_IPC.stop, (payload) => cards.stop(cardOf(payload)));
@@ -147,6 +147,7 @@ export function handleAbilities(handle: (channel: string, run: (payload: unknown
     const { ability, id } = thingOf(payload);
     return abilities.thing(ability, id);
   });
+  handle(ABILITY_IPC.ofTab, (payload) => (typeof payload === 'string' ? abilities.thingOfTab(payload) : null));
   handle(ABILITY_IPC.openThing, (payload, windowId) => {
     const { ability, id } = thingOf(payload);
     abilities.openThing(ability, id, windowId);

@@ -33,15 +33,17 @@
             </td>
             <td>
               <!-- The wrapper carries the reason: a disabled switch shows no tooltip. -->
-              <span class="switch" [title]="row.inUse ? '' : ('settings.skills.by_itself.press_first' | t)">
-                <input type="checkbox" role="switch" class="sc-switch" [disabled]="!row.inUse" [checked]="row.inUse && row.skill.byItself" [attr.aria-label]="'settings.skills.by_itself.of' | t: { name: row.skill.name }" (change)="list.setByItself(row.skill, $any($event.target).checked)" />
+              <span class="switch" [title]="row.switchable ? '' : ((row.inUse ? 'settings.skills.by_itself.plugin' : 'settings.skills.by_itself.press_first') | t)">
+                <input type="checkbox" role="switch" class="sc-switch" [disabled]="!row.switchable" [checked]="row.inUse && row.skill.byItself" [attr.aria-label]="'settings.skills.by_itself.of' | t: { name: row.skill.name }" (change)="list.setByItself(row.skill, $any($event.target).checked)" />
               </span>
             </td>
             <td class="acts">
-              <button type="button" class="outlined" data-action="open" [attr.aria-label]="'settings.skills.open_of' | t: { name: row.skill.name }" (click)="list.open(row.skill)">{{ 'settings.skills.open' | t }}</button>
-              <button type="button" class="icon-btn" data-action="delete" [title]="'settings.skills.delete_of' | t: { name: row.skill.name }" [attr.aria-label]="'settings.skills.delete_of' | t: { name: row.skill.name }" (click)="remove(row.skill)">
-                <app-icon name="trash" />
-              </button>
+              @if (row.skill.from === undefined) {
+                <button type="button" class="outlined" data-action="open" [attr.aria-label]="'settings.skills.open_of' | t: { name: row.skill.name }" (click)="list.open(row.skill)">{{ 'settings.skills.open' | t }}</button>
+                <button type="button" class="icon-btn" data-action="delete" [title]="'settings.skills.delete_of' | t: { name: row.skill.name }" [attr.aria-label]="'settings.skills.delete_of' | t: { name: row.skill.name }" (click)="remove(row.skill)">
+                  <app-icon name="trash" />
+                </button>
+              }
             </td>
           </tr>
         }

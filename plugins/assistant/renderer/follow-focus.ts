@@ -1,5 +1,6 @@
 import type { DreyPluginApi, OpenDocumentInfo } from '../../../shared/plugin-api/renderer';
 import type { MessageParts } from './message-parts.js';
+import type { ThingMarks } from './thing-marks.js';
 import { isAbsoluteNotePath } from '../../../shared/conversation';
 import { drawingFormat } from '../../../shared/drawing/drawing-file';
 
@@ -12,10 +13,11 @@ export function drawingShown(doc: Pick<OpenDocumentInfo, 'file'>): ShownFile | n
 }
 
 /** The note chip and the selection chip follow the focus document, the middle one of the band (req-763): the only thing a tab changes in the chat. */
-export function followFocus(api: DreyPluginApi, parts: MessageParts): void {
+export function followFocus(api: DreyPluginApi, parts: MessageParts, things: Pick<ThingMarks, 'follow'>): void {
   const syncNote = (): void => {
     const focus = api.documents.focus();
     // SDK 1.179: a read-only claimed file (a worker's, untrusted) is not followed; the chip stays empty.
+    things.follow(focus === null || focus.kind === 'text' ? null : focus.path);
     const drawing = focus === null ? null : drawingShown(focus);
     if (drawing !== null) {
       parts.openNote(drawing.path);

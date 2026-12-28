@@ -1,14 +1,14 @@
 /**
  * What the Assistant's chat can be about (req-585, reshaped by req-697, concept D3): the chat no
  * longer follows the tab in focus, so a work is only what a chat note is bound to — a document
- * (`note:`), or the day for a general chat. The pure half: no DOM, no API; `chat-place.ts` places
+ * (`note:`), a thing of an ability (`about:`), or the day for a general chat. The pure half: no DOM, no API; `chat-place.ts` places
  * the panel, the base's conversation binds a new chat.
  */
 
-/** One work: a note (its doc key and title), a ticket (its id), or the day (its local date). */
+/** One work: a note (its doc key and title), a thing of an ability (its key), or the day (its local date). */
 export type PanelWork =
   | { readonly kind: 'note'; readonly key: string; readonly title: string }
-  | { readonly kind: 'ticket'; readonly id: string }
+  | { readonly kind: 'thing'; readonly key: string }
   | { readonly kind: 'day'; readonly day: string };
 
 /** `concepts/Export concept.md` → `Export concept`. */

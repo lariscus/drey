@@ -1,4 +1,5 @@
 /** What main and the card of a call that waits say to each other (`main/ability-cards.ts`, `renderer/ability-card.ts`). */
+import type { ThingRef } from '../../../shared/conversation';
 import type { AbilityAsk, AbilityRefused } from '../../../shared/plugin-api';
 
 export interface CardRef {
@@ -22,13 +23,12 @@ export const seenOf = (ask: AbilityAsk): string =>
  */
 export type CardPressed = { readonly kind: 'settled' } | { readonly kind: 'changed' } | { readonly kind: 'gone' } | AbilityRefused;
 
-/** A thing of an ability, by the ability's id and its own. */
-export interface ThingRef {
-  readonly ability: string;
-  readonly id: string;
-}
+export type { ThingRef };
 
-export const ABILITY_IPC = { look: 'ability:look', press: 'ability:press', stop: 'ability:stop', discard: 'ability:discard', thing: 'ability:thing', openThing: 'ability:openThing' } as const;
+export const ABILITY_IPC = { look: 'ability:look', press: 'ability:press', stop: 'ability:stop', discard: 'ability:discard', thing: 'ability:thing', openThing: 'ability:openThing', ofTab: 'ability:ofTab' } as const;
 
 /** Pushed when a thing may have changed, or an ability came or went. */
 export const THINGS_CHANGED = 'ability:changed';
+
+/** Pushed to one window, with a {@link ThingRef}: show the chat of that thing. */
+export const OPEN_THING_CHAT = 'ability:openChat';

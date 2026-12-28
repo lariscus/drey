@@ -65,8 +65,23 @@ export class AbilityTurn implements AbilityConversation {
 
 const keyOf = ({ id, name }: { readonly id: string; readonly name: string }): string => `${id}\u0000${name}`;
 
+/** A thing the message carries, with what its plugin says of it. */
+export interface ToldThing {
+  readonly id: string;
+  readonly said: AbilityState;
+}
+
+const NOT_READ = 'could not be read now.';
+const wordsOf = ({ text, foreign }: AbilityState): string => (text === null ? NOT_READ : foreign.length === 0 ? text : `\n${untrustedBlock('others', foreign.join(', '), text)}`);
+
+/** What the message is about, by the ids the tools of the ability take; `''`: nothing. Prompt text. */
+export function thingsBlock(told: readonly ToldThing[]): string {
+  const lines = told.map(({ id, said }) => `${said.ability}, ${JSON.stringify(id)}${said.text === '' ? '' : `: ${wordsOf(said)}`}`);
+  return lines.length === 0 ? '' : `\n\nWhat this message is about, as it is now:\n${lines.join('\n')}`;
+}
+
 /** How things stand with the abilities, for one message; `''`: nothing to say. Prompt text. */
 export function statesBlock(states: readonly AbilityState[]): string {
-  const lines = states.map(({ ability, text, foreign }) => (text === null ? `${ability}: could not be read now.` : `${ability}: ${foreign.length === 0 ? text : `\n${untrustedBlock('others', foreign.join(', '), text)}`}`));
+  const lines = states.map((state) => `${state.ability}: ${wordsOf(state)}`);
   return lines.length === 0 ? '' : `\n\nHow things stand now:\n${lines.join('\n')}`;
 }

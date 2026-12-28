@@ -25,7 +25,8 @@ export interface RegistryPorts {
 const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const PART = /^[a-z][a-z0-9-]{0,31}$/;
 
-const isId = (pluginId: string, id: unknown): boolean => id === pluginId || (typeof id === 'string' && id.startsWith(`${pluginId}.`) && PART.test(id.slice(pluginId.length + 1)));
+/** Whether a plugin may name an ability so. */
+export const isIdOf = (pluginId: string, id: unknown): boolean => id === pluginId || (typeof id === 'string' && id.startsWith(`${pluginId}.`) && PART.test(id.slice(pluginId.length + 1)));
 
 /** What of a tool has not the form of `AbilityTool`: a plugin may be plain JavaScript. */
 function formProblem(tool: Partial<Record<keyof AbilityTool, unknown>> | null | undefined): string | null {
@@ -75,7 +76,7 @@ export class AbilityRegistry {
   }
 
   private refusal(pluginId: string, ability: PluginAbility): string | null {
-    if (!isId(pluginId, ability?.id)) {
+    if (!isIdOf(pluginId, ability?.id)) {
       return `its id has to be "${pluginId}" or "${pluginId}.<name>"`;
     }
     if (typeof ability.name !== 'string' || ability.name.trim() === '') {

@@ -372,6 +372,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     judge: folderJudge({ readPoint, vaultManager }),
     changed: async () => {
       deps.getMainWindow()?.webContents.send(IPC_CHANNELS.agentPluginsChanged);
+      deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged);
       await syncToolServers();
     },
     discard: (folder) => shell.trashItem(folder),

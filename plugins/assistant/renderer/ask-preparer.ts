@@ -10,6 +10,7 @@ import { gatherFiles, partsOfTurn, type AskParts } from './ask-parts.js';
 import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
 import { askSkillsOf, type SkillChip } from './skill-chips.js';
+import type { ThingMarks } from './thing-marks.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
 
 type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'goOn' | 'apart' | 'errand'>;
@@ -18,6 +19,7 @@ export interface AskPreparerDeps {
   readonly ports: AssistantPorts;
   readonly shared: AssistantShared;
   readonly parts: MessageParts;
+  readonly things: ThingMarks;
   /** The open chat's path; null for a new one. */
   chat(): string | null;
   /** Which new chat is open; null on a chat note. */
@@ -42,6 +44,7 @@ export class AskPreparer {
     if (skipped.length > 0 && carried.note === null && extraFiles.length === 0 && carried.images.length === 0) {
       throw new Error('The attached files are no longer in the workspace.');
     }
+    await this.deps.things.ready();
     const request = this.request(ask, { carried, extraFiles, own });
     if (ask.signal.aborted) {
       throw cancelledError(); // stopped meanwhile: another message may be on its way already
@@ -136,6 +139,18 @@ export class AskPreparer {
       ...(own.goOn === true ? { goOn: true as const } : {}),
       ...(own.errand === undefined ? {} : { errand: own.errand }),
       ...(skills.length > 0 ? { skills } : {}),
+      ...this.about(ask, own),
     };
+  }
+
+  /** What the message is about beside its note, and the thing a new chat belongs to: the one it was opened for, else the one in front. */
+  private about(ask: ModelAsk, own: OwnData): Pick<AskRequest, 'about' | 'things'> {
+    const { things, chat } = this.deps;
+    if (own.errand !== undefined) {
+      return {};
+    }
+    const marks = own.apart === true ? things.ofChat() : things.all();
+    const about = chat() !== null ? undefined : (ask.about ?? (ask.document === null && own.apart !== true ? things.inFront() : null) ?? undefined);
+    return { ...(about === undefined ? {} : { about }), ...(marks.length === 0 ? {} : { things: marks.map(({ thing }) => thing) }) };
   }
 }

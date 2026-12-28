@@ -6,6 +6,7 @@
   "assistant.skill.try_ended": "The draft of {name} is no longer tried in this chat. Open the skill and press “Try in a new chat”.",
   "assistant.skill.chip_draft": "{name}, draft",
   "assistant.skill.chip_remove": "Leave this skill out",
+  "assistant.thing.remove": "Leave this out of the message",
   "assistant.skill.new": "New skill",
   "assistant.skill.new_opening": "Create a skill for",
   "assistant.skill.try": "Try a skill in a new chat",

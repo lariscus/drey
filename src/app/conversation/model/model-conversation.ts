@@ -23,6 +23,7 @@ export class BaseModelConversation implements ModelConversation {
   private chatId: string | null = null;
   /** What a new chat binds to. */
   private document: string | null = null;
+  private about: string | null = null;
   /** Counts the new chats, from the moment a switch to one begins: a turn for an earlier one is not taken. */
   private fresh = 0;
   /** Counts the placings, so a slow listing never lands over a later one. */
@@ -92,7 +93,7 @@ export class BaseModelConversation implements ModelConversation {
     }
     this.placing += 1; // a placing still under way is superseded
     this.fresh += 1;
-    this.document = null; // req-697: only a document's own start binds
+    this.document = this.about = null; // req-697: only a document's or a thing's own start binds
     this.showNew();
   }
 
@@ -103,6 +104,7 @@ export class BaseModelConversation implements ModelConversation {
     const turn = ++this.placing;
     this.fresh += 1;
     this.document = 'document' in place ? place.document : null;
+    this.about = 'about' in place ? place.about : null;
     this.changed();
     await this.ports.list.refresh();
     if (this.ports.list.failed() || turn !== this.placing || this.asking()) {
@@ -209,7 +211,7 @@ export class BaseModelConversation implements ModelConversation {
   private async send(text: string, options: ModelAskOptions, signal: AbortSignal): Promise<TurnResult> {
     const { turn, data } = options;
     const conversation = { id: this.chatId }; // the chat he sent it in, before anything is waited for
-    const ask = { text, document: this.document, signal, ...(turn === undefined ? {} : { turn }), ...(data === undefined ? {} : { data }) };
+    const ask = { text, document: this.document, signal, ...(this.about === null ? {} : { about: this.about }), ...(turn === undefined ? {} : { turn }), ...(data === undefined ? {} : { data }) };
     const { parts, notice } = await untilAborted(this.spec.prepare(ask), signal);
     if (!Array.isArray(parts.vaults)) {
       // Main would fall back to what the responder may read at most: wider than the owner's chip says.

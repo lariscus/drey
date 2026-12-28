@@ -27,6 +27,7 @@ function setUp(judge: AgentPluginsDeps['judge'] = async () => ({ closed: null, p
   const plugins = make();
   const shelf = new SkillShelf({
     homes: () => (own === undefined ? [] : [{ vaultId: 'work', dir: 'prompts' }]),
+    packaged: () => plugins.skills(),
     vault: { listMarkdownFiles: async () => [own!.path], readFileIfPresent: async () => ({ content: own!.text }) },
     judge: async (at, { vaultId, mayReadPrivate }) => (await plugins.judgeSkill({ vaultId, path: at }, { mayReadPrivate })) ?? { closed: null, private: false },
     readsPrivate: () => false,
@@ -142,14 +143,16 @@ describe('a folder in the Agent Plugins form', () => {
     await connect();
     await shelf.press({ vaultId: 'work', path: own.path }, own.text);
     expect(await reader.offered(READER)).toEqual(['- Tides: Mine.']);
+    expect((await shelf.list()).map(({ line, from, state, left }) => [line, from, state, left])).toEqual([['Mine.', undefined, 'in-use', undefined], ['Questions about high and low water.', 'Tide table', 'in-use', 'same-name']]);
   });
 
   it('switches off and goes as a whole', async () => {
-    const { plugins, reader, connect, root, seen } = setUp();
+    const { plugins, reader, shelf, connect, root, seen } = setUp();
     await connect();
     await plugins.setEnabled('tide-table', false);
     expect(plugins.servers()[0]!.enabled).toBe(false);
     expect(await reader.offered(READER)).toEqual([]);
+    expect(await shelf.list()).toEqual([]);
     expect((await plugins.judgeSkill(AT, READER))?.closed).toContain('switched on');
     const { data } = plugins.servers()[0]!.transport as unknown as { data: string };
     mkdirSync(data, { recursive: true });
