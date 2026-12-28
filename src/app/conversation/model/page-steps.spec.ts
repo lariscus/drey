@@ -56,7 +56,7 @@ describe('the rows of the owner’s own tabs', () => {
     expect(rows({ released: { ...released, app: true }, site: 'localhost:4300' })[0]?.slice(0, 2)).toEqual(['May use this app', 'localhost:4300']);
     expect(rows({ did: { filled: [{ label: 'Item', value: 'Binoculars' }], pressed: 'Add' } }).map((row) => row.slice(0, 2))).toEqual([['Filled in', 'Item Binoculars'], ['Pressed', 'Add']]);
     expect(rows({ did: { filled: [], opened: 'Change booking' } })).toEqual([['Opened', 'Change booking', undefined, undefined]]);
-    expect(rows({ state: 'denied' })).toEqual([['Used your tab', 'My trip', 'you said no', undefined]]);
+    expect(rows({ state: 'denied' })).toEqual([['Use your tab', 'My trip', 'you said no', undefined]]);
     expect(rows({ state: 'left', did: { filled: [], pressed: 'Pay' } })).toEqual([['Pressed', 'Pay', undefined, undefined], ['Used your tab', 'My trip', 'led to another site', undefined]]);
   });
 
@@ -94,7 +94,7 @@ describe('the rows of a page the Assistant worked with', () => {
   });
 
   it('say that he said no', () => {
-    expect(shown([{ via: 'use', state: 'denied' }]).rows).toEqual([['Used the page', 'Norderwiek Ferries', 'you said no']]);
+    expect(shown([{ via: 'use', state: 'denied' }]).rows).toEqual([['Use the page', 'Norderwiek Ferries', 'you said no']]);
   });
 });
 

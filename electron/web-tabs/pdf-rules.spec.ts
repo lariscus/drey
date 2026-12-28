@@ -55,7 +55,7 @@ describe('a PDF behind an address', () => {
     expect((await open(PLAN, afterHisTab)).text).toMatch(/^Error: this conversation read/);
     await open(PLAN);
     for (const url of [PLAN, NAMED]) {
-      expect((await open(url, afterHisTab)).text).toBe('The user declined this call.');
+      expect((await open(url, afterHisTab)).text).toBe('Error: the user declined this call.');
     }
     expect((await open(`${NAMED}?d=4812`, afterHisTab)).text).toMatch(/^Error: this conversation read/);
     expect(asked).toMatchObject([PLAN, NAMED].map((opens) => ({ once: true, opens })));

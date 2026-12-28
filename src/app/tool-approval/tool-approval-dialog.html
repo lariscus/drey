@@ -3,12 +3,16 @@
   <div class="dialog" role="dialog" appModalFocus aria-modal="true" aria-labelledby="tool-approval-title">
     <header>
       <h2 id="tool-approval-title">
-        {{ opens() === null ? 'Allow this call?' : ('confirm.open_title' | t) }}
+        {{ plain()?.title ?? (opens() === null ? 'Allow this call?' : ('confirm.open_title' | t)) }}
         @if (req.reason === 'private-read') {
           <span class="private-tag">{{ 'confirm.private_read' | t }}</span>
         }
       </h2>
-      @if (opens() !== null) {
+      @if (plain(); as said) {
+        @for (line of said.lines; track $index) {
+          <p class="summary place">{{ line }}</p>
+        }
+      } @else if (opens() !== null) {
         <p class="reason" data-reason>{{ 'confirm.open_reason' | t }}</p>
       } @else if (req.once) {
         <p class="summary">
@@ -25,19 +29,23 @@
         <p class="reason" data-reason>{{ text }}</p>
       }
     </header>
-    <pre class="args">{{ argsText() }}</pre>
+    @if (plain() === null) {
+      <pre class="args">{{ argsText() }}</pre>
+    } @else if (plain()?.text; as text) {
+      <pre class="args">{{ text }}</pre>
+    }
     <footer>
       @if (waiting() > 0) {
         <span class="note">{{ waiting() }} more waiting</span>
       }
       <div class="spacer"></div>
-      <button type="button" class="ghost" (click)="deny()">Deny</button>
+      <button type="button" class="ghost" (click)="deny()">{{ plain() === null ? 'Deny' : ('confirm.vault.cancel' | t) }}</button>
       @if (!req.once) {
         <button type="button" class="ghost" (click)="always()">
           Always allow {{ sourceName() }}
         </button>
       }
-      <button type="button" class="primary" (click)="allow()">Allow</button>
+      <button type="button" class="primary" (click)="allow()">{{ plain()?.confirm ?? 'Allow' }}</button>
     </footer>
   </div>
 }

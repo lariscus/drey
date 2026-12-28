@@ -84,7 +84,7 @@ describe('a picture of a page', () => {
   it('is asked for after one of his own tabs was read, with its address, and once', async () => {
     await open();
     const after = { foreign: [OWN_TABS_SOURCE] };
-    expect((await look(undefined, after)).text).toBe('The user declined this call.');
+    expect((await look(undefined, after)).text).toBe('Error: the user declined this call.');
     expect(asked).toMatchObject([{ tool: 'web_picture', opens: PICTURE, once: true }]);
     expect(reached).toEqual([PAGE]);
     agrees = true;
@@ -94,7 +94,7 @@ describe('a picture of a page', () => {
   it('is asked for where he wants to be asked for every page, and not offered where pages are off', async () => {
     await open();
     config.tools.webFetch.approval = 'ask';
-    expect((await look()).text).toBe('The user declined this call.');
+    expect((await look()).text).toBe('Error: the user declined this call.');
     config.tools.webFetch.enabled = false;
     expect((await look()).text).toBe('Error: web_fetch is turned off.');
     expect(box.specs(true).map(({ name }) => name)).not.toContain('web_picture');

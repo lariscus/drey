@@ -63,6 +63,9 @@ interface ToolCall {
 }
 
 /** Asks the user about one external call; resolves `true` to run it. `signal` takes the question back. */
+/** `Error:` is what makes a step's row say that the call did not happen. */
+const DECLINED = 'Error: the user declined this call.';
+
 export type ApproveToolCall = (request: Omit<ToolApprovalRequest, 'id'>, signal?: AbortSignal) => Promise<boolean>;
 
 /**
@@ -149,7 +152,7 @@ export class AssistantToolbox {
         tools.webSearch.approval === 'ask' &&
         !(await this.asked({ source: WEB_SEARCH_SOURCE, sourceName: 'Web search', tool: WEB_SEARCH_TOOL_NAME, args }, signal))
       ) {
-        return 'The user declined this call.';
+        return DECLINED;
       }
       sent(i18n.t('confirm.foreign_web_search'));
       const { text, found } = await this.search(args, webSearchTarget(tools.webSearch), signal);
@@ -198,7 +201,7 @@ export class AssistantToolbox {
         (standing === 'linked' || tools.webFetch.approval === 'ask') &&
         !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: name, args, ...(standing === 'linked' ? { once: true, opens: String(url) } : {}) }, signal))
       ) {
-        return 'The user declined this call.';
+        return DECLINED;
       }
       sent(siteOf(args['url']));
       const opened = standing === 'linked' ? { ...args, url: String(url) } : args;
@@ -218,7 +221,7 @@ export class AssistantToolbox {
       (server.approval === 'ask' || readTabs) &&
       !(await this.asked({ source: server.id, sourceName: server.name, tool: this.clients.remoteToolName(name) ?? name, args, ...(readTabs ? { once: true, foreign } : {}) }, signal))
     ) {
-      return 'The user declined this call.';
+      return DECLINED;
     }
     sent(server.name);
     return this.clients.call(name, args, signal, resultChars);
@@ -239,7 +242,7 @@ export class AssistantToolbox {
       (linked || this.getConfig().tools.webFetch.approval === 'ask') &&
       !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: WEB_PICTURE_TOOL_NAME, args: { url: address }, ...(linked ? { once: true, opens: address } : {}) }, signal))
     ) {
-      return 'The user declined this call.';
+      return DECLINED;
     }
     sent(siteOf(found.page.address));
     return this.web.pictures.show(chat.chat, found, { look, signal });

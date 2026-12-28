@@ -93,7 +93,7 @@ describe('after one of the owner’s tabs was read', () => {
 
   it('an address that only a page names is asked for each time, whole, and opens as it was shown', async () => {
     known.addLinked(chat.chat, Array.from({ length: 10_000 }, (_, i) => `https://weather.example/${i}`));
-    expect((await fetchUrl('https://weather.example/4812')).text).toBe('The user declined this call.');
+    expect((await fetchUrl('https://weather.example/4812')).text).toBe('Error: the user declined this call.');
     expect(fetched).not.toHaveBeenCalled();
     agrees = true;
     await fetchUrl('HTTPS://Weather.example/4812');
@@ -113,7 +113,7 @@ describe('after one of the owner’s tabs was read', () => {
   it('a program over MCP asks at each call, though it may run without a question else', async () => {
     expect((await box.runResult('mcp__mail__send', '{}', { chat, foreign: ['x'] })).text).toBe('done');
     expect(asked).toEqual([]);
-    expect((await box.runResult('mcp__mail__send', '{}', read)).text).toBe('The user declined this call.');
+    expect((await box.runResult('mcp__mail__send', '{}', read)).text).toBe('Error: the user declined this call.');
     agrees = true;
     await box.runResult('mcp__mail__send', '{}', read);
     await box.runResult('mcp__mail__send', '{}', read);

@@ -12,7 +12,7 @@ import { lookedAt, lookedUrl } from '../../../../shared/pictures';
 import { WEB_PICTURE_TOOL_NAME } from '../../../../shared/web-picture-tool';
 import { readsOwnTabs } from '../../../../shared/web-tab-tools';
 import { pageRows } from './page-steps';
-import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepSubject, stepVerb, type Translate } from '../host';
+import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepSubject, stepVerb, summaryKind, type Translate } from '../host';
 
 import { notSent } from './look-cards';
 
@@ -54,10 +54,11 @@ function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>,
   const target = pictures === undefined ? named : lookedTarget(t, result, named);
   const read = failed ? null : readNote(entry.name, entry.arguments, result);
   const meta = kept ? t('conversation.step.not_sent') : pictures !== undefined || kind === '__sought' ? undefined : read?.meta ?? (failed ? null : stepMeta(t, entry.name, result)) ?? said;
+  const state = result === undefined || kept ? 'called' : failed ? 'failed' : 'done';
   return {
-    name: stepVerb(t, kind),
+    name: stepVerb(t, kind, state),
     icon: stepIcon(kind),
-    state: result === undefined || kept ? 'called' : failed ? 'failed' : 'done',
+    state,
     ...(target !== '' ? { target } : {}),
     ...(meta !== undefined && meta !== '' ? { result: meta } : {}),
     ...(read !== null ? { note: read.note } : {}),
@@ -91,7 +92,8 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
   turn.tool.forEach((entry, i) => {
     if (entry.kind === 'call') {
       const answer = turn.tool.find((e, k) => k > i && e.kind === 'result' && e.id === entry.id);
-      kinds.push(stepKind(entry.name, answer?.kind === 'result' ? answer.content : undefined, entry.arguments));
+      const said = answer?.kind === 'result' ? answer.content : undefined;
+      kinds.push(summaryKind(stepKind(entry.name, said, entry.arguments), said !== undefined && !ERROR_RESULT.test(said)));
     }
     if (hidden.has(i) || paired.has(i) || (written && entry.kind === 'edit')) {
       return;
@@ -140,7 +142,7 @@ export function streamSteps(t: Translate, streaming: StreamingTurn): Conversatio
     }
     const target = stepSubject(tool.name, tool.argsJson);
     const kind = stepKind(tool.name, undefined, tool.argsJson);
-    return [{ name: stepVerb(t, kind), icon: stepIcon(kind), state: tool.state, ...(target !== '' ? { target } : {}) }];
+    return [{ name: stepVerb(t, kind, tool.state), icon: stepIcon(kind), state: tool.state, ...(target !== '' ? { target } : {}) }];
   });
-  return { label: stepSummary(t, streaming.tools.map((tool) => stepKind(tool.name, undefined, tool.argsJson))), tools };
+  return { label: stepSummary(t, streaming.tools.map((tool) => summaryKind(stepKind(tool.name, undefined, tool.argsJson), tool.state === 'done'))), tools };
 }

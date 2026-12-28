@@ -43,7 +43,7 @@ export function linesFold(api: DreyPluginApi, targets: TargetController, lines: 
       key: `lines:${first.id}`,
       label: api.i18n.t('transcript.tool_calls', { count: lines.length }),
       steps: true,
-      hint: last.target === undefined ? stepVerb(api.i18n.t, last.name) : `${stepVerb(api.i18n.t, last.name)} ${last.target}`,
+      hint: last.target === undefined ? stepVerb(api.i18n.t, last.name, last.state) : `${stepVerb(api.i18n.t, last.name, last.state)} ${last.target}`,
       ...stamp,
       entries: lines.map((message) => lineRow(api, targets, message, engineStep(message.text))),
     };
@@ -81,7 +81,7 @@ function lineRow(api: DreyPluginApi, targets: TargetController, message: Convers
     // req-848: her call is one of the turn's steps, named as the Assistant names its own (*Read concepts/chestnut.md*).
     const tool = message.line.tool;
     const icon = tool.state === 'locked' ? undefined : (tool.icon ?? knownStepIcon(tool.name));
-    return { kind: 'tool', key: `m:${message.id}`, step: true, tool: { ...tool, name: stepVerb(api.i18n.t, tool.name), ...(icon !== undefined ? { icon } : {}) } };
+    return { kind: 'tool', key: `m:${message.id}`, step: true, tool: { ...tool, name: stepVerb(api.i18n.t, tool.name, tool.state), ...(icon !== undefined ? { icon } : {}) } };
   }
   return {
     kind: 'tool',
