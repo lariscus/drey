@@ -4,7 +4,7 @@
  */
 import type { ChatNoteFrontmatter } from './types.js';
 import { frontmatterBlock } from '../../frontmatter-end';
-import { pluginModelOf } from '../../config/plugin-model';
+import { pluginModelOf } from '../../config/plugin-model-name';
 import { OWN_TABS_SOURCE } from '../../web-tab-tools';
 
 const EMPTY_FRONTMATTER: ChatNoteFrontmatter = {
