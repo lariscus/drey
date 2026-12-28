@@ -1112,7 +1112,11 @@ export interface MainPluginContext {
    */
   readonly appConfig: { get(): MainAppSettings; onChange(cb: (settings: MainAppSettings) => void): Unsubscribe };
 
-  /** The plugin's own config (`<userData>/plugins/<id>/config.json`). */
+  /**
+   * The plugin's own config (`<userData>/plugins/<id>/config.json`). `get` answers `undefined` for a key without a value,
+   * and also while another program holds the file. SDK 1.271: after such a miss a `set` of that key rejects when the file
+   * has a value for it, until a `get` on this side has read it.
+   */
   readonly config: {
     get<T>(key: string): Promise<T | undefined>;
     set<T>(key: string, value: T): Promise<void>;

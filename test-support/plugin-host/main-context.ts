@@ -14,6 +14,8 @@ export interface FakeMainHost {
   readonly registered: readonly Registration[];
   /** The plugin's `config.json`. */
   readonly settings: Map<string, unknown>;
+  /** Another program holds `config.json` (`true`) or lets it go: a `get` then answers `undefined` and a `set` rejects. */
+  holdSettings(held: boolean): void;
   readonly logged: readonly string[];
 }
 
@@ -30,12 +32,13 @@ export function fakeMainContext(given: HostParts<MainPluginContext> = {}): FakeM
   const emitted: { event: string; data: unknown; windowId?: number }[] = [];
   const registered: Registration[] = [];
   const settings = new Map<string, unknown>();
+  const file = memorySettings(settings);
   const logged: string[] = [];
   const manifest = given.manifest === undefined ? fakeManifest() : fakeManifest(given.manifest);
   const own: HostParts<MainPluginContext> = {
     pluginId: manifest.id,
     app: { appVersion: '0.0.0' },
-    config: memorySettings(settings),
+    config: file.settings,
     i18n,
     ipc: {
       handle: (method, fn) => {
@@ -56,6 +59,7 @@ export function fakeMainContext(given: HostParts<MainPluginContext> = {}): FakeM
     emitted,
     registered,
     settings,
+    holdSettings: file.hold,
     logged,
   };
 }

@@ -209,7 +209,7 @@ A plugin may say that something of its own runs or waits in a workspace (`ui.rep
 |---|---|---|
 | Discovered plugins and their status | Memory, both processes | Built again at each start |
 | Registrations of each plugin, with their removal calls | Memory, both processes | Until the plugin is switched off, fails or Drey ends |
-| Settings of a plugin | A file per plugin in the user data folder | A missing file reads as empty. A damaged one is set aside first, as `config.json.corrupt-` and the time. One that another program holds stays as it is: it reads as empty for now, and nothing is saved while that lasts. The owner is told |
+| Settings of a plugin | A file per plugin in the user data folder | A missing file reads as empty. A damaged one is set aside first, as `config.json.corrupt-` and the time. One that another program holds stays as it is: it reads as empty for now, and nothing is saved while that lasts. A value that a side of the plugin asked for in that time is not saved over until that side has read it. The owner is told |
 | Installed plugin packages | The user data folder | Lost ones must be installed again; shipped ones are unaffected |
 | What was fetched for building plugins | The computer's folder of Drey, not the roaming one | Fetched again at the next new plugin |
 | Which plugins are off, or on against their default | The application settings | If lost, each plugin follows its default |
