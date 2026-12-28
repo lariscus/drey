@@ -178,11 +178,11 @@ describe('the MCP endpoint with a key asked for', () => {
 
   it('names the program that asks by its key, and a yes no longer counts once the key is gone', async () => {
     const asked: unknown[] = [];
-    const answers: boolean[] = [];
+    const answers: unknown[] = [];
     let meanwhile = (): void => undefined;
     duringCall = async () => {
       await new Promise((resolve) => setTimeout(resolve, 1));
-      answers.push(await askForCaller(async (named) => (asked.push(named), meanwhile(), true)));
+      answers.push(await askForCaller(async (named) => (asked.push(named), meanwhile(), true)).catch((error: Error) => error.message));
     };
     await ask({ key: cursor.key });
     meanwhile = () => (keys = [cursor]);
@@ -190,7 +190,7 @@ describe('the MCP endpoint with a key asked for', () => {
     askKey = false;
     await ask();
     expect(asked).toEqual([{ program: 'Cursor' }, { program: 'Claude Desktop' }, { program: null }]);
-    expect(answers).toEqual([true, false, true]);
+    expect(answers).toEqual([true, expect.stringContaining('lost its access'), true]);
     expect(await askForCaller(async (named) => Object.keys(named).length === 0)).toBe(true);
   });
 
