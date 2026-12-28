@@ -3,11 +3,7 @@
  * puts right. Words are compared as Drey's search compares them, with room for an ending and for a German word inside
  * a longer one. Plain text, no model. Pure.
  */
-import { CORRECTS, telling } from './memory-words';
 import { alike, wordsIn } from './own-words/word-match';
-import { saysAnotherValue } from './same-value';
-
-export { namedByOwner } from './named-by-owner';
 
 interface Matched {
   readonly id: string;
@@ -15,6 +11,16 @@ interface Matched {
   readonly text: string;
 }
 
+const setOf = (words: string): ReadonlySet<string> => new Set(words.split(' '));
+
+/** Words that stand in every sentence: they tell no item from another. Folded, as they are compared. */
+const COMMON = setOf(
+  'a an and are as at be been by can do does for from has have how i if in is it its my not of on or our so that the then there this to us was we what when where which why will with you your ' +
+    'aber ach alle als also am an auch auf aus bei beim bin bis bitte da damit das dass dem den der des die doch ein eine einem einen einer es fur haben hab hat ich ihr im in ist ja kann kannst kein keine keinen man mir mit nach ne nee nein nicht noch nun nur oder schon sich sie sind so uber um und uns unser unsere von vor warum was wenn wer wie wieder wir wird wo zu zum zur ' +
+    'vergessen vergiss forget remember merk merke',
+);
+/** A sentence with one of these puts something older right. */
+const CORRECTS = setOf('jetzt now nun mehr anymore longer statt stattdessen instead doch neu neue neuer new geandert changed verschoben moved falsch wrong korrektur correction nimmer rather lieber');
 /** Dates and numbers are what a correction changes, so they do not say which item is meant. */
 const FACT = /^(?:\d.*|jan(?:uar|uary)?|feb(?:ruar|ruary)?|marz|march|apr(?:il)?|mai|may|jun[ie]?|jul[iy]?|aug(?:ust)?|sep(?:t|tember)?|o[ck]t(?:ober)?|nov(?:ember)?|de[cz](?:ember)?|montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonntags?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|uhr|heute|today|morgen|tomorrow)$/;
 
@@ -27,6 +33,7 @@ function stands(words: readonly string[], asked: string): boolean {
 
 const stemOf = (word: string): string => (word.length > PART_FROM + 1 ? word.replace(/(?:en|er|es|em|e|n|s)$/, '') : word);
 
+const telling = (text: string): readonly string[] => [...new Set(wordsIn(text))].filter((word) => !COMMON.has(word));
 const subjectOf = (text: string): readonly string[] => telling(text).filter((word) => !FACT.test(word) && !CORRECTS.has(word));
 
 const share = (asked: readonly string[], words: readonly string[]): number => (asked.length === 0 ? 0 : asked.filter((word) => stands(words, word)).length / asked.length);
@@ -56,10 +63,8 @@ const SAME = 0.8;
 const NEAR = 0.5;
 
 export interface Older<T> {
-  /** The one item the sentence seems to put right. */
+  /** The one item the sentence puts right. */
   readonly replaced: T | null;
-  /** It clearly says the same with another value, so it may take that item's place without a click. */
-  readonly clear: boolean;
   /** Items about the same, when no single one is surely meant. */
   readonly near: readonly T[];
 }
@@ -71,7 +76,7 @@ export interface Older<T> {
 export function olderOf<T extends Matched>(items: readonly T[], sentence: string, named: string): Older<T> {
   const byId = items.find(({ id }) => named !== '' && named.split(/[\s,`"[\]]+/).includes(id));
   if (byId !== undefined) {
-    return { replaced: byId, clear: saysAnotherValue(sentence, byId.text), near: [] };
+    return { replaced: byId, near: [] };
   }
   const corrects = named !== '' || wordsIn(sentence).some((word) => CORRECTS.has(word));
   const subject = subjectOf(sentence);
@@ -87,5 +92,5 @@ export function olderOf<T extends Matched>(items: readonly T[], sentence: string
   const [first, second] = rated;
   const fits = first !== undefined && (corrects ? first.held >= ENOUGH || first.hint >= SAME : first.held >= SAME && first.back >= SAME);
   const alone = second === undefined || (first !== undefined && first.held + first.hint > second.held + second.hint);
-  return fits && alone ? { replaced: first.item, clear: saysAnotherValue(sentence, first.item.text), near: [] } : { replaced: null, clear: false, near: rated.map(({ item }) => item) };
+  return fits && alone ? { replaced: first.item, near: [] } : { replaced: null, near: rated.map(({ item }) => item) };
 }

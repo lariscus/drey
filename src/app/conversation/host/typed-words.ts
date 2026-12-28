@@ -1,5 +1,5 @@
 /**
- * What of the words in the composer the owner typed or dictated himself, and what he pasted or dropped in. The field
+ * What of the words in the composer the owner typed or dictated himself, and what he pasted, dropped in or took from the `/` menu. The field
  * sees each change; words that leave it (a draft, the queue, a message given back) are known again by their text. Only
  * in memory: a draft from before the start is known to nobody and counts as pasted.
  */
@@ -7,8 +7,10 @@ import type { ViewUpdate } from '@codemirror/view';
 
 /** The user event of text the program puts into the field. */
 export const PUT = 'put';
+/** The user event of the text of a prompt or a skill from the `/` menu. */
+export const INSERTED = 'input.insert';
 /** How text comes in that he did not type; taken back, nobody knows what it was. */
-const FOREIGN = ['input.paste', 'input.drop', 'move.drop', 'undo', 'redo'];
+const FOREIGN = ['input.paste', 'input.drop', 'move.drop', INSERTED, 'undo', 'redo'];
 /** Stands for a passage he did not type (`TurnRequest.typed`). */
 const PASTED = '\uFFFC';
 const WORD = /[\p{L}\p{N}]/u;

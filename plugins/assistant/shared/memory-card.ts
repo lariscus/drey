@@ -1,5 +1,5 @@
 /** What the window and main say to each other about a line of the memory under an answer. */
-export const MEMORY_IPC = { undo: 'memory:undo', keep: 'memory:keep', discard: 'memory:discard' } as const;
+export const MEMORY_IPC = { undo: 'memory:undo', keep: 'memory:keep', both: 'memory:both', discard: 'memory:discard' } as const;
 
 export interface MemoryRowRef {
   readonly chat: string;

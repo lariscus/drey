@@ -92,6 +92,30 @@ describe('the query seams hold one provider', () => {
   });
 });
 
+describe('drey.config', () => {
+  it('a window saves over a value it missed only after it has read it, whatever another window has read', async () => {
+    const userRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-held-config-'));
+    const file = path.join(userRoot, 'tags', 'config.json');
+    fs.mkdirSync(file, { recursive: true }); // a folder in its place: there, and not readable
+    const host = new PluginHost({ userRoot, log: () => undefined } as unknown as PluginHostDeps);
+    const get = (windowId: number): Promise<unknown> => host.handleInvoke({ pluginId: 'tags', method: 'drey.config.get', payload: { key: 'roles' } }, windowId);
+    const set = (value: unknown, windowId: number): Promise<unknown> =>
+      host.handleInvoke({ pluginId: 'tags', method: 'drey.config.set', payload: { key: 'roles', value } }, windowId);
+    try {
+      expect(await get(1)).toBeUndefined();
+      fs.rmdirSync(file);
+      fs.writeFileSync(file, '{"roles":["person"]}');
+      expect(await get(2)).toEqual(['person']);
+      await expect(set([], 1)).rejects.toThrow('read it again');
+      expect(await get(1)).toEqual(['person']);
+      await set(['person', 'topic'], 1);
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ roles: ['person', 'topic'] });
+    } finally {
+      fs.rmSync(userRoot, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('drey.llm.chooseModel', () => {
   const chooser = () => {
     const config = { now: { llm: { enabled: true, model: 'a', mayReadPrivate: false }, daily: { dir: 'daily' } } };

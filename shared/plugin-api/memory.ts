@@ -63,15 +63,15 @@ export interface MemoryKeep {
   readonly words: MemoryWords;
   /** The id of the line it replaces. The new one is then about the same as the old one. */
   readonly replaces?: string;
+  /** The id of a line it may put right, and that stays: the new one is private when that one is. */
+  readonly beside?: string;
   /** The chat read something private: the line keeps that mark. */
   readonly private: boolean;
 }
 
 export interface MemoryOlder {
-  /** The one line the sentence seems to put right. */
+  /** The one line the sentence seems to put right; only the owner says whether it does. */
   readonly replaced: MemoryLine | null;
-  /** It clearly says the same with another value; otherwise only the owner says whether it takes that line's place. */
-  readonly clear: boolean;
   /** Others about the same. */
   readonly near: readonly MemoryLine[];
 }

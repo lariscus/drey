@@ -33,6 +33,8 @@ export function memoryCards({ id, chat, turn }: ModelTurn): ConversationCard[] {
 /** Kept already, beside the line it may replace. */
 const besideOld = ({ state, change }: ChatMemoryEntry): boolean => state === 'open' && change !== undefined;
 
+const canUndo = ({ change }: ChatMemoryEntry): boolean => (change?.kept ?? change?.left) !== undefined;
+
 function titleOf(entry: ChatMemoryEntry): MessageKey {
   const { state, about, text, old } = entry;
   if (state === 'undone') {
@@ -90,12 +92,17 @@ export class MemoryRows {
     }
     box.append(...(open ? [] : [this.api.ui.icon('brain')]), words);
     if (open) {
-      const keep = this.button(besideOld(entry) ? 'assistant.memory.replace' : entry.text === undefined ? 'assistant.memory.forget' : 'assistant.memory.keep', MEMORY_IPC.keep, data, context);
-      keep.classList.add('primary');
       const actions = el('div', 'view-card-actions');
-      actions.append(this.button(besideOld(entry) ? 'assistant.memory.keep_both' : 'assistant.memory.discard', MEMORY_IPC.discard, data, context), keep);
+      const asks = entry.text !== undefined && entry.old !== undefined;
+      const keep = this.button(asks ? 'assistant.memory.replace' : entry.text === undefined ? 'assistant.memory.forget' : 'assistant.memory.keep', MEMORY_IPC.keep, data, context);
+      keep.classList.add('primary');
+      actions.append(
+        ...(!besideOld(entry) ? [this.button('assistant.memory.discard', MEMORY_IPC.discard, data, context)] : canUndo(entry) ? [this.button('assistant.memory.undo', MEMORY_IPC.undo, data, context)] : []),
+        ...(asks ? [this.button('assistant.memory.keep_both', MEMORY_IPC.both, data, context)] : []),
+        keep,
+      );
       box.append(actions);
-    } else if (entry.state === 'kept' && (entry.change?.kept ?? entry.change?.left) !== undefined) {
+    } else if (entry.state === 'kept' && canUndo(entry)) {
       const undo = this.button('assistant.memory.undo', MEMORY_IPC.undo, data, context);
       undo.className = 'memory-undo';
       box.append(undo);

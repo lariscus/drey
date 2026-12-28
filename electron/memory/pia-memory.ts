@@ -66,8 +66,8 @@ export class PiaMemory implements PluginMemory {
   }
 
   async older(sentence: string, named: string, reader: MemoryReader): Promise<MemoryOlder> {
-    const { near, ...found } = olderOf(await this.listed(this.readable(reader)), sentence, named);
-    return { ...found, near: near.filter((line) => !line.private) };
+    const { replaced, near } = olderOf(await this.listed(this.readable(reader)), sentence, named);
+    return { replaced, near: near.filter((line) => !line.private) };
   }
 
   keep(line: MemoryKeep, reader: MemoryReader): Promise<MemoryReply> {
@@ -75,8 +75,10 @@ export class PiaMemory implements PluginMemory {
       const project = this.deps.places.project(reader.project);
       const places = this.deps.places.of(project).filter((place) => may(place, reader));
       const old = line.replaces === undefined ? null : await this.find(places, line.replaces);
+      const beside = line.beside === undefined ? null : await this.find(places, line.beside);
       const about = old?.item.about ?? line.about;
-      const hidden = line.private || old?.place.private === true;
+      // The one place where a line takes over the mark of the line it was written because of.
+      const hidden = line.private || old?.place.private === true || beside?.place.private === true;
       const place = placeFor(places, about, hidden, project);
       const { item, already } = await place.store.keep(line.text, line.words);
       const kept = lineOf(place, item);

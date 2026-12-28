@@ -40,11 +40,13 @@ describe('a line of the memory under an answer', () => {
     expect(words()).toContain('Corrected in the memoryPrivateOldam 15. JanuarNewjetzt am 29. januarUndo');
   });
 
-  it('asks whether a kept line replaces another', async () => {
+  it('asks whether a kept line replaces another, with Undo beside it', async () => {
     const w = show(entry({ state: 'open', text: 'das meeting ist jetzt um 10', old: { id: 'x', text: 'Keine Meetings am Freitag.' }, change: { kept: 'a' } }), { kind: 'settled' });
-    expect(words()).toBe('Remembered. Does it replace the old line?OldKeine Meetings am Freitag.Newdas meeting ist jetzt um 10Keep bothReplace');
+    expect(words()).toBe('Remembered. Does it replace the old line?OldKeine Meetings am Freitag.Newdas meeting ist jetzt um 10UndoKeep bothReplace');
     press('Keep both');
-    await vi.waitFor(() => expect(w.invoke.mock.calls).toEqual([[MEMORY_IPC.discard, { chat: 'c.md', id: 'm-1' }]]));
+    await vi.waitFor(() => expect(w.invoke.mock.calls).toEqual([[MEMORY_IPC.both, { chat: 'c.md', id: 'm-1' }]]));
+    show(entry({ state: 'open', old: { id: 'x', text: 'alt' } }), { kind: 'settled' });
+    expect([...document.querySelectorAll('button')].map(({ textContent }) => textContent)).toEqual(['Discard', 'Keep both', 'Replace']);
   });
 
   it('waits for his click on a card, and says why nothing was changed', async () => {

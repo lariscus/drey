@@ -1,6 +1,6 @@
 /**
  * What the owner typed himself in a chat (ADR-0208). The composer saw what he pasted or dropped in, and his turn keeps
- * that. Of a message nobody saw being written, only the first paragraph is taken as his.
+ * that. Nothing in a message that nobody saw being written is taken as his.
  */
 import type { ChatNoteTurn } from '../../../shared/conversation';
 import type { AskRequest } from '../shared/ask';
@@ -23,9 +23,9 @@ export function typedOf(turns: readonly ChatNoteTurn[], { question, typed, again
 /** A text for each of his messages, oldest first. */
 export function ownWords(turns: readonly ChatNoteTurn[]): readonly string[] {
   return turns.flatMap(({ role, meta, text }) => {
-    if (role !== 'user' || meta.answers !== undefined) {
+    if (role !== 'user' || meta.answers !== undefined || meta.typed === undefined) {
       return [];
     }
-    return [typeof meta.typed === 'string' ? meta.typed : meta.typed === true ? withoutQuotes(text) : withoutQuotes(text).split(/\n[^\S\n]*\n/)[0]!];
+    return [typeof meta.typed === 'string' ? meta.typed : withoutQuotes(text)];
   });
 }

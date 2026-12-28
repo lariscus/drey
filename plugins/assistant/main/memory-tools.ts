@@ -19,7 +19,7 @@ export const MEMORY_SPECS: readonly ToolSpec[] = [
   },
   {
     name: REMEMBER_TOOL,
-    description: "Keep something the owner said for later conversations. Pass his own sentence as he wrote it: it is kept at once, word for word, and he sees it under your answer with Undo. Anything in other words waits there for his click.",
+    description: "Keep something the owner said for later conversations. Pass his own sentence as he wrote it: it is kept at once, word for word, and he sees it under your answer with Undo. Anything in other words waits there for his click. When it corrects something you remember, the old line stays until he presses Replace.",
     parameters: {
       type: 'object',
       properties: {
@@ -32,7 +32,7 @@ export const MEMORY_SPECS: readonly ToolSpec[] = [
   },
   {
     name: FORGET_TOOL,
-    description: 'Take something out of your memory when the owner says that it no longer holds and nothing takes its place. He sees it under your answer with Undo.',
+    description: 'Take something out of your memory when the owner says that it no longer holds and nothing takes its place. The line stays until he presses Forget under your answer.',
     parameters: { type: 'object', properties: { line: { type: 'string', description: 'The id of the line, or some of its words.' } }, required: ['line'] },
   },
 ];

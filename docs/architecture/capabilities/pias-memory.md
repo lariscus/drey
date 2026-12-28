@@ -4,14 +4,14 @@ You tell the Assistant once that you never work on Fridays. Next week, in anothe
 
 ## The idea
 
-The memory is a few plain files with two compartments: what is about you, for all workspaces, and what is about one project. You say `the acceptance is on 29 January now`. The row under the answer shows *Old* and *New* with *Undo*, and from then on only the new line holds.
+The memory is a few plain files with two compartments: what is about you, for all workspaces, and what is about one project. You say `the acceptance is on 29 January now`. The new line is kept at once, and a card under the answer shows *Old* and *New*. You press *Replace*, and from then on only the new line holds.
 
 ```mermaid
 flowchart LR
     Y["Your sentence"] --> D["MemoryDesk<br/>is it yours?"]
-    D -->|"yes"| M["PiaMemory<br/>which line does it correct?"]
+    D -->|"yes"| M["PiaMemory<br/>is there a line about the same?"]
     D -->|"no, or after foreign text"| C["Card"]
-    M -->|"not clear whether it replaces"| C
+    M -->|"there is: Replace or Keep both"| C
     C -->|"your click"| M
     M --> O[("About you<br/>.drey/pia/")]
     M --> P[("About the project<br/>.drey/memory/")]
@@ -25,9 +25,9 @@ flowchart LR
 
 | Component | Decides | Does not decide |
 |---|---|---|
-| `TypedWords` in the composer | what of a message you typed or dictated, and what you pasted or dropped in | what follows from it |
+| `TypedWords` in the composer | what of a message you typed or dictated, and what you pasted, dropped in or took from the `/` menu | what follows from it |
 | `MemoryDesk` in the Assistant | whether a line is kept at once or waits on a card, and what the row under the answer says | where the line goes |
-| `PiaMemory` in `electron/memory/` (`ctx.memory`) | what travels along, what a search finds, which line is replaced, and how a change is taken back | whose words they are |
+| `PiaMemory` in `electron/memory/` (`ctx.memory`) | what travels along, what a search finds, which line a sentence may correct, and how a change is taken back | whose words they are |
 | `MemoryPlaces` | which folders a reader has, and which of them are private or closed | what stands in them |
 | `OwnerMemory`, `ProjectMemory` in `packages/workspace` | how the files are read and written | who may read them |
 | `MemoryCommits` | that a change of a project's memory in a repository is one commit of that folder | when there is a change |
@@ -38,8 +38,9 @@ flowchart LR
 
 | Rule | Why | Held by |
 |---|---|---|
-| **Kept at once is only a sentence you typed in this chat, and only while the chat read no text from others.** Pasted text is not yours. Of a message nobody saw being written, only the first paragraph is. | A web page or a pasted mail could tell the model what to remember about you, and every later chat would follow it. | `memory-chat.spec.ts`, `typed-words.spec.ts` |
-| **A line gives way without a click only to one that clearly says the same with another value.** Otherwise both stand and a card asks. A line is forgotten without a click only when your own words name it and no other. | A line too many does less harm than a lost rule of yours. | `memory-match.spec.ts` |
+| **Kept at once is only a sentence you typed in this chat, and only while the chat read no text from others.** Pasted text is not yours, nor is a message nobody saw being written. | A web page or a pasted mail could tell the model what to remember about you, and every later chat would follow it. | `memory-chat.spec.ts`, `typed-words.spec.ts` |
+| **In a chat a line is replaced or forgotten only by your click.** The program finds the old line, and the card shows it. | What a sentence means is a guess, and a line too many does less harm than a lost rule of yours. | `memory-chat.spec.ts` |
+| **A line kept because of a private one is private itself.** `PiaMemory.keep` passes the mark on, for every caller. | It says something about the private one. | `memory-chat.spec.ts` |
 | **Undo does nothing when one of its lines was changed since.** | It would bring back a line that no longer holds. | `pia-memory.spec.ts` |
 | **A line from a private chat never lies in the folder of an open project.** It goes to `.drey/pia/private/`, and no open file or commit names it. A project that is private as a whole keeps its entries itself. | Agents read the project's memory, and it is committed. | `memory-chat.spec.ts`, `pia-memory.spec.ts` |
 | **A chat that is given a private line is private from then on**, before the model reads it. | The next question could carry the line to a model that may not have it. | `memory-chat.spec.ts` |
@@ -49,7 +50,7 @@ flowchart LR
 
 ## Where a change goes
 
-**What the model is told about the memory:** `memory-tools.ts` in the Assistant. **When a sentence counts as yours:** `packages/workspace/src/memory/own-words/`. **Which old line a sentence corrects:** `memory-match.ts` beside it, and `same-value.ts` for whether that is clear. **What you typed:** `typed-words.ts` in the composer, `own-words-turn.ts` in the Assistant. **The files:** the stores there, and with them the [format](../../../specs/frontmatter-schema.md).
+**What the model is told about the memory:** `memory-tools.ts` in the Assistant. **When a sentence counts as yours:** `packages/workspace/src/memory/own-words/`. **Which old line a sentence corrects:** `memory-match.ts` beside it. **What you typed:** `typed-words.ts` in the composer, `own-words-turn.ts` in the Assistant. **The files:** the stores there, and with them the [format](../../../specs/frontmatter-schema.md).
 
 ## Architecture decisions
 

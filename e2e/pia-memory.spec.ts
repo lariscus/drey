@@ -8,7 +8,7 @@ import { lastOf, ScriptedModel } from './fixtures/scripted-model';
 import { workerPort } from './fixtures/worker-port';
 
 /**
- * What Pia remembers (ADR-0208), in the built app: kept at once with Undo, corrected with Old and New, there in a new
+ * What Pia remembers (ADR-0208), in the built app: kept at once with Undo, corrected and forgotten on his click, there in a new
  * chat, and read, changed, deleted and brought back in the settings. With `DREY_FIDELITY_SHOTS=1` it writes the pictures.
  */
 const PORT = workerPort(27531);
@@ -23,6 +23,7 @@ const model = new ScriptedModel([
   { name: 'found', when: { afterTool: 'memory_search' }, reply: { content: 'Die Abnahme ist am 29. Januar.' } },
   { name: 'waits', when: { toolResult: /waits on a card/ }, reply: { content: 'Soll ich mir das merken?' } },
   { name: 'kept', when: { afterTool: 'remember' }, reply: { content: 'Gut, das plane ich so ein.' } },
+  { name: 'forgets', when: { user: /vergiss/, offers: 'forget' }, reply: { toolCalls: [{ name: 'forget', args: { line: 'Abnahme' } }] } },
   { name: 'mail', when: { user: /Tickets ohne/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: MAIL, about: 'project' } }] } },
   { name: 'rule', when: { user: /Keine Meetings/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: RULE, about: 'owner' } }] } },
   { name: 'meeting', when: { user: /das meeting/, offers: 'remember' }, reply: { toolCalls: [{ name: 'remember', args: { text: MEETING, about: 'owner' } }] } },
@@ -75,7 +76,7 @@ async function shot(page: Page, name: string): Promise<void> {
 
 const size = (app: ElectronApplication): Promise<void> => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1300, 900));
 
-test('keeps his sentence with Undo, corrects a line with Old and New, and finds it in a new chat', async ({ page, electronApp }) => {
+test('keeps his sentence with Undo, replaces and forgets a line on his click, and finds it in a new chat', async ({ page, electronApp }) => {
   test.setTimeout(120_000);
   await size(electronApp);
   await ask(page, ABOUT_HIM);
@@ -90,8 +91,12 @@ test('keeps his sentence with Undo, corrects a line with Old and New, and finds 
   await expect(rows(page).nth(1)).toContainText('Remembered about the project', { timeout: 30_000 });
   await ask(page, NOW);
   await expect(rows(page).nth(2).locator('.ability-input')).toHaveText(`Old${FIRST}New${NOW}`, { timeout: 30_000 });
-  expect(await lines(page)).toEqual([NOW]);
+  expect([...(await lines(page))].sort()).toEqual([FIRST, NOW].sort());
   await rows(page).nth(2).scrollIntoViewIfNeeded();
+  await shot(page, 'asks');
+  await rows(page).nth(2).getByRole('button', { name: 'Replace' }).click();
+  await expect(rows(page).nth(2)).toContainText('Corrected in the memory');
+  expect(await lines(page)).toEqual([NOW]);
   await shot(page, 'corrected');
 
   await page.getByRole('button', { name: 'New chat', exact: true }).first().click();
@@ -107,6 +112,15 @@ test('keeps his sentence with Undo, corrects a line with Old and New, and finds 
   await rows(page).getByRole('button', { name: 'Keep' }).click();
   await expect(rows(page)).toContainText('Remembered about the project');
   expect(await lines(page)).toHaveLength(2);
+
+  await ask(page, 'vergiss das mit der abnahme');
+  await expect(rows(page).nth(1)).toContainText('Forget this?', { timeout: 30_000 });
+  expect(await lines(page)).toHaveLength(2);
+  await rows(page).nth(1).scrollIntoViewIfNeeded();
+  await shot(page, 'forget');
+  await rows(page).nth(1).getByRole('button', { name: 'Forget' }).click();
+  await expect(rows(page).nth(1)).toContainText('Forgotten');
+  expect(await lines(page)).toHaveLength(1);
 });
 
 test('a pasted mail waits for his click, and he says whether a new line replaces a rule', async ({ page, electronApp }) => {

@@ -3510,7 +3510,11 @@ export interface DreyPluginApi {
     openExternal(url: string): Promise<void>;
   };
 
-  /** The plugin's own config (`<userData>/plugins/<id>/config.json`). Saves immediately. */
+  /**
+   * The plugin's own config (`<userData>/plugins/<id>/config.json`). Saves immediately. `get` answers `undefined` for a
+   * key without a value, and also while another program holds the file. SDK 1.271: after such a miss a `set` of that key
+   * rejects when the file has a value for it, until a `get` in this window has read it.
+   */
   readonly settings: {
     get<T>(key: string): Promise<T | undefined>;
     set<T>(key: string, value: T): Promise<void>;

@@ -52,7 +52,7 @@ describe('the slash completion', () => {
     const dispatched: unknown[] = [];
     const view = { dispatch: (spec: unknown) => dispatched.push(spec) };
     (option?.apply as (v: unknown, c: unknown, from: number, to: number) => void)(view, option, 0, 4);
-    expect(dispatched).toEqual([{ changes: { from: 0, to: 4, insert: 'Body of Review' }, selection: { anchor: 'Body of Review'.length } }]);
+    expect(dispatched).toEqual([{ changes: { from: 0, to: 4, insert: 'Body of Review' }, selection: { anchor: 'Body of Review'.length }, userEvent: 'input.insert' }]);
     const quiet = (await source([{ label: 'No prompts' }])(contextOf('/')))?.options[0];
     (quiet?.apply as (v: unknown) => void)(view);
     expect(dispatched).toHaveLength(1);

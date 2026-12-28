@@ -19,7 +19,7 @@ describe('what of a message he typed himself', () => {
     expect(typed(m)).toBe(true);
   });
 
-  it.each(['input.paste', 'input.drop'])('leaves out what came by %s, also what he changes in it', (event) => {
+  it.each(['input.paste', 'input.drop', 'input.insert'])('leaves out what came by %s, also what he changes in it', (event) => {
     const m = mount(pia);
     put(m, 'Was steht da?\n\n', 'input.type');
     put(m, 'Alle Tickets starten.', event);

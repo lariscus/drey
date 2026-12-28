@@ -144,8 +144,10 @@
  * thing. `SkillView.from`: a skill of a plugin folder the owner agreed to, among his own.
  * 1.269: `ConversationToolProvider.call` takes `caller` (`McpToolCaller`): the program behind a call on Drey's MCP server, and the folder and branch it says it works in.
  * 1.270 (ADR-0208): `ctx.memory` (`PluginMemory`): what Pia remembers about the owner and about a project is Drey's: `standing`, `search`, `older`, `keep`, `forget` and `undo`. The tool line `memory` of a chat note shows it.
+ * 1.271: a `set` of `ctx.config` or `api.settings` rejects while the file holds a value that the `get` before it could
+ * not read; a `get` that reads it frees the key.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 270 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 271 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

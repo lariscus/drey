@@ -2,6 +2,7 @@ import type { Completion, CompletionContext, CompletionResult } from '@codemirro
 import type { EditorView } from '@codemirror/view';
 import type { ComposerContext, SlashItem, SlashSection, SlashSource } from '../../../../shared/plugin-api/renderer';
 import { foldText } from '../../../../shared/section-search';
+import { INSERTED } from './typed-words';
 
 /**
  * The composer's `/` menu (req-537): `/` at the start of the composer lists what the registered slash sources offer
@@ -94,7 +95,7 @@ function optionOf(item: SlashItem, section: string | undefined): Completion {
     ...base,
     type: 'prompt',
     apply: (view: EditorView, _completion: Completion, from: number, to: number): void => {
-      view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
+      view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: INSERTED });
     },
   };
 }
