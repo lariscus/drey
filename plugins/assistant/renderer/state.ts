@@ -98,6 +98,8 @@ export class AssistantState {
   /** The thing whose absence he took note of, until he opens a chat again. */
   private goneSaid: string | null = null;
   private draft = '';
+  /** What main wrote into the open chat while a message of this window ran. */
+  private missed: NewsTold | null = null;
   /** The errands started in this window, by the chat and the message each stands in: a Retry starts the errand again. */
   private readonly errands = new Map<string, { readonly errand: ErrandStarted; readonly words: string }>();
 
@@ -218,7 +220,12 @@ export class AssistantState {
   /** Main wrote into a chat by itself: shown where that chat is open, or where he sits before an empty one of the day. */
   async wrote({ chat, day }: NewsTold): Promise<void> {
     const open = this.activeChatPath();
-    if (this.asking() || (open !== chat && !(day && open === null && this.bound?.kind === 'day' && this.draft === ''))) {
+    if (this.asking()) {
+      // What came in from elsewhere while his own message runs is read when it ends.
+      this.missed = open === chat ? { chat, day } : this.missed;
+      return;
+    }
+    if (open !== chat && !(day && open === null && this.bound?.kind === 'day' && this.draft === '')) {
       return;
     }
     const [notice, error] = [this.conversation.notice(), this.conversation.error()];
@@ -325,6 +332,11 @@ export class AssistantState {
     this.preparer.ended(sent);
     if (sent) {
       this.noteErrand(question.trim(), options.errand);
+    }
+    const { missed } = this;
+    this.missed = null;
+    if (missed !== null) {
+      await this.wrote(missed);
     }
     return sent;
   }

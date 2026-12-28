@@ -16,11 +16,13 @@ import {
   refusedImageData,
 } from '../../../shared/conversation';
 import { ASSISTANT_RESPONDER_ID, type AskRequest } from '../shared/ask.js';
-import { askOfTurn } from '../shared/ask-turn.js';
+import { askOfTurn, type AwayAsk } from '../shared/ask-turn.js';
 import type { ChatAskResult } from './chat-engine';
 
 export interface AssistantResponderDeps {
   readonly ask: (request: AskRequest, taskId: string, signal: AbortSignal) => Promise<ChatAskResult>;
+  /** What a message from a page outside Drey asks besides its words (`away-chats.ts`). */
+  readonly awayAsk?: (turnId: string) => AwayAsk | undefined;
   /** Cancels the generation running (or about to run) under the task id. */
   readonly cancel: (taskId: string) => void;
   /** req-581, req-945: the turn manifests of a chat note, kept on this machine — its annotations for the base's read. */
@@ -29,6 +31,7 @@ export interface AssistantResponderDeps {
 
 export class AssistantResponder implements ResponderImpl {
   readonly id = ASSISTANT_RESPONDER_ID;
+  readonly servesRemote = true;
   private readonly sinks = new Map<string, TurnSink>();
 
   constructor(private readonly deps: AssistantResponderDeps) {}
@@ -55,7 +58,7 @@ export class AssistantResponder implements ResponderImpl {
     // A malformed request throws (the bug-10 rule: a visible error, never a degraded answer); the base makes it `error`.
     // req-944 (SDK 1.169): through the one rule of a remote turn (D-253); on a desk, the base's fields first
     // (attachments, the selection block, Web) and the ask in `extra` for the rest.
-    const request = askOfTurn(turn);
+    const request = askOfTurn(turn, this.deps.awayAsk?.(turn.turnId));
     const taskId = turn.turnId;
     const onAbort = (): void => this.deps.cancel(taskId);
     if (signal.aborted) {

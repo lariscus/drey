@@ -2,7 +2,7 @@
  * The other side of abilities (SDK 1.267, ADR-0204): what the plugin that holds the conversation with the owner needs to
  * offer them. Drey holds the rules. The conversation keeps the cards and the marks of its chat, and hands over his click.
  */
-import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityNews, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
+import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityNews, AbilityNewsUnknown, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
 import type { Unsubscribe } from './main-plugin-api';
 
 /** A call that waits for the owner's click: what its card shows, and all that the click needs. The chat keeps it as it is. */
@@ -54,6 +54,8 @@ export interface AbilityPress {
   /** The reader of the chat, and whether it read something private by now. */
   readonly mayReadPrivate: boolean;
   readonly private: boolean;
+  /** SDK 1.276: he pressed it on a page outside Drey. */
+  readonly away?: true;
   /** His Stop. */
   readonly signal: AbortSignal;
   /** Called when all is checked, right before the tool runs. A rejection keeps it from running, and `press` rejects then, and at a Stop before the tool runs. */
@@ -63,10 +65,11 @@ export interface AbilityPress {
 /**
  * Nothing ran. `gone`: the plugin or the tool is not there. `workspace`: the card's workspace is not there. `private`: the
  * chat read something private since. `input`: the tool takes another input by now. `said`: the plugin says why, in `text`.
+ * `desk` (SDK 1.276): the card can only be pressed in a window of Drey.
  */
 export interface AbilityRefused {
   readonly kind: 'refused';
-  readonly why: 'gone' | 'workspace' | 'private' | 'input' | 'said';
+  readonly why: 'gone' | 'workspace' | 'private' | 'input' | 'said' | 'desk';
   readonly text?: string;
 }
 
@@ -94,7 +97,7 @@ export interface AbilityState {
 export interface AbilityNewsList {
   readonly ability: string;
   /** Null: the plugin does not know yet, or could not be asked. */
-  readonly news: readonly AbilityNewsSaid[] | null;
+  readonly news: readonly (AbilityNewsSaid | AbilityNewsUnknown)[] | null;
 }
 
 export interface AbilityNewsSaid extends Pick<AbilityNews, 'id' | 'why' | 'key'> {
@@ -126,6 +129,8 @@ export interface PluginAbilities {
    * False: the owner has no assistant switched on, or the ability is not yours.
    */
   openChat(ability: string, id: string, windowId: number): boolean;
+  /** SDK 1.276: whether the card of this call may be pressed on a page outside Drey. */
+  pressedAway(ask: AbilityAsk): boolean;
   /** The lines of all abilities for one message. */
   states(request: AbilityRequest): Promise<readonly AbilityState[]>;
   /** SDK 1.275: what waits or is broken by now, of every ability that says so. */

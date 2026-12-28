@@ -34,8 +34,8 @@ export function createAbilities({ config, guides, mcp, project, vaultTools, appr
       return !known && guides.list().some(({ id }) => id === guide.id) ? off : null;
     },
     askOwner: (call, foreign) => vaultTools.askOutside({ tool: call.tool, args: { ...call.args } }, foreign),
-    askWorld: async ({ ability, source, tool, title, args, once, foreign }, signal) =>
+    askWorld: async ({ ability, source, tool, title, args, once, away, foreign }, signal) =>
       (!once && config().tools.abilities[abilityApprovalKey(ability, tool)]?.approval === 'allow') ||
-      approve({ source: abilityApprovalSource(ability, tool), sourceName: `${source}: ${title}`, names: { tool: title, plugin: source }, tool, args: { ...args }, ...(once ? { once: true, foreign } : {}) }, signal),
+      (away !== true && (await approve({ source: abilityApprovalSource(ability, tool), sourceName: `${source}: ${title}`, names: { tool: title, plugin: source }, tool, args: { ...args }, ...(once ? { once: true, foreign } : {}) }, signal))),
   });
 }

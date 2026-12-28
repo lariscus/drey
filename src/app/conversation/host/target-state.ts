@@ -27,7 +27,7 @@ export class TargetState {
   /** req-941: when each target's work began, for the working line's clock. */
   private readonly since = new Map<string, number>();
   /** Which chat each target shows (D-293). */
-  readonly openings = new Openings((id) => this.byId(id)?.topic?.() ?? '', (id) => this.ownTurn(id) !== null);
+  readonly openings = new Openings((id) => this.byId(id)?.topic?.() ?? '', (id) => this.holds(id));
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -60,17 +60,23 @@ export class TargetState {
   }
 
   /** SDK 1.174: the turn a conversation runs by itself (a Retry, an answered question), or null. */
-  ownTurn(id: string): { readonly since: number | null; stop(): void } | null {
+  ownTurn(id: string): ReturnType<NonNullable<ConversationTarget['running']>> {
     return this.byId(id)?.running?.() ?? null;
+  }
+
+  /** The conversation runs a turn itself and stays in its chat meanwhile. */
+  holds(id: string): boolean {
+    const turn = this.ownTurn(id);
+    return turn !== null && turn.elsewhere !== true;
   }
 
   isBusy(id: string): boolean {
     return this.working.has(id) || this.ownTurn(id) !== null;
   }
 
-  /** A turn runs, or a call on the target: a message still being prepared is none, and a move ends that. */
+  /** A turn keeps the target in its chat, or a call on it: a message still being prepared is none, and a move ends that. */
   isRunning(id: string): boolean {
-    return this.isBusy(id) && !this.preparing.has(id);
+    return (this.working.has(id) || this.holds(id)) && !this.preparing.has(id);
   }
 
   busySince(id: string): number | null {

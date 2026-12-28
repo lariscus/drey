@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AbilityNewsSaid } from '../../../shared/plugin-api';
+import type { AbilityNewsList, AbilityNewsSaid } from '../../../shared/plugin-api';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import { parseChatNote } from '../shared/chat-note';
 import { newsSaid } from '../../../shared/conversation';
@@ -17,7 +17,7 @@ afterEach(() => vi.useRealTimers());
 
 function setUp(notes: Record<string, string> = {}, config = new Map<string, unknown>()) {
   const files = new Map(Object.entries(notes));
-  const lists: Record<string, readonly AbilityNewsSaid[] | null> = {};
+  const lists: Record<string, AbilityNewsList['news']> = {};
   const says = { enabled: true, workspace: 'w1' as string | null, vault: 'v1', switchTo: null as string | null, mayReadPrivate: true, failing: false };
   const reads: unknown[] = [];
   const told: NewsTold[] = [];
@@ -107,6 +107,16 @@ describe('Pia speaks by herself', () => {
       await w.pass();
     }
     expect(w.turnsOf(TODAY).filter(({ meta }) => meta.news !== undefined)).toHaveLength(2);
+  });
+
+  it('nothing new of a thing the plugin does not know yet, and nothing again, while the others go on', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    const unknown = { id: '1', unknown: true } as const;
+    for (const list of [[item('1'), item('2')], [unknown, item('1', { key: 'next' }), item('3')], [item('1'), item('2'), item('3')]]) {
+      w.lists['demo'] = list;
+      await w.pass();
+    }
+    expect(w.turnsOf(TODAY).slice(2).map(({ text }) => text)).toEqual(['Plan 1 is ready.\n\nPlan 2 is ready.', 'Plan 3 is ready.', 'Plan 2 is ready.']);
   });
 
   it('after her answer and after he stopped writing, in one message with what came meanwhile', async () => {

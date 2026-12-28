@@ -225,16 +225,25 @@ describe('a window\'s turn and a relay\'s turn (req-944, D-253)', () => {
   it("a relay's turn is marked and reduced before the responder sees it", async () => {
     const { turns, seen } = recording();
     await turns.runRemote('echo', { ...turn('t2'), vaults: ['v1'], web: true, blocks: [{ source: 'base.document', text: 'NOTE' }], note: { path: 'a.md', vaultId: 'v1', text: 'x' } }, recordingSink().sink);
-    expect(seen[0]).toEqual({ ...turn('t2'), vaults: [], web: false, remote: true });
+    expect(seen[0]).toEqual({ ...turn('t2'), vaults: [], web: true, remote: true });
   });
 
-  it("milestone 857's later change: a relay's turn reaches only a responder that declares it serves one — never the Assistant", async () => {
+  it("milestone 857's later change: a relay's turn reaches only a responder that declares it serves one", async () => {
     const { turns, seen } = recording();
-    turns.register({ id: 'assistant', respond: () => Promise.resolve({ text: 'read the vault' }) });
-    const refused = await turns.runRemote('assistant', turn('t3'), recordingSink().sink);
+    turns.register({ id: 'desk', respond: () => Promise.resolve({ text: 'read the vault' }) });
+    const refused = await turns.runRemote('desk', turn('t3'), recordingSink().sink);
     expect(refused.error).toMatch(/takes no remote turn/);
     expect(await turns.runRemote('nobody', turn('t4'), recordingSink().sink)).toEqual({ text: '', error: expect.stringMatching(/takes no remote turn/) });
     expect(seen).toEqual([]);
+  });
+
+  it('a plugin starts one only on a responder of its own', async () => {
+    const seen: TurnRequest[] = [];
+    const turns = new ConversationTurns();
+    turns.register({ id: 'assistant', servesRemote: true, respond: (request) => (seen.push(request), Promise.resolve({ text: 'ok' })) }, 'assistant');
+    expect((await turns.runRemote('assistant', turn('t5'), recordingSink().sink, 'demo')).error).toContain('another plugin');
+    expect((await turns.runRemote('assistant', turn('t6'), recordingSink().sink, 'assistant')).text).toBe('ok');
+    expect(seen.map(({ turnId, remote }) => [turnId, remote])).toEqual([['t6', true]]);
   });
 
   it('admits nothing without a gate, and names what it left out', async () => {

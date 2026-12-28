@@ -39,7 +39,8 @@ export class AbilityCards {
     return this.running.has(keyOf({ chat, id }));
   }
 
-  async press({ seen, ...ref }: PressRef): Promise<CardPressed> {
+  /** `away`: he pressed it on a page outside Drey. */
+  async press({ seen, ...ref }: PressRef, away = false): Promise<CardPressed> {
     const key = keyOf(ref);
     if (this.running.has(key)) {
       return { kind: 'gone' };
@@ -47,7 +48,7 @@ export class AbilityCards {
     const stop = new AbortController();
     this.running.set(key, stop);
     try {
-      return await this.pressNow({ ...ref, seen }, stop.signal);
+      return await this.pressNow({ ...ref, seen }, stop.signal, away);
     } finally {
       this.running.delete(key);
       this.deps.changed();
@@ -58,12 +59,13 @@ export class AbilityCards {
     this.running.get(keyOf(ref))?.abort();
   }
 
-  async discard({ chat, id }: CardRef): Promise<boolean> {
+  /** `seen`: what the card showed; one that says something else by now is not put away. */
+  async discard({ chat, id, seen }: CardRef & { readonly seen?: string }): Promise<boolean> {
     const card = this.running.has(keyOf({ chat, id })) ? null : findCard((await this.deps.store.read(chat)).turns, id);
-    return card !== null && this.deps.store.setCard(chat, { ...card, state: 'declined' }, 'open');
+    return card !== null && (seen === undefined || seenOf(card.ask) === seen) && this.deps.store.setCard(chat, { ...card, state: 'declined' }, 'open');
   }
 
-  private async pressNow({ chat, id, seen }: PressRef, signal: AbortSignal): Promise<CardPressed> {
+  private async pressNow({ chat, id, seen }: PressRef, signal: AbortSignal, away: boolean): Promise<CardPressed> {
     const view = await this.deps.store.read(chat);
     const card = findCard(view.turns, id);
     if (card?.state !== 'open') {
@@ -86,7 +88,7 @@ export class AbilityCards {
         await this.write(chat, { ...card, state: 'open' });
       }
     };
-    const pressed = await this.deps.abilities.press({ ask: card.ask, mayReadPrivate, private: isPrivate, signal, starting }).catch(async (error: unknown) => {
+    const pressed = await this.deps.abilities.press({ ask: card.ask, mayReadPrivate, private: isPrivate, ...(away ? { away: true as const } : {}), signal, starting }).catch(async (error: unknown) => {
       await reopen();
       if (started === false || signal.aborted) {
         return null;

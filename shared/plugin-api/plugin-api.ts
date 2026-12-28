@@ -1679,9 +1679,10 @@ export interface ConversationTarget {
   /**
    * SDK 1.174: a turn this conversation runs now, however it began (a *Retry*, an answered question, an opening sent by
    * a command) — since when (ms since the epoch, null while not known), and its Stop; null = none. Told by
-   * `onThreadChange`. `live()` then holds the owner's words too.
+   * `onThreadChange`. `live()` then holds the owner's words too. While it runs the owner stays in the chat; not with
+   * `elsewhere` (SDK 1.276): the turn is another program's in the chat on screen, and he may go to the next one.
    */
-  running?(): { readonly since: number | null; stop(): void } | null;
+  running?(): { readonly since: number | null; readonly elsewhere?: true; stop(): void } | null;
   /** SDK 1.174: the panel head while this conversation is on screen; absent = the day's words or the label. */
   head?(): string;
   /** SDK 1.174: the name of the panel's tab; null = the panel's title. Absent = the label. */

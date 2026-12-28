@@ -83,7 +83,7 @@ The window also carries out two calls for the main process: `answerBuildCall` st
 
 ### `AssistantResponder`: a turn arrives
 
-It takes a turn from the core, turns it into one request (`askOfTurn`) and passes streamed text and tool steps back. It passes Stop to the running model call. It refuses a turn from a phone or a browser, because every Assistant turn reads and writes notes on this computer.
+It takes a turn from the core, turns it into one request (`askOfTurn`) and passes streamed text and tool steps back. It passes Stop to the running model call. A turn from a page that a plugin serves, on a phone for instance, comes from `AwayChats`, which holds the owner's chats for such pages. The engine then has none of Drey's own tools for notes and code, and sends nothing of what these read in earlier turns ([ADR-0215](../../../../09_architecture_decisions/0215-a-page-outside-drey-shows-the-same-chats-with-pia.md)).
 
 ### `ChatEngine`: the order of a turn
 

@@ -4,10 +4,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { AbilityArgs, AbilityConversation } from '../../shared/plugin-api';
-import type { ToolSpec } from '../../shared/llm';
+import { AWAY_ASKS, type ToolSpec } from '../../shared/llm';
 import { OWN_TABS_SOURCE } from '../../shared/vault-tools';
 import type { RegisteredAbility } from './ability-registry';
-import { natureOf, ruleInChat, type CallNature, type ChatStands } from './ability-rule';
+import { natureOf, pressedAway, ruleInChat, type CallNature, type ChatStands } from './ability-rule';
 import { AbilityGone, cardOf, runAbility, specOf, type CallFacts, type OwnedTool } from './ability-run';
 import type { TextJudge } from './judged-text';
 
@@ -18,6 +18,8 @@ export interface WorldQuestion {
   readonly tool: string;
   readonly title: string;
   readonly args: AbilityArgs;
+  /** Nobody can be asked: the message came from a page outside Drey. */
+  readonly away?: true;
   /** Asked in any case: the chat read one of his own tabs. */
   readonly once: boolean;
   readonly foreign: readonly string[];
@@ -43,6 +45,8 @@ export interface ChatCallRequest {
   readonly vaultIds: readonly string[];
   readonly workspaceId: string | null;
   readonly mayReadPrivate: boolean;
+  /** The message came from a page outside Drey (ADR-0215). */
+  readonly away?: true;
 }
 
 /** What a call answers, with the marks its chat gets before the model reads it. */
@@ -64,12 +68,13 @@ export interface ChatCalls {
 
 const PRIVATE = 'Error: this chat read something private, and this call would hand words of it on. It does not run here. Tell the user what you would have done instead.';
 const NO_WEB = 'Error: this call reaches the internet, and the Web button is off. Nothing was sent. Tell the user that it needs the Web button.';
-const waits = (button: string | undefined): string =>
-  `The user has to agree. A card with exactly this input stands under your answer, and it runs when he presses ${button === undefined ? 'its button' : `"${button}"`}. It has not run yet, so do not say that it is done, and do not call it again for the same thing.`;
+const waits = (button: string | undefined, atDesk: boolean): string =>
+  `The user has to agree. A card with exactly this input stands under your answer, and it runs when he presses ${button === undefined ? 'its button' : `"${button}"`}${atDesk ? ' in Drey on his computer, for this one does not work from the phone he writes from' : ''}. It has not run yet, so do not say that it is done, and do not call it again for the same thing.`;
 const WAITS_ALREADY = 'Error: a card for exactly this call stands under your answer already. No second one was made.';
 
 export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatCalls {
   const { conversation } = request;
+  const away = request.away === true ? { away: true as const } : {};
   const stands = (): ChatStands => ({ private: request.bound(), pointed: conversation.pointed, web: request.web });
   const offered = new Map<string, OwnedTool>();
   const asked = new Set<string>();
@@ -97,6 +102,7 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     workspaceId: request.workspaceId,
     vaultIds: request.vaultIds,
     mayReadPrivate: request.mayReadPrivate,
+    ...away,
   });
   const waitFor = async (one: OwnedTool, args: AbilityArgs, nature: CallNature, stop: AbortSignal): Promise<ChatCallResult> => {
     const key = JSON.stringify([one.tool.name, args]);
@@ -111,7 +117,7 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     stop.throwIfAborted();
     asked.add(key);
     conversation.onAsk(made.ask);
-    return { ...marksOf(made.marks), text: waits(made.ask.button) };
+    return { ...marksOf(made.marks), text: waits(made.ask.button, request.away === true && !pressedAway(one.tool, args)) };
   };
   const run = async (one: OwnedTool, args: AbilityArgs, stop: AbortSignal, cut?: AbortSignal): Promise<ChatCallResult> => {
     const nature = natureOf(one.tool, args);
@@ -124,8 +130,8 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     }
     const { ability } = one.owner;
     const foreign = request.foreign();
-    if (nature.outside === 'world' && !(await ports.askWorld({ ability: ability.id, source: ability.name, tool: one.tool.name, title: one.tool.title, args, once: foreign.includes(OWN_TABS_SOURCE), foreign }, stop))) {
-      return { text: 'Error: the user declined this call.' };
+    if (nature.outside === 'world' && !(await ports.askWorld({ ability: ability.id, source: ability.name, tool: one.tool.name, title: one.tool.title, args, ...away, once: foreign.includes(OWN_TABS_SOURCE), foreign }, stop))) {
+      return { text: request.away === true ? AWAY_ASKS : 'Error: the user declined this call.' };
     }
     const { judged, done } = await runAbility(ports, one, args, { facts: facts(), stop, cut, nature });
     conversation.onDone(done);

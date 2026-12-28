@@ -211,12 +211,14 @@ export class ConversationTurns {
 
   /**
    * A turn a main-side relay passes on from the phone or Mission Control: marked remote and reduced (D-253). Only a
-   * responder that declares it serves remote turns (`ResponderImpl.servesRemote`) takes one — the Assistant does not:
-   * it replays and appends to a chat note of the vault on every turn. The owner ruled it may (2026-12-14, only its note
-   * in the chats folder, the rest of D-253 unchanged); it declares so when the relay is built
-   * (req-961). Never rejects: a refusal is the result's `error`.
+   * responder that declares it serves remote turns (`ResponderImpl.servesRemote`) takes one, and only from its own plugin
+   * (`caller`; ADR-0215): the page of another one comes through `ctx.chats`. Never rejects: a refusal is the result's `error`.
    */
-  runRemote(responderId: string, turn: TurnRequest, sink: TurnSink): Promise<TurnResult> {
+  runRemote(responderId: string, turn: TurnRequest, sink: TurnSink, caller?: string): Promise<TurnResult> {
+    if (caller !== undefined && this.owners.get(responderId) !== caller) {
+      this.forgetEarly(turn.turnId);
+      return Promise.resolve({ text: '', error: `"${caller}" may not start a remote turn on "${responderId}": it is another plugin's.` });
+    }
     if (this.responders.get(responderId)?.servesRemote !== true) {
       this.forgetEarly(turn.turnId);
       return Promise.resolve({ text: '', error: `"${responderId}" takes no remote turn (D-253): it does not declare that it serves one.` });

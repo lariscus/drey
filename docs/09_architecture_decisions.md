@@ -111,6 +111,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0208](09_architecture_decisions/0208-the-memory-belongs-to-drey.md) | Pia's memory belongs to Drey, in two compartments of plain files that agents outside Drey read and write too | Proposed |
 | [0211](09_architecture_decisions/0211-a-plugin-brings-models-and-drey-lends-them-its-tools.md) | A plugin brings models for Pia, and Drey lends their program its tools for one answer | Proposed |
 | [0214](09_architecture_decisions/0214-pia-speaks-by-herself-only-of-what-a-plugin-lists.md) | Pia speaks by herself only of what a plugin lists as waiting or broken, in the plugin's sentence and without a model | Proposed |
+| [0215](09_architecture_decisions/0215-a-page-outside-drey-shows-the-same-chats-with-pia.md) | A page outside Drey shows the same chats with Pia, answered by the one engine, without Drey's own tools for notes and code | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

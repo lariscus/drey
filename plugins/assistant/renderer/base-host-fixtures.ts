@@ -31,6 +31,7 @@ import type {
   TurnResult,
 } from '../../../shared/plugin-api/renderer';
 import { ABILITY_IPC, type TabRef, type ThingRef } from '../shared/ability-card';
+import { AWAY_IPC } from '../shared/away';
 import { NEWS_IPC } from '../shared/news';
 import { ComposerChipsService } from '../../../src/app/conversation/composer-chips.service';
 import { ConversationPartsService } from '../../../src/app/conversation/conversation-parts.service';
@@ -227,6 +228,9 @@ export function assistantWorld(options: WorldOptions = {}) {
         if (channel === NEWS_IPC.seen || channel === NEWS_IPC.typing || channel === NEWS_IPC.cut) {
           told.push([channel, payload]);
           unread.delete(payload as string);
+        }
+        if (channel === AWAY_IPC.stop) {
+          told.push([channel, payload]);
         }
         if (channel === ABILITY_IPC.ofTab) {
           const thing = things[(payload as TabRef).key];

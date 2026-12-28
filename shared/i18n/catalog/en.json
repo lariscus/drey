@@ -1784,6 +1784,7 @@
   "conversation.model.off": "Language models are off.",
   "conversation.model.plugin_gone": "{name} is not there: its plugin is off or no longer offers it.",
   "conversation.none": "No chat to show.",
+  "conversation.pia_off": "The Assistant is off in Drey",
   "conversation.review.accept_hint": "Accepts {id}, comments are dropped",
   "conversation.review.question": "Your review of {id}: **what next?**",
   "conversation.review.send_back_hint": "The agent receives your line comments in its next session",

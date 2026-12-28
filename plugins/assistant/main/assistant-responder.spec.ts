@@ -104,7 +104,7 @@ describe('the Assistant as a responder (req-878)', () => {
 });
 
 describe('the base fields of a turn reach the ask (req-944, SDK 1.169)', () => {
-  const asked = (): { requests: AskRequest[]; responder: AssistantResponder } => {
+  const asked = (more: Partial<ConstructorParameters<typeof AssistantResponder>[0]> = {}): { requests: AskRequest[]; responder: AssistantResponder } => {
     const requests: AskRequest[] = [];
     const responder = new AssistantResponder({
       ask: (request) => {
@@ -112,6 +112,7 @@ describe('the base fields of a turn reach the ask (req-944, SDK 1.169)', () => {
         return Promise.resolve({ chatPath: 'chats/a.md', outcome: { kind: 'answer', text: 'ok' } });
       },
       cancel: () => undefined,
+      ...more,
     });
     return { requests, responder };
   };
@@ -149,8 +150,8 @@ describe('the base fields of a turn reach the ask (req-944, SDK 1.169)', () => {
     expect([requests[0]?.selection, requests[0]?.web]).toEqual(['the passage', true]);
   });
 
-  it('review of req-944: refuses a remote turn, even one that carries everything — it would replay a chat note (D-253, the owner rules)', async () => {
-    const { requests, responder } = asked();
+  it('ADR-0215: a turn from a page outside Drey keeps the words and the web and loses every note, though it carries everything', async () => {
+    const { requests, responder } = asked({ awayAsk: () => ({ typed: true, about: 'demo::7' }) });
     const desk: AskRequest = {
       ...ask('Look'),
       note: { path: 'notes/a.md', body: 'Inhalt' },
@@ -162,7 +163,7 @@ describe('the base fields of a turn reach the ask (req-944, SDK 1.169)', () => {
       web: true,
       selection: 'a passage',
     };
-    await expect(responder.respond(
+    await responder.respond(
       {
         ...turn('t1', desk),
         conversation: { id: 'chats/phone.md' },
@@ -180,8 +181,9 @@ describe('the base fields of a turn reach the ask (req-944, SDK 1.169)', () => {
       },
       sink().value,
       new AbortController().signal,
-    )).rejects.toThrow(/no remote turn/);
-    expect(requests).toEqual([]);
+    );
+    expect(requests).toEqual([expect.objectContaining({ question: 'Look', chatPath: 'chats/phone.md', web: true, away: true, typed: true, about: 'demo::7', note: null, extraFiles: [], images: [], vaultIds: [] })]);
+    expect(JSON.stringify(requests)).not.toMatch(/Inhalt|more|passage|OLD/);
   });
 });
 

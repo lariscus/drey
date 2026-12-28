@@ -76,6 +76,8 @@
   "assistant.errand.confirm_title": "Start an errand from someone else?",
   "assistant.errand.confirm": "{note} lies in a folder with text from others. The Assistant would carry out this line:\n\n{line}",
   "assistant.errand.confirm_start": "Start errand",
+  "assistant.away.models_off": "Language models are off in Drey",
+  "assistant.away.failed": "No answer, because of an error.",
   "assistant.errand.off": "Language models are off",
   "assistant.errand.unsaved": "Save this note first",
   "assistant.errand.running": "This errand is running",

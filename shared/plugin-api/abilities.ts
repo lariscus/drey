@@ -98,6 +98,12 @@ export interface AbilityRequest {
   readonly vaultIds: readonly string[];
   /** Whether the model may read *Private* folders. Drey judges the answer in any case. */
   readonly mayReadPrivate: boolean;
+  /**
+   * SDK 1.276 (ADR-0215): the message, or the click, comes from a page outside Drey, where Drey's own tools
+   * for his notes and code are closed. What your tool answers there is your rule: what should stay on the computer, leave
+   * out and say so. The marks of the files in the answer hold as in every call.
+   */
+  readonly away?: true;
   readonly signal: AbortSignal;
 }
 
@@ -145,6 +151,11 @@ export interface AbilityTool {
   readonly first?: true;
   /** Also on Drey's MCP server. */
   readonly mcp?: true;
+  /**
+   * SDK 1.276 (ADR-0215): the owner may press the card of such a call on a page outside Drey too. Absent, or where the
+   * function throws: only in a window of Drey, and the page can put the card away.
+   */
+  readonly away?: true | ((args: AbilityArgs) => boolean);
   /**
    * Does the work, after the owner's click where one is needed. No time limit: his Stop aborts `signal`, and the chat
    * goes on without waiting for the answer. A throw reaches the model as `Error: <message>`. A plain string says that it
@@ -195,9 +206,16 @@ export interface AbilityThings {
    * SDK 1.275: all that waits for the owner now, or is broken, in the workspace of `request`. Pia says each of it once by
    * herself, in the chat of the thing or in the one of the day; nothing else makes her speak. Read at the start and
    * whenever `onChange` tells, so nothing is lost while Drey is closed. `[]`: nothing waits. Null: you do not know yet.
-   * The five seconds are as for `state`.
+   * SDK 1.276: an {@link AbilityNewsUnknown} in the list says it of one thing. The five seconds are as for `state`.
    */
-  news?(request: AbilityRequest): Promise<readonly AbilityNews[] | null>;
+  news?(request: AbilityRequest): Promise<readonly (AbilityNews | AbilityNewsUnknown)[] | null>;
+}
+
+/** SDK 1.276: you do not know yet what waits at this thing. What was said of it stays said, and nothing new is said of it. */
+export interface AbilityNewsUnknown {
+  /** The thing. */
+  readonly id: string;
+  readonly unknown: true;
 }
 
 /** SDK 1.275: something about a thing that the owner should know without asking. */

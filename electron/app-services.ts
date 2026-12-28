@@ -68,7 +68,7 @@ import { createSearchPart, PatternRunner, type SectionIndex } from './search';
 import { TopicPages } from './topic-page';
 import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
-import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
+import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, OwnerChatsDoor, TurnProject } from './conversation';
 import { createAbilities } from './abilities';
 import { ModelSources, PluginModelClient } from './plugin-models';
 import { activeLlm } from '../shared/config/plugin-model';
@@ -505,6 +505,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     chatsDirOf: (vaultId) => vaultManager.listAllVaults().find((vault) => vault.id === vaultId)?.chatsDir,
   });
   const conversationTurns = new ConversationTurns(attachmentGate, (message) => consoleLog(message, 'warn'), (work) => turnProject.within(work));
+  const ownerChats = new OwnerChatsDoor({ off: () => i18n.t('conversation.pia_off'), log: (message) => consoleLog(message, 'warn') });
   const conversationChats = new ConversationChats({ store: chatNotes, holds: (id) => chatNotes.holds(id), responder: (id) => conversationTurns.responder(id), log: (message) => consoleLog(message, 'warn') });
   // ADR-0175: what a model may read about Drey and its plugins, in a call of the Assistant's and over MCP.
   const guides = createGuides(
@@ -619,6 +620,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTools,
     guides,
     abilities,
+    ownerChats,
     modelSources,
     memory,
     skills: skills.reader,

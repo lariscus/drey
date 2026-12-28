@@ -9,6 +9,7 @@ import type { ChatCallOptions } from './chat-engine';
 export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
   return {
     taskId: options?.taskId,
+    ...(options?.away === true ? { away: true as const } : {}),
     ...(options?.vaultTools !== undefined ? { vaultTools: options.vaultTools } : {}),
     ...(options?.vaultToolsScope !== undefined ? { vaultToolsScope: options.vaultToolsScope } : {}),
     ...(options?.vaultToolsFiles !== undefined ? { vaultToolsFiles: options.vaultToolsFiles } : {}),

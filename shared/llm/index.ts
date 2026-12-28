@@ -11,6 +11,7 @@
  */
 
 export type { ActionResultKind, AskOutcome } from './ask-outcome';
+export { AWAY_ASKS } from './away';
 
 export type {
   AnthropicReplayBlock,

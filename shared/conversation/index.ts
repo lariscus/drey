@@ -5,6 +5,10 @@
  */
 export { afterWriteLine, afterWriteReason } from './after-write-line';
 export {
+  IMAGE_DATA_MAX_BYTES,
+  IMAGE_DATA_MAX_COUNT,
+  IMAGE_DATA_TOTAL_BYTES,
+  IMAGE_DATA_TYPES,
   type AdmittedAttachments,
   ATTACHMENT_TEXT_LIMIT,
   ATTACHMENT_TRUNCATED,

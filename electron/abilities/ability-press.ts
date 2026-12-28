@@ -5,7 +5,7 @@
 import { deepEqual } from '../../shared/deep-equal';
 import { checkToolArgs } from '../../shared/llm';
 import type { AbilityAsk, AbilityPress, AbilityPressed, AbilityRefused } from '../../shared/plugin-api';
-import { natureOf } from './ability-rule';
+import { natureOf, pressedAway } from './ability-rule';
 import { AbilityGone, cardOf, runAbility, specOf, type CallFacts, type OwnedTool } from './ability-run';
 import type { TextJudge } from './judged-text';
 
@@ -30,17 +30,20 @@ export function pressCard(ports: PressPorts, press: AbilityPress): Promise<Abili
   return ports.inWorkspace(press.ask.workspaceId, (vaultIds) => pressed(ports, one, press, vaultIds)) ?? Promise.resolve(refused('workspace'));
 }
 
-async function pressed(ports: PressPorts, one: OwnedTool, { ask, mayReadPrivate, private: bound, signal: stop, starting }: AbilityPress, vaultIds: readonly string[]): Promise<AbilityPressed> {
+async function pressed(ports: PressPorts, one: OwnedTool, { ask, mayReadPrivate, private: bound, away, signal: stop, starting }: AbilityPress, vaultIds: readonly string[]): Promise<AbilityPressed> {
   const checked = checkToolArgs(specOf(one.tool), JSON.stringify(ask.args));
   if (!checked.ok) {
     return refused('input');
   }
   const args = checked.args;
+  if (away === true && !pressedAway(one.tool, args)) {
+    return refused('desk');
+  }
   const nature = natureOf(one.tool, args);
   if (nature.outside !== null && bound) {
     return refused('private');
   }
-  const facts: CallFacts = { id: ask.id, from: 'click', foreign: ask.foreign, workspaceId: ask.workspaceId, vaultIds, mayReadPrivate };
+  const facts: CallFacts = { id: ask.id, from: 'click', foreign: ask.foreign, workspaceId: ask.workspaceId, vaultIds, mayReadPrivate, ...(away === true ? { away } : {}) };
   let ran = false;
   try {
     const now = await cardOf(ports, one, args, { facts, stop, nature });

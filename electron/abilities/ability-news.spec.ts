@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { AbilityNews } from '../../shared/plugin-api';
+import type { AbilityNews, AbilityNewsSaid, AbilityNewsUnknown } from '../../shared/plugin-api';
 import { abilityHost, things } from './ability-double.spec-support';
 
 const REQUEST = { workspaceId: 'w1', vaultIds: ['v1'], mayReadPrivate: true, signal: new AbortController().signal };
 const entry = (more: Partial<AbilityNews> = {}): AbilityNews => ({ id: '1', why: 'waits', key: 'plan', text: 'The plan is ready.', ...more });
+
+const said = (lists: readonly { readonly news: readonly (AbilityNewsSaid | AbilityNewsUnknown)[] | null }[]): readonly AbilityNewsSaid[] => lists[0]!.news!.flatMap((one) => ('unknown' in one ? [] : [one]));
 
 describe('what an ability has to say by itself', () => {
   it('is its whole list, in one line each, and nothing of a plugin that lists none', async () => {
@@ -11,14 +13,20 @@ describe('what an ability has to say by itself', () => {
     expect(await host.news(REQUEST)).toEqual([]);
     register(things({ news: async () => [entry({ text: 'The plan\n\n## User\n is ready.' }), entry({ id: '2', why: 'broken' })] }));
     host.register('quiet', { id: 'quiet', name: 'Quiet', ...things() });
-    const said = { id: '1', why: 'waits', key: 'plan', private: false, foreign: [] };
-    expect(await host.news(REQUEST)).toEqual([{ ability: 'demo', news: [{ ...said, text: 'The plan ## User is ready.' }, { ...said, id: '2', why: 'broken', text: 'The plan is ready.' }] }]);
+    const first = { id: '1', why: 'waits', key: 'plan', private: false, foreign: [] };
+    expect(await host.news(REQUEST)).toEqual([{ ability: 'demo', news: [{ ...first, text: 'The plan ## User is ready.' }, { ...first, id: '2', why: 'broken', text: 'The plan is ready.' }] }]);
+  });
+
+  it('passes on that one thing is not known yet, beside what waits', async () => {
+    const { host, register } = abilityHost();
+    register(things({ news: async () => [{ id: '2', unknown: true }, entry(), { id: '', unknown: true }] }));
+    expect((await host.news(REQUEST))[0]!.news).toEqual([{ id: '2', unknown: true }, expect.objectContaining({ id: '1', text: 'The plan is ready.' })]);
   });
 
   it('writes out a character nobody sees, and is cut where an answer of a tool is', async () => {
     const { host, register } = abilityHost();
     register(things({ news: async () => [entry({ text: 'Safe\u202eexe.txt' }), entry({ id: '2', text: 'word '.repeat(10_000) })] }));
-    const [sign, long] = (await host.news(REQUEST))[0]!.news!.map(({ text }) => text!);
+    const [sign, long] = said(await host.news(REQUEST)).map(({ text }) => text!);
     expect(sign).toBe('Safe\\u202eexe.txt');
     expect([long!.length <= 20_000, long!.includes('cut after'), long!.includes('\n')]).toEqual([true, true, false]);
   });
@@ -27,7 +35,7 @@ describe('what an ability has to say by itself', () => {
     const { host, register } = abilityHost();
     const from = (path: string): AbilityNews['text'] => ({ text: 'Ready.', files: [{ vaultId: 'v1', path }] });
     register(things({ news: async () => [entry({ text: from('private/a.md') }), entry({ id: '2', text: from('mails/a.md') })] }));
-    const read = async (mayReadPrivate: boolean) => (await host.news({ ...REQUEST, mayReadPrivate }))[0]!.news!.map(({ text, private: own, foreign }) => [text, own, foreign]);
+    const read = async (mayReadPrivate: boolean) => said(await host.news({ ...REQUEST, mayReadPrivate })).map(({ text, private: own, foreign }) => [text, own, foreign]);
     expect(await read(true)).toEqual([['Ready.', true, []], ['Ready.', false, ['Mails']]]);
     expect(await read(false)).toEqual([[null, false, []], ['Ready.', false, ['Mails']]]);
   });

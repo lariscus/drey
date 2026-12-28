@@ -73,6 +73,7 @@ function toldOf(entry: string): Told {
   const [occasion, chat, at] = partsOf(entry);
   return { occasion: String(occasion), chat, at };
 }
+const thingOfTold = (told: Told): unknown => partsOf(told.occasion)[0];
 
 function groupedBy<K>(items: readonly Item[], keyOf: (item: Item) => K): ReadonlyMap<K, readonly Item[]> {
   const groups = new Map<K, Item[]>();
@@ -186,7 +187,7 @@ export class PluginNews {
     }
   }
 
-  /** What was not said yet. What is off the list by now is forgotten, so it is said again when it comes back. */
+  /** What was not said yet. What is off the list by now is forgotten, so it is said again when it comes back; of a thing the plugin does not know yet, nothing changes. */
   private async due(home: Home): Promise<readonly Item[]> {
     const { abilities, books, turns } = this.deps;
     const lists = await abilities.news({ workspaceId: home.workspaceId, vaultIds: home.vaultIds, mayReadPrivate: turns.mayReadPrivate(), signal: this.ending.signal });
@@ -197,8 +198,9 @@ export class PluginNews {
       }
       const book = bookOf(home, ability);
       const told = await books.list('told', book);
-      const listed = new Map(news.map((item) => [occasionOf(item), item]));
-      const still = told.filter((entry) => listed.has(toldOf(entry).occasion));
+      const unknown = new Set<unknown>(news.flatMap((item) => ('unknown' in item ? [item.id] : [])));
+      const listed = new Map(news.flatMap((item) => ('unknown' in item || unknown.has(item.id) ? [] : [[occasionOf(item), item] as const])));
+      const still = told.filter((entry) => listed.has(toldOf(entry).occasion) || unknown.has(thingOfTold(toldOf(entry))));
       if (still.length < told.length) {
         await this.keep('told', book, still);
       }
