@@ -1,0 +1,40 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { afterEach, describe, expect, it } from 'vitest';
+import { childrenOf, nodeAppSweepPorts, nodeLostShellPorts, nodeShellSweepPorts, processAlive } from './process-list';
+import type { ProcessInfo } from './leftover-shells';
+
+/** Every process here is this spec's own, and only those are ended. */
+const started: ChildProcess[] = [];
+
+async function idle(): Promise<ProcessInfo> {
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+  started.push(child);
+  await once(child, 'spawn');
+  return (await childrenOf([process.pid])).find(({ pid }) => pid === child.pid)!;
+}
+
+afterEach(() => started.splice(0).forEach((child) => child.kill('SIGKILL')));
+
+describe.runIf(process.platform === 'win32')('ending a listed process', () => {
+  const ways: [string, (proc: ProcessInfo) => unknown][] = [
+    ['at the next start', (proc) => nodeAppSweepPorts.end(proc)],
+    ['at the quit', (proc) => nodeLostShellPorts.end([proc], 30_000)],
+    ['by the suite', (proc) => nodeShellSweepPorts.endTree(proc)],
+  ];
+
+  it.each(ways)('%s leaves a program alone that got the number after the listing', async (_when, end) => {
+    const proc = await idle();
+    await end({ ...proc, createdAt: proc.createdAt - 60_000 });
+    expect(processAlive(proc.pid)).toBe(true);
+    await end(proc);
+    await expect.poll(() => processAlive(proc.pid), { timeout: 10_000 }).toBe(false);
+  }, 60_000);
+
+  it('says whether it ended it', async () => {
+    const [one, two] = [await idle(), await idle()];
+    expect(await nodeAppSweepPorts.end({ ...one, createdAt: 1 })).toBe(false);
+    expect(await nodeAppSweepPorts.end(one)).toBe(true);
+    expect(nodeShellSweepPorts.endTree(two)).toBe(true);
+  }, 60_000);
+});

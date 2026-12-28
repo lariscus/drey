@@ -90,8 +90,8 @@ export interface AppSweepPorts {
   alive(pid: number): boolean;
   /** The live processes whose parent is one of `parents`. */
   childrenOf(parents: readonly number[]): Promise<ProcessInfo[]>;
-  /** Ends exactly this process, not its children; true when it is gone. */
-  end(pid: number): Promise<boolean>;
+  /** Ends exactly this process, not its children; false also when its number is another program's by now. */
+  end(proc: ProcessInfo): Promise<boolean>;
 }
 
 export interface AppSweepResult extends ShellSweepResult {
@@ -114,7 +114,7 @@ export async function sweepRecordedShells(shells: readonly RecordedShell[], port
       result.kept.push(`${shell.name} ${shell.pid} (${children.map((c) => c.name).join(', ')})`);
     }
     for (const { proc, what } of plan.end) {
-      if (await ports.end(proc.pid)) {
+      if (await ports.end(proc)) {
         result.ended.push(`${what} ${proc.name} ${proc.pid}`);
       } else {
         result.skipped.push(`${proc.name} ${proc.pid}: could not be ended`);

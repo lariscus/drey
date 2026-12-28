@@ -315,7 +315,9 @@ try {
   for (const name of ['service.lock', 'engine.lock']) {
     try {
       const lock = JSON.parse(fs.readFileSync(path.join(home, '.drey-engine', name), 'utf8'));
-      if (typeof lock.pid === 'number') process.kill(lock.pid);
+      // Only the service that answers with the lock's password: a dead one's number may be another program's.
+      const answer = await fetch(`http://127.0.0.1:${lock.port}/health`, { headers: { Authorization: `Bearer ${lock.token}` } });
+      if (answer.ok && typeof lock.pid === 'number') process.kill(lock.pid);
     } catch {
       // none
     }

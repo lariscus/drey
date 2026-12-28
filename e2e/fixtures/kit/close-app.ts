@@ -19,7 +19,7 @@ async function closeEndingService(closing: Promise<unknown>, home: string, stopp
   const since = Date.now();
   let told = false;
   while (!closed) {
-    stopEngineOf(home, stopped);
+    await stopEngineOf(home, stopped);
     await watch.tick().catch(() => undefined);
     await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 250))]);
     if (!closed && !told && Date.now() - since > SLOW_CLOSE_MS) {
@@ -107,7 +107,7 @@ export async function closeApp({ app, home, userDataDir, stopped }: LaunchToClos
   const title = test.info().titlePath.join(' > ');
   // A live service holds `app.close()` up for about a minute. That goes for a spec's own home too: a failed test
   // never reaches the spec's own stop.
-  stopEngineOf(home, stopped);
+  await stopEngineOf(home, stopped);
   const quitPrompts = await answerQuitPrompts(app);
   const closing = app.close().catch(() => undefined);
   // The MAIN window's page (milestone 62: the splash window also exists at teardown time in principle, and

@@ -38,4 +38,31 @@ describe('killTree', () => {
     killTree(child({ exitCode: 0 }), { evenIfExited: true }, posix);
     expect(posix.kill).toHaveBeenCalledWith(-42, 'SIGTERM');
   });
+
+  it('never names the number of an ended child on Windows: another program may have it by now', () => {
+    const windows = seam(true);
+    killTree(child({ exitCode: 0 }), { evenIfExited: true }, windows);
+    killTree(child({ signalCode: 'SIGTERM' }), { evenIfExited: true }, windows);
+    expect(windows.taskkill).not.toHaveBeenCalled();
+  });
+
+  it('asks once while a kill is under way, and again when it is over and the child still runs', () => {
+    const windows = seam(true);
+    const one = child();
+    killTree(one, {}, windows);
+    killTree(one, {}, windows);
+    killTree(child(), {}, windows);
+    expect(windows.taskkill).toHaveBeenCalledTimes(2);
+    windows.taskkill.mock.calls[0]?.[2]();
+    killTree(one, {}, windows);
+    expect(windows.taskkill).toHaveBeenCalledTimes(3);
+  });
+
+  it('at the end of the app does not rely on a kill under way, which ends together with the app', () => {
+    const one = child();
+    killTree(one, {}, seam(true));
+    const waited = { ...seam(true), waited: true };
+    killTree(one, {}, waited);
+    expect(waited.taskkill).toHaveBeenCalledOnce();
+  });
 });

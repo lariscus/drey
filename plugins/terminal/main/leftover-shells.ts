@@ -157,8 +157,8 @@ export interface ShellSweepPorts {
   alive(pid: number): boolean;
   /** The live processes whose parent is one of `parents` (by pid; the parents themselves may be gone). */
   childrenOf(parents: readonly number[]): ProcessInfo[];
-  /** Ends a process and its children; true when it is gone. */
-  endTree(pid: number): boolean;
+  /** Ends exactly this process and its children; false also when its number is another program's by now. */
+  endTree(proc: ProcessInfo): boolean;
 }
 
 export interface ShellSweepResult {
@@ -177,7 +177,7 @@ export function endRecordedShells(shells: readonly RecordedShell[], ports: Shell
     const judged = judgeChildren(shells, hostPid, ports.alive(hostPid), ports.childrenOf([hostPid]));
     skipped.push(...judged.skipped);
     for (const { proc, what } of judged.toEnd) {
-      if (ports.endTree(proc.pid)) {
+      if (ports.endTree(proc)) {
         ended.push(`${what} ${proc.name} ${proc.pid}`);
       } else {
         skipped.push(`${proc.name} ${proc.pid}: could not be ended`);
