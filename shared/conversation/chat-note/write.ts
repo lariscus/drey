@@ -4,7 +4,7 @@
  */
 import type { ChatMessage } from '../../llm';
 import { normalizeEol } from './frontmatter.js';
-import { endsInLinks, fenceAround, withoutOwnMarks, withoutTurnHeadings } from './own-marks.js';
+import { endsInLinks, fenceAround, withoutOwnMarks } from './own-marks.js';
 import { parseChatNote } from './parse.js';
 import { isKnownSpeaker, speakerOf } from './speaker.js';
 import {
@@ -146,7 +146,7 @@ export function serializeTurn(turn: ChatNoteTurn, name?: string): string {
   }
   if (turn.thinking !== undefined && turn.thinking !== '') {
     const fence = fenceAround(turn.thinking);
-    out.push('', fence + THINKING_FENCE_TAG, withoutTurnHeadings(turn.thinking), fence);
+    out.push('', fence + THINKING_FENCE_TAG, withoutOwnMarks(turn.thinking), fence);
   }
   if (turn.text !== '') {
     out.push('', withoutOwnMarks(turn.text));

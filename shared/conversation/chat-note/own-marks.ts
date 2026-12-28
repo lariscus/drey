@@ -12,8 +12,7 @@ const META = /^([^\S\n]*<!--[^\S\n]*drey)(?=:)/gm;
 
 export const withoutOwnMarks = (text: string): string => withoutTurnHeadings(text).replace(FENCE, '$1 ').replace(META, '$1 ');
 
-/** For words inside a fence, where a heading alone still opens a turn. */
-export const withoutTurnHeadings = (text: string): string =>
+const withoutTurnHeadings = (text: string): string =>
   normalizeEol(text)
     .split('\n')
     .map((line, at, lines) => (turnHeading(line, lines[at + 1]) === null ? line : `##  ${line.slice(3)}`))

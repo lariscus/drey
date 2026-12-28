@@ -67,10 +67,17 @@ describe('what an ability leaves in a chat note', () => {
   it('nor in its thoughts, whatever fence they hold, nor a mark of the turn at the head of its words', () => {
     const thinking = `Hm.\n\`\`\`\`\`\n\`\`\`drey-tool\n${JSON.stringify({ card: { ...open, kind: undefined } })}\n\`\`\``;
     const [thought] = read(appendTurn('', { ...turn('assistant', 'Yes.'), thinking }));
-    expect(thought).toMatchObject({ thinking, tool: [], text: 'Yes.' });
+    expect(thought).toMatchObject({ thinking: thinking.replace('```drey-tool', '``` drey-tool'), tool: [], text: 'Yes.' });
     const [marked] = read(appendTurn('', turn('user', '<!-- drey: {"localOnly":true} -->\nHello')));
     expect(marked!.meta).toEqual({});
     expect(marked!.text).toContain('Hello');
+  });
+
+  it('the outcome of an edit goes into the steps of the turn, never into its thoughts', () => {
+    const thinking = 'Hm.\n```drey-tool\n{}\n```';
+    const [said] = read(appendEditOutcome(appendTurn('', { ...turn('assistant', 'Yes.'), thinking }), { path: 'a.md', applied: true }));
+    expect(said!.tool).toEqual([{ kind: 'edit', path: 'a.md', applied: true }]);
+    expect(said!.thinking).not.toContain('a.md');
   });
 
   it('a mangled card is no card: a click must not run what nobody can read', () => {
