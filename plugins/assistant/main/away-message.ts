@@ -15,13 +15,17 @@ export function wordsOf({ text, answers = [] }: OwnerChatMessage, turns: readonl
   return { text: [answerMessage(questions, picked), text].filter((part) => part.trim() !== '').join('\n\n'), answers: picked };
 }
 
+/** The words alone: the note writes marks of its own that stand in them another way. */
+const bare = (text: string): string => text.replace(/[^\p{L}\p{N}]/gu, '');
+
 /**
  * What became of the message with the words `text`: it has an answer, it stands there without one, or it is not there.
  * The note may have lost or got turns before it, and two messages can be of one second.
  */
 export function foundAt(turns: readonly ChatNoteTurn[], { at, turn: place }: NonNullable<SentPlace>, text: string): 'answered' | 'open' | 'gone' {
   const then = (turn: ChatNoteTurn | undefined): boolean => turn?.role === 'user' && turn.at === at;
-  const found = then(turns[place]) ? place : turns.findIndex((turn) => then(turn) && turn.text.trim().endsWith(text.trim()));
+  const his = (turn: ChatNoteTurn | undefined): boolean => turn !== undefined && then(turn) && bare(turn.text).endsWith(bare(text));
+  const found = his(turns[place]) ? place : turns.findIndex(his);
   if (found === -1) {
     return 'gone';
   }
