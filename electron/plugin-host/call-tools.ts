@@ -4,6 +4,7 @@
  * from. The reader of the call is its {@link CallReader} — decided once when the request starts (ADR-0141, M3).
  */
 import { knownContextWindow } from '../../shared/app-config';
+import { activeLlm } from '../../shared/config/plugin-model';
 import { resultCharsFor, type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
 import { LookRoom } from '../../shared/pictures';
@@ -277,7 +278,8 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
   // `tasks_list` is not part of the set — the assistant brings its own and leaves it out on purpose where the task
   // index would answer for the wrong vault.
   const config = deps.appConfig.get();
-  const contextTokens = knownContextWindow(config.llm, options?.model?.trim() || config.llm.model);
+  const llm = activeLlm(config.llm);
+  const contextTokens = knownContextWindow(llm, options?.model?.trim() || llm.model);
   const names = errandNames(i18n.names()['pia'] ?? '', config.assistant.name);
   const vaultOptions = assistantVaultOptions(options?.vaultToolsScope, config.tools.vault.write, {
     files: callFiles(options, reach.activeVaultId),
@@ -478,7 +480,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       return reporting({ name, argsJson, readPrivate, workedIn: undefined, reads }, tools.abilities.run(name, argsShown(argsJson), callSignal ?? signal ?? new AbortController().signal));
     }
     if (offers(tools.vaultSpecs, name)) {
-      return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));
+      return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, callSignal === undefined ? vaultOptions : { ...vaultOptions, signal: callSignal }));
     }
     if (deps.repoTools !== undefined && offers(tools.repoSpecs, name)) {
       return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, { signal: callSignal ?? signal, ...sized }));

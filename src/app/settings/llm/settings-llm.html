@@ -23,6 +23,9 @@
           <p sc-desc class="sc-desc">{{ hints.join(' · ') }}.</p>
         }
       }
+      @if (llm.pluginModel; as picked) {
+        <p sc-desc class="sc-desc">{{ 'settings.llm.plugin_in_use' | t: { name: picked.name } }}</p>
+      }
       @if (pendingProviderNote(); as note) {
         <p sc-desc class="sc-desc">{{ note }}</p>
       }
@@ -220,6 +223,8 @@
       }
     }
   </app-set-card>
+
+  <app-settings-plugin-models />
 
   <app-set-card section="log">
     <app-set-row

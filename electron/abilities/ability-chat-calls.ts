@@ -106,6 +106,8 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     if (!('ask' in made)) {
       return { ...marksOf(made.marks), text: made.said.startsWith('Error:') ? made.said : `Error: ${made.said}` };
     }
+    // Given up while the card was made: nobody waits for it any more.
+    stop.throwIfAborted();
     asked.add(key);
     conversation.onAsk(made.ask);
     return { ...marksOf(made.marks), text: waits(made.ask.button) };

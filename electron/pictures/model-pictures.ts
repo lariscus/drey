@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { LlmConfig } from '../../shared/app-config';
 import type { SpendReport } from '../../shared/budget';
+import { isPluginProvider, type ActiveLlm } from '../../shared/config/plugin-model';
 import { isLocalEndpoint } from '../../shared/config/local-endpoint';
 import { turnCostOf, type ChatAttachment, type LlmChatResult } from '../../shared/llm';
 import { PICTURE_MAX_BYTES, type PictureMaker, type Sight } from '../../shared/pictures';
@@ -20,7 +20,7 @@ export interface ModelPicturesDeps {
   readonly sightFile: string;
   readonly llm: Pick<LlmClient, 'chat' | 'capabilities'>;
   /** The connection as Settings hold it now. */
-  readonly connection: () => LlmConfig;
+  readonly connection: () => ActiveLlm;
   readonly spend: (report: SpendReport) => Promise<void>;
   readonly readBytes: (file: string, vaultId: string, maxBytes: number) => Promise<Uint8Array | null>;
 }
@@ -56,12 +56,16 @@ export class ModelPictures implements PicturesForCalls {
   }
 
   modelName(model: string | undefined): string {
-    const { provider, model: configured } = this.deps.connection();
-    return modelOfCall(model, configured) ?? provider;
+    const { provider, model: configured, modelName } = this.deps.connection();
+    return modelOfCall(model, modelName ?? configured) ?? provider;
   }
 
   sight(model: string | undefined, ask: SightAsk): Promise<Sight> {
     const { provider, baseUrl, model: configured } = this.deps.connection();
+    if (isPluginProvider(provider)) {
+      // Its plugin says what the model sees; asking it would start a program for four digits.
+      return Promise.resolve({ kind: this.deps.llm.capabilities().imageAttachments ? 'sees' : 'blind' });
+    }
     return this.sightOf.of({ provider, baseUrl, model: modelOfCall(model, configured) }, ask);
   }
 

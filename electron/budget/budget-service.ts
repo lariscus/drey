@@ -48,9 +48,9 @@ export class BudgetService {
     return this.view();
   }
 
-  /** Records a report; `key: null` books it on the Assistant's connection's key, dropped when it has none. */
+  /** Records a report; `key: null` books it on the Assistant's connection's key, dropped when it has none or a plugin's model answers. */
   async addSpend(report: SpendReport): Promise<void> {
-    const key = report.key ?? this.connection()?.key ?? null;
+    const key = report.key ?? (this.deps.config.get().llm.pluginModel === null ? this.connection()?.key : null) ?? null;
     if (key === null || !Number.isFinite(report.costUsd) || report.costUsd < 0 || Number.isNaN(Date.parse(report.at))) {
       return;
     }

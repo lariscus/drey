@@ -179,6 +179,18 @@ export interface ResponderImpl {
   annotations?(conversation: ConversationRef): Promise<unknown>;
 }
 
+/** One model of the menu. */
+export interface ModelOption {
+  readonly id: string;
+  readonly label: string;
+  /** SDK 1.273: a quiet word beside the label, such as the account it runs on; absent: the id, where the label is another. */
+  readonly detail?: string;
+  /** SDK 1.273: what it cannot do and why, a line each. */
+  readonly lacks?: readonly string[];
+  /** SDK 1.273: why it cannot be picked now: greyed, with these words. */
+  readonly unavailable?: string;
+}
+
 /**
  * The model and effort menu of a conversation (SDK 1.77, req-400; one menu for every responder since SDK 1.161,
  * req-880): the responder's own model (the first row, when it has one), the models the owner may pick, the one picked,
@@ -190,7 +202,7 @@ export interface ConversationModels {
    * absent = no such row (the Assistant: its one model is the pick itself).
    */
   readonly default?: { readonly label: string };
-  readonly options: readonly { readonly id: string; readonly label: string }[];
+  readonly options: readonly ModelOption[];
   /** The option picked; null = the default (or, without one, nothing set). */
   readonly selected: string | null;
   /**
@@ -199,7 +211,10 @@ export interface ConversationModels {
    * or the way it is reached takes none).
    */
   readonly effort?: {
-    readonly options: readonly { readonly id: string; readonly label: string }[];
+    /** SDK 1.273: an option with `unavailable` is greyed. */
+    readonly options: readonly { readonly id: string; readonly label: string; readonly unavailable?: string }[];
+    /** SDK 1.273: why the picked model takes none: the whole section is greyed under these words. */
+    readonly unavailable?: string;
     /** The option picked; null = the default. */
     readonly selected: string | null;
     /** SDK 1.241: the level the default stands for now, in words, shown on the *Default* row; absent = none is sent. */

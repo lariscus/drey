@@ -27,6 +27,9 @@ export function scannedPages(line: string): number | null {
 export const scanShownLine = (count: number, shown: number): string =>
   `[PDF, ${count === 1 ? '1 page' : `${count} pages`} without text Drey can read: ${shown === 1 ? 'page 1 is' : `pages 1 to ${shown} are`} attached to this message as ${shown === 1 ? 'a picture' : 'pictures'}. Say that you read it off a picture.${shown < count ? ` The other pages you have not seen: say so.` : ''}]`;
 
+/** The line of a PDF that goes with the message as the file it is. */
+export const PDF_ATTACHED = '[PDF, attached to this message as a file]';
+
 /** `bytes`: the size of the file, null where it is not known. */
 export function pdfLine(bytes: number | null, reading: PdfReading): string {
   const size = bytes !== null ? `, ${sizeOf(bytes)}` : '';

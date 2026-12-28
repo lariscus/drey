@@ -1853,6 +1853,26 @@ input.assistant-picker-input {
   margin-left: 0;
 }
 
+/* A model that lacks something, or cannot be picked: the reasons below its name. */
+.assistant-model-menu .assistant-picker-row:has(> .model-row-lack) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-block: var(--space-1);
+  white-space: normal;
+}
+
+.assistant-model-menu .model-row-lack {
+  flex-basis: 100%;
+  order: 1;
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.assistant-model-menu .assistant-picker-row.unavailable {
+  color: var(--text-6);
+  cursor: default;
+}
+
 /* The level *Default* stands for: at the right edge, before the check. */
 .assistant-model-menu .assistant-picker-row.effort .assistant-picker-detail {
   margin-left: auto;

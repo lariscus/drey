@@ -12,7 +12,6 @@
  * gain (the same note the ADR-0040 branch recorded).
  */
 import type { LlmConnection, LlmEndpoint } from '../../shared/app-config';
-import type { LlmProviderId } from '../../shared/app-config';
 import {
   ChatAttachment,
   ClearedAnswer,
@@ -107,8 +106,8 @@ export interface ConnectionSource {
 }
 
 export interface LlmClient {
-  /** The config id this client serves; the router never asks a client for a foreign provider. */
-  readonly id: LlmProviderId;
+  /** The config id this client serves, or that of a plugin's model source; the router never asks a client for a foreign provider. */
+  readonly id: string;
   /** Runtime truth about what this backend supports (Settings renders a static preset copy). */
   capabilities(): LlmCapabilities;
   /**

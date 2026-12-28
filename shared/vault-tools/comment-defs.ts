@@ -35,7 +35,8 @@ export const VAULT_COMMENT_REPLY: McpToolDef = {
   name: 'vault_comment_reply',
   description:
     'Reply in one comment thread of a note, as yourself. Plain text, no Markdown: say what you ' +
-    'changed or why you did not, or answer the question. The note itself is not changed by a ' +
+    'changed or why you did not, or answer the question. When the owner told you what to write, `text` is exactly his ' +
+    'words. The note itself is not changed by a ' +
     'reply: change the text with the editing tools. `thread` is the id vault_comments gave.',
   inputSchema: {
     type: 'object',
@@ -75,7 +76,8 @@ export const VAULT_COMMENT_ADD: McpToolDef = {
     'the note itself is not changed. `quote` is the passage, copied exactly from the note as ' +
     'vault_read shows it (a phrase or a sentence, not a whole section); when it occurs more ' +
     'than once, quote more of it. `text` is your remark, plain text, no Markdown: one point per ' +
-    'thread, said so the owner can act on it. When it asks him to choose between wordings, give them as `wordings`: ' +
+    'thread, said so the owner can act on it. When he told you what to write, `text` is exactly his words, unchanged ' +
+    'and with nothing added. When it asks him to choose between wordings, give them as `wordings`: ' +
     'each one stands under the question with a button that writes it into the note.',
   inputSchema: {
     type: 'object',

@@ -48,6 +48,7 @@ import {
   type LlmModelListing,
 } from '../../shared/plugin-api';
 import { PROVIDER_PRESETS } from '../../shared/app-config';
+import { pluginModelOf } from '../../shared/config/plugin-model';
 import type { OpenTabChange, OpenTabOutcome } from '../../shared/change-in-tab';
 import { pageWholeResult, parseSectionPageRequest } from '../../shared/section-search-page';
 import type { AppConfigStore } from '../app-config';
@@ -80,6 +81,7 @@ import type { BudgetService } from '../budget';
 import { pluginOfPart, type DreyService, type PluginOfPart } from '../service';
 import type { ChatNoteStore, ConversationTitles } from '../../shared/conversation';
 import type { Abilities } from '../abilities';
+import type { ModelSources } from '../plugin-models';
 import type { GuideRegistry } from '../guides';
 import type { PluginAbilities } from '../../shared/plugin-api/ability-chat';
 import type { PluginMemory } from '../../shared/plugin-api/memory';
@@ -255,6 +257,8 @@ export interface PluginHostDeps {
   readonly guides?: GuideRegistry;
   /** ADR-0204: what plugins add to Pia, behind `ctx.abilities`; absent in specs. */
   readonly abilities?: Abilities;
+  /** ADR-0211: the models plugins bring, behind `ctx.models`; absent in specs. */
+  readonly modelSources?: ModelSources;
   /** ADR-0208: what Pia remembers, behind `ctx.memory`; absent in specs. */
   readonly memory?: PluginMemory;
   /** ADR-0181: what a model may have of the owner's skills, behind `ctx.skills`; absent in specs. */
@@ -721,6 +725,7 @@ export class PluginHost {
           modelListing: preset.capabilities.modelListing,
           models,
           error,
+          pluginModels: this.deps.modelSources?.rows(llmConfig.pluginModel) ?? [],
         } satisfies LlmModelListing;
       }
       case 'drey.llm.chooseModel': {
@@ -728,8 +733,13 @@ export class PluginHost {
         if (model !== null && (typeof model !== 'string' || model.trim() === '')) {
           throw new Error('a model is its id, or null for none');
         }
+        const named = model === null ? null : pluginModelOf(model);
+        const pluginModel = named === null ? null : (this.deps.modelSources?.pickOf(named) ?? null);
+        if (named !== null && pluginModel === null) {
+          throw new Error(i18n.t('conversation.model.plugin_gone', { name: named.model }));
+        }
         // In one step, so that two changes of the settings at the same time both stay.
-        this.deps.appConfig.patch({ llm: { ...this.deps.appConfig.get().llm, model } });
+        this.deps.appConfig.patch({ llm: { ...this.deps.appConfig.get().llm, ...(pluginModel === null ? { model } : {}), pluginModel } });
         return undefined;
       }
       case 'drey.usage.addSpend': {
@@ -1193,6 +1203,7 @@ export class PluginHost {
       },
       // SDK 1.267 (ADR-0204): what the plugin adds to Pia goes with it.
       abilities: pluginAbilities(this.deps.abilities, id, track),
+      models: { register: (source) => (this.deps.modelSources === undefined ? () => undefined : track(this.deps.modelSources.register(id, source))) },
       // SDK 1.270 (ADR-0208): the memory is Drey's; a plugin asks for it here.
       memory: this.deps.memory ?? NO_MEMORY,
       // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press.

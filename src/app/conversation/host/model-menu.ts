@@ -9,6 +9,10 @@ interface MenuRow {
   readonly id: string | null;
   readonly label: string;
   readonly detail: string;
+  /** What a model cannot do, a line each. */
+  readonly lacks?: readonly string[];
+  /** Why it cannot be picked: greyed. */
+  readonly unavailable?: string;
 }
 
 /**
@@ -32,7 +36,7 @@ export function modelLabel(api: Pick<DreyPluginApi, 'i18n'>, name: string, model
 /** The model rows: the responder's own model first (*<name>'s model*) where it has one, then the options. */
 export function modelRows(api: Pick<DreyPluginApi, 'i18n'>, name: string, models: ConversationModels): readonly MenuRow[] {
   const own: MenuRow[] = models.default === undefined ? [] : [{ kind: 'model', id: null, label: api.i18n.t('conversation.composer.target_model', { name }), detail: models.default.label }];
-  return [...own, ...models.options.map((option) => ({ kind: 'model' as const, id: option.id, label: option.label, detail: option.label === option.id ? '' : option.id }))];
+  return [...own, ...models.options.map((option) => ({ kind: 'model' as const, id: option.id, label: option.label, detail: option.detail ?? (option.label === option.id ? '' : option.id), ...(option.lacks === undefined ? {} : { lacks: option.lacks }), ...(option.unavailable === undefined ? {} : { unavailable: option.unavailable }) }))];
 }
 
 /** req-873: the effort rows — *Default* first (with the level it stands for, where the responder names one), then the levels the picked model takes. */
@@ -40,9 +44,11 @@ export function effortRows(api: Pick<DreyPluginApi, 'i18n'>, models: Conversatio
   if (models.effort === undefined || models.effort.options.length === 0) {
     return [];
   }
+  const none = models.effort.unavailable;
+  const greyed = (why: string | undefined): Pick<MenuRow, 'unavailable'> => (why === undefined ? {} : { unavailable: why });
   return [
-    { kind: 'effort', id: null, label: api.i18n.t('conversation.composer.effort_default'), detail: models.effort.default ?? '' },
-    ...models.effort.options.map((option) => ({ kind: 'effort' as const, id: option.id, label: option.label, detail: '' })),
+    { kind: 'effort', id: null, label: api.i18n.t('conversation.composer.effort_default'), detail: models.effort.default ?? '', ...greyed(none) },
+    ...models.effort.options.map((option) => ({ kind: 'effort' as const, id: option.id, label: option.label, detail: '', ...greyed(none ?? option.unavailable) })),
   ];
 }
 
@@ -101,6 +107,9 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     });
   };
   const choose = (row: MenuRow): void => {
+    if (row.unavailable !== undefined) {
+      return;
+    }
     if (models !== null && isCurrent(models, row)) {
       close();
       return;
@@ -123,9 +132,13 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
 
   const rowElOf = (row: MenuRow, index: number): HTMLElement => {
     const current = models !== null && isCurrent(models, row);
-    const rowEl = el('div', 'assistant-picker-row' + (index === activeIndex ? ' active' : '') + (current ? ' current' : '') + (row.kind === 'effort' ? ' effort' : ''));
+    const rowEl = el('div', 'assistant-picker-row' + (index === activeIndex ? ' active' : '') + (current ? ' current' : '') + (row.kind === 'effort' ? ' effort' : '') + (row.unavailable === undefined ? '' : ' unavailable'));
     rowEl.setAttribute('role', 'option');
     rowEl.setAttribute('aria-selected', String(current));
+    if (row.unavailable !== undefined) {
+      rowEl.setAttribute('aria-disabled', 'true');
+      rowEl.title = row.unavailable;
+    }
     rowEl.append(el('span', 'model-row-label', row.label));
     if (row.detail !== '') {
       rowEl.append(el('span', 'assistant-picker-detail', row.detail));
@@ -133,6 +146,9 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     if (current) {
       rowEl.append(icon('check'));
     }
+    // The reason stands under a model; for the levels it stands once over all, or in the tooltip of the one.
+    const lines = row.kind === 'effort' ? [] : row.unavailable === undefined ? (row.lacks ?? []) : [row.unavailable];
+    lines.forEach((text) => rowEl.append(el('span', 'model-row-lack', text)));
     rowEl.addEventListener('click', () => choose(row));
     rowEl.addEventListener('mousemove', () => {
       if (activeIndex !== index) {
@@ -166,7 +182,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     if (efforts.length > 0) {
       const effortHead = el('div', 'assistant-model-section-head', api.i18n.t('conversation.composer.effort_section'));
       effortHead.setAttribute('aria-hidden', 'true');
-      listBox.append(effortHead, section(api.i18n.t('conversation.composer.effort_section'), efforts, shown.length));
+      listBox.append(effortHead, ...(models.effort?.unavailable === undefined ? [] : [el('div', 'assistant-picker-note', models.effort.unavailable)]), section(api.i18n.t('conversation.composer.effort_section'), efforts, shown.length));
     }
   };
 
@@ -183,7 +199,9 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     body.appendChild(listBox);
     if (typed) {
       if (document.activeElement !== handInput) {
-        handInput.value = models?.selected ?? '';
+        // The field is for the provider's ids; the pick of a model with a name of its own does not stand in it.
+        const picked = models?.options.find((option) => option.id === models?.selected);
+        handInput.value = picked !== undefined && picked.label !== picked.id ? '' : (models?.selected ?? '');
       }
       body.appendChild(hand);
     }

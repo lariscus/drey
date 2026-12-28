@@ -4,4 +4,4 @@ export type { PdfFault, PdfPage, PdfReader, PdfReading, PdfSource, PdfWindow } f
 export { faultWords, pagesShown, pdfAnswer, pdfWindow, saysNoText, withoutText } from './answer';
 export type { PdfArguments } from './answer';
 export { attachedPdfLine } from './attached';
-export { FIRST_TEXT, isPdfLine, PDF_NAMED, pdfLine, scanShownLine, scannedPages } from './named';
+export { FIRST_TEXT, isPdfLine, PDF_ATTACHED, PDF_NAMED, pdfLine, scanShownLine, scannedPages } from './named';

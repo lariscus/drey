@@ -54,6 +54,7 @@ import { registerSpellHandlers } from './spell-handlers';
 import { registerPlantUmlHandlers } from './plantuml-handlers';
 import { registerBudgetHandlers } from './budget-handlers';
 import { registerServiceHandlers } from './service-handlers';
+import type { ModelSources } from '../plugin-models';
 import type { DreyService } from '../service';
 import type { BlockedSitesFile } from '../web-tabs/blocked-sites-file';
 import type { WebTabs } from '../web-tabs/web-tabs';
@@ -99,6 +100,7 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   llm: LlmClient;
   llmTasks: LlmTaskRegistry;
   llmDebug: LlmDebugLog;
+  modelSources: ModelSources;
   spellcheck: SpellcheckService;
   /** PlantUML through the installed jar (req-654c). */
   plantuml: PlantUmlRenderer;
