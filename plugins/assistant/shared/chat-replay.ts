@@ -28,6 +28,7 @@
  */
 import { cutText, type ChatMessage, type ChatToolCall } from '../../../shared/llm';
 import {
+  type ChatNewsMeta,
   newsSaid,
   ChatNoteTurn,
   ChatSkillMeta,
@@ -208,12 +209,14 @@ interface AssistantTurnOptions extends ReplayOptions {
   readonly leftOut: ReadonlyMap<string, string>;
 }
 
+const STANDS: Readonly<Record<ChatNewsMeta['why'], string>> = { waits: 'waits for the owner', broken: 'is broken', done: 'has the answer the owner asked for' };
+
 /** What the app put into the chat by itself: why it stands there though nobody asked, with the words of others fenced, and then its own words as hers. */
 function replayNews({ text, meta }: ChatNoteTurn): ChatMessage[] {
   const news = meta.news ?? [];
   const said = newsSaid(text, news.length);
   const told = said.length === news.length;
-  const things = news.map(({ ability, id, why, closed, foreign = [] }, at) => `- ${thingNamed(ability, closed === true ? null : id)} ${why === 'broken' ? 'is broken' : 'waits for the owner'}${told && foreign.length > 0 ? `: ${wordsFrom(said[at]!, foreign)}` : ''}`);
+  const things = news.map(({ ability, id, why, closed, foreign = [] }, at) => `- ${thingNamed(ability, closed === true ? null : id)} ${STANDS[why]}${told && foreign.length > 0 ? `: ${wordsFrom(said[at]!, foreign)}` : ''}`);
   const others = told ? [] : [...new Set(news.flatMap(({ foreign }) => foreign ?? []))];
   const own = told ? said.filter((_, at) => (news[at]?.foreign ?? []).length === 0) : others.length === 0 ? said : [];
   const note = ['Not from the owner: the app reported this by itself and told him in the chat. Nothing was started.', ...things, ...(others.length === 0 ? [] : [wordsFrom(said.join('\n\n'), others)])];

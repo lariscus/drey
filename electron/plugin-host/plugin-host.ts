@@ -311,6 +311,7 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
     thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
     openThing: (ability, thing, windowId) => abilities?.openThing(ability, thing, windowId),
     openChat: (ability, thing, windowId) => abilities?.openChat(pluginId, { ability, id: thing }, windowId) ?? false,
+    openDay: (windowId) => abilities?.openDay(windowId) ?? false,
     thingOfTab: (key, vaultId) => abilities?.thingOfTab(key, vaultId) ?? null,
     told: (ability, thing, request) => abilities?.told(ability, thing, request) ?? Promise.resolve(null),
     holdChats: (chats) => (abilities === undefined ? () => undefined : track(abilities.holdChats(pluginId, chats))),

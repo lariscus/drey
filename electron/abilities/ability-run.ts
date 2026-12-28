@@ -62,7 +62,7 @@ export async function runAbility(deps: TextJudge, { owner, tool }: OwnedTool, ar
   const foreign = said.foreign ?? (nature.outside === 'world' ? [owner.ability.name] : []);
   const judged = await judgedText(deps, { ...said, foreign }, facts.mayReadPrivate);
   const failed = said.isError === true;
-  const shown = judged.closed ? {} : { ...(said.brief === undefined ? {} : { brief: said.brief }), ...(said.shows === undefined ? {} : { shows: said.shows }) };
+  const shown = judged.closed ? {} : { ...(said.brief === undefined ? {} : { brief: said.brief }), ...(said.shows === undefined ? {} : { shows: said.shows }), ...(said.reports === undefined || failed ? {} : { reports: said.reports }) };
   return {
     judged: { ...judged, text: forModel(judged, failed) },
     failed: failed || judged.closed,

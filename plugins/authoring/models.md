@@ -126,12 +126,13 @@ You say what a call does, and Drey decides what follows from it. In a chat:
   | `waiting(ids)` | The things in whose chats something waits for the user. Always the whole list. |
   | `news(request)` | What the Assistant should say without being asked. See [below](#news). |
   | `ctx.abilities.openChat(ability, id, windowId)` | Shows the chat of a thing, for example from your own list. False: no assistant is switched on. |
+  | `ctx.abilities.openDay(windowId)` | Shows the general chat of today, for what is about no thing (SDK 1.277). |
 
 - `mcp: true` offers a tool on Drey's MCP server as well. A program gets no card: a deletion, and a tool with `asks`, are asked in Drey.
 
 ### News
 
-The Assistant speaks by itself only of what waits for the user or is broken, and only if you list it ([ADR-0214](../../docs/09_architecture_decisions/0214-pia-speaks-by-herself-only-of-what-a-plugin-lists.md)):
+The Assistant speaks by itself only of what waits for the user, is broken or is the answer the user asked for, and only if you list it ([ADR-0214](../../docs/09_architecture_decisions/0214-pia-speaks-by-herself-only-of-what-a-plugin-lists.md)):
 
 ```ts
 things: {
@@ -153,8 +154,9 @@ onChange: (changed) => onBedsChanged(changed),
 2. **Answer `null` until you know.** `[]` means that nothing waits, and what comes after it is said again. If only one thing is not known yet, put `{ id, unknown: true }` in the list for it: what was said of it stays said, and nothing new is said of it until you know (SDK 1.276).
 3. **`key` is the occasion.** With the same key nothing is said twice, also when the text is another one. A second plan for the same thing needs another key.
 4. **`text` is one or two sentences for the user**, true by themselves. No model touches them, and they are shown as plain text: Markdown stays the characters it is, line breaks become spaces. A long text stands in the chat as one long paragraph, cut where an answer of a tool is cut, so keep it short. The title and the state of the thing stand above, so do not repeat them. Name the files it holds something of, as in an answer.
+5. **`why: 'done'` is the answer the user asked for**, for example what an agent found out (SDK 1.277). Name the thing in `reports` of the call that ordered it, and list it as `done` once the answer is there. It is said in the chat of that call. A thing no call named is not said, so you may list all that is finished.
 
-It goes into the newest chat of the thing, else into the chat of the day. Drey waits while the user writes there or an answer is being written, and puts what comes together into one message. With language models or the Assistant off nothing is said, so keep the notices you have. Do not say the same in a chat of your own.
+All else goes into the newest chat of the thing, else into the chat of the day. Drey waits while the user writes there or an answer is being written, and puts what comes together into one message. With language models or the Assistant off nothing is said, so keep the notices you have. Do not say the same in a chat of your own.
 
 ## Models for Pia
 

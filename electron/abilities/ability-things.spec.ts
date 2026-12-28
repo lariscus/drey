@@ -10,6 +10,7 @@ function chatsOf(waits: Record<string, readonly string[]>) {
   const listeners = new Set<() => void>();
   const chats: AbilityChats = {
     open: (...args) => void opened.push(args),
+    openDay: (windowId) => void opened.push(['day', windowId]),
     waiting: async (ability) => waits[ability] ?? [],
     onWaiting: (changed) => (listeners.add(changed), () => void listeners.delete(changed)),
   };
@@ -87,8 +88,10 @@ describe('the chats of the things', () => {
     const off = host.holdChats('assistant', chats);
     expect([open('demo'), open('other'), open('demo', 'demo.gone')]).toEqual([true, false, false]);
     expect(opened).toEqual([['demo', '1', 7]]);
+    expect(host.openDay(7)).toBe(true);
+    expect(opened.at(-1)).toEqual(['day', 7]);
     off();
-    expect(open('demo')).toBe(false);
+    expect([open('demo'), host.openDay(7)]).toEqual([false, false]);
   });
 
   it('tell the plugin the whole list of what waits, once for each change, and nothing where nobody keeps chats', async () => {

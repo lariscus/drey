@@ -22,7 +22,7 @@ import {
 } from '../shared/stage.js';
 import { ChatEngine } from './chat-engine';
 import { fromOthers } from './errand-turn';
-import { OPEN_THING_CHAT, THINGS_CHANGED } from '../shared/ability-card.js';
+import { OPEN_DAY_CHAT, OPEN_THING_CHAT, THINGS_CHANGED } from '../shared/ability-card.js';
 import { AWAY_RUNS } from '../shared/away.js';
 import { NEWS_TOLD } from '../shared/news.js';
 import { MemoryCards, handleMemory } from './memory-cards';
@@ -192,6 +192,7 @@ const plugin: MainPluginModule = {
       abilities: ctx.abilities,
       readsOf: (chat, view) => chatEngine.readsOf(chat, view),
       noteReads: (chat, reads) => chatEngine.noteReads(chat, reads),
+      ran: (chat, done) => news.asked(chat, done),
       changed: () => ctx.ipc.emit(THINGS_CHANGED),
       log: (message) => ctx.log(message, 'warn'),
     });
@@ -205,6 +206,7 @@ const plugin: MainPluginModule = {
       store: chatStore,
       home: chatsHome,
       show: (windowId, thing) => ctx.ipc.emitTo(windowId, OPEN_THING_CHAT, thing),
+      showDay: (windowId) => ctx.ipc.emitTo(windowId, OPEN_DAY_CHAT, null),
     });
     ctx.vault.onChanged((event) => void thingChats.changed(event));
     ctx.abilities.holdChats(thingChats);
@@ -221,7 +223,7 @@ const plugin: MainPluginModule = {
       newChat: () => ({ provider: ctx.appConfig.get({}).llm.provider, model: ctx.appConfig.get({}).llm.model || null }),
       turns: { mayReadPrivate: () => chatEngine.mayReadPrivate(), answering: (chat) => chatEngine.answering(chat), between: (chat, write) => chatEngine.between(chat, write), noteReads: (chat, reads) => chatEngine.noteReads(chat, reads) },
       books: new NewsBooks(ctx.config),
-      sentence: (why) => ctx.i18n.t(why === 'broken' ? 'assistant.news.broken' : 'assistant.news.waits'),
+      sentence: (why) => ctx.i18n.t(`assistant.news.${why}`),
       told: (chat) => {
         ctx.ipc.emit(NEWS_TOLD, chat);
         away.look();
@@ -347,6 +349,7 @@ const plugin: MainPluginModule = {
         titles: ctx.conversations.titles,
         guides: () => ctx.guides.list(),
         abilitiesReachWorld: () => ctx.abilities.reachesWorld(),
+        abilityRan: (chat, done) => news.asked(chat, done),
         abilityStates: async (request) => ctx.abilities.states({ ...request, workspaceId: await turnWorkspace() }),
         thingsTold: async (things, request) => {
           const workspaceId = await turnWorkspace();

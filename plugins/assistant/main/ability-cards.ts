@@ -4,7 +4,7 @@
  * its answer is. A card that ran when Drey ended says that it may have been done; it never runs again.
  */
 import type { ChatNoteStore } from '../../../shared/conversation';
-import type { AbilityPressed, FilingReads, PluginAbilities } from '../../../shared/plugin-api';
+import type { AbilityDone, AbilityPressed, FilingReads, PluginAbilities } from '../../../shared/plugin-api';
 import { ABILITY_IPC, seenOf, type CardPressed, type CardRef, type PressRef, type TabRef, type ThingRef } from '../shared/ability-card.js';
 import { findCard, type ChatCardEntry, type ChatNoteView } from '../shared/chat-note.js';
 
@@ -15,6 +15,8 @@ export interface AbilityCardsDeps {
   readonly readsOf: (chat: string, view: ChatNoteView) => Promise<FilingReads>;
   /** Records with the chat what was read; rejects where that cannot be written. */
   readonly noteReads: (chat: string, reads: { readonly private: boolean; readonly foreign: readonly string[] }) => Promise<void>;
+  /** The call of a card ran. */
+  readonly ran: (chat: string, done: AbilityDone) => void;
   /** A card got another state: a window that shows it reads it again. */
   readonly changed: () => void;
   readonly log: (message: string) => void;
@@ -112,8 +114,10 @@ export class AbilityCards {
         await this.write(chat, { ...card, state: 'unsure' });
         return { kind: 'settled' };
       case 'done': {
+        const { reports: _reports, ...done } = pressed.done;
+        this.deps.ran(chat, pressed.done);
         const kept = await this.deps.noteReads(chat, pressed).then(
-          () => ({ answer: pressed.text, done: pressed.done }),
+          () => ({ answer: pressed.text, done }),
           (error: unknown) => {
             this.deps.log(`chat ${chat}: what "${card.ask.tool}" read was not recorded: ${String(error)}`);
             return { answer: NOT_KEPT };

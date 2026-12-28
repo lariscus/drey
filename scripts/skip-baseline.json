@@ -47,6 +47,9 @@
   "plugins/git/main/git-runner.spec.ts": {
     ".skipIf(": 1
   },
+  "plugins/terminal/main/process-end.process.spec.ts": {
+    ".runIf(": 1
+  },
   "plugins/terminal/main/pty-host/host-core.process.spec.ts": {
     ".runIf(": 2
   },
@@ -55,6 +58,9 @@
   },
   "plugins/terminal/main/run-shell.process.spec.ts": {
     ".runIf(": 1
+  },
+  "scripts/stop-drey-service.process.spec.mjs": {
+    ".runIf(": 10
   },
   "scripts/test-app-plan.spec.mjs": {
     ".runIf(": 1

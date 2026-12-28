@@ -4,7 +4,7 @@ import { asMarkdown, fromMarkdown } from '../../markdown/plain-text.js';
 export interface ChatNewsMeta {
   readonly ability: string;
   readonly id: string;
-  readonly why: 'waits' | 'broken';
+  readonly why: 'waits' | 'broken' | 'done';
   /** Its sentence was held back from the model of the chat: no model gets the id either. */
   readonly closed?: true;
   /** Whose words its sentence holds, if it holds words of others. */
@@ -25,7 +25,7 @@ export function parseNews(raw: unknown): ChatNewsMeta[] | undefined {
   const news = (Array.isArray(raw) ? (raw as unknown[]) : []).flatMap((item): ChatNewsMeta[] => {
     const { ability, id, why, closed, foreign } = (item ?? {}) as Record<string, unknown>;
     const others = Array.isArray(foreign) ? (foreign as unknown[]).filter((one) => typeof one === 'string') : [];
-    return typeof ability === 'string' && ability !== '' && typeof id === 'string' && id !== '' && (why === 'waits' || why === 'broken') ? [{ ability, id, why, ...(closed === true ? { closed } : {}), ...(others.length > 0 ? { foreign: others } : {}) }] : [];
+    return typeof ability === 'string' && ability !== '' && typeof id === 'string' && id !== '' && (why === 'waits' || why === 'broken' || why === 'done') ? [{ ability, id, why, ...(closed === true ? { closed } : {}), ...(others.length > 0 ? { foreign: others } : {}) }] : [];
   });
   return news.length === 0 ? undefined : news;
 }

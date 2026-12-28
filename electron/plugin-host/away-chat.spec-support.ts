@@ -130,7 +130,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       store,
       answering: (chat) => engine.answering(chat) !== null,
       news: { unread: async () => seen.unread, seen: async (chat) => void (seen.unread = seen.unread.filter((one) => one !== chat)) },
-      cards: new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), changed: () => undefined, log: () => undefined }),
+      cards: new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), ran: () => undefined, changed: () => undefined, log: () => undefined }),
       abilities: double.host,
       run: (turn, sink) => turns.runRemote('assistant', turn, sink, 'assistant'),
       stop: (turnId) => void (turns.cancel(turnId) || stops.get(turnId)?.abort(Object.assign(new Error('stopped'), { name: 'AbortError' }))),
