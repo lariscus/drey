@@ -8,8 +8,8 @@
  *
  * The tier is its own tool group (`tools.templates`, ADR-0063). Its write rule defaults to `auto`:
  * template files are small structural content outside the tag index (never user notes);
- * set to `confirm`, a write is shown in the shared diff first (the `confirm` port). A template is a note too, so the right
- * to notes of the profile holds as well, and the stricter of both decides ({@link templateRule}). A delete, and a write of a
+ * set to `confirm`, a write is shown in the shared diff first (the `confirm` port). A profile that
+ * may not change notes changes no template either ({@link templateRule}). A delete, and a write of a
  * conversation that read *Private* (ADR-0141 rule 3, `asks`), are always asked.
  *
  * Guards are baked into the pure path resolver: names may carry
@@ -127,9 +127,9 @@ export interface TemplateChange {
   readonly foreign?: readonly string[];
 }
 
-/** Whether a template may be changed, and unasked: what the right to notes and the group's own rule both allow. */
+/** Whether a template may be changed, and unasked: a profile that may not change notes changes none, and else the group's own rule says it. */
 export function templateRule({ vault, templates }: MainAppSettings['tools']): VaultWriteMode {
-  return vault.write === 'off' ? 'off' : vault.write === 'confirm' ? 'confirm' : templates.write;
+  return vault.write === 'off' ? 'off' : templates.write;
 }
 
 const READ_ONLY = 'Error: the profile that answers may not change notes, and a template is one. Nothing was changed. Say what is left to do.';

@@ -203,7 +203,7 @@ While a skill is the open note, `SKILL_OPEN_ROLE` tells the model that it is wor
 
 ### What a profile may use
 
-A [profile](a-turn.md#the-profile-of-a-turn) has rights: how it may change notes, whether it may use the web, and which plugins and plugin folders it may use. `callTools` leaves out what the profile may not use, and refuses the call too, should a model name such a tool all the same. The right to notes holds for the templates too, where the stricter of it and the templates' own setting decides. Which right each tool rests on stands in one table, `tool-rights.spec.ts`; one of the Assistant's own tools without a row in `OWN_TOOL_GATES` is not offered. What a chat has read, private folders or text from others, belongs to the chat and stays when you change the profile.
+A [profile](a-turn.md#the-profile-of-a-turn) has rights: how it may change notes, whether it may use the web, and which plugins and plugin folders it may use. `callTools` leaves out what the profile may not use, and refuses the call too, should a model name such a tool all the same. A profile that may not change notes changes no templates either; for every other one the templates' own setting decides. Which right each tool rests on stands in one table, `tool-rights.spec.ts`; one of the Assistant's own tools without a row in `OWN_TOOL_GATES` is not offered. What a chat has read, private folders or text from others, belongs to the chat and stays when you change the profile.
 
 ## The flow of a call
 

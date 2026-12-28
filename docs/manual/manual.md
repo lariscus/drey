@@ -1241,9 +1241,7 @@ How far it may change notes is a right of its [profile](#profiles). **Notes** th
 A deletion is always asked, and the file goes to the recycle bin.
 
 **Tasks** lets the Assistant answer questions about your tasks. **Templates**
-lets it read and write templates. A template counts as a note: with
-*Read only* it changes none, and with *Change notes, ask before new notes and moves* it asks before
-each change, whatever is set here. **Tool rounds per question** limits how often
+lets it read and write templates. A profile with *Read only* changes none. **Tool rounds per question** limits how often
 it may look something up or change something before it must answer: 50 times, or up to 200.
 When they are used up, it answers with what it has, and **Continue** stands under the
 answer. It goes on from there with as many rounds again. The same button stands there

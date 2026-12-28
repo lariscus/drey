@@ -307,8 +307,8 @@ describe('a bound conversation without a confirm to show', () => {
 describe('the right to notes, for a template is one (ADR-0204)', () => {
   const rule = (notes: 'off' | 'confirm' | 'auto', own: 'confirm' | 'auto') => templateRule({ vault: { write: notes }, templates: { enabled: true, write: own } } as never);
 
-  it('the stricter of the profile and of the group decides', () => {
-    expect([rule('off', 'auto'), rule('confirm', 'auto'), rule('auto', 'confirm'), rule('auto', 'auto')]).toEqual(['off', 'confirm', 'confirm', 'auto']);
+  it('a profile that only reads changes none, and else the rule of the group decides', () => {
+    expect([rule('off', 'auto'), rule('confirm', 'auto'), rule('auto', 'confirm'), rule('auto', 'auto')]).toEqual(['off', 'auto', 'confirm', 'auto']);
   });
 
   it('read only offers no writing tool and runs none, also when it was set while the answer is written', async () => {
