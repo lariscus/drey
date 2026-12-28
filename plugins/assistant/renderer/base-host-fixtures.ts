@@ -30,7 +30,7 @@ import type {
   TurnRequest,
   TurnResult,
 } from '../../../shared/plugin-api/renderer';
-import { ABILITY_IPC, type ThingRef } from '../shared/ability-card';
+import { ABILITY_IPC, type TabRef, type ThingRef } from '../shared/ability-card';
 import { ComposerChipsService } from '../../../src/app/conversation/composer-chips.service';
 import { ConversationPartsService } from '../../../src/app/conversation/conversation-parts.service';
 import { ModelConversations, type ModelConversationsDeps } from '../../../src/app/conversation/model/model-conversations';
@@ -217,7 +217,7 @@ export function assistantWorld(options: WorldOptions = {}) {
       backend: { on: (channel: string, listener: (data: unknown) => void) => (pushes.push({ channel, listener }), off), invoke: async (channel: string, payload: unknown) => {
         const things = options.things ?? {};
         if (channel === ABILITY_IPC.ofTab) {
-          const thing = things[payload as string];
+          const thing = things[(payload as TabRef).key];
           return thing === undefined ? null : { ability: 'demo', id: thing.id };
         }
         if (channel === ABILITY_IPC.thing) {

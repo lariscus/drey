@@ -63,7 +63,7 @@ export async function runAbility(deps: TextJudge, { owner, tool }: OwnedTool, ar
   return {
     judged: { ...judged, text: forModel(judged, failed) },
     failed: failed || judged.closed,
-    done: { ability: owner.ability.id, title: tool.title, files: judged.files, ...shown },
+    done: { ability: owner.ability.id, title: (judged.closed ? '' : (said.title?.trim() ?? '')) || tool.title, files: judged.files, ...shown },
   };
 }
 

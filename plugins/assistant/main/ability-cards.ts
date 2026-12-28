@@ -5,7 +5,7 @@
  */
 import type { ChatNoteStore } from '../../../shared/conversation';
 import type { AbilityPressed, FilingReads, PluginAbilities } from '../../../shared/plugin-api';
-import { ABILITY_IPC, seenOf, type CardPressed, type CardRef, type PressRef, type ThingRef } from '../shared/ability-card.js';
+import { ABILITY_IPC, seenOf, type CardPressed, type CardRef, type PressRef, type TabRef, type ThingRef } from '../shared/ability-card.js';
 import { findCard, type ChatCardEntry, type ChatNoteView } from '../shared/chat-note.js';
 
 export interface AbilityCardsDeps {
@@ -147,7 +147,10 @@ export function handleAbilities(handle: (channel: string, run: (payload: unknown
     const { ability, id } = thingOf(payload);
     return abilities.thing(ability, id);
   });
-  handle(ABILITY_IPC.ofTab, (payload) => (typeof payload === 'string' ? abilities.thingOfTab(payload) : null));
+  handle(ABILITY_IPC.ofTab, (payload) => {
+    const { key, vaultId } = (payload ?? {}) as Partial<TabRef>;
+    return typeof key === 'string' ? abilities.thingOfTab(key, typeof vaultId === 'string' ? vaultId : undefined) : null;
+  });
   handle(ABILITY_IPC.openThing, (payload, windowId) => {
     const { ability, id } = thingOf(payload);
     abilities.openThing(ability, id, windowId);

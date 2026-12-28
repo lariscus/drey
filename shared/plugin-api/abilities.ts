@@ -84,6 +84,8 @@ export interface AbilityAnswer extends AbilityText {
   readonly isError?: true;
   /** Things of the ability ({@link AbilityThings}) shown under the answer, each a row with its title and its state now. */
   readonly shows?: readonly string[];
+  /** SDK 1.272: what this call did, in place of the tool's title in the step's row: `Read the changes`. */
+  readonly title?: string;
   /** A few words at the end of the step's row, for the owner: `3 files`. */
   readonly brief?: string;
 }
@@ -173,8 +175,11 @@ export interface AbilityThings {
    * SDK 1.268: the thing a tab shows, by the key your plugin opened it with (`documents.addDoc`); null: none of yours.
    * While he looks at it, the thing goes along with his message, as a mark he can take off, and a chat he begins there
    * belongs to it.
+   *
+   * SDK 1.272: asked of a file open as text too, with its path as `key` and its vault. Where you name a thing, the page
+   * goes along as that thing and not as a note.
    */
-  ofTab?(key: string): string | null;
+  ofTab?(key: string, vaultId?: string): string | null;
   /**
    * SDK 1.268: what the model should know of the thing, read anew for each message that carries it and never kept in the
    * chat. Judged like the answer of a tool. A plain string, and the five seconds, are as for `state`.

@@ -51,7 +51,8 @@ describe('followFocus', () => {
     expect(parts.openNote).toHaveBeenCalledTimes(1);
     expect(parts.closeNote).toHaveBeenCalledTimes(2);
     change({ ...TEXT });
-    expect(things.follow.mock.calls).toEqual([['v1::a.drawio.svg'], ['v1::a.drawio.png'], ['browser://1'], [null]]);
+    change({ ...TEXT, path: 'notes/a.md', vaultId: 'v1' });
+    expect(things.follow.mock.calls).toEqual([['v1::a.drawio.svg', undefined], ['v1::a.drawio.png', undefined], ['browser://1', undefined], [TEXT.path, undefined], ['notes/a.md', 'v1']]);
   });
 
   it('leaves a read-only claimed tab out: no note, no selection', () => {

@@ -37,15 +37,35 @@ describe('the card of a call that waits', () => {
     expect(words()).toContain(long);
     expect(words()).toContain('"deep": 1');
     expect(words()).toContain('a[U+202E]b');
-    for (const line of ['Plant a tree', 'Next to the pond.', 'From Demo.', 'This deletes something.', 'This reaches the internet or an outside service.', 'Text from others went into it: Mails.']) {
+    for (const line of ['Plant a tree', 'Next to the pond.', 'Demo deletes something.', 'Demo sends this over the internet or to another service.', 'Text from others went into it: Mails.']) {
       expect(words()).toContain(line);
     }
     expect(button('Plant')?.classList.contains('primary')).toBe(true);
   });
 
+  it('leaves out what its title names already, once for each time', () => {
+    const rows = (ask: Partial<ChatCardEntry['ask']>): readonly string[] => (world().show(card({}, ask)), [...document.querySelectorAll('dt')].map((one) => one.textContent!));
+    const title = 'Start “Print a recipe” (T-0001) with Build, 2 agents';
+    expect(rows({ title, button: 'Start', args: { ticket: 'T-0001', profile: 'Build', agents: 2 } })).toEqual([]);
+    expect(document.querySelector('.ability-input')).toBeNull();
+    expect(rows({ title, button: 'Start', args: { ticket: 'T-000', profile: 'build', again: true, note: '' } })).toEqual(['ticket', 'profile', 'again', 'note']);
+    expect(rows({ title, button: 'Start', args: { ticket: 'T-0001', other: 'T-0001' } })).toEqual(['other']);
+    expect(rows({ title, button: 'Start', args: { ticket: 't-1' } })).toEqual([]);
+    expect(rows({ title, button: 'Start', args: { ticket: 't-10' } })).toEqual(['ticket']);
+    expect(rows({ title: 'Delete old/a.md', button: 'Delete', args: { file: 'a.md', folder: 'old' } })).toEqual(['file', 'folder']);
+    expect(rows({ title: 'Plant a tree', args: { what: 'a tree' } })).toEqual(['what']); // the tool's own title says nothing of this call
+  });
+
+  it('says nothing under the input where nothing leaves the computer, or the title says all that does', () => {
+    world().show(card());
+    expect(document.querySelector('.report-note')).toBeNull();
+    world().show(card({}, { title: 'Start T-0001', button: 'Start', args: { ticket: 't-1' }, outside: 'model' }));
+    expect(document.querySelector('.report-note')).toBeNull();
+  });
+
   it('writes signs nobody sees out in the names too', () => {
-    world().show(card({}, { source: 'De\u200bmo', foreign: ['Ma\u202eils'] }));
-    expect(words()).toContain('From De[U+200B]mo.');
+    world().show(card({}, { source: 'De\u200bmo', outside: 'model', foreign: ['Ma\u202eils'] }));
+    expect(words()).toContain('De[U+200B]mo gives this to another AI model.');
     expect(words()).toContain('Ma[U+202E]ils');
   });
 
