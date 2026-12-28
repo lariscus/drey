@@ -56,7 +56,7 @@ export function createVaultMcpServer(
     // Unknown names and bad arguments come back as `isError` text from
     // `VaultTools`, so the model can correct itself.
     const result = pluginTools !== undefined && pluginTools.has(request.params.name)
-      ? await pluginTools.call(request.params.name, request.params.arguments ?? {})
+      ? await pluginTools.call(request.params.name, request.params.arguments ?? {}, reads.sources)
       : await tools.call(request.params.name, request.params.arguments ?? {}, { ...options(), foreign: () => reads.sources });
     reads.add(result.foreign ?? []);
     return { content: result.content, ...(result.isError ? { isError: true } : {}) };

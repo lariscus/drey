@@ -3,6 +3,7 @@
  * step, never gets an old value of another field back. The window applies the same change to what it shows.
  */
 import { deepEqual } from '../deep-equal';
+import { abilityKeyOf } from './ability-approval';
 import type { AppConfig } from './schema';
 
 /** Some fields of `T`, at every depth. A list is one value; `undefined` takes an entry of a record away. */
@@ -10,7 +11,7 @@ export type Fields<T> = { readonly [K in keyof T]?: T[K] extends readonly unknow
 
 export interface ConfigChange {
   readonly fields?: Fields<AppConfig>;
-  /** *Always allow* for one source of external tools: `web`, `web_search` or the id of a tool server. */
+  /** *Always allow* for one source of external tools: `web`, `web_search`, the id of a tool server, or a tool of an ability (`ability-approval.ts`). */
   readonly allowTool?: string;
 }
 
@@ -62,6 +63,11 @@ function merged(target: Plain, fields: Plain): Plain {
 }
 
 function allow({ tools }: AppConfig, source: string): void {
+  const ability = abilityKeyOf(source);
+  if (ability !== null) {
+    tools.abilities[ability] = 'allow';
+    return;
+  }
   const target = source === 'web' ? tools.webFetch : source === 'web_search' ? tools.webSearch : tools.servers.find((server) => server.id === source);
   if (target !== undefined) {
     target.approval = 'allow';

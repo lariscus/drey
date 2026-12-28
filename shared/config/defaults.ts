@@ -74,6 +74,7 @@ export function defaultToolsConfig(): ToolsConfig {
     webFetch: { enabled: false, approval: 'ask', searchForms: false },
     webSearch: { enabled: false, provider: 'duckduckgo', apiKeys: {}, baseUrl: '', approval: 'ask' },
     servers: [],
+    abilities: {},
     maxRounds: TOOL_ROUNDS_DEFAULT,
   };
 }

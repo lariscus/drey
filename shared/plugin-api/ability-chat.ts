@@ -1,0 +1,106 @@
+/**
+ * The other side of abilities (SDK 1.267, ADR-0204): what the plugin that holds the conversation with the owner needs to
+ * offer them. Drey holds the rules. The conversation keeps the cards and the marks of its chat, and hands over his click.
+ */
+import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
+import type { Unsubscribe } from './main-plugin-api';
+
+/** A call that waits for the owner's click: what its card shows, and all that the click needs. The chat keeps it as it is. */
+export interface AbilityAsk {
+  readonly id: string;
+  readonly ability: string;
+  /** The ability's name, as the owner reads it. */
+  readonly source: string;
+  readonly tool: string;
+  readonly args: AbilityArgs;
+  readonly title: string;
+  readonly text?: string;
+  /** Absent: the plugin made no card of its own, and the conversation names the button. */
+  readonly button?: string;
+  readonly does: AbilityEffect;
+  readonly outside?: AbilityOutside;
+  /** The workspace the click runs in; null: none was open. */
+  readonly workspaceId: string | null;
+  /** The sources of text from others the chat had read when the model wrote the input. */
+  readonly foreign: readonly string[];
+}
+
+/** What a call that ran leaves in the chat's record. */
+export interface AbilityDone {
+  readonly ability: string;
+  /** The owner's words for the call. */
+  readonly title: string;
+  readonly brief?: string;
+  readonly shows?: readonly string[];
+  /** The files its answer holds something of: they are judged again when the answer is sent again. */
+  readonly files: readonly AbilityFile[];
+}
+
+/** `MainChatOptions.abilities`: the call is a turn of a chat the owner sees, and takes the abilities. */
+export interface AbilityConversation {
+  /** The guides the model read in earlier answers of the chat, by their ids. */
+  readonly guidesRead: readonly string[];
+  /** The owner pointed at an element of a web page in this chat: then nothing is prepared without his click either. */
+  readonly pointed: boolean;
+  /** A call waits for his click. The model is told so and goes on. */
+  onAsk(ask: AbilityAsk): void;
+  /** The tool call that runs now has answered. */
+  onDone(done: AbilityDone): void;
+}
+
+/** The owner's click on a card. */
+export interface AbilityPress {
+  readonly ask: AbilityAsk;
+  /** The reader of the chat, and whether it read something private by now. */
+  readonly mayReadPrivate: boolean;
+  readonly private: boolean;
+  /** His Stop. */
+  readonly signal: AbortSignal;
+  /** Called when all is checked, right before the tool runs. A rejection keeps it from running. */
+  readonly starting: () => Promise<void>;
+}
+
+/**
+ * Nothing ran. `gone`: the plugin or the tool is not there. `workspace`: the card's workspace is not there. `private`: the
+ * chat read something private since. `input`: the tool takes another input by now. `said`: the plugin says why, in `text`.
+ */
+export interface AbilityRefused {
+  readonly kind: 'refused';
+  readonly why: 'gone' | 'workspace' | 'private' | 'input' | 'said';
+  readonly text?: string;
+}
+
+export type AbilityPressed =
+  /** It ran. `text` is what the model may read of the answer. */
+  | { readonly kind: 'done'; readonly text: string; readonly failed: boolean; readonly private: boolean; readonly foreign: readonly string[]; readonly done: AbilityDone }
+  /** Nothing ran: the card would say something else by now. The marks are of the new card's words. */
+  | { readonly kind: 'changed'; readonly ask: AbilityAsk; readonly private: boolean; readonly foreign: readonly string[] }
+  | AbilityRefused
+  /** It was stopped, or the plugin went, while it ran: it may have been done. */
+  | { readonly kind: 'unsure' };
+
+/** A line on how things stand, judged for the reader of the message. */
+export interface AbilityState {
+  readonly ability: string;
+  /** For the model; null: the reading failed. */
+  readonly text: string | null;
+  readonly private: boolean;
+  readonly foreign: readonly string[];
+}
+
+/** `ctx.abilities`. All but `register` is for the plugin that holds the conversation. */
+export interface PluginAbilities {
+  /**
+   * Never throws: a part that cannot be taken is left out and logged. The ability goes with the plugin. Once the plugin
+   * is switched off, nothing of it is called any more, also in an answer that is being written.
+   */
+  register(ability: PluginAbility): Unsubscribe;
+  /** The lines of all abilities for one message. */
+  states(request: AbilityRequest): Promise<readonly AbilityState[]>;
+  press(press: AbilityPress): Promise<AbilityPressed>;
+  /** A thing as it is now; null: it is gone, or its plugin is. */
+  thing(ability: string, id: string): Promise<AbilityThing | null>;
+  openThing(ability: string, id: string, windowId: number): void;
+  /** Called when things changed or an ability came or went. */
+  onChange(listener: () => void): Unsubscribe;
+}

@@ -1,8 +1,9 @@
 /**
- * Abilities (ADR-0204): what a plugin adds to Pia in one registration, `ctx.abilities.register`. Every part but the id
- * and the name is optional. Tools and guide go into the registries behind `ctx.tools` and `ctx.guides`, so a name is
- * taken once for all of them. The registry is Drey's: with Pia switched off an ability stays registered, nothing of it
- * is called, and its tools marked `mcp` go on answering connected programs.
+ * Abilities (SDK 1.267, ADR-0204): what a plugin adds to Pia in one registration, `ctx.abilities.register`. Every part
+ * but the id and the name is optional. The guide goes into the registry behind `ctx.guides`. The tools run on a way of
+ * their own, which holds the rule of each: they never come with the tool groups of `ctx.tools`. The registry is Drey's:
+ * with Pia switched off an ability stays registered, nothing of it is called, and its tools marked `mcp` go on answering
+ * connected programs.
  *
  * ```ts
  * ctx.abilities.register({
@@ -35,15 +36,28 @@ import type { Unsubscribe } from './main-plugin-api';
  */
 export type AbilityEffect = 'reads' | 'prepares' | 'changes' | 'deletes';
 
+/**
+ * What of a call leaves this computer. Both are closed in a chat that read something private.
+ * - `model`: words go to a model other than the chat's, or are kept where other models read them later.
+ * - `world`: they reach the internet or a service outside. Such a call needs the Web button, and one that runs without a
+ *   card is asked about until the owner chose *Always allow* for this tool.
+ *
+ * A word this Drey does not know counts as `world`.
+ */
+export type AbilityOutside = 'model' | 'world';
+
 /** A tool's arguments, checked against its `parameters` before the plugin sees them. */
 export type AbilityArgs = Readonly<Record<string, unknown>>;
 
-/** A file whose text, or with `of: 'name'` whose name alone, stands in a text for the model. */
+/**
+ * A file whose text stands in a text for the model. `of: 'name'`: its name alone. `of: 'folder'`: something of the files
+ * below that folder, and it is not known of which.
+ */
 export interface AbilityFile {
   readonly vaultId: string;
   /** Vault-relative. */
   readonly path: string;
-  readonly of?: 'name';
+  readonly of?: 'name' | 'folder';
 }
 
 /**
@@ -53,13 +67,13 @@ export interface AbilityFile {
  */
 export interface AbilityText {
   readonly text: string;
-  /** The files it holds something of; `[]`: none. Absent: Drey takes whatever in it looks like a path. */
-  readonly files?: readonly AbilityFile[];
+  /** The files it holds something of; `[]`: none. */
+  readonly files: readonly AbilityFile[];
   /** It holds something private that lies in no file of a vault. */
   readonly private?: true;
   /**
-   * Who wrote text of others in it, by the names the owner reads. Absent: nobody, but for a tool that reaches
-   * `outside`, whose answer then counts as text from others under the ability's name. `[]` says that every word is the
+   * Who wrote text of others in it, by the names the owner reads. Absent: nobody, but for a call that reaches the
+   * `world`, whose answer then counts as text from others under the ability's name. `[]` says that every word is the
    * plugin's or the owner's own.
    */
   readonly foreign?: readonly string[];
@@ -68,7 +82,7 @@ export interface AbilityText {
 export interface AbilityAnswer extends AbilityText {
   /** The call failed; `text` says how to correct it. */
   readonly isError?: true;
-  /** Things of the ability ({@link AbilityThings}) shown below the step, each a row with its title and its state now. */
+  /** Things of the ability ({@link AbilityThings}) shown under the answer, each a row with its title and its state now. */
   readonly shows?: readonly string[];
   /** A few words at the end of the step's row, for the owner: `3 files`. */
   readonly brief?: string;
@@ -76,6 +90,8 @@ export interface AbilityAnswer extends AbilityText {
 
 /** What a reading for a message knows of it. */
 export interface AbilityRequest {
+  /** The workspace the chat's message was sent from; a click on a card runs in the one of its card. Null: none is open. */
+  readonly workspaceId: string | null;
   /** The vaults the chat reaches; empty: none. */
   readonly vaultIds: readonly string[];
   /** Whether the model may read *Private* folders. Drey judges the answer in any case. */
@@ -84,28 +100,30 @@ export interface AbilityRequest {
 }
 
 export interface AbilityCall extends AbilityRequest {
-  /** The same for a second attempt at the same call: what was done under it already is not done again. */
+  /** One id for each call. The card of a call and the click on it have the same. */
   readonly id: string;
   /** `chat`: the model called. `click`: the owner pressed the card, maybe days later: check that it still fits. `program`: a program connected over MCP. */
   readonly from: 'chat' | 'click' | 'program';
   /** The sources of text from others the chat had read. Keep them with what you store or hand on. */
   readonly foreign: readonly string[];
-  /** The thing the chat belongs to, when it is one of this ability. */
-  readonly thing?: string;
 }
 
-/** The card for a call that needs a click. Drey adds the button, the sources of text from others and the whole input. */
+/**
+ * The card for a call that needs a click. Drey adds the button, the sources of text from others and the whole input. It is
+ * made again at the click: where anything of it differs, the new card is shown and nothing runs.
+ */
 export interface AbilityCard {
   readonly title: string;
   readonly text?: string;
   /** The button's label: what the click does. */
   readonly button: string;
-  /** Drawn by a renderer of the plugin's own (`api.conversations.registerCardRenderer`), above Drey's button. */
-  readonly render?: { readonly renderer: string; readonly data: unknown };
 }
 
 export interface AbilityTool {
-  /** Letters, digits, `_`, at most 64. Prefix it with your plugin: a name another tool has is refused and logged. */
+  /**
+   * Letters, digits, `_`, at most 64. Prefix it with your plugin: a name another tool has is refused and logged. With the
+   * ability's id it is what the owner's *Always allow* is kept by, so another name is asked about again.
+   */
   readonly name: string;
   /** The owner's words for a call, from the plugin's catalog: `Read the changes`. */
   readonly title: string;
@@ -117,8 +135,8 @@ export interface AbilityTool {
   readonly parameters: ToolParameters;
   /** The function is for one tool with several kinds of work, and is asked for each call. If it throws, the call counts as `deletes`. */
   readonly does: AbilityEffect | ((args: AbilityArgs) => AbilityEffect);
-  /** Something of the call leaves this computer, also to a model other than the chat's. Closed in a chat that read something private. */
-  readonly outside?: true;
+  /** Absent: nothing of a call leaves this computer. The function is asked for each call; if it throws, the call counts as `world`. */
+  readonly outside?: AbilityOutside | ((args: AbilityArgs) => AbilityOutside | null);
   /** The owner is asked before every call, also where Drey would not ask. */
   readonly asks?: true;
   /** There before the guide is read: for the few tools a request cannot wait for. Without a guide all are. */
@@ -127,10 +145,11 @@ export interface AbilityTool {
   readonly mcp?: true;
   /**
    * Does the work, after the owner's click where one is needed. No time limit: his Stop aborts `signal`, and the chat
-   * goes on without waiting for the answer. A throw reaches the model as `Error: <message>`.
+   * goes on without waiting for the answer. A throw reaches the model as `Error: <message>`. A plain string says that it
+   * holds nothing of any file. Drey never runs a call again by itself.
    */
   run(args: AbilityArgs, call: AbilityCall): Promise<string | AbilityAnswer>;
-  /** The card's words, or a text that tells the model why the call cannot be made. Absent: the title and the input. */
+  /** The card's words, or a text that says why the call cannot be made. Changes nothing. Absent: the title and the input. */
   card?(args: AbilityArgs, call: AbilityCall): Promise<AbilityCard | string>;
 }
 
@@ -139,70 +158,33 @@ export interface AbilityThing {
   readonly title: string;
   /** How it stands: `1 of 3 done`. */
   readonly state?: string;
-  /** A name of the app's icon set. */
-  readonly icon?: string;
 }
 
-/**
- * What the ability is about, one by one, each with a stable id. A thing can stand as a row in a chat, as what the owner
- * has open above the message field, and as what a chat belongs to.
- */
+/** What the ability is about, one by one, each with a stable id. A thing stands as a row in a chat. */
 export interface AbilityThings {
   /** As it is now; null: it is gone. */
   read(id: string): Promise<AbilityThing | null>;
-  /** What the model gets when the thing goes along with a message: open, or the chat belongs to it. */
-  about?(id: string, request: AbilityRequest): Promise<AbilityText | null>;
-  /** The thing a tab of the plugin's shows, by the kind and key it was opened with; null: none. */
-  ofTab?(tab: { readonly kind: string; readonly key: string }): string | null;
   /** The owner pressed a row: show the thing in that window. */
   open?(id: string, windowId: number): void;
-}
-
-/** Something that goes no further without the owner: the only reason Pia speaks by herself. News is none. */
-export interface AbilityWait {
-  /** The same as long as the same thing waits, also after a restart: it is told once. */
-  readonly key: string;
-  /** `decide`: something is ready for his yes or no. `answer`: somebody asked him. `stuck`: it failed, and only he can help. */
-  readonly because: 'decide' | 'answer' | 'stuck';
-  /** One sentence for the owner, in the plugin's own words: nothing private and nothing others wrote. */
-  readonly say: string;
-  readonly thing?: string;
 }
 
 export interface PluginAbility {
   /** `<plugin id>` or `<plugin id>.<name>`; another one, or a taken one, is refused and logged. */
   readonly id: string;
-  /** What the owner reads as the source of a tool. */
+  /** What the owner reads as the source of a tool, in the words of the plugin's catalog. */
   readonly name: string;
   readonly tools?: readonly AbilityTool[];
   /**
    * When and how to use the tools, understood without Pia like their descriptions. The tools without `first` come into
-   * a chat with its reading, or with a thing of the ability, and stay. No rule may stand only here: a model can skip it.
+   * a chat with its reading and stay. No rule may stand only here: a model can skip it.
    */
   readonly guide?: PluginGuide;
   /**
-   * One line on how things stand, for every message, in the plugin's own words: nothing private and nothing others
-   * wrote. Null: nothing to say. Drey records how much room it takes.
+   * One line on how things stand, for every message; null: nothing to say. A plain string is in the plugin's own words
+   * and holds nothing of any file. One that takes longer than five seconds or throws is left out, and the model is told.
    */
-  state?(request: AbilityRequest): Promise<string | null>;
+  state?(request: AbilityRequest): Promise<string | AbilityText | null>;
   readonly things?: AbilityThings;
-  /** All that waits for the owner now. Drey finds out what is new by the keys; a throw means unknown, not nothing. */
-  waiting?(): Promise<readonly AbilityWait[]>;
-  /** Tell Drey that things or what waits changed, so it reads them again. */
+  /** Tell Drey that things changed, so it reads the rows again. */
   onChange?(changed: () => void): Unsubscribe;
-}
-
-/** `ctx.abilities`. */
-export interface PluginAbilities {
-  /**
-   * Never throws: a part that cannot be taken is left out and logged. The ability goes with the plugin. Once the plugin
-   * is switched off, nothing of it is called any more, also in an answer that is being written.
-   */
-  register(ability: PluginAbility): Unsubscribe;
-}
-
-/** `api.abilities`, in the window. */
-export interface WindowAbilities {
-  /** The newest chat that belongs to the thing, or a new one, in Pia's panel. False: Pia is switched off, so show no such button. */
-  openChat(ability: string, thing: string): boolean;
 }

@@ -1,7 +1,15 @@
 /**
- * The places a tool that is not known here may have named: whatever reads like a path in its arguments and its answer.
+ * The places a text may name where nobody says which files it holds: whatever in it reads like a path.
  * More is taken than was meant; what is no file of a vault closes nothing.
  */
+import { attachmentPath, isAbsoluteNotePath } from '../conversation';
+import { cleanPath } from './paths';
+
+/** A vault as a path can lie in it; `path`: its folder on the disk. */
+export interface NamedVault {
+  readonly id: string;
+  readonly path?: string;
+}
 
 /** Words before a path that may belong to it: folders have spaces in their names. */
 const WORDS_BEFORE = 4;
@@ -13,6 +21,23 @@ export const ENDING = /\.[a-z\d]{1,8}$/i;
 
 /** The paths `values` may name, each once. */
 export const pathsIn = (...values: readonly unknown[]): readonly string[] => [...new Set(values.flatMap(textsOf).flatMap(pathsOf))];
+
+/** Where a path that names no vault may lie: under its folder on the disk, or in any of them. What cannot be the path of a file was none. */
+export function placesNamed(path: string, vaults: readonly NamedVault[]): readonly { readonly path: string; readonly vaultId: string }[] {
+  if (isAbsoluteNotePath(path)) {
+    return placesOnDisk(path, vaults);
+  }
+  const relative = attachmentPath(cleanPath(path));
+  return relative === null ? [] : vaults.map(({ id }) => ({ path: relative, vaultId: id }));
+}
+
+/** Where a path of the disk lies in the vaults, whose folders may lie in each other. */
+function placesOnDisk(path: string, vaults: readonly NamedVault[]): readonly { readonly path: string; readonly vaultId: string }[] {
+  const slashes = (one: string): string => one.replace(/\\/g, '/').replace(/\/+$/, '');
+  return vaults.flatMap(({ id, path: root }) =>
+    root !== undefined && slashes(path).toLowerCase().startsWith(`${slashes(root).toLowerCase()}/`) ? [{ path: slashes(path).slice(slashes(root).length + 1), vaultId: id }] : [],
+  );
+}
 
 /** Every text in a value, also in one that is written as JSON. */
 function textsOf(value: unknown): readonly string[] {

@@ -5,8 +5,7 @@
  * missing). Any other tool, such as one of a server the owner connected, is asked for whatever reads like a path.
  */
 import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
-import { isAccessRefusal } from '../../../shared/vault-tools';
-import { ENDING, pathsIn } from './named-files.js';
+import { ENDING, isAccessRefusal, pathsIn } from '../../../shared/vault-tools';
 
 /** A file as the entry names it. */
 export interface ToolFile {

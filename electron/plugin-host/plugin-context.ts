@@ -274,6 +274,8 @@ export function buildLlmContext(
     | 'repoTools'
     | 'readPoint'
     | 'conversationTools'
+    | 'abilities'
+    | 'turnProject'
     | 'guides'
     | 'pictures'
     | 'log'
@@ -301,7 +303,8 @@ export function buildLlmContext(
           ...(tools.run === null
             ? {}
             : {
-                tools: [...tools.merged],
+                // Not a copy: a tool may come while the answer is written.
+                tools: tools.merged,
                 onToolCall: tools.run,
                 onCleared: tools.cleared,
                 maxToolRounds: tools.maxToolRounds,

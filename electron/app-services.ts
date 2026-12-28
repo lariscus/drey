@@ -41,7 +41,7 @@ import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
 import { createPluginProjects, type PluginProjects } from './plugin-projects';
-import { AskedInstalls, DocumentRoutes, ManagedVaults, PluginConfigStore, PluginDialogs, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
+import { AskedInstalls, DocumentRoutes, DREY_TOOL_NAMES, judgeRead, ManagedVaults, PluginConfigStore, PluginDialogs, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
 import { SessionBackupStore } from './session';
 import { SpellcheckService } from './spellcheck';
 import { WorkerSpellEngine } from './worker-spell-engine';
@@ -69,6 +69,7 @@ import { TopicPages } from './topic-page';
 import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
+import { createAbilities } from './abilities';
 import { createGuides } from './guides';
 import { atomicWriteFile } from './safe-file';
 import { deskDistDir } from './app-paths';
@@ -350,6 +351,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const turnProject = new TurnProject({
     activeVaultId: () => vaultManager.getActiveVaultId(),
     listVaults: () => vaultManager.listVaults(),
+    listAllVaults: () => vaultManager.listAllVaults(),
     listWorkspaces: () => vaultManager.listWorkspaces(),
   });
   const readPoint = new ReadPoint({
@@ -502,6 +504,18 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   );
   // req-883 (ADR-0133): the tool groups plugins register once, for the calls that name them and for the MCP server.
   const conversationTools = new ConversationTools((message) => consoleLog(message, 'warn'));
+  // ADR-0204: what plugins add to Pia, for her answers, for the owner's click and for the MCP server.
+  const abilities = createAbilities({
+    config: () => appConfig.get(),
+    guides,
+    mcp: pluginMcpTools,
+    project: turnProject,
+    vaultTools,
+    approve: (request, signal) => deps.toolApprovalBridge.request(request, signal),
+    judge: (file, opts) => judgeRead({ vaultManager, readPoint, packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader) }, file, opts),
+    reserved: DREY_TOOL_NAMES,
+    log: (message) => consoleLog(message, 'warn'),
+  });
   // Only where an installer replaces the folder of a running Drey, and where it was tried: on Linux the service runs from Drey's files.
   const installedOnWindows = app.isPackaged && process.platform === 'win32';
   const pluginsFolder = path.join(app.getPath('userData'), 'plugins');
@@ -584,6 +598,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTurns,
     conversationTools,
     guides,
+    abilities,
     skills: skills.reader,
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     packagedServers: () => agentPlugins.servers(),

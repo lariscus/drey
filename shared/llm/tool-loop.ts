@@ -254,14 +254,14 @@ export async function runToolLoop(
   options: ToolLoopOptions,
   port: ToolLoopPort,
 ): Promise<LlmChatResult> {
-  const specs = new Map((options.tools ?? []).map((spec) => [spec.name, spec]));
-  const offered = new Set(specs.keys());
+  // Read at each use: a tool may come while the answer is written, such as those of a guide the model read.
+  const specsNow = (): ReadonlyMap<string, ToolSpec> => new Map((options.tools ?? []).map((spec) => [spec.name, spec]));
   const maxRounds = options.maxToolRounds ?? DEFAULT_TOOL_ROUNDS;
   const convo: ChatMessage[] = [...messages];
   const toolTrace: ChatMessage[] = [];
   const usage: LlmUsage = {};
   const room = new LoopRoom(options.room, convo, options);
-  let mode: ToolMode = specs.size > 0 && options.onToolCall !== undefined ? 'tools' : 'plain';
+  let mode: ToolMode = specsNow().size > 0 && options.onToolCall !== undefined ? 'tools' : 'plain';
   let toolsDropped = false;
   let budgetExhausted = false;
   let rounds = 0;
@@ -329,7 +329,7 @@ export async function runToolLoop(
     let { text, toolCalls } = reply;
     let replay = reply.replay;
     if (mode === 'tools' && toolCalls.length === 0 && text !== '') {
-      const written = parseTextToolCalls(text, offered);
+      const written = parseTextToolCalls(text, new Set(specsNow().keys()));
       if (written !== null) {
         ({ text } = written);
         toolCalls = written.calls;
@@ -362,7 +362,7 @@ export async function runToolLoop(
       let final: string | null = null;
       const shown: ChatAttachment[] = [];
       for (const call of toolCalls) {
-        const answer = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runCall(call, specs, options);
+        const answer = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runCall(call, specsNow(), options);
         const result = answerText(answer);
         const pictures = answerPictures(answer);
         const toolTurn: ChatMessage = { role: 'tool', tool_call_id: call.id, content: room.full ? result : room.take(call, result, pictures.length) };

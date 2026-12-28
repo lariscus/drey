@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ChatToolEntry } from '../shared/chat-note';
 import { FINDERS, toolSteps } from './tool-files';
-import { pathsIn } from './named-files';
+import { pathsIn } from '../../../shared/vault-tools';
 import { placesOf } from './tool-places';
 
 /** Where a tool may be written that a chat is offered. */

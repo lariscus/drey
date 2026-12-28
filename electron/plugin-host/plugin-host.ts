@@ -79,7 +79,9 @@ import type { PicturesForCalls } from '../pictures';
 import type { BudgetService } from '../budget';
 import { pluginOfPart, type DreyService, type PluginOfPart } from '../service';
 import type { ChatNoteStore, ConversationTitles } from '../../shared/conversation';
+import type { Abilities } from '../abilities';
 import type { GuideRegistry } from '../guides';
+import type { PluginAbilities } from '../../shared/plugin-api/ability-chat';
 import type { PluginSkills } from '../../shared/plugin-api/skills';
 import { registerToolGroup, type ConversationTools, type ConversationTurns, type TurnProject, chatNotesFor } from '../conversation';
 import {
@@ -244,11 +246,13 @@ export interface PluginHostDeps {
   /** req-878 (ADR-0133): the base's responder registry behind `ctx.conversations.registerResponder`; absent in specs. */
   readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'registerTargetReader' | 'privacy'>;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
-  readonly turnProject?: Pick<TurnProject, 'runs' | 'activeVaultId' | 'listVaults' | 'listWorkspaces'>;
+  readonly turnProject?: Pick<TurnProject, 'runs' | 'activeVaultId' | 'listVaults' | 'listWorkspaces' | 'workspaceId'>;
   /** req-883 (ADR-0133): the conversation tools' registry behind `ctx.tools.register`; absent in specs. */
   readonly conversationTools?: ConversationTools;
   /** ADR-0175: the guides behind `ctx.guides` and `guide_read`; absent in specs. */
   readonly guides?: GuideRegistry;
+  /** ADR-0204: what plugins add to Pia, behind `ctx.abilities`; absent in specs. */
+  readonly abilities?: Abilities;
   /** ADR-0181: what a model may have of the owner's skills, behind `ctx.skills`; absent in specs. */
   readonly skills?: PluginSkills;
   /**
@@ -282,6 +286,18 @@ export interface PluginHostDeps {
 export { assistantVaultOptions } from './plugin-context';
 
 /** A host without skills. */
+/** `ctx.abilities` of one plugin. */
+function pluginAbilities(abilities: Abilities | undefined, pluginId: string, track: (off: () => void) => () => void): PluginAbilities {
+  return {
+    register: (ability) => (abilities === undefined ? () => undefined : track(abilities.register(pluginId, ability))),
+    states: (request) => abilities?.states(request) ?? Promise.resolve([]),
+    press: (press) => abilities?.press(press) ?? Promise.resolve({ kind: 'refused', why: 'gone' }),
+    thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
+    openThing: (ability, thing, windowId) => abilities?.openThing(ability, thing, windowId),
+    onChange: (listener) => (abilities === undefined ? () => undefined : track(abilities.onChange(listener))),
+  };
+}
+
 const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined };
 
 export class PluginHost {
@@ -1158,6 +1174,8 @@ export class PluginHost {
         list: () => this.deps.guides?.list() ?? [],
         read: ({ argsJson, vaultIds, signal }) => this.deps.guides?.read({ argsJson, vaultIds, ...(signal === undefined ? {} : { signal }) }) ?? Promise.resolve('Error: this Drey has no guides.'),
       },
+      // SDK 1.267 (ADR-0204): what the plugin adds to Pia goes with it.
+      abilities: pluginAbilities(this.deps.abilities, id, track),
       // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press.
       skills: this.deps.skills ?? NO_SKILLS,
       companion: {

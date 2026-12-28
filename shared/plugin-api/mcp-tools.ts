@@ -32,9 +32,10 @@ export interface PluginMcpToolResult {
 export interface PluginMcpToolProvider {
   /** The current tool list — read fresh on every `tools/list`. */
   readonly tools: () => readonly PluginMcpTool[];
-  /** Runs one tool by wire name. A failed call is `isError` text the model can act on. */
+  /** Runs one tool by wire name. A failed call is `isError` text the model can act on. `foreign` (SDK 1.267): the sources of text from others the program read through Drey. */
   readonly call: (
     name: string,
     args: Readonly<Record<string, unknown>>,
+    foreign?: readonly string[],
   ) => Promise<PluginMcpToolResult>;
 }
