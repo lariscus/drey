@@ -20,7 +20,7 @@
  *   tool or file for them.
  */
 import { CONTEXT_FULL, flattenMessages, type ChatMessage, type LlmCapabilities, type LlmChatResult } from '../../../shared/llm';
-import { AppConfigStore } from '../../app-config';
+import type { AppConfig } from '../../../shared/app-config';
 import { modelOfCall } from '../call-target';
 import { LlmChatOptions } from '../llm-client';
 import { LlmError } from '../llm-errors';
@@ -69,7 +69,7 @@ export class ClaudeCodeCliProvider extends CliProviderBase {
 
   /** `folder`: the program's own folder, empty but for a running call. */
   constructor(
-    private readonly config: AppConfigStore,
+    private readonly config: { get(): Pick<AppConfig, 'llm'> },
     private readonly folder: () => string,
   ) {
     super();

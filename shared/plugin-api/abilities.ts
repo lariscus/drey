@@ -98,6 +98,8 @@ export interface AbilityRequest {
   readonly vaultIds: readonly string[];
   /** Whether the model may read *Private* folders. Drey judges the answer in any case. */
   readonly mayReadPrivate: boolean;
+  /** SDK 1.278: the id of the profile that answers; absent: nobody answers with one, as in a click or a call over MCP. */
+  readonly profile?: string;
   /**
    * SDK 1.276 (ADR-0215): the message, or the click, comes from a page outside Drey, where Drey's own tools
    * for his notes and code are closed. What your tool answers there is your rule: what should stay on the computer, leave

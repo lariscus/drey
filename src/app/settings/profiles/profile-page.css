@@ -1,0 +1,30 @@
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.from {
+  flex: none;
+  color: var(--set-hint);
+  font-weight: 400;
+}
+
+.here {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The chosen level is a quiet fill here: beside switches the accent would read as "on". */
+.segmented button.active {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

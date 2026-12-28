@@ -61,6 +61,8 @@ export interface GroupRequest {
   readonly writable: boolean;
   /** Names the call already offers; registered tools of the same name are left out. */
   readonly taken: ReadonlySet<string>;
+  /** Whether the profile of the turn may use what a plugin adds; absent: all. */
+  readonly mayUse?: (pluginId: string) => boolean;
 }
 
 export class ConversationTools {
@@ -85,12 +87,17 @@ export class ConversationTools {
     };
   }
 
+  /** Whether a plugin has a group the chats take. */
+  isOf(pluginId: string): boolean {
+    return this.entries.some((entry) => entry.pluginId === pluginId && entry.provider.chat !== false);
+  }
+
   /** The registered groups' tools for one call; none when it names no group. */
   forCall(request: GroupRequest): CallGroupTools {
     const owners = new Map<string, ConversationToolProvider>();
     const specs: ToolSpec[] = [];
     for (const { pluginId, provider } of this.entries) {
-      if (provider.chat === false || !named(request.groups, provider.group) || (provider.writes && !request.writable)) {
+      if (request.mayUse?.(pluginId) === false || provider.chat === false || !named(request.groups, provider.group) || (provider.writes && !request.writable)) {
         continue;
       }
       for (const spec of readSpecs(provider, (error) => this.log(`tool group "${provider.group}" of "${pluginId}" listed nothing: ${error}`))) {

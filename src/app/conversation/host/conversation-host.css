@@ -1897,6 +1897,21 @@ input.assistant-picker-input {
   background: var(--press-bg);
 }
 
+/* The profiles stand over the models, a line between them as before the levels. */
+.assistant-model-profiles:not(:empty) {
+  padding-inline: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--divider-faint);
+}
+
+.assistant-model-menu .assistant-picker-head {
+  padding-inline: var(--space-3);
+}
+
+.assistant-model-profiles .assistant-picker-head {
+  padding-inline: var(--space-2);
+}
+
 .assistant-model-section-head {
   margin-top: var(--space-1);
   padding: var(--space-2) var(--space-2) var(--space-1);

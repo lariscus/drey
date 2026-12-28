@@ -7,7 +7,6 @@ import {
   TOOL_ROUNDS_MIN,
   ToolApprovalMode,
   ToolWriteMode,
-  VaultWriteMode,
   WEB_SEARCH_PROVIDERS,
   WebSearchProvider,
   WebSearchProviderInfo,
@@ -117,11 +116,6 @@ export class SettingsTools {
     this.settings.patchTools(
       (t) => void (t.maxRounds = Math.min(TOOL_ROUNDS_MAX, Math.max(TOOL_ROUNDS_MIN, value))),
     );
-  }
-
-  protected setVaultWrite(mode: string): void {
-    const write: VaultWriteMode = mode === 'off' || mode === 'auto' ? mode : 'confirm';
-    this.settings.patchTools((t) => void (t.vault.write = write));
   }
 
   protected setTasksEnabled(on: boolean): void {

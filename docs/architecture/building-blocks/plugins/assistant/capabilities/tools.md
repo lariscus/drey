@@ -201,6 +201,10 @@ The instructions hold the name and one line of each skill in use (`skillLayer`):
 
 While a skill is the open note, `SKILL_OPEN_ROLE` tells the model that it is worked on here and not followed.
 
+### What a profile may use
+
+A [profile](a-turn.md#the-profile-of-a-turn) has rights: how it may change notes, whether it may use the web, and which plugins and plugin folders it may use. `callTools` leaves out what the profile may not use, and refuses the call too, should a model name such a tool all the same. For the right to notes the tools of a call follow the same setting as before, now read from the profile. What a chat has read, private folders or text from others, belongs to the chat and stays when you change the profile.
+
 ## The flow of a call
 
 ```mermaid

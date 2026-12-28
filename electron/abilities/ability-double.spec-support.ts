@@ -15,7 +15,7 @@ export const tool = (name: string, more: Partial<AbilityTool> = {}): AbilityTool
 /** The things of an ability; every id is one. */
 export const things = (more: Partial<AbilityThings> = {}): { readonly things: AbilityThings } => ({ things: { read: async (id) => ({ title: `Thing ${id}` }), ...more } });
 
-export function abilityHost(more: { readonly stateLimitMs?: number } = {}) {
+export function abilityHost(more: { readonly stateLimitMs?: number; readonly mayUse?: (pluginId: string) => boolean } = {}) {
   const log: string[] = [];
   const worldAsked: WorldQuestion[] = [];
   const programAsked: string[] = [];
@@ -24,6 +24,7 @@ export function abilityHost(more: { readonly stateLimitMs?: number } = {}) {
   const says = { world: true, program: null as string | null, workspaces: ['w1'] };
   const host = new Abilities(
     {
+      ...(more.mayUse === undefined ? {} : { mayUse: more.mayUse }),
       reserved: new Set(['vault_read']),
       log: (message) => void log.push(message),
       guide: (_plugin, guide) => (guides.has(guide.id) ? null : (guides.add(guide.id), () => void guides.delete(guide.id))),

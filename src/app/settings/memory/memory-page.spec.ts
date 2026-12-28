@@ -46,19 +46,18 @@ describe('Settings, Assistant, Memory', () => {
       { ...about, lines: [line({})], removed: [] },
       { ...project, lines: [line({ id: 'b', about: 'project', title: 'Messwerte als CSV', text: 'Je Tag eine Datei.', by: 'agents' }), line({ id: 'c', about: 'project', title: 'Anna fehlt im Mai', text: 'Anna fehlt im Mai', by: 'pia', private: true })], removed: [] },
     ]);
-    expect(text()).toContain('About you 1 line');
-    expect(text()).toContain('About Cookbook 2 lines');
-    await press('[data-action="open-memory-project"]');
+    expect(text()).toContain('1 line about you, 2 about Cookbook');
+    await press('[data-action="open-memory"]');
     for (const part of ['ich arbeite freitags nie', 'Messwerte als CSV', 'Je Tag eine Datei.', 'Written by an agent', 'Not in your words · Private']) {
       expect(text()).toContain(part);
     }
     await press('[data-action="back"]');
-    expect(text()).toContain('About you 1 line');
+    expect(text()).toContain('1 line about you, 2 about Cookbook');
   });
 
   it('changes, deletes and brings back exactly the line he means', async () => {
     const { api, press, type } = await draw([{ ...about, lines: [line({ private: true })], removed: [line({ id: 'old', left: '2026-12-27' })] }]);
-    await press('[data-action="open-memory-owner"]');
+    await press('[data-action="open-memory"]');
     await press('[data-action="change"]');
     await type('textarea', 'ich arbeite montags nie');
     await press('[data-action="save"]');
@@ -72,7 +71,7 @@ describe('Settings, Assistant, Memory', () => {
 
   it('keeps what he typed when it cannot be saved, and says why', async () => {
     const { root, press, type, text } = await draw([{ ...about, lines: [line({})], removed: [], problem: 'not UTF-8' }], { ok: false, why: 'long' });
-    await press('[data-action="open-memory-owner"]');
+    await press('[data-action="open-memory"]');
     expect(text()).toContain('Part of this cannot be read: not UTF-8');
     await press('[data-action="change"]');
     await type('textarea', 'x'.repeat(400));

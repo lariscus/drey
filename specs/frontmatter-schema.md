@@ -245,7 +245,9 @@ turn failed or was cut: the chat is then bound to connections allowed to read
 *Private* (ADR-0141), and its draft is never written to disk; and `readForeign: ["<source>", …]`, one line of quoted
 names, once a turn read text from others (ADR-0152), written and kept in the same way: every change of the chat is then
 asked. A value that cannot be read counts as one unnamed source); and `effort: low|medium|high`, the effort level the
-owner picked for the chat, taken away when he goes back to *Default*. Any other value counts as none). Body: one heading per turn, `## User` or the name of who
+owner picked for the chat, taken away when he goes back to *Default*. Any other value counts as none); and `profile`, the id of the Assistant's profile the chat goes on with, absent for
+the default one (an id that no longer exists counts as the default one); and `pickedModel`, the model the owner picked for
+the chat in place of the profile's, taken away when he goes back to it (ADR-0204). Body: one heading per turn, `## User` or the name of who
 answered: `## Assistant`, or the name of the companion a plugin brings (Crew: `## Pia`). Both
 are read in every file, also mixed in one. Any other name (letters, digits, spaces, `.`, `'`, `’`, `-`, at most 40
 characters, never `User`; else `Assistant` is written) counts as a turn only when the meta comment on the
@@ -254,7 +256,8 @@ a turn is appended, earlier turns stay byte for byte. Each heading is optionally
 followed by ` — <local ISO time>` (a plain dash or `--` is read too),
 with tool calls persisted in
 ```drey-tool fenced blocks. Words of a turn that look like such a block, like the `drey:` comment or like the heading of a turn are
-written with a space more (```` ``` drey-tool ````, `<!-- drey : …`, `##  User`), so only what Drey writes is read as structure. Where
+written with a space more (```` ``` drey-tool ````, `<!-- drey : …`, `##  User`), so only what Drey writes is read as structure. The answer of a
+profile that was not the default one carries its name then as `"profile":"Proofreader"`, shown above the answer. Where
 an owner's words end in a paragraph of links and he attached nothing, the comment says `"attached":0`. A user turn asked about a selection starts with that selection as a Markdown blockquote,
 a blank line, then the question. An assistant
 turn whose tool calls changed the note holds, in its `drey-tool` fence,

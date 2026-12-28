@@ -104,6 +104,14 @@ sequenceDiagram
 
 **10. The rest follows.** What the turn was made of is recorded, and, if the model saw your note, its text, so that the next turn can say what you changed. What you typed while the answer was being written counts as your change too. A new chat gets a better title from a small extra call, while you are already reading.
 
+### The profile of a turn
+
+You can keep several **profiles** of the Assistant: a name, a model, an effort, instructions and rights. `ChatEngine.profileOf` names the one a turn runs with: what the window showed when you sent the message, else what the chat note keeps, else the default one. A comment, a review and an errand always take the default one.
+
+Before the turn begins, `TurnProfiles` in the core puts this profile in force for everything the turn does. Whoever asks for the settings within the turn gets the model and the rights of the profile, whoever asks outside gets those of the default one. The model stays the same until the turn has ended. The rights are looked up again at every call: a right you take away stops the next tool of a running answer, and one you give counts from the next message on.
+
+A profile whose model cannot be reached answers nothing and says why. No other model steps in, because the next one might be at another provider.
+
 ### When something fails
 
 ```mermaid

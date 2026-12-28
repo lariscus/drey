@@ -244,6 +244,13 @@ describe('req-945 B2 (review): a message goes to the chat it names, or is given 
     expect([w.typed(), w.chips()]).toEqual(['For Alpha\n\nAnd this', ['chip selection', 'chip note']]);
   });
 
+  it('the menu of a new chat is that of the chat its first message goes to', async () => {
+    const w = await start();
+    const { newChat } = await w.targets()[0]!.thread();
+    expect(newChat).toBeDefined();
+    expect(w.menuOf.at(-1)).toEqual({ id: null, newChat });
+  });
+
   it('a new chat begun while one for an earlier new chat is prepared does not get it', async () => {
     const w = await start();
     const release = w.hold();

@@ -42,6 +42,7 @@ import { registerExitHandlers } from './exit-handlers';
 import { registerExternalHandlers } from './external-handlers';
 import { registerExportHandlers } from './export-handlers';
 import { registerLlmHandlers } from './llm-handlers';
+import { registerProfileHandlers } from './profile-handlers';
 import { registerMcpHandlers } from './mcp-handlers';
 import { McpWriteBridge } from './mcp-write-bridge';
 import { OpenDocsBridge } from './open-docs-bridge';
@@ -59,7 +60,7 @@ import type { DreyService } from '../service';
 import type { BlockedSitesFile } from '../web-tabs/blocked-sites-file';
 import type { WebTabs } from '../web-tabs/web-tabs';
 import { registerConversationHandlers } from './conversation-handlers';
-import type { ConversationChats, ConversationTurns } from '../conversation';
+import type { ConversationChats, ConversationTurns, TurnProfiles } from '../conversation';
 import type { BudgetService } from '../budget';
 import { registerTopicHandlers, type TopicHandlerDeps } from './topic-handlers';
 import { registerUpdateHandlers } from './update-handlers';
@@ -101,6 +102,8 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   llmTasks: LlmTaskRegistry;
   llmDebug: LlmDebugLog;
   modelSources: ModelSources;
+  /** The profile a turn runs with. */
+  turnProfiles: TurnProfiles;
   spellcheck: SpellcheckService;
   /** PlantUML through the installed jar (req-654c). */
   plantuml: PlantUmlRenderer;
@@ -151,6 +154,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerQueryHandlers(deps);
   registerTopicHandlers(deps);
   registerLlmHandlers(deps);
+  registerProfileHandlers(deps);
   registerConfigHandlers(deps);
   registerMcpHandlers(deps);
   registerSpellHandlers(deps);

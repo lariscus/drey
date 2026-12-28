@@ -16,6 +16,7 @@ import { markdownTree } from '../../../shared/markdown/tree';
 import type {
   ComposerContext,
   ContextDraft,
+  ConversationRef,
   ConversationTarget,
   ConversationTargetProvider,
   DreyPluginApi,
@@ -146,6 +147,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   turns.useBackend(main.backend);
   const parts = new ConversationPartsService();
   const chips = new ComposerChipsService();
+  const menuOf: ConversationRef[] = [];
   let docs: readonly OpenDoc[] = options.open ?? [];
   turns.useLiveDocuments((path, vaultId) => {
     const open = docs.find((one) => one.path === path && (vaultId === undefined || one.vaultId === vaultId));
@@ -205,7 +207,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   const apiOf = (pluginId: string): ConversationPanelApi => {
     const api = {
       i18n,
-      editor: { cm: { view, state, autocomplete }, setMetaBarItem: off, setMetaBarMenu: (vaultId: string, path: string, menu: MetaBarMenu | null) => void (menu === null ? menus.delete(`${vaultId}::${path}`) : menus.set(`${vaultId}::${path}`, menu)), registerExtension: () => off, markdownTree, takesOrders: () => options.crew === true, workAnswer: () => options.workAnswer ?? null },
+      editor: { cm: { view, state, autocomplete }, setMetaBarItem: off, setMetaBarMenu: (vaultId: string, path: string, menu: MetaBarMenu | null) => void (menu === null ? menus.delete(`${vaultId}::${path}`) : menus.set(`${vaultId}::${path}`, menu)), registerExtension: () => off, markdownTree, takesOrders: () => options.crew === true, workAnswer: () => options.workAnswer ?? null, workPlugin: () => (options.crew === true || options.workAnswer !== undefined ? 'orders' : null) },
       dictation: { available: false, start: () => Promise.resolve({ ok: true }) },
       links: { onChange: () => off },
       documents: {
@@ -275,7 +277,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         registerComposerParts: (provider: Parameters<ConversationPartsService['registerParts']>[0]) => parts.registerParts(provider),
         registerResponder: (responder: Parameters<ConversationTurnsService['register']>[0]) => turns.register(responder),
         startTurn: (id: string, turn: TurnRequest, sink = {}) => turns.start(id, turn, sink, { targets: targets() }),
-        models: () => Promise.resolve(null),
+        models: (_responder: string, conversation: ConversationRef) => (menuOf.push(conversation), Promise.resolve(null)),
         registerContext: () => off,
         gatherContext: (draft: ContextDraft) => (drafts.push(draft), Promise.resolve([])),
         registerCardRenderer: () => off,
@@ -316,6 +318,8 @@ export function assistantWorld(options: WorldOptions = {}) {
   const editor = (): view.EditorView => view.EditorView.findFromDOM(body.querySelector<HTMLElement>('.cm-editor')!)!;
   const type = (text: string): void => editor().dispatch({ changes: { from: 0, to: editor().state.doc.length, insert: text } });
   return {
+    /** The chats the model button asked its menu for. */
+    menuOf,
     body,
     title,
     actions,

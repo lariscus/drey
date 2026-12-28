@@ -56,6 +56,18 @@ test('handbook: assistant and MCP pages', async ({ page }) => {
   await address.evaluate((input: HTMLInputElement) => (input.value = 'http://localhost:1234/v1'));
   await screen(page, 'settings-llm');
 
+  await settings(page).locator('.section-entry', { hasText: 'Profiles' }).click();
+  await settings(page).locator('[data-action="new-profile"]').click();
+  await settings(page).locator('#profile-name').fill('Proofreader');
+  await settings(page).locator('#profile-name').press('Tab');
+  await settings(page).locator('[data-effort="low"]').click();
+  await settings(page).locator('#profile-instructions').fill('Correct spelling and grammar. Keep my words and my tone. Name what you changed in one line.');
+  await settings(page).locator('#profile-instructions').blur();
+  await parkMouse(page);
+  await page.waitForTimeout(300);
+  await screen(page, 'settings-assistant-profile');
+  await settings(page).locator('[data-action="back"]').click();
+
   await settings(page).getByText('Tools', { exact: true }).first().click();
   await parkMouse(page);
   await page.waitForTimeout(600);

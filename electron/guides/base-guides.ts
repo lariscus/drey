@@ -23,8 +23,8 @@ export interface DreyNow {
 }
 
 /** The guides of the running app, with Drey's own in them, and on Drey's MCP server for the programs connected to it. */
-export function createGuides(log: (message: string) => void, now: DreyNow, mcp: Pick<PluginMcpTools, 'register'>): GuideRegistry {
-  const guides = new GuideRegistry(log);
+export function createGuides(log: (message: string) => void, now: DreyNow, mcp: Pick<PluginMcpTools, 'register'>, mayUse?: (pluginId: string) => boolean): GuideRegistry {
+  const guides = new GuideRegistry(log, undefined, mayUse);
   registerDreyGuides(guides, now);
   mcp.register('drey#guides', guideMcpTools(guides, () => now.vaults().map(({ id }) => id)));
   return guides;

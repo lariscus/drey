@@ -3,7 +3,7 @@
  * tools for connected programs. Nothing here calls an ability by itself.
  */
 import type { AbilityAsk, AbilityChats, AbilityNewsList, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
-import { AbilityRegistry, isIdOf, type RegistryPorts } from './ability-registry';
+import { AbilityRegistry, isIdOf, type RegisteredAbility, type RegistryPorts } from './ability-registry';
 import { chatCalls, type ChatCallPorts, type ChatCallRequest, type ChatCalls } from './ability-chat-calls';
 import { programTools, type ProgramPorts } from './ability-mcp';
 import { pressCard, type PressPorts } from './ability-press';
@@ -16,6 +16,8 @@ import { AbilityWaiting } from './ability-waiting';
 const CHATS_OF = 'assistant';
 
 export interface AbilitiesPorts extends RegistryPorts, Omit<ChatCallPorts, 'abilities'>, ProgramPorts, Pick<PressPorts, 'inWorkspace'> {
+  /** Whether the profile of the running turn may use what a plugin adds. */
+  readonly mayUse?: (pluginId: string) => boolean;
   readonly mcp: { register(key: string, provider: PluginMcpToolProvider): void; unregister(key: string): void };
 }
 
@@ -46,7 +48,7 @@ export class Abilities {
 
   /** The tools of one answer in a chat. */
   forChat(request: ChatCallRequest): ChatCalls {
-    return chatCalls({ ...this.ports, abilities: () => this.registry.all() }, request);
+    return chatCalls({ ...this.ports, abilities: () => this.usable() }, request);
   }
 
   press(press: AbilityPress): Promise<AbilityPressed> {
@@ -64,7 +66,7 @@ export class Abilities {
   }
 
   async states(request: AbilityRequest): Promise<readonly AbilityState[]> {
-    const read = await Promise.all(this.registry.all().map((owner) => stateOf(this.texts, owner, request)));
+    const read = await Promise.all(this.usable().map((owner) => stateOf(this.texts, owner, request)));
     return read.filter((state) => state !== null);
   }
 
@@ -93,7 +95,7 @@ export class Abilities {
   }
 
   async told(ability: string, id: string, request: AbilityRequest): Promise<AbilityState | null> {
-    const owner = this.registry.find(ability);
+    const owner = this.usable().find((one) => one.ability.id === ability) ?? null;
     return owner === null ? null : toldOf(this.texts, owner, id, request);
   }
 
@@ -122,12 +124,21 @@ export class Abilities {
 
   /** Whether a tool is there that reaches the internet, or may. */
   reachesWorld(): boolean {
-    return this.registry.all().some(({ tools }) => tools.some(mayReachWorld));
+    return this.usable().some(({ tools }) => tools.some(mayReachWorld));
   }
 
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
+  }
+
+  private usable(): readonly RegisteredAbility[] {
+    return this.registry.all().filter(({ pluginId }) => this.ports.mayUse?.(pluginId) !== false);
+  }
+
+  /** Whether a plugin brought one. */
+  isOf(pluginId: string): boolean {
+    return this.registry.all().some((one) => one.pluginId === pluginId);
   }
 
   private guarded<T>(ability: string, ask: () => T): T | undefined {

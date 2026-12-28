@@ -49,6 +49,7 @@ export type {
   LlmModelListing,
   PluginModelRow,
 } from '../llm';
+export type { ProfileSettings } from './profiles';
 export type { BudgetChange, BudgetsView, BudgetView, SpendReport } from '../budget';
 export type { TagEntry } from './search-types';
 export type { VaultFileEntry } from './vault-types';

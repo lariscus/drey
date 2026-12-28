@@ -961,6 +961,8 @@ export interface ConversationMessage {
   readonly fullAddresses?: boolean;
   /** Who speaks when it is not the target itself (a relay's persona). */
   readonly author?: string;
+  /** SDK 1.278: the profile that answers, where it is not the default one: its name stands above the answer. */
+  readonly by?: string;
   /** A chip under the author, e.g. "via Mission Control". */
   readonly via?: string;
   /** Folded reasoning, shown dim. */
@@ -1147,7 +1149,7 @@ export interface ModelConversationSpec {
    * What the message carries beside its words; `notice` says what was left out. A rejection, or parts without `vaults`, is
    * the error line and nothing goes out. Stop does not wait for it: what it resolves with then is dropped.
    */
-  prepare(ask: ModelAsk): Promise<{ readonly parts: ModelTurnParts; readonly notice?: string }>;
+  prepare(ask: ModelAsk): Promise<{ readonly parts: ModelTurnParts; readonly notice?: string; /** SDK 1.278: `ConversationMessage.by` of the answer while it is written. */ readonly by?: string }>;
   /** The turn is in the chat note and on screen; `notice` replaces the one of `prepare`. A rejection is the error line; the turn stays sent. */
   landed?(result: TurnResult): Promise<{ readonly notice?: string } | void>;
   /**
@@ -3451,6 +3453,8 @@ export interface DreyPluginApi {
     takesOrders(): boolean;
     /** SDK 1.215: the sentence for work only a provider's own places do; null when no provider has one. */
     workAnswer(): string | null;
+    /** SDK 1.278: the plugin that takes orders, or that has the sentence where none does; null: none. */
+    workPlugin(): string | null;
     /**
      * Items appended to the editor context menu, re-evaluated per open.
      * The callback receives the click target (embedded image vs image tab

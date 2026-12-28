@@ -5,6 +5,7 @@
 import type { AbilityTool, PluginAbility } from '../../shared/plugin-api';
 
 export interface RegisteredAbility {
+  readonly pluginId: string;
   readonly ability: PluginAbility;
   /** The tools that were taken. */
   readonly tools: readonly AbilityTool[];
@@ -66,7 +67,7 @@ export class AbilityRegistry {
     const over = new AbortController();
     const tools = this.taken(ability);
     const guideOff = ability.guide === undefined ? null : this.ports.guide(pluginId, ability.guide);
-    const entry: RegisteredAbility = { ability, tools, guided: guideOff !== null, gone: over.signal };
+    const entry: RegisteredAbility = { pluginId, ability, tools, guided: guideOff !== null, gone: over.signal };
     this.entries = [...this.entries, entry];
     return () => {
       this.entries = this.entries.filter((one) => one !== entry);

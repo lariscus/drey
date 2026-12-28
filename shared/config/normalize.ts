@@ -16,6 +16,7 @@ import { normalizeAssistant } from './assistant-name';
 import { isLocalEndpoint } from './local-endpoint';
 import { normalizeMcpKeys } from './mcp-keys';
 import { normalizePluginModel, normalizeSources } from './plugin-model';
+import { normalizeProfiles, profileInForce } from './profiles';
 import { normalizeProviderKeys, searchKeyOf } from './provider-keys';
 import {
   ACCENT_PRESETS,
@@ -377,29 +378,28 @@ function normalizeMcpServers(raw: unknown): McpClientServer[] {
 }
 
 /**
- * The assistant's tool groups. A config written before milestone 63 has
- * no `tools` slice: the vault group then inherits what `mcp.enabled` /
- * `mcp.yolo` meant for the assistant, so nobody's behaviour changes.
- *
- * Until milestone 77 the vault group had a switch of its own
- * (`enabled`) beside its write rule. Reading now follows the turn's vaults,
- * so the switch became the third value of the rule: a group that was
- * off stays unable to write (`off`).
+ * What the settings said of the right to change notes before the profiles held it, the switch (`enabled`) and the
+ * meaning of `mcp` from older versions included.
  */
-function normalizeTools(raw: unknown, mcp: McpConfig): ToolsConfig {
-  const fallback = defaultToolsConfig();
+function formerNotesRight(raw: unknown, mcp: McpConfig): VaultWriteMode {
   if (raw === undefined || raw === null || typeof raw !== 'object') {
-    return {
-      ...fallback,
-      vault: { write: !mcp.enabled ? 'off' : mcp.yolo ? 'auto' : 'confirm' },
-    };
+    return !mcp.enabled ? 'off' : mcp.yolo ? 'auto' : 'confirm';
+  }
+  const { write, enabled } = ((raw as { vault?: unknown }).vault ?? {}) as Record<string, unknown>;
+  return enabled === false || write === 'off' ? 'off' : write === 'auto' ? 'auto' : 'confirm';
+}
+
+function normalizeTools(raw: unknown, vault: ToolsConfig['vault']): ToolsConfig {
+  const fallback = { ...defaultToolsConfig(), vault };
+  if (raw === undefined || raw === null || typeof raw !== 'object') {
+    return fallback;
   }
   const source = raw as Record<string, unknown>;
   const group = (key: string): Record<string, unknown> => (source[key] ?? {}) as Record<string, unknown>;
   const write = (value: unknown, def: 'confirm' | 'auto'): 'confirm' | 'auto' =>
     value === 'confirm' || value === 'auto' ? value : def;
   return {
-    vault: { write: vaultWrite(group('vault')) },
+    vault,
     tasks: { enabled: bool(group('tasks')['enabled'], fallback.tasks.enabled) },
     templates: {
       enabled: bool(group('templates')['enabled'], fallback.templates.enabled),
@@ -463,17 +463,6 @@ export function externalToolSources(tools: ExternalToolSwitches): ExternalToolSo
 export function hasExternalTools(tools: ExternalToolSwitches): boolean {
   const sources = externalToolSources(tools);
   return sources.webSearch || sources.webFetch || sources.servers;
-}
-
-function vaultWrite(group: Record<string, unknown>): VaultWriteMode {
-  const { write, enabled } = group;
-  if (enabled === false) {
-    return 'off';
-  }
-  if (write === 'off' || write === 'confirm' || write === 'auto') {
-    return write;
-  }
-  return defaultToolsConfig().vault.write;
 }
 
 function normalizeToolRounds(raw: unknown): number {
@@ -661,6 +650,7 @@ function normalizeSpellcheck(raw: unknown): SpellcheckConfig {
 export function normalizeAppConfig(raw: unknown): AppConfig {
   const source = (raw ?? {}) as Record<string, unknown>;
   const mcp = normalizeMcp(source['mcp']);
+  const profiles = normalizeProfiles(source['profiles'], formerNotesRight(source['tools'], mcp));
   return {
     version: 1,
     llm: normalizeLlm(source['llm']),
@@ -669,7 +659,8 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
     editor: normalizeEditor(source['editor']),
     appearance: normalizeAppearance(source['appearance']),
     mcp,
-    tools: normalizeTools(source['tools'], mcp),
+    tools: normalizeTools(source['tools'], { write: profileInForce({ profiles }).rights.notes }),
+    profiles,
     daily: normalizeDaily(source['daily']),
     templates: normalizeTemplatesConfig(source['templates']),
     vault: normalizeVault(source['vault']),

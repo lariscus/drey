@@ -15,6 +15,7 @@ import {
   turnAttachments,
   refusedImageData,
 } from '../../../shared/conversation';
+import type { TurnProfileRequest } from '../../../shared/plugin-api';
 import { ASSISTANT_RESPONDER_ID, type AskRequest } from '../shared/ask.js';
 import { askOfTurn, type AwayAsk } from '../shared/ask-turn.js';
 import type { ChatAskResult } from './chat-engine';
@@ -23,6 +24,8 @@ export interface AssistantResponderDeps {
   readonly ask: (request: AskRequest, taskId: string, signal: AbortSignal) => Promise<ChatAskResult>;
   /** What a message from a page outside Drey asks besides its words (`away-chats.ts`). */
   readonly awayAsk?: (turnId: string) => AwayAsk | undefined;
+  /** The profile a message runs with; rejects with a sentence for the owner where it cannot. */
+  readonly profileOf?: (request: AskRequest, turnId: string) => Promise<TurnProfileRequest>;
   /** Cancels the generation running (or about to run) under the task id. */
   readonly cancel: (taskId: string) => void;
   /** req-581, req-945: the turn manifests of a chat note, kept on this machine — its annotations for the base's read. */
@@ -39,6 +42,10 @@ export class AssistantResponder implements ResponderImpl {
   /** req-945: the base reads the chat note; the Assistant adds the manifests of its turns (an answer's Details). */
   annotations(conversation: ConversationRef): Promise<ChatAnnotations | null> {
     return conversation.id === null || this.deps.annotations === undefined ? Promise.resolve(null) : this.deps.annotations(conversation.id);
+  }
+
+  profileOf(turn: TurnRequest): Promise<TurnProfileRequest> {
+    return this.deps.profileOf?.(askOfTurn(turn, this.deps.awayAsk?.(turn.turnId)), turn.turnId) ?? Promise.resolve({});
   }
 
   /** The engine's stream of the task `taskId`, to its turn's sink; a task no turn holds is dropped. */

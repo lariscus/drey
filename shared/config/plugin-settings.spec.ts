@@ -25,7 +25,7 @@ describe('what a plugin reads of the settings', () => {
     const settings = mainSettingsOf(config);
     expect(settings.llm.apiKeys).toEqual({ a: 'KEY-1' });
     expect(settings.llm.apiKeys).not.toBe(config.llm.apiKeys);
-    expect(Object.keys(settings).sort()).toEqual(['assistant', 'daily', 'llm', 'templates', 'tools', 'vault']);
+    expect(Object.keys(settings).sort()).toEqual(['assistant', 'daily', 'llm', 'profile', 'templates', 'tools', 'vault']);
     expect(Object.keys(settings.vault)).toEqual(['linkFallbackVaults']);
   });
 });

@@ -32,6 +32,8 @@ export interface ChatCallPorts extends TextJudge {
 }
 
 export interface ChatCallRequest {
+  /** The id of the profile that answers. */
+  readonly profile?: string;
   readonly conversation: AbilityConversation;
   /** The names the answer's other tools have. */
   readonly taken: ReadonlySet<string>;
@@ -102,6 +104,7 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     workspaceId: request.workspaceId,
     vaultIds: request.vaultIds,
     mayReadPrivate: request.mayReadPrivate,
+    ...(request.profile === undefined ? {} : { profile: request.profile }),
     ...away,
   });
   const waitFor = async (one: OwnedTool, args: AbilityArgs, nature: CallNature, stop: AbortSignal): Promise<ChatCallResult> => {

@@ -15,7 +15,7 @@ The Assistant hands over a prompt and a list of tools and gets a text back. In b
 
 All four have the same interface, `LlmClient`, and `buildClients` makes the first three from Settings. Each provider says what it can do (`capabilities`): run tools, stream the answer word by word, keep a conversation itself, list its models, take pictures. The Assistant asks for these abilities and never for the name. A new provider therefore works without a change to the Assistant.
 
-One connection from Settings holds for all chats. You can switch in the middle of a chat, because the conversation is in the chat note and not with the provider. Only a [bound chat](../../../../capabilities/private-folders.md#a-conversation-that-has-read-private) refuses a connection that you have not trusted with private folders.
+One connection from Settings holds for all chats. A [profile](a-turn.md#the-profile-of-a-turn) may name another model of this connection or one of a plugin, and so may a single chat. You can switch in the middle of a chat, because the conversation is in the chat note and not with the provider. Only a [bound chat](../../../../capabilities/private-folders.md#a-conversation-that-has-read-private) refuses a connection that you have not trusted with private folders.
 
 ## Three ways to an answer
 
@@ -61,7 +61,7 @@ sequenceDiagram
 
 ### How much effort
 
-A model can be told how much to think (`EffortLevel`: low, medium, high). The Assistant names Medium for a chat and a change, High for a review and a concept, or the level you picked for this chat, which the chat note keeps. A caller that names none sends none, so Crew's requests stay as they are. What a connection does with a level is its `EffortUse`: `default` takes one with every call, `picked` only one you chose, because nobody knows what an unknown server makes of it.
+A model can be told how much to think (`EffortLevel`: low, medium, high). The Assistant names the level you picked for this chat, which the chat note keeps, else the one of the profile. With *Medium*, the level of the first profile, a review and a concept still get High. A caller that names none sends none, so Crew's requests stay as they are. What a connection does with a level is its `EffortUse`: `default` takes one with every call, `picked` only one you chose, because nobody knows what an unknown server makes of it.
 
 ### If a server does not take tools
 

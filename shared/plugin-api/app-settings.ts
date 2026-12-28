@@ -1,8 +1,12 @@
+import type { ProfileInForce, ProfileSettings } from './profiles';
+
 /**
  * What a plugin can read of Drey's own settings, and no more: a setting that is not named here can change without the
  * SDK changing. The window's part never gets a key.
  */
 export interface AppSettings {
+  /** SDK 1.278. In the order they were made; `default` is the id of one of them. */
+  readonly profiles?: { readonly default: string; readonly all: readonly ProfileSettings[] };
   /** The Assistant's connection. */
   readonly llm: {
     readonly enabled: boolean;
@@ -33,6 +37,8 @@ export type SettingsKeys = Readonly<Record<string, string>>;
 
 /** The main process's part: the connection with its keys, and the switches of the tools. */
 export interface MainAppSettings {
+  /** SDK 1.278. The profile in force: that of the running turn, else the default one. */
+  readonly profile?: ProfileInForce;
   readonly llm: {
     readonly enabled: boolean;
     readonly provider: string;

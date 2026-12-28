@@ -86,7 +86,7 @@ import type { GuideRegistry } from '../guides';
 import type { PluginAbilities } from '../../shared/plugin-api/ability-chat';
 import type { PluginMemory } from '../../shared/plugin-api/memory';
 import type { PluginSkills } from '../../shared/plugin-api/skills';
-import { registerToolGroup, type ConversationTools, type ConversationTurns, OwnerChatsDoor, type TurnProject, chatNotesFor } from '../conversation';
+import { registerToolGroup, type ConversationTools, type ConversationTurns, OwnerChatsDoor, type TurnProfiles, type TurnProject, chatNotesFor } from '../conversation';
 import { toolCaller } from '../mcp';
 import {
   discoverPlugins,
@@ -250,6 +250,8 @@ export interface PluginHostDeps {
   /** req-878 (ADR-0133): the base's responder registry behind `ctx.conversations.registerResponder`; absent in specs. */
   readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'registerTargetReader' | 'privacy' | 'runRemote' | 'cancel'>;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
+  /** The settings with the profile of the running turn over them; absent in specs. */
+  readonly turnProfiles?: Pick<TurnProfiles, 'get' | 'as' | 'within' | 'mayUse' | 'watch'>;
   readonly turnProject?: Pick<TurnProject, 'runs' | 'activeVaultId' | 'listVaults' | 'listWorkspaces' | 'workspaceId'>;
   /** req-883 (ADR-0133): the conversation tools' registry behind `ctx.tools.register`; absent in specs. */
   readonly conversationTools?: ConversationTools;
@@ -344,6 +346,8 @@ export class PluginHost {
   private drawingEngine: DrawingEngine | null = null;
   /** req-581: the companion-layers provider (SDK 1.96 `ctx.companion`); null while no plugin offers a companion. */
   private companionProvider: CompanionLayersProvider | null = null;
+  /** The plugin it came from. */
+  private companionOf: string | null = null;
   private readonly dialogs = new PluginDialogs(() => this.deps.getMainWindow());
   /** SDK 1.177: the one command runner (the terminal plugin's). */
   private readonly commandRunners = new CommandRunnerSlot((message) => this.deps.log(message, 'warn'));
@@ -422,9 +426,11 @@ export class PluginHost {
           return this.refuseSecondProvider('companion layers', pluginId);
         }
         this.companionProvider = provider;
+        this.companionOf = pluginId ?? null;
         return () => {
           if (this.companionProvider === provider) {
             this.companionProvider = null;
+            this.companionOf = null;
           }
         };
       },
@@ -659,6 +665,15 @@ export class PluginHost {
       ...(plugin.development ? { development: { folder: plugin.rootDir, replacesBuiltin: plugin.replacesBuiltin } } : {}),
       ...(this.catalogs.has(plugin.manifest.id) ? { messages: this.catalogs.get(plugin.manifest.id) } : {}),
     }));
+  }
+
+  /** The plugins that add something to Pia, as the rights of a profile name them. */
+  pluginsOfPia(): { readonly id: string; readonly name: string; readonly description: string }[] {
+    const { abilities, conversationTools } = this.deps;
+    return [...this.discovered.values()]
+      .map(({ manifest }) => manifest)
+      .filter(({ id }) => this.companionOf === id || abilities?.isOf(id) === true || conversationTools?.isOf(id) === true)
+      .map(({ id, name, description }) => ({ id, name, description: description ?? '' }));
   }
 
   /** Absolute root dir for a plugin id, or null — the `plugin://` handler resolves through this. */
@@ -1125,7 +1140,7 @@ export class PluginHost {
       app: this.buildAppContext(plugin, track),
       vault: this.buildVault(plugin, track),
       appConfig: {
-        get: () => mainSettingsOf(this.deps.appConfig.get(), this.deps.packagedServers?.()),
+        get: (as) => mainSettingsOf(as === undefined ? (this.deps.turnProfiles ?? this.deps.appConfig).get() : (this.deps.turnProfiles?.as(as) ?? this.deps.appConfig.get()), this.deps.packagedServers?.()),
         onChange: (cb) => track(this.deps.appConfig.onChange((config) => cb(mainSettingsOf(config, this.deps.packagedServers?.())))),
       },
       config: {
@@ -1169,6 +1184,8 @@ export class PluginHost {
           const { turnProject } = this.deps;
           return turnProject?.runs() === true ? { vaults: turnProject.listVaults(), workspaces: turnProject.listWorkspaces() } : null;
         },
+        mayUse: (pluginId) => this.deps.turnProfiles?.mayUse(pluginId) ?? true,
+        withProfile: (as, work) => this.deps.turnProfiles?.within(as, work) ?? work(),
         registerResponder: (responder) => {
           if (this.deps.conversationTurns === undefined) {
             return () => undefined;
@@ -1225,7 +1242,7 @@ export class PluginHost {
       skills: this.deps.skills ?? NO_SKILLS,
       companion: {
         registerLayers: (provider) => plugin.guards.track(this.companion.registerLayers(provider, id)),
-        layersProvider: () => this.companion.layersProvider(),
+        layersProvider: () => (this.companionOf === null || this.deps.turnProfiles?.mayUse(this.companionOf) !== false ? this.companion.layersProvider() : null),
       },
       // SDK 1.177 (req-988): the Terminal plugin's runner only; deactivation drops it.
       terminal: {

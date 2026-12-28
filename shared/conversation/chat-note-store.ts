@@ -31,6 +31,10 @@ export interface ChatNotePatch {
   readonly session?: string | null;
   /** SDK 1.241: the effort level the owner picked for the chat; `null` removes the key. */
   readonly effort?: string | null;
+  /** SDK 1.278: the id of the profile that answers from here on; `null` removes the key. */
+  readonly profile?: string | null;
+  /** SDK 1.278: the model the owner picked for the chat; `null` removes the key. */
+  readonly pickedModel?: string | null;
 }
 
 /** The owner's decision on a proposed edit, recorded on the last answer. */

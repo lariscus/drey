@@ -3,7 +3,7 @@ import type { AppConfig } from './schema';
 type Fields = Readonly<Record<string, unknown>>;
 
 /** Maps whose keys the owner makes (a model id, a provider's key, a language, a command): a key that is gone was removed. */
-const OWNER_KEYED = new Set(['llm.contextWindows', 'llm.pluginModel', 'llm.apiKeys', 'tools.webSearch.apiKeys', 'tools.abilities', 'spellcheck.languageWords', 'keybindings.overrides', 'tools.servers.transport.env', 'tools.servers.transport.headers']);
+const OWNER_KEYED = new Set(['llm.contextWindows', 'llm.pluginModel', 'llm.apiKeys', 'tools.webSearch.apiKeys', 'tools.abilities', 'profiles.all', 'profiles.all.*.model', 'profiles.all.*.rights.uses', 'spellcheck.languageWords', 'keybindings.overrides', 'tools.servers.transport.env', 'tools.servers.transport.headers']);
 
 /** Settings this Drey removed: known, and dropped with the next save. `tools.vault.enabled` still means something when read. */
 const RETIRED = new Set(['entry', 'templates.snippets', 'editor.trackChanges', 'editor.fontScale', 'tools.vault.enabled']);
@@ -32,7 +32,7 @@ function merge(stored: Fields, next: Fields, place: string): Fields {
   for (const [key, value] of Object.entries(next)) {
     out[key] = mergeValue(stored[key], value, place + key);
   }
-  if (OWNER_KEYED.has(place.slice(0, -1))) {
+  if (OWNER_KEYED.has(place.slice(0, -1).replace(/^profiles\.all\.[^.]+\./, 'profiles.all.*.'))) {
     return out;
   }
   for (const [key, value] of Object.entries(stored)) {

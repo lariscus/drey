@@ -58,6 +58,8 @@ export interface OwnerChatTurn {
   /** `said`: Pia by herself, in words that are no Markdown. */
   readonly by: 'owner' | 'assistant' | 'said';
   readonly at: string | null;
+  /** SDK 1.278: the profile that answered, where it was not the default one. */
+  readonly profile?: string;
   readonly text: string;
   /** How many pictures went along with it. */
   readonly pictures?: number;
@@ -73,6 +75,8 @@ export interface OwnerChatTurn {
 
 export interface OwnerChatView {
   readonly chat: OwnerChat;
+  /** SDK 1.278: who answers the next message, as the owner reads it: the model, with the profile where the chat has another than the default. */
+  readonly model?: string;
   readonly turns: readonly OwnerChatTurn[];
 }
 

@@ -1,50 +1,5 @@
 /* Local rules on top of settings-ui.css: the highlight colour swatches only this pane has. */
 
-/* ---- Editor text size: segmented control (req-488) ---- */
-
-.segmented {
-  display: inline-flex;
-  align-self: flex-start;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-control);
-  overflow: hidden;
-}
-
-.segmented button {
-  height: calc(var(--set-control-h) - 2px);
-  padding: 0 14px;
-  border: 0;
-  border-left: 1px solid var(--field-border);
-  background: var(--bg-input);
-  color: var(--text-2);
-  font: inherit;
-  font-size: var(--fs-text);
-  cursor: pointer;
-}
-
-.segmented button:first-child {
-  border-left: 0;
-}
-
-.segmented button:hover {
-  background: var(--hover-bg-strong);
-  color: var(--text-primary);
-}
-
-.segmented button:active {
-  background: var(--press-bg);
-  color: var(--text-primary);
-}
-
-.segmented button.active {
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-
-.segmented button:focus-visible {
-  outline-offset: -2px;
-}
-
 /* ---- Highlight colour: swatches ---- */
 
 .swatches {

@@ -22,25 +22,6 @@
     </app-set-row>
 
     <app-set-row
-      key="tools.notes"
-      for="tools-vault-write"
-      [label]="'settings.tools.notes' | t"
-      [description]="'settings.tools.notes_hint' | t"
-    >
-      <select id="tools-vault-write" (change)="setVaultWrite($any($event.target).value)">
-        <option value="off" [selected]="tools.vault.write === 'off'">
-          {{ 'settings.tools.notes.off' | t }}
-        </option>
-        <option value="confirm" [selected]="tools.vault.write === 'confirm'">
-          {{ 'settings.tools.notes.confirm' | t }}
-        </option>
-        <option value="auto" [selected]="tools.vault.write === 'auto'">
-          {{ 'settings.tools.notes.auto' | t }}
-        </option>
-      </select>
-    </app-set-row>
-
-    <app-set-row
       key="tools.tasks"
       for="tools-tasks"
       [label]="'settings.tools.tasks' | t"

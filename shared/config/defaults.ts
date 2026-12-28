@@ -6,6 +6,7 @@
 import { DEFAULT_DAILY_DIR } from '../daily';
 import { DEFAULT_CAPTURE_CHORD } from '../keybindings';
 import { DEFAULT_ASSISTANT_CONFIG } from './assistant-name';
+import { firstProfiles } from './profiles';
 import {
   AppConfig,
   AppearanceConfig,
@@ -112,6 +113,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   appearance: { ...DEFAULT_APPEARANCE },
   mcp: { ...DEFAULT_MCP_CONFIG },
   tools: defaultToolsConfig(),
+  profiles: firstProfiles('confirm'),
   daily: { ...DEFAULT_DAILY_CONFIG },
   templates: { ...DEFAULT_TEMPLATES_CONFIG },
   vault: { ...DEFAULT_VAULT_CONFIG },

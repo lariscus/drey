@@ -152,8 +152,9 @@
  * 1.274 (ADR-0208): `ConversationTarget.send` gets `typed`: what of the message the owner typed or dictated himself.
  * 1.275 (ADR-0214): `AbilityThings.news`: what waits for the owner or is broken, which Pia says once by herself. `ConversationComposer.draft` tells a conversation what stands in the message field. `ConversationMessage.plain` and `plain` of a transcript's reply: words that are no Markdown.
  * 1.276 (ADR-0215): `ctx.chats` (`OwnerChats`): a plugin that serves a page of its own shows the owner's chats with Pia there and passes on what he writes. `ctx.conversations.runRemote` and `stopRemote`, `MainChatOptions.away`, `AbilityTool.away`, `AbilityRequest.away` and `PluginAbilities.pressedAway` hold what such a page may do. A remote turn keeps `typed` and `web`. `AbilityThings.news` may say of one thing that it is not known yet (`AbilityNewsUnknown`). `ConversationTarget.running` may say that the turn is `elsewhere`.
+ * 1.278 (ADR-0204): the profiles of Pia. `appConfig.get` names them in the window, and in the main process takes a `TurnProfileRequest` and says which is in force; `ctx.conversations.withProfile` runs a turn with one, and `mayUse` asks its rights. `ConversationModels.profiles` with a `ModelChoice` of a profile, `profile` and `pickedModel` of a chat note, `ChatTurnMeta.profile`, `ResponderImpl.profileOf`, `AbilityRequest.profile`, `ConversationMessage.by` with the notice tone `name`, `editor.workPlugin`, and `OwnerChatView.model` and `OwnerChatTurn.profile`.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 276 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 278 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

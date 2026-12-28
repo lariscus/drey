@@ -22,6 +22,7 @@ import {
   type TurnSelectionFile,
 } from '../../shared/conversation';
 import type { AdmitOptions, AttachmentGate, NoteVerdict } from './attachment-gate';
+import type { TurnProfiles } from './turn-profile';
 import { TargetPrivacy } from './target-privacy';
 
 /** A base selection block that names the file it was selected in. */
@@ -52,6 +53,7 @@ export class ConversationTurns {
     private readonly log: (message: string) => void = (message) => console.warn(message),
     /** Runs a turn where it stays in its own project, whatever is in front later. */
     private readonly within: <T>(work: () => Promise<T>) => Promise<T> = (work) => work(),
+    private readonly profiles: Pick<TurnProfiles, 'within'> | null = null,
   ) {
     this.privacy = new TargetPrivacy(log);
   }
@@ -127,7 +129,7 @@ export class ConversationTurns {
     const gathering = new AbortController();
     this.gathering.set(turnId, gathering);
     try {
-      return await this.gatherAndRun(responderId, turn, sink, gathering.signal);
+      return await this.withProfile(responderId, turn, () => this.gatherAndRun(responderId, turn, sink, gathering.signal));
     } finally {
       this.gathering.delete(turnId);
     }
@@ -223,7 +225,28 @@ export class ConversationTurns {
       this.forgetEarly(turn.turnId);
       return Promise.resolve({ text: '', error: `"${responderId}" takes no remote turn (D-253): it does not declare that it serves one.` });
     }
-    return this.run(responderId, remoteTurn(turn), sink);
+    const remote = remoteTurn(turn);
+    return this.withProfile(responderId, remote, () => this.run(responderId, remote, sink));
+  }
+
+  private async withProfile(responderId: string, turn: TurnRequest, work: () => Promise<TurnResult>): Promise<TurnResult> {
+    const responder = this.responders.get(responderId);
+    if (responder?.profileOf === undefined || this.profiles === null) {
+      return work();
+    }
+    let begun = false;
+    try {
+      return await this.profiles.within(await responder.profileOf(turn), () => {
+        begun = true;
+        return work();
+      });
+    } catch (error) {
+      if (begun) {
+        throw error;
+      }
+      this.forgetEarly(turn.turnId);
+      return { text: '', error: error instanceof Error ? error.message : String(error) };
+    }
   }
 
   /** What of a window's attachments may ride a turn, each as main read it, and what was left out (none without a gate). */

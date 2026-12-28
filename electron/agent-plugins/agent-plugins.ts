@@ -145,6 +145,11 @@ export class AgentPlugins {
     return this.agreed.flatMap((one) => serversOf(one, this.deps.store.dataFolder(one)));
   }
 
+  /** Which package a tool server came with; null: none of theirs. */
+  packageOfServer(serverId: string): string | null {
+    return this.agreed.find(({ name, servers }) => servers.some((server) => packagedServerId(name, server.name) === serverId))?.name ?? null;
+  }
+
   /** The skills in use of the packages that are switched on. */
   async skills(): Promise<readonly ShelvedSkill[]> {
     await this.ready;

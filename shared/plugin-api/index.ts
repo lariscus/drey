@@ -96,6 +96,7 @@ export type {
 export { PLUGIN_PART_LIMITS_MS } from './plugin-service';
 export type { PluginPartCall, PluginServiceApi, PluginServicePart, ServiceFollowOutcome, ServiceLink, ServiceStanding, ServiceStartPlan, ServiceView } from './plugin-service';
 
+export type { ProfileInForce, ProfileSettings, TurnProfileRequest } from './profiles';
 export type { AppSettings, MainAppSettings, SettingsKeys, TemplateFolders, WebSearchSettings } from './app-settings';
 export type { AskOptions, PickFileOptions } from './dialogs';
 export type { NewWorkspaceOrigin, NoteHistoryPlace, PrepareWorkspace, RegisteredSource, RegisteredWorkspace } from './workspace-types';

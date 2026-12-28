@@ -15,6 +15,8 @@ export interface ChatFrontmatterPatch {
   readonly provider?: string;
   readonly session?: string | null;
   readonly effort?: string | null;
+  readonly profile?: string | null;
+  readonly pickedModel?: string | null;
   readonly title?: string;
   /** D-293: a turn read a *Private* folder; never taken back. */
   readonly readPrivate?: true;
@@ -90,6 +92,8 @@ function patchLf(noteText: string, patch: ChatFrontmatterPatch): string {
   }
   setOrDrop(doc, 'session', patch.session);
   setOrDrop(doc, 'effort', patch.effort);
+  setOrDrop(doc, 'profile', patch.profile);
+  setOrDrop(doc, 'pickedModel', patch.pickedModel);
   // Nothing went into an empty block: the YAML would be written as `null`.
   return doc.contents === null ? noteText : `---\n${yamlText(doc)}---\n${noteText.slice(block.end)}`;
 }

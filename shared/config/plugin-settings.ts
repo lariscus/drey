@@ -1,12 +1,14 @@
 /** Cuts what a plugin may read out of the app config: field by field, so a new setting stays inside until it is named. */
-import type { AppSettings, MainAppSettings } from '../plugin-api';
+import type { AppSettings, MainAppSettings, ProfileSettings } from '../plugin-api';
 import { externalToolSources, hasExternalTools } from './normalize';
 import { activeLlm, pluginModelId } from './plugin-model';
+import { isPluginPick, profileInForce, type PiaProfile } from './profiles';
 import type { AppConfig } from './schema';
 
 /** `others`: something else reaches the internet too, a server of a folder the owner connected or an ability's tool (ADR-0204). */
-export function windowSettingsOf({ assistant, llm, templates, tools }: AppConfig, others = false): AppSettings {
+export function windowSettingsOf({ assistant, llm, templates, tools, profiles }: AppConfig, others = false): AppSettings {
   return {
+    profiles: { default: profiles.default, all: Object.entries(profiles.all).map(([id, one]) => profileSettingsOf(id, one)) },
     llm: { enabled: llm.enabled, ...(llm.pluginModel == null ? { model: llm.model } : { model: pluginModelId(llm.pluginModel), modelName: llm.pluginModel.name }) },
     assistant: { name: assistant.name },
     templates: { dir: templates.dir, promptsDir: templates.promptsDir },
@@ -14,10 +16,17 @@ export function windowSettingsOf({ assistant, llm, templates, tools }: AppConfig
   };
 }
 
-export function mainSettingsOf({ assistant, llm, templates, daily, vault, tools }: AppConfig, otherServers: readonly { readonly enabled: boolean }[] = []): MainAppSettings {
+function profileSettingsOf(id: string, { name, model, effort, rights }: PiaProfile): ProfileSettings {
+  const own = model === null ? { model: null } : isPluginPick(model) ? { model: pluginModelId(model), modelName: model.name } : { model: model.model };
+  return { id, name, ...own, effort, web: rights.web };
+}
+
+export function mainSettingsOf({ assistant, llm, templates, daily, vault, tools, profiles }: AppConfig, otherServers: readonly { readonly enabled: boolean }[] = []): MainAppSettings {
   const { enabled, provider, baseUrl, apiKeys, model, maxOutputTokens, contextWindows, mayReadPrivate, modelName, local } = activeLlm(llm);
   const { webSearch } = tools;
+  const { name, effort, instructions, rights } = profileInForce({ profiles });
   return {
+    profile: { id: profiles.default, name, effort, instructions, web: rights.web },
     llm: { enabled, provider, baseUrl, apiKeys: { ...apiKeys }, model, maxOutputTokens, contextWindows: { ...contextWindows }, mayReadPrivate, ...(modelName === undefined ? {} : { modelName }), ...(local === true ? { local } : {}) },
     assistant: { name: assistant.name },
     templates: { dir: templates.dir, promptsDir: templates.promptsDir },

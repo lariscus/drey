@@ -132,6 +132,20 @@ describe('the one model and effort menu (req-880; req-400, req-873)', () => {
     expect(effortRows(api, EFFORT)[0]?.detail).toBe('');
   });
 
+  it('the profiles stand over the models, and the button says the profile and only what was picked beside it', async () => {
+    const { api } = fakeApi();
+    const picks: ModelChoice[] = [];
+    const two: ConversationModels = { ...EFFORT, effort: { ...EFFORT.effort!, selected: null }, profiles: { options: [{ id: 'pia', label: 'Pia' }, { id: 'p2', label: 'Proofreader' }], selected: 'p2', default: 'pia' } };
+    expect(modelLabel(api, 'Ben', two)).toBe('Proofreader');
+    expect(modelLabel(api, 'Ben', { ...two, selected: 'claude-code/sonnet' })).toBe('Proofreader · sonnet');
+    openModelMenu(api, anchor(), host(picks), two);
+    expect(labels().slice(0, 3)).toEqual(['Pia', 'Proofreader', "Proofreader's model"]);
+    expect(rows().filter((row) => row.classList.contains('current')).map((row) => row.querySelector('.model-row-label')?.textContent)).toEqual(['Proofreader', "Proofreader's model", 'conversation.composer.effort_default']);
+    rows()[0]!.click();
+    await settle();
+    expect(picks).toEqual([{ profile: 'pia' }]);
+  });
+
   it("the Assistant's menu: its provider as the head, no own-model row, a filter and a typed id", async () => {
     const { api } = fakeApi();
     const picks: ModelChoice[] = [];
