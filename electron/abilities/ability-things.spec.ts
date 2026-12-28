@@ -67,6 +67,9 @@ describe('a thing of an ability', () => {
     expect(await told(async () => null)).toEqual({ ...plain, text: '' });
     expect(await told(async () => ' \n')).toEqual({ ...plain, text: '' });
     expect(await told(() => new Promise(() => undefined))).toEqual({ ...plain, text: null });
+    expect(await told(() => new Promise(() => undefined), false)).toEqual({ ...plain, text: null, closed: true });
+    expect(await told(async () => Promise.reject(new Error('no')), false)).toEqual({ ...plain, text: null, closed: true });
+    expect(await told(undefined, false)).toEqual({ ...plain, text: '' });
     expect(await host.told('demo', '1', REQUEST)).toBeNull();
   });
 });

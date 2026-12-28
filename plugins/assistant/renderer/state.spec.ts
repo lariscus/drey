@@ -525,6 +525,35 @@ describe('assistant plugin state — chat-first asks (ADR-0048)', () => {
     expect(h.asks[0]?.extraFiles).toEqual([{ path: 'c.md', body: 'Gespeichert.' }]);
   });
 
+  it('a message carries the Web switch, the effort level and the skills as they stood at Send, whatever he switches while a file is read', async () => {
+    const h = setup();
+    h.setActive(null);
+    h.externalToolsOn = true;
+    await h.shared.refreshWeb();
+    const skill = (name: string) => ({ vaultId: 'v', path: `${name}.md`, name });
+    const here = { id: null, newChat: h.state.newChatToken()! };
+    if (!h.shared.web()) {
+      h.shared.toggleWeb();
+    }
+    h.effort.pick(here, 'low');
+    h.state.parts.skills.pick(skill('first'));
+    h.state.parts.addFile('c.md');
+    const webAt: boolean[] = [];
+    vi.spyOn(h.vaultFiles, 'get').mockImplementation(() => {
+      h.shared.toggleWeb();
+      webAt.push(h.shared.web());
+      h.effort.pick(here, 'high');
+      h.state.parts.skills.pick(skill('second'));
+      return 'Text.';
+    });
+    expect(await h.state.ask('One?')).toBe(true);
+    expect(h.asks[0]).toMatchObject({ web: true, effort: 'low', skills: [{ path: 'first.md' }] });
+    expect(h.asks[0]!.skills).toHaveLength(1);
+    expect(h.state.parts.skills.all().map(({ name }) => name)).toEqual(['second']);
+    expect(await h.state.ask('Two?')).toBe(true);
+    expect([webAt, h.asks[1]!.web]).toEqual([[false, true], false]);
+  });
+
   it('review of private-connections (minor): an ask that went without the vaults says so once in the notice line, beside what was left out', async () => {
     const h = setup();
     h.setActive(null);

@@ -8,7 +8,7 @@ describe('the skills on the next message', () => {
     const chips = new SkillChips(() => ({ id: 'a' }), () => undefined);
     chips.pick(chip('Reports'));
     chips.pick(chip('Reports'));
-    const sent = chips.send();
+    const sent = chips.send(chips.all());
     expect([sent.length, chips.all().length]).toEqual([1, 0]);
     chips.giveBack(sent);
     expect(chips.all()).toEqual([chip('Reports')]);
@@ -24,7 +24,7 @@ describe('the skills on the next message', () => {
     let chat: { id: string | null; newChat?: string } = { id: null, newChat: 'n1' };
     const chips = new SkillChips(() => chat, () => undefined);
     chips.tryHere(chip('Reports', true));
-    chips.send();
+    chips.send(chips.all());
     chips.landed({ id: null, newChat: 'n1' }, 'chats/one.md');
     chat = { id: 'chats/one.md' };
     expect(chips.all()).toEqual([chip('Reports', true)]);

@@ -86,7 +86,7 @@ export interface AbilityState {
   readonly text: string | null;
   readonly private: boolean;
   readonly foreign: readonly string[];
-  /** SDK 1.268: the text of a thing is held back from this reader, so the thing is not named to it either. */
+  /** SDK 1.268: the text of a thing is held back from this reader, or could not be read to judge it, so the thing is not named to it either. */
   readonly closed?: true;
 }
 

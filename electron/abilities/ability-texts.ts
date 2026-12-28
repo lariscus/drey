@@ -29,7 +29,12 @@ export async function stateOf(ports: AbilityTextPorts, owner: RegisteredAbility,
 export async function toldOf(ports: AbilityTextPorts, owner: RegisteredAbility, id: string, request: AbilityRequest): Promise<AbilityState> {
   const { name, things } = owner.ability;
   const said = things?.tell === undefined ? null : await textOf(ports, owner, request, { what: `what it says of "${id}"`, ask: (now) => things.tell!(id, now) });
-  return said === null ? { ability: name, text: '', private: false, foreign: [] } : stateFrom(name, said);
+  if (said === null) {
+    return { ability: name, text: '', private: false, foreign: [] };
+  }
+  const told = stateFrom(name, said);
+  // Nobody knows whether a thing that could not be read is private.
+  return said === 'failed' && !request.mayReadPrivate ? { ...told, closed: true } : told;
 }
 
 const stateFrom = (ability: string, said: JudgedText | 'failed'): AbilityState => (said === 'failed' ? { ability, text: null, private: false, foreign: [] } : { ability, text: said.text, private: said.private, foreign: said.foreign, ...(said.closed ? { closed: true as const } : {}) });
