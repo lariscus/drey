@@ -8,7 +8,7 @@ export const asMarkdown = (line: string): string =>
   line
     .replace(MARKS, '\\$&')
     .replace(/:\/\//g, ':\\/\\/')
-    .replace(/\bwww\./gi, (www) => `${www.slice(0, -1)}\\.`)
+    .replace(/www\./gi, (www) => `${www.slice(0, -1)}\\.`)
     .replace(/^[-+]/, '\\$&')
     .replace(/^(\d+)([.)])/, '$1\\$2');
 

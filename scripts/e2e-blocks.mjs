@@ -102,6 +102,7 @@ export const E2E_BLOCKS = {
   'plantuml.spec.ts': ['base'],
   'plugin-abilities.spec.ts': ['plugin:assistant', 'base'],
   'plugin-models.spec.ts': ['plugin:assistant', 'base'],
+  'plugin-news.spec.ts': ['plugin:assistant', 'base'],
   'plugin-folders.spec.ts': ['plugin:assistant', 'base'],
   'plugin-disable.spec.ts': ['base', 'plugin:sample'],
   'plugin-drafts.spec.ts': ['base'],

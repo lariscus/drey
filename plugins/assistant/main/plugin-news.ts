@@ -89,7 +89,7 @@ function chatFor(item: Item, chats: readonly ConversationMeta[], day: string): s
 export class PluginNews {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running: Promise<void> = Promise.resolve();
-  private readonly typed = new Map<string, number>();
+  private readonly typed = new Map<string | null, number>();
   private readonly ending = new AbortController();
 
   constructor(private readonly deps: PluginNewsDeps) {}
@@ -97,8 +97,8 @@ export class PluginNews {
   /** Something may be new. */
   readonly look = (): void => this.lookIn(TOGETHER_MS);
 
-  /** He wrote in the message field of the chat. */
-  typing(chat: string): void {
+  /** He wrote in the message field of the chat; null: of one that has no note yet, or whose first answer is on its way. */
+  typing(chat: string | null): void {
     this.typed.set(chat, this.now().getTime());
   }
 
@@ -180,7 +180,7 @@ export class PluginNews {
     const day = formatDateTime(this.now()).slice(0, 10);
     const byChat = groupedBy(due, (item) => chatFor(item, chats, day));
     for (const [chat, items] of byChat) {
-      if (chat === null || this.free(chat)) {
+      if (this.free(chat)) {
         await this.say(home, { chat, day: chats.find(({ id }) => id === chat)?.about === undefined, known: chats.map(({ id }) => id) }, items);
       }
     }
@@ -208,14 +208,14 @@ export class PluginNews {
     return due;
   }
 
-  /** Otherwise the chat is looked at again once it is. */
-  private free(chat: string): boolean {
-    const answering = this.deps.turns.answering(chat);
+  /** Otherwise the chat is looked at again once it is. Nobody knows yet which one a chat without a note becomes, so what he writes there holds each. */
+  private free(chat: string | null): boolean {
+    const answering = chat === null ? null : this.deps.turns.answering(chat);
     if (answering !== null) {
       void answering.catch(() => undefined).then(() => this.look());
       return false;
     }
-    const rest = (this.typed.get(chat) ?? 0) + TYPING_MS - this.now().getTime();
+    const rest = Math.max(this.typed.get(chat) ?? 0, this.typed.get(null) ?? 0) + TYPING_MS - this.now().getTime();
     if (rest > 0) {
       this.lookIn(rest);
       return false;

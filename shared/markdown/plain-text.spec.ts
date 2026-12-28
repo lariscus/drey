@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { asMarkdown, fromMarkdown } from './plain-text';
 
 const markdown = new MarkdownIt({ html: true, linkify: true });
-const LINES = ['![a](https://a.example/p.png) and [b](https://b.example)', '- https://a.example www.a.example a@b.example', '1. one', '2) two', '+ x', '# head #tag', '> <img src=x> &amp; [[note]] [^1]', '`c` **b** _i_ ~~s~~ ==m== $x$ C:\\_x\\*', '---', '| a | b |', '\\u202e'];
+const LINES = ['![a](https://a.example/p.png) and [b](https://b.example)', '- https://a.example www.a.example xwww.evil.com a@b.example', '1. one', '2) two', '+ x', '# head #tag', '> <img src=x> &amp; [[note]] [^1]', '`c` **b** _i_ ~~s~~ ==m== $x$ C:\\_x\\*', '---', '| a | b |', '\\u202e'];
 
 it('writes words that every reader of Markdown shows as they stand, and reads them back', () => {
   for (const line of LINES) {

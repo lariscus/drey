@@ -8,7 +8,7 @@ const TYPING_EVERY_MS = 2_000;
 
 export class UnreadChats {
   private chats: ReadonlySet<string> = new Set();
-  private typedAt = 0;
+  private typed: { readonly chat: string | null; readonly at: number } | null = null;
   private readonly changed = new Listeners<[]>();
 
   constructor(
@@ -56,9 +56,10 @@ export class UnreadChats {
     }
   }
 
+  /** `null`: the chat has no note yet, or its first answer is on its way. */
   typing(chat: string | null): void {
-    if (chat !== null && Date.now() - this.typedAt > TYPING_EVERY_MS) {
-      this.typedAt = Date.now();
+    if (this.typed?.chat !== chat || Date.now() - this.typed.at > TYPING_EVERY_MS) {
+      this.typed = { chat, at: Date.now() };
       void this.backend.invoke(NEWS_IPC.typing, chat).catch(() => undefined);
     }
   }
