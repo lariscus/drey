@@ -29,7 +29,7 @@ flowchart LR
 | `MemoryDesk` in the Assistant | whether a line is kept at once or waits on a card, and what the row under the answer says | where the line goes |
 | `PiaMemory` in `electron/memory/` (`ctx.memory`) | what travels along, what a search finds, which line a sentence may correct, and how a change is taken back | whose words they are |
 | `MemoryPlaces` | which folders a reader has, and which of them are private or closed | what stands in them |
-| `OwnerMemory`, `ProjectMemory` in `packages/workspace` | how the files are read and written | who may read them |
+| `OwnerMemory`, `ProjectMemory` in `packages/workspace` | how the files are read and written, by you, by Pia and by agents, and what an agent may change | who may read them |
 | `MemoryCommits` | that a change of a project's memory in a repository is one commit of that folder | when there is a change |
 | `MemoryCards` | what a click on *Undo* or on a card does, from the chat note | anything the window says |
 | `MemoryPage` | what the settings show: all lines, also those no model may have | |
@@ -41,6 +41,7 @@ flowchart LR
 | **Kept at once is only a sentence you typed in this chat, and only while the chat read no text from others.** Pasted text is not yours, nor is a message nobody saw being written. | A web page or a pasted mail could tell the model what to remember about you, and every later chat would follow it. | `memory-chat.spec.ts`, `typed-words.spec.ts` |
 | **In a chat a line is replaced or forgotten only by your click.** The program finds the old line, and the card shows it. | What a sentence means is a guess, and a line too many does less harm than a lost rule of yours. | `memory-chat.spec.ts` |
 | **A line kept because of a private one is private itself.** `PiaMemory.keep` passes the mark on, for every caller. | It says something about the private one. | `memory-chat.spec.ts` |
+| **Without your click an agent changes only what an agent wrote.** `merge`, `setRoles` and `putAway` of `ProjectMemory` ask for the word: `pressed` or `agent`. A line you wrote or confirmed, or one for a reviewer or a tester, is refused. | A nightly tidying could rewrite your own rule, and whoever is judged could write to the judge. | `agent-entries.spec.ts` |
 | **Undo does nothing when one of its lines was changed since.** | It would bring back a line that no longer holds. | `pia-memory.spec.ts` |
 | **A line from a private chat never lies in the folder of an open project.** It goes to `.drey/pia/private/`, and no open file or commit names it. A project that is private as a whole keeps its entries itself. | Agents read the project's memory, and it is committed. | `memory-chat.spec.ts`, `pia-memory.spec.ts` |
 | **A chat that is given a private line is private from then on**, before the model reads it. | The next question could carry the line to a model that may not have it. | `memory-chat.spec.ts` |

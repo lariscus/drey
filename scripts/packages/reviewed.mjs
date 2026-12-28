@@ -36,6 +36,8 @@ export const REVIEWED = {
   'packages/workspace/src/atomic-note-write.ts': 'not in the barrel: the one write that replaces a file whole',
   'packages/workspace/src/memory/memory-match.ts': 'the search over both compartments, and which older item a sentence puts right',
   'packages/workspace/src/memory/own-words/own-words.ts': 'whether the owner said it himself',
+  'packages/workspace/src/memory/stores/agent-entries.ts': 'what agents change of a project, and what needs a click',
+  'packages/workspace/src/memory/stores/owner-line.ts': 'how long a line about the owner may be',
   'packages/workspace/src/memory/stores/folder-files.ts': 'not in the barrel: the files of a compartment, with Node',
   'packages/workspace/src/memory/stores/memory-store.ts': 'what a compartment offers',
   'packages/workspace/src/memory/stores/owner-memory.ts': 'not in the barrel: the lines about the owner, with Node',

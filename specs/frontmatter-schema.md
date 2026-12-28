@@ -549,8 +549,8 @@ git-ignored. Its format is specified with Crew.
     `projects/<workspace id>/` with the files of `.drey/memory/`. Only a model that may read *Private* gets it.
 - `.drey/memory/` — the **workspace memory** (ADR-0127), in the main
   folder only; read and written through
-  `packages/workspace/src/memory/`: the format, and `ProjectMemory` for Drey. Crew's engine
-  writes the same files (`WorkspaceMemory`). It is not in `.drey/.gitignore`, so a main
+  `packages/workspace/src/memory/`: the format, and `ProjectMemory`, through which Drey and
+  Crew's engine write, one after the other under one lock (`projectMemoryLock`). It is not in `.drey/.gitignore`, so a main
   folder that is a repository tracks it and it travels with the workspace;
   there **every write is one commit** of `.drey/memory/` alone (ADR-0127's commit rule: a stored, edited or deleted insight, the dream's
   whole change; `git commit -- .drey/memory`, so what the owner staged stays
@@ -570,7 +570,7 @@ git-ignored. Its format is specified with Crew.
       an empty list = nobody. `reviewer` and `tester` judge the work of others, so they
       count only where the owner ticked them on the Memory page. The file alone does not prove
       that, so a reader leaves the two out unless it knows it from elsewhere.
-    - `source` — `run` (a worker's session), `pia`, `owner` or `dream` (an
+    - `source` — `run` (a worker's session), `pia` (also a merge the owner confirmed), `owner` or `dream` (an
       insight a dream wrote in place of others); absent or unknown =
       `owner`.
     - `ticket` — the ticket the session worked (`T-0042`); absent for Pia's
