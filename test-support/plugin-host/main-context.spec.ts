@@ -28,6 +28,19 @@ describe('the fake host of a main side', () => {
     expect(host.logged).toEqual(['ready']);
   });
 
+  it('holds the settings file as another program does: what was not read is not saved over', async () => {
+    const { ctx, settings, holdSettings } = fakeMainContext();
+    settings.set('list', ['a']);
+    holdSettings(true);
+    expect(await ctx.config.get('list')).toBeUndefined();
+    await expect(ctx.config.set('list', [])).rejects.toThrow('cannot be read right now');
+    holdSettings(false);
+    await expect(ctx.config.set('list', [])).rejects.toThrow('read it again');
+    expect(await ctx.config.get('list')).toEqual(['a']);
+    await ctx.config.set('list', ['a', 'b']);
+    expect(settings.get('list')).toEqual(['a', 'b']);
+  });
+
   it('takes a registration back with its undo', () => {
     const host = fakeMainContext();
     const undo = host.ctx.vault.onChanged(() => undefined);

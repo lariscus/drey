@@ -196,13 +196,63 @@ describe('PluginConfigStore with a file it cannot use', () => {
     await expect(store.get('tickets', 'vaultId')).resolves.toBe('v1');
   });
 
-  it('copies the file before the first save after a read that failed: the plugin may have answered itself', async () => {
-    const { files, held, store, copies } = rig(configOf({ list: ['a', 'b'] }));
+  it('refuses to save over a value the plugin asked for and never got, until it has read it', async () => {
+    const { files, held, store } = rig(configOf({ list: ['a', 'b'] }));
     held.read = true;
     const list = (await store.get<string[]>('tickets', 'list')) ?? [];
     held.read = false;
-    await store.set('tickets', 'list', [...list, 'c']);
+    await expect(store.set('tickets', 'list', [...list, 'c'])).rejects.toThrow('read it again');
+    await expect(store.set('tickets', 'list', [...list, 'c', 'd'])).rejects.toThrow('read it again');
+    expect(files.get(file)).toBe(configOf({ list: ['a', 'b'] }));
+
+    const again = (await store.get<string[]>('tickets', 'list')) ?? [];
+    await store.set('tickets', 'list', [...again, 'c']);
+    expect(JSON.parse(files.get(file)!)).toEqual({ list: ['a', 'b', 'c'] });
+  });
+
+  it('saves a key the file does not hold, and every later value: the empty answer was right', async () => {
+    const { files, held, store } = rig(configOf({ other: 1 }));
+    held.read = true;
+    await store.get('tickets', 'list');
+    held.read = false;
+    await store.set('tickets', 'list', ['a']);
+    await store.set('tickets', 'list', ['a', 'b']);
+    expect(JSON.parse(files.get(file)!)).toEqual({ other: 1, list: ['a', 'b'] });
+  });
+
+  it('a read of the window does not free the main side, which still holds the empty answer', async () => {
+    const { files, held, store } = rig(configOf({ list: ['a'] }));
+    held.read = true;
+    await store.get('tickets', 'list');
+    held.read = false;
+    await expect(store.get('tickets', 'list', 'window 1')).resolves.toEqual(['a']);
+    await expect(store.set('tickets', 'list', [])).rejects.toThrow('read it again');
+    await store.set('tickets', 'list', ['a', 'b'], 'window 1');
+    expect(JSON.parse(files.get(file)!)).toEqual({ list: ['a', 'b'] });
+  });
+
+  it('copies the file before the first save after a read that failed: another key may rest on the empty answer', async () => {
+    const { files, held, store, copies } = rig(configOf({ list: ['a', 'b'] }));
+    held.read = true;
+    await store.get<string[]>('tickets', 'list');
+    held.read = false;
+    await store.set('tickets', 'count', 0);
     await store.set('tickets', 'other', 1);
     expect(copies().map((name) => files.get(name))).toEqual([configOf({ list: ['a', 'b'] })]);
+  });
+
+  it('a file held for a moment never reaches the plugin', async () => {
+    const { io } = deferredIo(new Map([[file, configOf({ list: ['a'] })]]));
+    let holds = 2;
+    const readFile = async (name: string): Promise<string> => {
+      if (holds-- > 0) {
+        throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+      }
+      return io.readFile(name);
+    };
+    const told: UnreadableFile[] = [];
+    const store = new PluginConfigStore('/root', { ...io, readFile }, (problem) => told.push(problem));
+    await expect(store.get('tickets', 'list')).resolves.toEqual(['a']);
+    expect(told).toEqual([]);
   });
 });

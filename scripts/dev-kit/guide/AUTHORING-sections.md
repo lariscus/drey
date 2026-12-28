@@ -64,7 +64,8 @@ The e2e fixture fails a test on any violation in the console.
   `// @vitest-environment jsdom`.
 - Keep logic in functions without `api` or `ctx`; the wiring around them is then thin enough for a fake. The fake hosts are
   `fakeMainContext` (`@drey/kernel/testing`) and `fakePluginApi` (`@drey/ui/testing`): you give the members your plugin
-  uses, and a member you forgot is named in the error.
+  uses, and a member you forgot is named in the error. `holdSettings(true)` makes the settings a file another
+  program holds.
 - `npm run e2e` runs the Playwright specs of `e2e/` against the kit's Drey, each test with a home, vault and settings of its
   own (`test` and `expect` from `@drey/e2e`, `extraPluginDir` names the folder with your built plugin).
 - For a build server or another tool that wants to know which tests passed: set `TEST_REPORT_DIR` to a folder, and

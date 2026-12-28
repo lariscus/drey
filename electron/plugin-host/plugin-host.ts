@@ -666,7 +666,7 @@ export class PluginHost {
     // A plugin cannot register these names — the prefix is rejected in
     // `ctx.ipc.handle` — so the namespace stays closed.
     if (payload.method.startsWith('drey.')) {
-      return this.handleInternal(payload.pluginId, payload.method, payload.payload);
+      return this.handleInternal(payload, windowId);
     }
     const plugin = this.activated.get(payload.pluginId);
     if (plugin === undefined) {
@@ -680,17 +680,13 @@ export class PluginHost {
   }
 
   /** The host-reserved `drey.*` method dispatch (config + LLM facade). */
-  private async handleInternal(
-    pluginId: string,
-    method: string,
-    payload: unknown,
-  ): Promise<unknown> {
+  private async handleInternal({ pluginId, method, payload }: PluginIpcInvokePayload, windowId: number): Promise<unknown> {
     const shape = (payload ?? {}) as Record<string, unknown>;
     switch (method) {
       case 'drey.config.get':
-        return this.configStore.get(pluginId, String(shape['key'] ?? ''));
+        return this.configStore.get(pluginId, String(shape['key'] ?? ''), `window ${windowId}`);
       case 'drey.config.set':
-        await this.configStore.set(pluginId, String(shape['key'] ?? ''), shape['value']);
+        await this.configStore.set(pluginId, String(shape['key'] ?? ''), shape['value'], `window ${windowId}`);
         return undefined;
       case 'drey.llm.listModels': {
         // Model-picker data for the ACTIVE provider (ADR-0047): label +

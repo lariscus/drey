@@ -12,9 +12,11 @@
  * A damaged file is moved to `config.json.corrupt-<time>` and the plugin
  * starts from nothing. A file that cannot be read (another program holds
  * it) may be whole: it stays, a `get` answers nothing and asks the disk
- * again next time, a `set` is refused while it lasts, and the first `set`
- * after it copies the file, because the plugin may have decided on an
- * answer it never got. The owner is told either way (`unreadable-files.ts`).
+ * again next time, and a `set` is refused while it lasts. After it, a `set`
+ * of a key whose `get` got no answer is refused as long as the file holds a
+ * value for it that this side of the plugin has not read: the new value may
+ * rest on "nothing stored". Other keys are saved, after a copy of the file.
+ * The owner is told either way (`unreadable-files.ts`).
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -42,12 +44,18 @@ const nodeIo: ConfigIo = {
 const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/** Who asks: the main side, or a window by its id. What one has read, the other does not know. */
+export type ConfigSide = 'main' | `window ${number}`;
+
 export class PluginConfigStore {
   private readonly cache = new Map<string, Record<string, unknown>>();
   /** Serializes a plugin's read-modify-write rounds (one promise tail per id). */
   private readonly rounds = new Map<string, Promise<unknown>>();
   /** Plugins whose file was there but could not be read; it is copied before it is written. */
   private readonly unread = new Set<string>();
+
+  /** Keys a side asked for and got no answer to, by {@link askedKey}; an answer or a save takes one out. */
+  private readonly unanswered = new Set<string>();
 
   /** Plugins whose last write failed: the cache holds what the file does not. */
   private readonly unwritten = new Set<string>();
@@ -58,12 +66,17 @@ export class PluginConfigStore {
     private readonly report: (problem: UnreadableFile) => void = (problem) => unreadableFiles.add(problem),
   ) {}
 
-  async get<T>(pluginId: string, key: string): Promise<T | undefined> {
+  async get<T>(pluginId: string, key: string, side: ConfigSide = 'main'): Promise<T | undefined> {
     const config = await this.readAll(pluginId);
+    if (config === null) {
+      this.unanswered.add(askedKey(pluginId, side, key));
+      return undefined;
+    }
+    this.unanswered.delete(askedKey(pluginId, side, key));
     return config[key] as T | undefined;
   }
 
-  async set<T>(pluginId: string, key: string, value: T): Promise<void> {
+  async set<T>(pluginId: string, key: string, value: T, side: ConfigSide = 'main'): Promise<void> {
     assertPluginId(pluginId);
     return this.enqueue(pluginId, async () => {
       // Copy — the cached object must never be mutated in place, or a
@@ -71,7 +84,13 @@ export class PluginConfigStore {
       // from the cache or straight from disk — never from `readAll`,
       // whose round would queue behind THIS one (a deadlock).
       const held = this.cache.get(pluginId);
-      const config = { ...(held === undefined ? await this.readFromDisk(pluginId) : await this.latest(pluginId, held)), [key]: value };
+      const stored = held === undefined ? await this.readFromDisk(pluginId) : await this.latest(pluginId, held);
+      const asked = askedKey(pluginId, side, key);
+      if (this.unanswered.has(asked) && stored[key] !== undefined) {
+        throw new Error(`"${key}" of "${pluginId}" could not be read before and has a value, so it is not saved over: read it again first`);
+      }
+      this.unanswered.delete(asked); // nothing was stored: the empty answer was right
+      const config = { ...stored, [key]: value };
       await this.keepUnread(pluginId);
       this.cache.set(pluginId, config); // write-through: the next get never waits for the disk
       const file = this.fileFor(pluginId);
@@ -94,8 +113,8 @@ export class PluginConfigStore {
     return this.unwritten.has(pluginId) ? { ...parsed.value, ...held } : parsed.value;
   }
 
-  /** Reads (and caches) the whole config object; missing or damaged file -> `{}`; not readable -> `{}`, uncached. */
-  private async readAll(pluginId: string): Promise<Record<string, unknown>> {
+  /** Reads (and caches) the whole config object; missing or damaged file -> `{}`; not readable -> null, uncached. */
+  private async readAll(pluginId: string): Promise<Record<string, unknown> | null> {
     assertPluginId(pluginId);
     const cached = this.cache.get(pluginId);
     if (cached !== undefined) {
@@ -113,7 +132,7 @@ export class PluginConfigStore {
         this.cache.set(pluginId, config);
         return config;
       } catch {
-        return {}; // Reported; a file that cannot be read now never blocks the plugin.
+        return null; // Reported; a file that cannot be read now never blocks the plugin.
       }
     });
   }
@@ -185,6 +204,9 @@ export class PluginConfigStore {
     return path.join(this.pluginsRoot, pluginId, 'config.json');
   }
 }
+
+/** One key as one side of one plugin asked for it. */
+const askedKey = (pluginId: string, side: ConfigSide, key: string): string => `${pluginId}\0${side}\0${key}`;
 
 function assertPluginId(pluginId: string): void {
   if (!PLUGIN_ID_PATTERN.test(pluginId)) {

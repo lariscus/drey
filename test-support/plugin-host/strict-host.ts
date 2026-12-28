@@ -65,13 +65,31 @@ function record(registration: Registration, registered: Registration[]): () => v
   };
 }
 
-/** The settings file of a plugin, in memory: `ctx.config` and `api.settings` have the same shape. */
-export function memorySettings(stored: Map<string, unknown>): { get<T>(key: string): Promise<T | undefined>; set<T>(key: string, value: T): Promise<void> } {
-  return {
-    get: <T>(key: string) => Promise.resolve(stored.get(key) as T | undefined),
-    set: (key, value) => {
+/** `ctx.config` and `api.settings`: they have the same shape. */
+export interface MemorySettings {
+  get<T>(key: string): Promise<T | undefined>;
+  set<T>(key: string, value: T): Promise<void>;
+}
+
+/** The settings file of a plugin, in memory; `hold(true)` is another program that holds it, answered as Drey does. */
+export function memorySettings(stored: Map<string, unknown>): { readonly settings: MemorySettings; hold(held: boolean): void } {
+  const unanswered = new Set<string>();
+  let isHeld = false;
+  const settings: MemorySettings = {
+    get: async <T>(key: string) => {
+      if (isHeld) {
+        unanswered.add(key);
+        return undefined;
+      }
+      unanswered.delete(key);
+      return stored.get(key) as T | undefined;
+    },
+    set: async (key, value) => {
+      if (isHeld) throw new Error('the settings file cannot be read right now, so nothing is saved over it');
+      if (unanswered.has(key) && stored.get(key) !== undefined) throw new Error(`"${key}" could not be read before and has a value: read it again first`);
+      unanswered.delete(key);
       stored.set(key, value);
-      return Promise.resolve();
     },
   };
+  return { settings, hold: (held) => void (isHeld = held) };
 }

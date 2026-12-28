@@ -20,6 +20,8 @@ export interface FakePluginHost {
   readonly registered: readonly Registration[];
   /** The plugin's `config.json`. */
   readonly settings: Map<string, unknown>;
+  /** Another program holds `config.json` (`true`) or lets it go: a `get` then answers `undefined` and a `set` rejects. */
+  holdSettings(held: boolean): void;
 }
 
 /** What a window keeps for its boards; two fakes that share it are one window whose panel was drawn again. */
@@ -38,12 +40,13 @@ export function fakePluginApi(given: HostParts<DreyPluginApi> = {}, { storage = 
   const listeners = new Map<string, Set<(data: unknown) => void>>();
   const registered: Registration[] = [];
   const settings = new Map<string, unknown>();
+  const file = memorySettings(settings);
   const manifest = given.manifest === undefined ? fakeManifest() : fakeManifest(given.manifest);
   const own: HostParts<DreyPluginApi> = {
     pluginId: manifest.id,
     app: { appVersion: '0.0.0' },
     i18n,
-    settings: memorySettings(settings),
+    settings: file.settings,
     backend: {
       on: (event, listener) => {
         const of = listeners.get(event) ?? new Set();
@@ -66,6 +69,7 @@ export function fakePluginApi(given: HostParts<DreyPluginApi> = {}, { storage = 
     emit: (event, data) => listeners.get(event)?.forEach((listener) => listener(data)),
     registered,
     settings,
+    holdSettings: file.hold,
   };
 }
 
