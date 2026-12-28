@@ -59,6 +59,7 @@ interface DreyApiForE2E {
   pickPluginPackage(): Promise<string | null>;
   installPluginPackage(zipPath: string): Promise<Record<string, unknown>>;
   uninstallPlugin(pluginId: string): Promise<Record<string, unknown>>;
+  listAgentPlugins(): Promise<readonly unknown[]>;
   listPlugins(): Promise<
     Array<{
       id: string;

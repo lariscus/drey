@@ -51,7 +51,7 @@ export class ToolApprovalService {
       return;
     }
     if (answer === 'always') {
-      await this.settings.allowToolSourceImmediate(request.source, request.sourceName);
+      await this.settings.allowToolSourceImmediate(request.source, request.names);
     }
     // "Always allow" also answers the calls of the same source already
     // waiting -- asking again right after it would contradict the click.

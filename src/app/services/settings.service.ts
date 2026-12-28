@@ -28,6 +28,7 @@ import {
   normalizeEditorTextSize,
   normalizeTheme,
 } from '../../../shared/app-config';
+import type { AbilityNames } from '../../../shared/config/ability-approval';
 import { changedFields, withConfigChange, type ConfigChange } from '../../../shared/config/config-change';
 import { deepEqual } from '../../../shared/deep-equal';
 import { withPrivateReset } from '../../../shared/config/private-reset';
@@ -774,8 +775,8 @@ export class SettingsService {
    * web_search, otherwise an MCP server id -- to `allow`, persisted immediately and mirrored into an open
    * draft, like the other dialog-side switches above.
    */
-  allowToolSourceImmediate(source: string, name?: string): Promise<void> {
-    return this.changeNow({ allowTool: source, ...(name === undefined ? {} : { allowName: name }) });
+  allowToolSourceImmediate(source: string, names?: AbilityNames): Promise<void> {
+    return this.changeNow({ allowTool: source, ...(names === undefined ? {} : { allowNames: names }) });
   }
 
   /** Applies `change` to a clone of the draft and schedules the automatic save. */

@@ -28,16 +28,16 @@ export interface AgentPluginAgreed extends PackageContent {
 
 export interface AgentPluginView {
   readonly agreed: AgentPluginAgreed;
-  /** `same`: the folder holds what he agreed to. `changed`: something else by now, which `look` shows. `unread`: it cannot be read, or is no such package any more. */
-  readonly now: { readonly kind: 'same'; readonly look: AgentPluginLook } | { readonly kind: 'changed'; readonly look: AgentPluginLook } | { readonly kind: 'unread'; readonly finding: PackageFinding };
+  /** `reading`: the folder has not answered yet; {@link AgentPluginsIpc.onAgentPluginsChanged} tells when. `same`: the folder holds what he agreed to. `changed`: something else by now, which `look` shows. `unread`: it cannot be read, or is no such package any more. */
+  readonly now: { readonly kind: 'reading' } | { readonly kind: 'same'; readonly look: AgentPluginLook } | { readonly kind: 'changed'; readonly look: AgentPluginLook } | { readonly kind: 'unread'; readonly finding: PackageFinding };
 }
 
 export type AgentPluginPick = { readonly kind: 'cancelled' } | { readonly kind: 'look'; readonly look: AgentPluginLook } | { readonly kind: 'refused'; readonly finding: PackageFinding };
 
 export type AgentPluginOutcome =
   | { readonly kind: 'done' }
-  /** The folder does not hold what he looked at: nothing was agreed. */
-  | { readonly kind: 'changed' }
+  /** The folder does not hold what he looked at: nothing was agreed. `look`: what it holds now. */
+  | { readonly kind: 'changed'; readonly look: AgentPluginLook }
   /** A package of this name is connected from another folder. */
   | { readonly kind: 'same-name'; readonly folder: string }
   /** Neither picked by him in this session nor connected already. */

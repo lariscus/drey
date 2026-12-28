@@ -375,6 +375,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
       deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged);
       await syncToolServers();
     },
+    news: () => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.agentPluginsChanged),
     discard: (folder) => shell.trashItem(folder),
     log: (message) => consoleLog(message, 'warn'),
   });

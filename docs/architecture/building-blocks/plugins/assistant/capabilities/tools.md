@@ -143,6 +143,10 @@ A plugin registers its guide with `ctx.guides`, and it goes when the plugin is s
 
 A guide reaches every model, so it names nothing from a folder that is private, denied or marked as text from others. `openTags` therefore lists a tag, or a further prefix the user colored, only if it stands in at least one note that everybody may read. For the same reason, reading a guide binds no chat. What you typed yourself, such as the description of a prefix, stands in a block marked as data.
 
+### Plugin folders
+
+A folder in the open Agent Plugins format brings skills and tool servers without code for Drey. `AgentPlugins` in the core (`electron/agent-plugins/`) keeps an exact copy of what the owner agreed to in the settings, and only that copy counts. Its skills join the skills in use, its servers join the servers the owner typed in, under the same rules. The program of a server is not copied and starts from the folder. `readPackage` is the only place that reads the files of the format ([ADR-0204](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)).
+
 ### Abilities
 
 A plugin can let the Assistant do something with it, for example plant a tree in a garden plugin. It registers an **ability** (`ctx.abilities`): tools, and if it wants a guide, a line on how things stand, and things that get a row in the chat. The plugin says of each call what it does and whether anything leaves the computer. What follows from that is decided in the core, in `ability-rule.ts`, the same for every plugin ([ADR-0204](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)).

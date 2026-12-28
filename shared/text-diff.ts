@@ -72,6 +72,10 @@ export function lineDiff(before: string, after: string): DiffRow[] {
   return rows;
 }
 
+/** The rows of a text the other side does not have, a new or a gone one: nothing to compare. */
+export const oneSided = (text: string, type: 'add' | 'del'): DiffRow[] =>
+  splitLines(text).map((line, at) => ({ type, text: line, beforeLine: type === 'del' ? at + 1 : null, afterLine: type === 'add' ? at + 1 : null }));
+
 /** `{ added, removed }` line counts for a before/after pair. */
 export function diffStats(before: string, after: string): { added: number; removed: number } {
   let added = 0;

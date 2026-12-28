@@ -985,7 +985,7 @@ says that it may have been done, because nobody knows for sure. If something is 
 now, the card shows the new state and asks for another click.
 
 Before a plugin reaches the internet, you are asked, and only while the **Web** button is on.
-If you chose *Always allow*, Settings → Assistant → **Web** lists it, with **Ask again**.
+If you chose *Always allow*, Settings → Assistant → **Web** lists it under *Always allowed*, with **Ask again**.
 After the chat has read a private folder, nothing goes out this way.
 
 What you look at in a plugin can stand as a mark above the message field, like an open
@@ -1273,6 +1273,31 @@ MCP is a common way to give a language model more tools. Under Settings →
 Assistant → **MCP servers** you add a server, either a command on your computer
 or a web address. Its tools are used only while the globe is on, and by default
 each call is asked.
+
+### Plugin folders {#plugin-folders}
+
+Some AI programs use plugins in the open Agent Plugins format: a folder with a `plugin.json`,
+texts for the model (`skills/<name>/SKILL.md`) and servers that offer tools (`mcp.json`). The
+Assistant can use such a folder too. Under Settings → Assistant → **Plugin folders**, press
+**Add folder…** and choose it.
+
+Drey first shows you all of it: each skill with its text, and for each server the program it
+starts or the address it reaches. Nothing starts and no model reads any of it until you press
+**Agree and add**. What Drey does not use stands under *Not used*, with the reason. Programs in
+`hooks.json` are never started.
+
+- The skills work like [your own](#your-skills). They stand behind them in the `/` menu.
+- The servers work only while the globe is on. Each call is asked until you set that server to
+  *Allow*.
+- When the folder changes, the version you agreed to stays in use. **Show changes** shows what
+  is different. After you agree, a server with a changed entry is asked again.
+- When the folder is gone, what you agreed to stays in use too.
+- The switch turns the whole folder off. **Remove** takes it out of Drey and moves what its
+  servers stored to the recycle bin. Your folder stays.
+
+A server's program runs from your folder. Drey keeps a copy of the skills and of the entries,
+not of the program, so it does not notice when the program itself changes. Add only folders you
+trust.
 
 ### Drey as an MCP server {#mcp-server}
 

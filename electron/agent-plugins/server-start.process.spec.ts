@@ -21,6 +21,7 @@ it('starts the server of the sample folder with its two folders, and ends it whe
     store: new AgreedStore({ root, replace: atomicWriteFile }),
     judge: async () => ({ closed: null, private: false }),
     changed: () => clients.sync(plugins.servers()),
+    news: () => undefined,
     discard: async (folder) => rmSync(folder, { recursive: true }),
     log: () => undefined,
   });

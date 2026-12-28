@@ -4,6 +4,7 @@
  * (`shared/ipc-api.ts` is the barrel).
  */
 
+import type { AbilityNames } from '../config/ability-approval';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { LinkReplacement } from '../link-scan';
 import type { HeldSpan } from '../review';
@@ -57,6 +58,8 @@ export interface ToolApprovalRequest {
   id: number;
   source: string;
   sourceName: string;
+  /** Of a tool of a plugin's ability: what it and the plugin are called, kept with *Always allow*. */
+  names?: AbilityNames;
   tool: string;
   args: Record<string, unknown>;
   /**
