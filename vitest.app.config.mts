@@ -3,7 +3,7 @@
  * target's `runnerConfig`); the Angular unit-test builder merges it into the
  * vitest config it builds itself.
  *
- * It holds two things: the first date of every worker, written in a setup file (D-229; the builder adds
+ * It holds three things: boxes for text, which jsdom lacks, the first date of every worker, both written in setup files (D-229; the builder adds
  * these to the setup files of angular.json), and the worker cap. Without it vitest starts one worker per
  * core (32 here) for every `ng test`, each a jsdom with the app's bundle. Two
  * gates on one machine were then twice as many busy workers as cores, and a
@@ -24,6 +24,6 @@ export default defineConfig({
   test: {
     maxWorkers,
     testTimeout: UNIT_TIME_MS,
-    setupFiles: [fileURLToPath(new URL('./test-support/first-date.ts', import.meta.url))],
+    setupFiles: ['./test-support/first-date.ts', './test-support/text-boxes.ts'].map((file) => fileURLToPath(new URL(file, import.meta.url))),
   },
 });
