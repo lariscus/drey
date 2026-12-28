@@ -51,6 +51,8 @@ describe('a chat beside a thing of an ability', () => {
     expect(marks(w)).toEqual([]);
     await w.open([doc('demo://2', { kind: 'demo', vaultId: null })]);
     expect(marks(w)).toEqual(['Bake it']);
+    await w.open([TAB]);
+    expect(marks(w)).toEqual(['Print a recipe']);
   });
 
   it('stays the chat of its thing while he looks elsewhere, and carries both', async () => {
@@ -86,6 +88,15 @@ describe('a chat beside a thing of an ability', () => {
     expect(sent(w)).toMatchObject({ chatPath: null, about: 'demo::2', things: [{ id: '2' }] });
     await w.push(OPEN_THING_CHAT, { ability: 'demo', id: '1' });
     expect([w.toasts.length, w.shows('Begin.')]).toEqual([1, true]);
+  });
+
+  it('hands nothing of its thing to a new chat he begins after it', async () => {
+    const w = await start();
+    await w.push(OPEN_THING_CHAT, { ability: 'demo', id: '2' });
+    await w.select(null);
+    expect(marks(w)).toEqual([]);
+    await w.ask('Else?');
+    expect([sent(w).about, sent(w).things]).toEqual([undefined, undefined]);
   });
 
   it('stands in the list under its thing, or names it', async () => {

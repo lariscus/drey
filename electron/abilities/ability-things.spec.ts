@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AbilityChats, AbilityThings } from '../../shared/plugin-api';
-import { abilityHost } from './ability-double.spec-support';
+import { abilityHost, things } from './ability-double.spec-support';
 
-const things = (more: Partial<AbilityThings>): { readonly things: AbilityThings } => ({ things: { read: async (id) => ({ title: `Thing ${id}` }), ...more } });
 const REQUEST = { workspaceId: 'w1', vaultIds: ['v1'], mayReadPrivate: true, signal: new AbortController().signal };
 
 /** The plugin that keeps the chats, with what waits in them. */
@@ -42,6 +41,7 @@ describe('a thing of an ability', () => {
     expect((await told(file('private/a.md'), false))!.text).toBe('Error: that folder is closed.');
     expect(await told(undefined)).toEqual({ ...plain, text: '' });
     expect(await told(async () => null)).toEqual({ ...plain, text: '' });
+    expect(await told(async () => ' \n')).toEqual({ ...plain, text: '' });
     expect(await told(() => new Promise(() => undefined))).toEqual({ ...plain, text: null });
     expect(await host.told('demo', '1', REQUEST)).toBeNull();
   });
@@ -90,6 +90,7 @@ describe('the chats of the things', () => {
     const { host, register, log } = abilityHost();
     const { chats, tell } = chatsOf({ demo: ['1'] });
     host.holdChats('assistant', chats);
+    await host.idle();
     const got: (readonly string[])[] = [];
     let broken = true;
     register(things({ waiting: (ids) => { if (broken) { throw new Error('not yet'); } got.push(ids); } }));

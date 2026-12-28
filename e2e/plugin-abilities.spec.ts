@@ -214,7 +214,7 @@ test('what a tab of the plugin shows goes along, and the plugin leads back to it
   await page.locator('.chat-switch').click();
   await expect(page.locator('.assistant-panel .assistant-chatlist')).toContainText('The rose bed');
   await picture(page, 'thing-chat-list');
-  await page.keyboard.press('Escape');
+  await page.locator('.chat-switch').click();
   await plant.getByRole('button', { name: 'Plant', exact: true }).click();
   await expect(plant).toContainText('1 tree planted');
   await expect.poll(waiting).toEqual([]);

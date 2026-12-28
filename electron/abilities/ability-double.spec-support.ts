@@ -1,5 +1,5 @@
 /** Drey's side of the abilities with stand-ins for the read point and the owner, and a plugin that has nothing behind it. */
-import type { AbilityAsk, AbilityCall, AbilityConversation, AbilityDone, AbilityTool, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
+import type { AbilityAsk, AbilityCall, AbilityConversation, AbilityDone, AbilityThings, AbilityTool, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
 import { Abilities, type WorldQuestion } from './index';
 
 export const tool = (name: string, more: Partial<AbilityTool> = {}): AbilityTool => ({
@@ -11,6 +11,9 @@ export const tool = (name: string, more: Partial<AbilityTool> = {}): AbilityTool
   run: async () => 'done',
   ...more,
 });
+
+/** The things of an ability; every id is one. */
+export const things = (more: Partial<AbilityThings> = {}): { readonly things: AbilityThings } => ({ things: { read: async (id) => ({ title: `Thing ${id}` }), ...more } });
 
 export function abilityHost(more: { readonly stateLimitMs?: number } = {}) {
   const log: string[] = [];
