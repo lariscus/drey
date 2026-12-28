@@ -277,7 +277,8 @@ export class OpenAiCompatProvider implements LlmClient {
     useTools: boolean,
   ): Promise<LlmChatResult> {
     const { model, endpoint } = options;
-    const toolWire: OpenAiToolWire[] | null = useTools ? toOpenAiTools(options.tools ?? []) : null;
+    // Read in each round: a guide the model read may have brought tools along.
+    const toolWire = (): OpenAiToolWire[] => toOpenAiTools(options.tools ?? []);
     const loopOptions: LlmChatOptions = useTools ? options : { ...options, tools: [] };
     let streaming = options.onDelta !== undefined;
     // Inside the rules for a 400 below: a refused parameter is no refusal of the tools or of streaming.
@@ -292,8 +293,8 @@ export class OpenAiCompatProvider implements LlmClient {
         stream,
         ...(stream ? { stream_options: { include_usage: true } } : {}),
       };
-      if (mode !== 'plain' && toolWire) {
-        body['tools'] = toolWire;
+      if (mode !== 'plain' && useTools) {
+        body['tools'] = toolWire();
         body['tool_choice'] = mode === 'closing' ? 'none' : 'auto';
       }
       return body;

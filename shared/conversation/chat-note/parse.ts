@@ -115,6 +115,7 @@ export function parseChatNote(noteText: string): ChatNoteView {
 
     // Meta comment (first ```<!-- drey: … -->``` in the raw segment).
     let attachmentVaults: Readonly<Record<string, string>> = {};
+    let nothingAttached = false;
     for (const line of raw) {
       const match = META.exec(line.trim());
       if (match) {
@@ -184,6 +185,7 @@ export function parseChatNote(noteText: string): ChatNoteView {
             turn.meta.skills = skills;
           }
           attachmentVaults = parseAttachmentVaults(meta['attachmentVaults']);
+          nothingAttached = meta['attached'] === 0;
           const selection = parseSelection(meta['selection']);
           if (selection !== undefined) {
             turn.meta.selection = selection;
@@ -201,7 +203,8 @@ export function parseChatNote(noteText: string): ChatNoteView {
     // Attachment block: trailing run of link-only lines on USER turns,
     // preceded by a blank line (or the whole segment). Trailing blank
     // lines are skipped first, then the link run is scanned backwards.
-    if (turn.role === 'user') {
+    // `"attached":0`: he attached nothing, and the links are his words.
+    if (turn.role === 'user' && !nothingAttached) {
       let end = textLines.length;
       while (end > 0 && textLines[end - 1].trim() === '') {
         end--;

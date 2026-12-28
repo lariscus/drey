@@ -79,7 +79,9 @@ import type { PicturesForCalls } from '../pictures';
 import type { BudgetService } from '../budget';
 import { pluginOfPart, type DreyService, type PluginOfPart } from '../service';
 import type { ChatNoteStore, ConversationTitles } from '../../shared/conversation';
+import type { Abilities } from '../abilities';
 import type { GuideRegistry } from '../guides';
+import type { PluginAbilities } from '../../shared/plugin-api/ability-chat';
 import type { PluginSkills } from '../../shared/plugin-api/skills';
 import { registerToolGroup, type ConversationTools, type ConversationTurns, type TurnProject, chatNotesFor } from '../conversation';
 import { toolCaller } from '../mcp';
@@ -139,6 +141,10 @@ export interface PluginHostDeps {
   readonly ownsUserData: boolean;
   /** `ctx.plugins` of the plugin with this name (SDK 1.264). */
   readonly pluginsFor: (askedBy: string) => MainPluginContext['plugins'];
+  /** The verdict on a skill of a folder the owner connected (ADR-0204); null: the place is none of one. */
+  readonly packagedSkill?: (at: { readonly vaultId?: string; readonly path: string }, reader: { readonly mayReadPrivate: boolean }) => Promise<{ readonly closed: string | null; readonly private: boolean; readonly foreign?: string } | null>;
+  /** The tool servers of those folders, beside the ones in the settings. */
+  readonly packagedServers?: () => readonly { readonly enabled: boolean }[];
   readonly getMainWindow: () => BrowserWindow | null;
   readonly vaultManager: VaultManager;
   readonly appConfig: AppConfigStore;
@@ -241,11 +247,13 @@ export interface PluginHostDeps {
   /** req-878 (ADR-0133): the base's responder registry behind `ctx.conversations.registerResponder`; absent in specs. */
   readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'registerTargetReader' | 'privacy'>;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
-  readonly turnProject?: Pick<TurnProject, 'runs' | 'activeVaultId' | 'listVaults' | 'listWorkspaces'>;
+  readonly turnProject?: Pick<TurnProject, 'runs' | 'activeVaultId' | 'listVaults' | 'listWorkspaces' | 'workspaceId'>;
   /** req-883 (ADR-0133): the conversation tools' registry behind `ctx.tools.register`; absent in specs. */
   readonly conversationTools?: ConversationTools;
   /** ADR-0175: the guides behind `ctx.guides` and `guide_read`; absent in specs. */
   readonly guides?: GuideRegistry;
+  /** ADR-0204: what plugins add to Pia, behind `ctx.abilities`; absent in specs. */
+  readonly abilities?: Abilities;
   /** ADR-0181: what a model may have of the owner's skills, behind `ctx.skills`; absent in specs. */
   readonly skills?: PluginSkills;
   /**
@@ -279,6 +287,23 @@ export interface PluginHostDeps {
 export { assistantVaultOptions } from './plugin-context';
 
 /** A host without skills. */
+/** `ctx.abilities` of one plugin. */
+function pluginAbilities(abilities: Abilities | undefined, pluginId: string, track: (off: () => void) => () => void): PluginAbilities {
+  return {
+    register: (ability) => (abilities === undefined ? () => undefined : track(abilities.register(pluginId, ability))),
+    states: (request) => abilities?.states(request) ?? Promise.resolve([]),
+    press: (press) => abilities?.press(press) ?? Promise.resolve({ kind: 'refused', why: 'gone' }),
+    thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
+    openThing: (ability, thing, windowId) => abilities?.openThing(ability, thing, windowId),
+    openChat: (ability, thing, windowId) => abilities?.openChat(pluginId, { ability, id: thing }, windowId) ?? false,
+    thingOfTab: (key) => abilities?.thingOfTab(key) ?? null,
+    told: (ability, thing, request) => abilities?.told(ability, thing, request) ?? Promise.resolve(null),
+    holdChats: (chats) => (abilities === undefined ? () => undefined : track(abilities.holdChats(pluginId, chats))),
+    reachesWorld: () => abilities?.reachesWorld() ?? false,
+    onChange: (listener) => (abilities === undefined ? () => undefined : track(abilities.onChange(listener))),
+  };
+}
+
 const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined };
 
 export class PluginHost {
@@ -710,6 +735,8 @@ export class PluginHost {
         // UI on it (e.g. the image-attach chip) instead of hardcoding
         // provider ids.
         return this.deps.llm.capabilities();
+      case 'drey.abilities.reachesWorld':
+        return this.deps.abilities?.reachesWorld() ?? false;
       case 'drey.vault.saveAsset': {
         // Binary staging for a plugin (composer image paste/drop): same
         // `attachments/`-beside-the-note convention as the editor's
@@ -1067,8 +1094,8 @@ export class PluginHost {
       app: this.buildAppContext(plugin, track),
       vault: this.buildVault(plugin, track),
       appConfig: {
-        get: () => mainSettingsOf(this.deps.appConfig.get()),
-        onChange: (cb) => track(this.deps.appConfig.onChange((config) => cb(mainSettingsOf(config)))),
+        get: () => mainSettingsOf(this.deps.appConfig.get(), this.deps.packagedServers?.()),
+        onChange: (cb) => track(this.deps.appConfig.onChange((config) => cb(mainSettingsOf(config, this.deps.packagedServers?.())))),
       },
       config: {
         get: <T>(key: string) => this.configStore.get<T>(id, key),
@@ -1155,6 +1182,8 @@ export class PluginHost {
         list: () => this.deps.guides?.list() ?? [],
         read: ({ argsJson, vaultIds, signal }) => this.deps.guides?.read({ argsJson, vaultIds, ...(signal === undefined ? {} : { signal }) }) ?? Promise.resolve('Error: this Drey has no guides.'),
       },
+      // SDK 1.267 (ADR-0204): what the plugin adds to Pia goes with it.
+      abilities: pluginAbilities(this.deps.abilities, id, track),
       // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press.
       skills: this.deps.skills ?? NO_SKILLS,
       companion: {

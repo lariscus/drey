@@ -47,10 +47,10 @@ export class SkillChips {
     this.changed();
   }
 
-  /** The message goes out with its chips; those it alone had are given back so that a message that fails keeps them. */
-  send(): readonly SkillChip[] {
-    const gone = this.picked;
-    this.picked = [];
+  /** The message goes out with these chips; those it alone had are given back so that a message that fails keeps them. */
+  send(carried: readonly SkillChip[]): readonly SkillChip[] {
+    const gone = this.picked.filter((one) => carried.includes(one));
+    this.picked = this.picked.filter((one) => !carried.includes(one));
     return gone;
   }
 

@@ -219,11 +219,16 @@ export class VaultTools {
    * Asks the owner for an action of a tool outside this set, in a conversation that read text from others (ADR-0152).
    * Null: he agreed; else the refusal the model reads.
    */
-  async askForeign(action: { readonly tool: string; readonly args: Record<string, unknown> }, sources: readonly string[], signal?: AbortSignal): Promise<string | null> {
+  askForeign(action: { readonly tool: string; readonly args: Record<string, unknown> }, sources: readonly string[], signal?: AbortSignal): Promise<string | null> {
+    return this.askOutside(action, sources, signal);
+  }
+
+  /** The same for a call he is asked about whatever was read; `sources` may be empty. */
+  async askOutside(action: { readonly tool: string; readonly args: Record<string, unknown> }, sources: readonly string[], signal?: AbortSignal): Promise<string | null> {
     if (this.deps.mayAsk?.() === false) {
-      return nobodyToAsk(sources);
+      return sources.length > 0 ? nobodyToAsk(sources) : 'Error: the user has to agree to this call, and nobody can be asked here. Nothing was changed. Tell the user what you would have done.';
     }
-    const agreed = await raceSignal(this.deps.approve({ ...action, foreign: sources, outside: true }, signal), signal);
+    const agreed = await raceSignal(this.deps.approve({ ...action, ...(sources.length === 0 ? {} : { foreign: sources }), outside: true }, signal), signal);
     return agreed ? null : 'Error: the user declined this call, so nothing was changed. Do not try again unless they ask.';
   }
 

@@ -6,7 +6,9 @@
  */
 import type { ConversationComposer, ConversationTarget, ConversationThread, ConversationThreadMeta, DreyPluginApi, TurnAttachment } from '../../../shared/plugin-api/renderer';
 import { ASSISTANT_RESPONDER_ID, type ErrandStarted } from '../shared/ask.js';
+import { withNamedSigns } from '../../../shared/architecture-change/hidden-signs';
 import { chatMetas } from './chat-metas.js';
+import { latestDocChat } from './doc-chat.js';
 import { headOnDocumentKey } from './head-speaker.js';
 import { Listeners } from './listeners.js';
 import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './model-chat.js';
@@ -36,6 +38,8 @@ export interface ChatTarget {
   sendInto(path: string, words: string, attachments: readonly TurnAttachment[]): Promise<boolean>;
   /** A new chat about nothing yet, shown in the panel; false, and nothing happens, while a turn runs. */
   startFresh(): Promise<boolean>;
+  /** The newest chat of a thing, by its key, or a new one that belongs to it. False: an answer is being written. */
+  openThing(key: string): Promise<boolean>;
   /**
    * An errand he pressed in a note (ADR-0176), sent as his message: into a new chat on that note, or into the chat of the
    * errand before it. It waits for a turn that runs. The chat it stands in, or null when it did not go out; the thread
@@ -62,6 +66,8 @@ export interface ChatTargetDeps {
   /** Today, `YYYY-MM-DD`; absent = the clock's. */
   today?(): string;
 }
+
+const shownTitle = (title: string | null): string | null => (title === null ? null : withNamedSigns(title));
 
 /** A message with attachments of its own: what waits in the composer stays there. */
 const apart = (id: string | null, text: string, attachments: readonly TurnAttachment[]): AskOptions => ({ apart: true, turn: { turnId: uid(), conversation: { id }, text, attachments } });
@@ -134,6 +140,24 @@ class ModelChatTarget implements ChatTarget {
     return true;
   }
 
+  async openThing(key: string): Promise<boolean> {
+    const { state } = this.deps;
+    await state.refreshChats();
+    if (state.asking() && state.things.isOfChat(key)) {
+      this.deps.api.conversations.select(MODEL_CHAT);
+      return true;
+    }
+    if (state.asking() || state.chatsFailed()) {
+      return false;
+    }
+    const latest = latestDocChat(state.chats().filter(({ about }) => about === key));
+    if (latest === null) {
+      return this.startOn({ kind: 'thing', key });
+    }
+    this.open(latest.path);
+    return true;
+  }
+
   async sendInto(path: string, words: string, attachments: readonly TurnAttachment[]): Promise<boolean> {
     const { api, state } = this.deps;
     if (state.asking() || state.activeChatPath() !== path) {
@@ -189,7 +213,9 @@ class ModelChatTarget implements ChatTarget {
       if (state.chatsFailed()) {
         throw new Error(t('assistant.no_chats'));
       }
-      return chatMetas(state.chats(), state.openDocKey());
+      const { things } = state;
+      await things.named(state.chats().flatMap(({ about }) => about ?? []));
+      return chatMetas(state.chats(), { document: state.openDocKey(), thing: things.inFront(), titleOf: (key) => shownTitle(things.titleOf(key)) });
     };
     return {
       id: MODEL_CHAT,

@@ -28,6 +28,7 @@ Nobody judges the text. A model cannot reliably tell an instruction in a page fr
 | A web tab you have open, or the list of them | always | *your open web tabs* |
 | A tool of a connected MCP server | always, once the call went out | the name of the server |
 | A tool group of a plugin | if the plugin says `foreign` | the name of the group |
+| A call of a plugin's [ability](../building-blocks/plugins/assistant/capabilities/tools.md#abilities) | if it reaches the internet, if the plugin says so, or if its answer holds something of a marked folder | the ability, or the folder |
 | A file in a marked folder, by a note tool, as an attachment or as code | always. A search hit or a listed name counts too | the folder |
 | A file or folder that a repository tool names or shows, also behind a link; for the history, the files of the commits shown | if it lies in a marked folder. If git does not say which files, every marked folder counts | the folder |
 | An edit that does not fit, because the refusal quotes the nearest line of the file | like a read | the folder |

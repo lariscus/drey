@@ -15,6 +15,7 @@ import {
 } from '../../../../shared/app-config';
 import { searchKeyOf, withSearchKey } from '../../../../shared/config/provider-keys';
 import { BlockedSitesState, McpClientServerStatus } from '../../../../shared/ipc-api';
+import { visibleLine } from '../../../../shared/visible-text';
 import { I18nPipe, I18nService } from '../../i18n';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
@@ -216,6 +217,17 @@ export class SettingsTools {
 
   protected setWebFetchApproval(mode: string): void {
     this.settings.patchTools((t) => void (t.webFetch.approval = this.approvalMode(mode)));
+  }
+
+  /** The tools of plugins he chose *Always allow* for (ADR-0204), under the names he read then. */
+  protected allowedAbilities(): readonly { readonly key: string; readonly name: string }[] {
+    return Object.entries(this.tools()?.abilities ?? {})
+      .map(([key, { name }]) => ({ key, name: visibleLine(name) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  protected askAgain(key: string): void {
+    this.settings.patchTools((t) => void delete t.abilities[key]);
   }
 
   protected addServer(): void {

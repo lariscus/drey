@@ -17,12 +17,14 @@ import {
   isChatNotePath,
   parseChatNote,
   readChatNoteFrontmatter,
+  setCard as setCardText,
   settleReport as settleReportText,
   slugifyChatTitle,
   truncateFrom as truncateFromText,
   uniqueChatPath,
   type ChatNoteTurn,
   type ChatNoteView,
+  type ChatCardEntry,
   type ReportAt,
   type ReportOutcome,
 } from '../chat-note';
@@ -101,6 +103,7 @@ export class VaultChatNoteStore implements ChatNoteStore {
       model: init.model ?? null,
       title: firstTitle(init.text),
       note: init.document ?? null,
+      about: init.about ?? null,
       stamp: toTimestamp(now),
     });
     await this.ports.writeAnnounced(path, content);
@@ -189,6 +192,19 @@ export class VaultChatNoteStore implements ChatNoteStore {
         return next === null ? null : patchChatFrontmatter(raw, next, { updated: toTimestamp(this.now()) });
       });
       return settled;
+    });
+  }
+
+  setCard(id: string, card: ChatCardEntry, from: ChatCardEntry['state']): Promise<boolean> {
+    return this.enqueue(id, async () => {
+      await this.hold(id);
+      let set = false;
+      await this.change(id, (raw) => {
+        const next = setCardText(raw, card, from);
+        set = next !== null;
+        return next === null ? null : patchChatFrontmatter(raw, next, { updated: toTimestamp(this.now()) });
+      });
+      return set;
     });
   }
 
@@ -328,6 +344,7 @@ function metaOf(path: string, view: ChatNoteView): ConversationMeta {
     title: view.frontmatter.title ?? path,
     updated: view.frontmatter.updated,
     ...(view.frontmatter.note !== null ? { document: view.frontmatter.note } : {}),
+    ...(view.frontmatter.about === undefined ? {} : { about: view.frontmatter.about }),
   };
 }
 

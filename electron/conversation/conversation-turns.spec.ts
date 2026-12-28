@@ -139,6 +139,7 @@ describe('a turn while another project is opened (ADR-0149)', () => {
     const project = new TurnProject({
       activeVaultId: () => front,
       listVaults: () => [vault(front)],
+      listAllVaults: () => ['a', 'b'].map(vault),
       listWorkspaces: () => ['a', 'b'].map((id) => ({ id, name: id, color: '', icon: '', purpose: '', active: id === front, sources: [] })),
     });
     const judgedIn: string[] = [];

@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { app, type BrowserWindow, powerMonitor, session } from 'electron';
+import { app, type BrowserWindow, powerMonitor, session, shell } from 'electron';
 import * as path from 'node:path';
 import { CommentDocumentRegistry } from '../shared/comment-documents';
 import { companionSignature, sameAuthor } from '../shared/review';
@@ -12,6 +12,7 @@ import { attachedPdfLine, PDF_MAX_BYTES } from '../shared/pdf-text';
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
+import { AgentPlugins, AgreedStore, folderJudge } from './agent-plugins';
 import { SkillStore, createSkills, type SkillShelf } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
@@ -40,7 +41,7 @@ import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
 import { createPluginProjects, type PluginProjects } from './plugin-projects';
-import { AskedInstalls, DocumentRoutes, ManagedVaults, PluginConfigStore, PluginDialogs, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
+import { AskedInstalls, DocumentRoutes, DREY_TOOL_NAMES, judgeRead, ManagedVaults, PluginConfigStore, PluginDialogs, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
 import { SessionBackupStore } from './session';
 import { SpellcheckService } from './spellcheck';
 import { WorkerSpellEngine } from './worker-spell-engine';
@@ -68,6 +69,7 @@ import { TopicPages } from './topic-page';
 import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
+import { createAbilities } from './abilities';
 import { createGuides } from './guides';
 import { atomicWriteFile } from './safe-file';
 import { deskDistDir } from './app-paths';
@@ -102,6 +104,10 @@ export interface AppServices {
   readonly changeSteps: ChangeSteps;
   /** The owner's skills and the versions he put into use (ADR-0181). */
   readonly skills: SkillShelf;
+  /** The folders in the Agent Plugins form he connected (ADR-0204). */
+  readonly agentPlugins: AgentPlugins;
+  /** Brings the tool servers in line with the settings and the connected folders. */
+  readonly syncToolServers: () => Promise<void>;
   /** The save lock (ADR-0060), one per note across Drey and Drey Service. */
   readonly noteLocks: NoteLocks;
   readonly vaultManager: VaultManager;
@@ -345,6 +351,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const turnProject = new TurnProject({
     activeVaultId: () => vaultManager.getActiveVaultId(),
     listVaults: () => vaultManager.listVaults(),
+    listAllVaults: () => vaultManager.listAllVaults(),
     listWorkspaces: () => vaultManager.listWorkspaces(),
   });
   const readPoint = new ReadPoint({
@@ -359,10 +366,24 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     // The connection as Settings hold it now — its flag, model, provider and address (`ConnectionView`).
     connection: () => appConfig.get().llm,
   });
+  const syncToolServers = (): Promise<void> => mcpClients.sync([...appConfig.get().tools.servers, ...agentPlugins.servers()]);
+  const agentPlugins: AgentPlugins = new AgentPlugins({
+    store: new AgreedStore({ root: path.join(app.getPath('userData'), 'agent-plugins'), replace: atomicWriteFile, locks: noteLocks }),
+    judge: folderJudge({ readPoint, vaultManager }),
+    changed: async () => {
+      deps.getMainWindow()?.webContents.send(IPC_CHANNELS.agentPluginsChanged);
+      deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged);
+      await syncToolServers();
+    },
+    discard: (folder) => shell.trashItem(folder),
+    log: (message) => consoleLog(message, 'warn'),
+  });
   // ADR-0181: the versions of his skills in use lie in Drey's own data, beside the local versions.
   const skills = createSkills({
     vault: vaultManager,
     readPoint,
+    packaged: () => agentPlugins.skills(),
+    packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     vaults: () => turnProject.listVaults(),
     promptsDirOf: (vaultId) => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts,
     openText: async (vaultId, file) => (await deps.openDocsBridge.peek(vaultId, file))?.content ?? null,
@@ -484,6 +505,18 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   );
   // req-883 (ADR-0133): the tool groups plugins register once, for the calls that name them and for the MCP server.
   const conversationTools = new ConversationTools((message) => consoleLog(message, 'warn'));
+  // ADR-0204: what plugins add to Pia, for her answers, for the owner's click and for the MCP server.
+  const abilities = createAbilities({
+    config: () => appConfig.get(),
+    guides,
+    mcp: pluginMcpTools,
+    project: turnProject,
+    vaultTools,
+    approve: (request, signal) => deps.toolApprovalBridge.request(request, signal),
+    judge: (file, opts) => judgeRead({ vaultManager, readPoint, packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader) }, file, opts),
+    reserved: DREY_TOOL_NAMES,
+    log: (message) => consoleLog(message, 'warn'),
+  });
   // Only where an installer replaces the folder of a running Drey, and where it was tried: on Linux the service runs from Drey's files.
   const installedOnWindows = app.isPackaged && process.platform === 'win32';
   const pluginsFolder = path.join(app.getPath('userData'), 'plugins');
@@ -566,7 +599,10 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTurns,
     conversationTools,
     guides,
+    abilities,
     skills: skills.reader,
+    packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
+    packagedServers: () => agentPlugins.servers(),
     // Plugin vault writes that must be visible immediately (chat notes)
     // run the same external-change round as an MCP write.
     vaultAnnouncer: () => vaultAnnouncer,
@@ -653,6 +689,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     noteHistory,
     changeSteps,
     skills: skills.shelf,
+    agentPlugins,
+    syncToolServers,
     noteLocks,
     vaultManager,
     documentRoutes,

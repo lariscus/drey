@@ -1,6 +1,6 @@
 /** Where a file of a tool entry (`tool-files.ts`) lies, by the rules of its call (`ToolScope.locate`). */
-import { cleanPath } from '../../../shared/vault-tools';
-import { attachmentPath, isAbsoluteNotePath } from '../../../shared/conversation';
+import { cleanPath, placesNamed } from '../../../shared/vault-tools';
+import { isAbsoluteNotePath } from '../../../shared/conversation';
 import type { JudgedPlace, ReplayJudging, StoredAttachment } from './replay-access.js';
 import type { ToolFile } from './tool-files.js';
 
@@ -21,12 +21,11 @@ export function placesOf(file: ToolFile, attached: readonly StoredAttachment[], 
     return [{ path: opts.templateAt?.(file.path) ?? '', vaultId: vaultNamed(file.vault, vaults) ?? activeVaultId, ...of }];
   }
   if (isAbsoluteNotePath(file.path)) {
-    return onDisk(file.path, vaults).map((place) => ({ ...place, ...of }));
+    return placesNamed(file.path, vaults).map((place) => ({ ...place, ...of }));
   }
   if (file.of === 'guess') {
-    // What cannot be the path of a file was none.
-    const path = attachmentPath(cleanPath(file.path));
-    return path === null ? [] : (vaults.length === 0 ? [activeVaultId].filter((id) => id !== null) : vaults.map(({ id }) => id)).map((vaultId) => ({ path, vaultId, ...of }));
+    const everywhere = vaults.length === 0 && activeVaultId !== null ? [{ id: activeVaultId }] : vaults;
+    return placesNamed(file.path, everywhere).map((place) => ({ ...place, ...of }));
   }
   return [{ ...placeOf(file, attached, opts), ...of }];
 }
@@ -48,12 +47,4 @@ function placeOf(file: ToolFile, attached: readonly StoredAttachment[], { active
 function vaultNamed(named: string | undefined, vaults: Vaults): string | undefined {
   const same = (name: string | undefined): boolean => name?.toLowerCase() === named?.toLowerCase();
   return named === undefined ? undefined : (vaults.find(({ id, name }) => id === named || name === named) ?? vaults.find(({ name }) => same(name)))?.id ?? named;
-}
-
-/** Where a path of the disk lies in the vaults, whose folders may lie in each other. */
-function onDisk(path: string, vaults: Vaults): readonly JudgedPlace[] {
-  const slashes = (one: string): string => one.replace(/\\/g, '/').replace(/\/+$/, '');
-  return vaults.flatMap(({ id, path: root }) =>
-    root !== undefined && slashes(path).toLowerCase().startsWith(`${slashes(root).toLowerCase()}/`) ? [{ path: slashes(path).slice(slashes(root).length + 1), vaultId: id }] : [],
-  );
 }

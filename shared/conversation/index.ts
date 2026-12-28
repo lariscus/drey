@@ -33,6 +33,7 @@ export {
   type ChatSkillMeta,
   type ChatNoteTurn,
   type ChatNoteView,
+  type ChatCardEntry,
   type ChatToolEntry,
   type ChatTurnUsage,
   EDIT_PROPOSAL_MARKER,
@@ -49,6 +50,7 @@ export {
 } from './chat-note-store';
 export type { ComposerChip, ComposerChipState, ComposerSelection, MentionItem, MentionSource } from './composer-chips';
 export type { ComposerContext, SlashItem, SlashSection, SlashSource } from './composer';
+export { keyOfThing, thingOfKey, type ThingRef } from './thing-key';
 export { contextChipId, type ContextChipId, NOTE_CHIP, SELECTION_CHIP } from './context-chips';
 export {
   BASE_DOCUMENT_CONTEXT,

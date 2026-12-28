@@ -50,7 +50,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
 | Pia's own: her journal, a proposal for her memory | see Crew's own document | Crew offers her |
 
-Other plugins can add groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.
+Other plugins can add [abilities](#abilities), and groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.
 
 **An open drawing goes along by its name.** When the draw.io editor is in front, its file is what your message is about, as an open note is. Its text never goes along where the model can read it with a tool, and a rewrite of that text in an answer is not offered as a change. A drawing in a `.png` is not attached this way, because a picture is no text.
 
@@ -142,6 +142,32 @@ The instructions hold one line for each guide: its id, and for which task to rea
 A plugin registers its guide with `ctx.guides`, and it goes when the plugin is switched off. `GuideRegistry` in the core keeps the list and the limits: a line of 120 characters, a list of 1,200, a text of 12,000, and five seconds to make it. A guide that fails answers with an error, and the turn goes on.
 
 A guide reaches every model, so it names nothing from a folder that is private, denied or marked as text from others. `openTags` therefore lists a tag, or a further prefix the user colored, only if it stands in at least one note that everybody may read. For the same reason, reading a guide binds no chat. What you typed yourself, such as the description of a prefix, stands in a block marked as data.
+
+### Abilities
+
+A plugin can let the Assistant do something with it, for example plant a tree in a garden plugin. It registers an **ability** (`ctx.abilities`): tools, and if it wants a guide, a line on how things stand, and things that get a row in the chat. The plugin says of each call what it does and whether anything leaves the computer. What follows from that is decided in the core, in `ability-rule.ts`, the same for every plugin ([ADR-0204](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)).
+
+```mermaid
+flowchart LR
+    M["The model calls"] --> R{"What does<br/>the call do?"}
+    R -->|"reads, prepares"| G["It runs"]
+    R -->|"changes, deletes"| C["A card waits<br/>under the answer"]
+    C --> K["Your click<br/>runs it once"]
+    classDef you fill:#ffe2b8,stroke:#b86e00,color:#222
+    class K you
+```
+
+*A change by a plugin waits for your click. The answer is finished meanwhile.*
+
+1. **The card shows the whole input**, the plugin it is from, whether something leaves the computer and which text from others the chat had read. Signs nobody can see are written out.
+2. **The card outlives the answer.** It stands in the chat note, so the click works days later, in the workspace the call was made in. `AbilityCards` takes the input from the note, never from the window. The window only says what its card showed; if the note's card says something else, nothing runs.
+3. **At the click everything is asked again.** If the plugin would show another card by now, that one is shown and nothing runs. If the chat read something private since, a call that leaves the computer does not run.
+4. **A call runs once.** The note says that it runs before it does. After Stop, or if Drey ended meanwhile, the card says that it may have been done, and it never runs again. No text of an answer can stand in the note as a card: `withoutOwnMarks` keeps words that look like a record of Drey's from being read as one.
+5. **What a call read marks the chat** before the model gets the answer, by the files the plugin names. A later model gets the answer only if it may read those files.
+
+**A chat can belong to a thing of an ability**, for example to one bed of the garden. When a tab of the plugin shows a thing, `ThingMarks` puts its title above the message field, and only what stands there goes along. The engine asks the plugin for each message what the model should know of it (`thingsBlock`), marks the chat by the files named, and keeps nothing of the text. The chat note names the thing in `about`. `ThingChats` looks in which of these chats something waits for you and tells the core, which hands each plugin its own list (`AbilityWaiting`).
+
+Abilities go along only where you see the chat: not in an errand, a reply or a review. The tools come in once the model has read the guide of their ability.
 
 ### A page in a tab
 
@@ -247,6 +273,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 | **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts`, `template-tools.spec.ts` |
 | **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
 | **A guide names nothing from a closed folder.** | Any model, and any program over MCP, may read it. | `guides-in-a-chat.spec.ts` for the tags. No test finds a new guide that does |
+| **A call of an ability that changes something runs only after a click.** | The owner allowed writing notes, not whatever a plugin can do. | `abilities.spec.ts` for the rule, `ability-chat.spec.ts` from the question to the click |
 | **A tool that reads files says so when one was private.** | The chat would stay open. | `chat-engine-binding.spec.ts` for the reaction. No test finds a new tool that forgets it. |
 | **A tool that only reads on this computer and asks nobody says `again`, and no other does.** | In a long conversation the model is told to repeat the call, and one that sends something would send it twice. | `tool-files.spec.ts` names them all |
 | **Every tool says which files its entry in the chat holds.** One that is missing counts as unknown, and only files it names are looked for. | A later model would get what is closed to it by then. | `FINDERS` in `tool-files.ts`; `tool-files.spec.ts` finds a tool that is not in it |
@@ -265,7 +292,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 5. Say in `FINDERS` which files its entry holds, or that it holds none. A new vault tool needs this too.
 6. If it only reads on this computer and asks nobody, say `again: true` in its description for the model's side (`ToolSpec`), and answer the same call as often as it comes. If the model follows what it reads, say `again: 'later'`.
 
-**A tool that belongs to another plugin** is registered by that plugin as a group. A group that writes goes along only if the turn has a vault, writing without asking is on and the chat is not bound, because Drey does not ask for groups. Only after text from others is each of its calls asked. A group that brings text from outside says `foreign`.
+**A tool that belongs to another plugin** is registered by that plugin, as an [ability](#abilities) or, if it only looks something up, as a group. A group that writes goes along only if the turn has a vault, writing without asking is on and the chat is not bound, because Drey does not ask for groups. Only after text from others is each of its calls asked. A group that brings text from outside says `foreign`.
 
 ## Architecture decisions
 
@@ -275,5 +302,6 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 - [A page is worked with only after a yes to what would be sent](../../../../../09_architecture_decisions/0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md)
 - [Your own web tabs are read without a question, except the sites on your list](../../../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)
 - [A page that needs a browser is read in a tab](../../../../../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md)
+- [What gives her abilities, and by which rules](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)
 - [Guides a model reads when it needs them](../../../../../09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md)
 - [A requested change is written at once](../../../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)

@@ -10,16 +10,13 @@ import { LookRoom } from '../../shared/pictures';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
-import { WEB_PICTURE_TOOL_NAME } from '../../shared/web-picture-tool';
-import { WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TAB_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
-import { WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
-import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
-import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
-import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
+import { guideAsked, guideReadSpec } from '../../shared/guides';
 import { errandNames, openedBy } from '../../shared/errands';
-import { errandCall, type ErrandCall, GivenTexts, OWN_TABS_SOURCE, VAULT_TOOL_NAMES, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
+import { errandCall, type ErrandCall, GivenTexts, OWN_TABS_SOURCE, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
 import { NO_VAULT, suggestSession, type VaultCallOptions, type VaultTools, type VaultWriteRule } from '../mcp';
+import type { ChatCalls } from '../abilities';
 import type { CallGroupTools } from '../conversation';
+import { DREY_TOOL_NAMES } from './drey-tool-names';
 import type { PluginHostDeps } from './plugin-host';
 
 /**
@@ -177,11 +174,12 @@ export const NO_COMPANION: CompanionGuard = { readOnlyPaths: () => [] };
 
 /** What `ctx.llm.chat` and `ctx.llm.toolSpecs` both read of a call's options (SDK 1.96). */
 export type ChatOptions = Parameters<MainPluginContext['llm']['chat']>[1];
-export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'guides' | 'turnProject' | 'pictures' | 'webTabs' | 'log'>;
+export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'abilities' | 'guides' | 'turnProject' | 'pictures' | 'webTabs' | 'log'>;
 
 /** A call's tools: the merged definitions, and the dispatcher that runs each name where it was offered from. */
 export interface CallTools {
-  readonly merged: readonly ToolSpec[];
+  /** A tool can come in while the answer is written: one that waits for the guide of its ability. */
+  readonly merged: ToolSpec[];
   /** Null when the call offers no tool. */
   readonly run: ((name: string, argsJson: string, signal?: AbortSignal) => Promise<ToolAnswer>) | null;
   readonly maxToolRounds: number;
@@ -314,28 +312,10 @@ interface Offered {
   readonly externalSpecs: readonly ToolSpec[];
   /** ADR-0175: the tool that reads a guide, while there is one. */
   readonly guideSpecs: readonly ToolSpec[];
-  readonly merged: readonly ToolSpec[];
+  /** ADR-0204: the tools of the abilities, each held to its rule. Null: this is no turn of a chat the owner sees. */
+  readonly abilities: ChatCalls | null;
+  readonly merged: ToolSpec[];
 }
-
-/**
- * The names of the vault, repository, web and guide tools are Drey's own in every call, also in one they do not ride: a tool
- * under such a name would answer past the read check or the approval. `tasks_list` is no part of the vault set for a
- * model; the Assistant brings its own.
- */
-const DREY_NAMES: ReadonlySet<string> = new Set([
-  ...[...VAULT_TOOL_NAMES].filter((name) => name !== TASKS_LIST_TOOL_NAME),
-  ...REPO_TOOL_NAMES,
-  WEB_FETCH_TOOL_NAME,
-  WEB_PICTURE_TOOL_NAME,
-  WEB_SEARCH_TOOL_NAME,
-  WEB_NEEDS_YOU_TOOL_NAME,
-  WEB_PAGE_OPEN_TOOL_NAME,
-  WEB_PAGE_USE_TOOL_NAME,
-  WEB_TABS_LIST_TOOL_NAME,
-  WEB_TAB_READ_TOOL_NAME,
-  WEB_TAB_USE_TOOL_NAME,
-  GUIDE_READ_TOOL,
-]);
 
 /** What of the tools outside Drey an errand may use: the web, no server of the owner's. */
 const WEB_TOOLS: ReadonlySet<string> = new Set([WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME]);
@@ -352,7 +332,7 @@ function noteWeb(errand: ErrandCall, name: string, call: { readonly argsJson: st
 /** The plugin's own tools of the call, without one that takes the name of a tool of Drey's. */
 function ownTools(deps: ToolDeps, options: ChatOptions): ToolSpec[] {
   return (options?.tools ?? []).filter((tool) => {
-    if (!DREY_NAMES.has(tool.name)) {
+    if (!DREY_TOOL_NAMES.has(tool.name)) {
       return true;
     }
     deps.log(`a plugin's tool "${tool.name}" is not offered to the model: a tool of Drey's own has that name`, 'warn');
@@ -363,8 +343,18 @@ function ownTools(deps: ToolDeps, options: ChatOptions): ToolSpec[] {
 /** Whether the caller keeps what a conversation read from others, and says it again: without both, the rules for one that read his own tabs would not hold. */
 const keepsForeign = (options: ChatOptions): boolean => options?.vaultToolsForeign !== undefined && options.vaultToolsReadForeign !== undefined;
 
-/** The merge (the names of Drey's own tools are reserved; then the plugin's tools, the repositories, the groups, the external tools). */
-function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault: { readonly options: VaultCallOptions; readonly bound: () => boolean }): Offered {
+/** What the answer's other tools leave to the abilities. */
+function abilityCalls(deps: ToolDeps, options: ChatOptions, reader: CallReader, call: { readonly vault: VaultCallOptions; readonly bound: () => boolean; readonly foreign: () => readonly string[]; readonly taken: ReadonlySet<string>; readonly guides: boolean }): ChatCalls | null {
+  const { abilities, turnProject } = deps;
+  if (options?.abilities === undefined || abilities === undefined || options.vaultToolsErrand !== undefined) {
+    return null;
+  }
+  const { bound, foreign, taken, guides, vault } = call;
+  return abilities.forChat({ conversation: options.abilities, bound, foreign, taken, guides, web: options.externalTools === true, vaultIds: guideVaults(options, vault), workspaceId: turnProject?.workspaceId() ?? null, mayReadPrivate: reader.readsPrivate });
+}
+
+/** The merge (the names of Drey's own tools are reserved; then the plugin's tools, the repositories, the groups, the external tools, the abilities). */
+function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault: { readonly options: VaultCallOptions; readonly bound: () => boolean; readonly foreign: () => readonly string[] }): Offered {
   const pluginTools = ownTools(deps, options);
   const pluginNames = new Set(pluginTools.map((tool) => tool.name));
   // req-817: offered only where the call reaches a vault or a file — the right's vaults count (decision 4).
@@ -380,13 +370,14 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   // (`tools.vault.write` is auto) — a group's call is not asked; ADR-0141 rule 3: never in a bound conversation.
   const writable = (options?.vaultToolsScope ?? []).length > 0 && deps.appConfig.get().tools.vault.write === 'auto' && !vault.bound();
   // An errand gets no group at all: whether a group changes something is only what its plugin says of itself.
-  const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined || options.vaultToolsErrand !== undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_NAMES]) });
+  const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined || options.vaultToolsErrand !== undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_TOOL_NAMES]) });
   const taken = new Set([...pluginNames, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? [])].map((spec) => (typeof spec === 'string' ? spec : spec.name)));
   const toolbox = deps.assistantToolbox;
   const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs(options.webTabs !== undefined, keepsForeign(options)).filter((spec) => !taken.has(spec.name) && (options.vaultToolsErrand === undefined || WEB_TOOLS.has(spec.name))) : [];
   const guideSpecs = options?.guides === true && (deps.guides?.list().length ?? 0) > 0 ? [guideReadSpec()] : [];
-  const merged = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...guideSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
-  return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, guideSpecs, merged };
+  const others = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...guideSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
+  const abilities = abilityCalls(deps, options, reader, { vault: vault.options, bound: vault.bound, foreign: vault.foreign, taken: new Set([...others.map(({ name }) => name), ...DREY_TOOL_NAMES]), guides: guideSpecs.length > 0 });
+  return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, guideSpecs, abilities, merged: [...others, ...(abilities?.specs ?? [])] };
 }
 
 /** Why a writing group's call does not run: never in a bound conversation, and after text from others only when the owner agrees. */
@@ -451,7 +442,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
   const vaultOptions = callVaultOptions(deps, options, call, { bound, foreign: reads.sources, room });
   const sized = vaultOptions.resultChars === undefined ? {} : { resultChars: vaultOptions.resultChars };
   const cleared = (answer: ClearedAnswer): void => forget(answer, vaultOptions.given, room);
-  const tools = offered(deps, options, reader, { options: vaultOptions, bound });
+  const tools = offered(deps, options, reader, { options: vaultOptions, bound, foreign: reads.sources });
   const maxRounds = deps.appConfig.get().tools.maxRounds;
   if (tools.merged.length === 0) {
     return { merged: tools.merged, run: null, maxToolRounds: maxRounds, cleared, nextRound };
@@ -479,7 +470,12 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       return answer.pictures === undefined ? answer.text : answer;
     }
     if (deps.guides !== undefined && offers(tools.guideSpecs, name)) {
-      return deps.guides.read({ argsJson, vaultIds: guideVaults(options, vaultOptions), signal: callSignal ?? signal });
+      const text = await deps.guides.read({ argsJson, vaultIds: guideVaults(options, vaultOptions), signal: callSignal ?? signal });
+      tools.merged.push(...(text.startsWith('Error:') ? [] : (tools.abilities?.afterGuide(guideAsked(argsJson)) ?? [])));
+      return text;
+    }
+    if (tools.abilities?.has(name) === true) {
+      return reporting({ name, argsJson, readPrivate, workedIn: undefined, reads }, tools.abilities.run(name, argsShown(argsJson), callSignal ?? signal ?? new AbortController().signal));
     }
     if (offers(tools.vaultSpecs, name)) {
       return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));

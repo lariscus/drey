@@ -136,6 +136,12 @@
  * what is installed and whether a restart waits.
  * 1.265: `ctx.vault.confirmWrite` takes a `signal` that takes the question back, and rejects when the user was not asked or gave no answer.
  * 1.266: `ctx.vault.onNewWorkspaceFolder` tells `prepare` whether *New plugin…* makes the workspace (`NewWorkspaceOrigin`).
+ * 1.267 (ADR-0204): `ctx.abilities`: a plugin adds tools, each with the rule that keeps it, a guide, a line on how things
+ * stand and the things it is about to Pia in one registration (`PluginAbility`). `MainChatOptions.abilities` takes them into
+ * a call. `PluginMcpToolProvider.call` gets the sources of text from others the program read.
+ * 1.268 (ADR-0204): a chat can belong to a thing of an ability: `AbilityThings.ofTab`, `tell` and `waiting`, and
+ * `ctx.abilities.openChat`. `NewConversation.about`, `ConversationMeta.about`, `ModelChatPlace` and `ModelAsk` name the
+ * thing. `SkillView.from`: a skill of a plugin folder the owner agreed to, among his own.
  * 1.269: `ConversationToolProvider.call` takes `caller` (`McpToolCaller`): the program behind a call on Drey's MCP server, and the folder and branch it says it works in.
  */
 export const PLUGIN_API_VERSION = { major: 1, minor: 269 } as const;

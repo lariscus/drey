@@ -25,7 +25,6 @@ const BASE: SystemPromptInput = {
   tools: {},
   vaults: VAULTS,
   scopeVaultIds: null,
-  now: new Date(2026, 9, 13),
 };
 
 /** The parts as the one context assembler joins them (`shared/llm` `assemble`): in order, a blank one left out. */
@@ -55,7 +54,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       ['concept-architect', false],
       ['role', true],
       ['note-voice', true],
-      ['environment', true],
+      ['environment', false],
       ['tools', true],
       ['web', false],
       ['tool-rules', true],
@@ -109,10 +108,9 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     expect(prompt({})).not.toContain(CONCEPT_START_TITLE);
   });
 
-  it('opens with the role of the mode and always carries the date', () => {
+  it('opens with the role of the mode', () => {
     expect(prompt({})).toMatch(new RegExp(`^${ASK_SYSTEM.slice(0, 40)}`));
     expect(prompt({ mode: 'answer' }).startsWith(ASK_ANSWER_SYSTEM)).toBe(true);
-    expect(prompt({})).toContain('Today is 2026-10-13 (Tuesday).');
   });
 
   it('names no tool and no tool rule when nothing is attached', () => {
@@ -239,13 +237,6 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     expect(withTools).toContain('is answered from the vault tools alone');
     expect(withoutTools).not.toContain('is answered from the vault');
     expect(withoutTools).toContain('means exactly these vaults');
-  });
-
-  it('is identical for every question of one chat: no retrieved text, the date at day precision', () => {
-    const a = joined({ ...BASE, tools: READ_ONLY, scopeVaultIds: ['docs'], now: new Date(2026, 9, 13, 8, 0) });
-    const b = joined({ ...BASE, tools: READ_ONLY, scopeVaultIds: ['docs'], now: new Date(2026, 9, 13, 21, 45) });
-
-    expect(a).toBe(b);
   });
 
   describe('the document changed with the vault tools (milestone 78)', () => {

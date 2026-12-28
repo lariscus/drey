@@ -26,7 +26,7 @@ function setup() {
   const api = {
     i18n: { t: (key: string, params?: Record<string, unknown>) => (params === undefined ? key : `${key}:${JSON.stringify(params)}`), formatNumber: String },
     documents: { open: (path: string) => (opened.push(path), Promise.resolve()) },
-    backend: { invoke: () => Promise.resolve([]) },
+    backend: { invoke: () => Promise.resolve([]), on: () => () => undefined },
     editor: { openHandOver: () => undefined },
     commands: { run: (id: string, payload: unknown) => (opened.push(`${id} ${JSON.stringify(payload)}`), Promise.resolve()) },
     ui: {

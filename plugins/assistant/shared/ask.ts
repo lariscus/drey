@@ -12,7 +12,7 @@
  * of its consumers. Runtime-self-contained (type-only app-shared
  * imports).
  */
-import { ATTACHMENT_TEXT_LIMIT, truncateAttachmentText } from '../../../shared/conversation';
+import { ATTACHMENT_TEXT_LIMIT, thingOfKey, truncateAttachmentText, type ThingRef } from '../../../shared/conversation';
 import { parseErrandPlace, type ErrandPlace } from '../../../shared/errands/place';
 import { isEffortLevel, type AskOutcome, type EffortLevel } from '../../../shared/llm';
 import type { ViewProposalFacts } from '../../../shared/plugin-api';
@@ -80,6 +80,10 @@ export interface AskRequest {
    * text-shaped is focused or the tab carries no vaultId (scratch).
    */
   noteKey: string | null;
+  /** ADR-0204: the thing of an ability a new chat belongs to, as its key. */
+  about?: string;
+  /** ADR-0204: the things the message carries: the chat's own and the one he looks at, as their marks showed. */
+  things?: ThingRef[];
   /**
    * The vaults THIS turn reaches (`TurnRequest.vaults`, ADR-0071): every vault of the workspace in front — the Vault
    * chip that chose among them was removed (owner, 2026-12-20) — or none (a reply in a thread, a review pass, a remote
@@ -239,6 +243,15 @@ function parseAskSkills(raw: unknown): AskSkill[] {
   });
 }
 
+/** The things a payload carries; what is none is dropped. */
+function parseThings(raw: unknown): ThingRef[] {
+  const list = Array.isArray(raw) ? (raw as unknown[]) : [];
+  return list.flatMap((item): ThingRef[] => {
+    const { ability, id } = (item ?? {}) as Record<string, unknown>;
+    return typeof ability === 'string' && ability !== '' && typeof id === 'string' && id !== '' ? [{ ability, id }] : [];
+  });
+}
+
 export function parseAskPayload(payload: unknown): {
   request: AskRequest;
   taskId?: string;
@@ -249,6 +262,8 @@ export function parseAskPayload(payload: unknown): {
   const foreign = Array.isArray(shape['foreign']) ? shape['foreign'].filter((source): source is string => typeof source === 'string' && source !== '') : [];
   const views = parseViewFacts(shape['views']);
   const skills = parseAskSkills(shape['skills']);
+  const things = parseThings(shape['things']);
+  const about = typeof shape['about'] === 'string' && thingOfKey(shape['about']) !== null ? shape['about'] : undefined;
   const errand = parseErrandPlace(shape['errand']);
   if (shape['errand'] !== undefined && errand === null) {
     throw new Error('malformed ask payload: errand must name a line of a note');
@@ -301,6 +316,8 @@ export function parseAskPayload(payload: unknown): {
       ...(shape['goOn'] === true ? { goOn: true as const } : {}),
       ...(views !== undefined ? { views } : {}),
       ...(skills.length > 0 ? { skills } : {}),
+      ...(about === undefined ? {} : { about }),
+      ...(things.length > 0 ? { things } : {}),
       ...(errand === null ? {} : { errand: { ...errand, ...((shape['errand'] as { seen?: unknown }).seen === true ? { seen: true as const } : {}) } }),
     },
     ...(typeof taskId === 'string' ? { taskId } : {}),

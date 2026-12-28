@@ -774,8 +774,8 @@ export class SettingsService {
    * web_search, otherwise an MCP server id -- to `allow`, persisted immediately and mirrored into an open
    * draft, like the other dialog-side switches above.
    */
-  allowToolSourceImmediate(source: string): Promise<void> {
-    return this.changeNow({ allowTool: source });
+  allowToolSourceImmediate(source: string, name?: string): Promise<void> {
+    return this.changeNow({ allowTool: source, ...(name === undefined ? {} : { allowName: name }) });
   }
 
   /** Applies `change` to a clone of the draft and schedules the automatic save. */

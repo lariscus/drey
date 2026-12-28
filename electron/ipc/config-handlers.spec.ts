@@ -47,6 +47,7 @@ beforeEach(() => {
     fullVaultRefresh: () => announced++,
     syncMcpHttp: () => Promise.resolve(),
     syncMcpClients: () => undefined,
+    agentPlugins: { allow: async () => undefined },
     syncVaultWatcher: () => Promise.resolve(),
     syncWindowIcon: () => undefined,
     captureHotkey: { sync: () => undefined, status: () => ({ chord: null }) },

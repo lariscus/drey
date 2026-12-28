@@ -28,7 +28,6 @@ import {
   ASK_WRITES_SYSTEM,
   REVIEW_SYSTEM,
   askToolsSystem,
-  buildDateNote,
 } from './ask-prompts';
 import { conceptArchitect } from '../shared/concept-architect';
 import { NOTE_PLAIN_WRITING_RULE, noteVoice, type NoteReview } from './note-voice';
@@ -118,10 +117,6 @@ export interface SystemPromptInput {
   vaults: readonly PromptVault[];
   /** The turn's vaults (every vault of the workspace in front), resolved; `null` when it reaches none. */
   scopeVaultIds: readonly string[] | null;
-  /**
-   * The system prompt holds nothing that changes with the question (req-349): the date is day-precision.
-   */
-  now: Date;
   /** What the call may do with the web, and if nothing, why (`web-reach.ts`); absent: nothing is said of it. */
   web?: WebReach;
   /** ADR-0181: the lines of the owner's skills this call can read; none on a call without the tool for it. */
@@ -207,9 +202,9 @@ function writeRule(what: string, write: 'confirm' | 'auto'): string {
 }
 
 function environment(input: SystemPromptInput): string {
-  // req-817: her reach, names only, beside the date — inside a workspace, whatever the chip says.
+  // req-817: her reach, names only — inside a workspace, whatever the chip says.
   const reach = input.reach === undefined ? null : reachBlock(input.reach);
-  const lines = [buildDateNote(input.now), ...(reach === null ? [] : [reach])];
+  const lines = reach === null ? [] : [reach];
   const { vaults, scopeVaultIds, tools } = input;
   if (scopeVaultIds === null) {
     return lines.join('\n\n');

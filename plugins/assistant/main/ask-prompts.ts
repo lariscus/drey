@@ -7,6 +7,7 @@
  */
 import type { AskFile, AskRequest } from '../shared/ask';
 import { documentLine } from '../shared/replay-user-turn.js';
+import { timeLine, zoneHere } from '../shared/time-line.js';
 import { namedOnly } from '../../../shared/conversation';
 import { drawingFormat } from '../../../shared/drawing/drawing-file';
 import { CARRIED, type Naming } from './naming';
@@ -91,18 +92,6 @@ export const ASK_ANSWER_WRITES_SYSTEM = ASK_ANSWER_SYSTEM.replace(
  */
 export const REVIEW_SYSTEM = `You are the reviewer of one Markdown document, on your own: the document is new to you, and nobody answers questions during the review. The message holds the document's current text and a hand-over: whose eyes you review with, what to look for and how you leave your findings. Your findings go beside the text by the hand-over's rules, and your answer is plain prose about them. Write everything in the document's language, the why of a change, a comment and your answer; the line under INSTRUCTION / QUESTION is the program's and tells no language.`;
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-/**
- * The current date for every ask (57d): without it "recently", "overdue"
- * or "this week" cannot be judged — or turned into a date argument.
- */
-export function buildDateNote(now: Date): string {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `Today is ${now.getFullYear()}-${month}-${day} (${WEEKDAYS[now.getDay()]}).`;
-}
-
 /**
  * req-654a, req-663: the open comment threads that wait on Pia ride every turn on a note that has
  * them — a count and a rule, appended to the user message (it changes from turn to turn, so never
@@ -120,6 +109,8 @@ export function openCommentsBlock(path: string, count: number): string {
 
 /** The per-turn extras of an ask message (req-674). */
 export interface AskMessageParts {
+  /** When the message was sent, as its turn in the chat note says it. */
+  readonly at?: string | null;
   /** What changed in the document since Pia's last turn (`sectionChangesBlock`); null when nothing did. */
   readonly changes?: string | null;
   /** False: the document is named, not repeated — the message as the history keeps it. Default true. */
@@ -149,7 +140,8 @@ const GO_ON =
 
 export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts = {}): string {
   const naming = extras.naming ?? CARRIED;
-  const parts = [`INSTRUCTION / QUESTION:\n${request.question.trim()}`];
+  const time = timeLine(extras.at ?? null, zoneHere());
+  const parts = [...(time === null ? [] : [time]), `INSTRUCTION / QUESTION:\n${request.question.trim()}`];
   // req-810: the questions of her last turn's cards — answered or not — right after the message that holds the answers.
   if (extras.questions !== undefined && extras.questions !== null && extras.questions !== '') {
     parts.push(extras.questions);

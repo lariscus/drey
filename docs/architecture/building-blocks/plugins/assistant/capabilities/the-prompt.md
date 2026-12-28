@@ -8,13 +8,13 @@ You ask the third question about `winter-mode.md`: "Is ten centimetres of snow r
 
 | Part | In our example |
 |---|---|
-| **Instructions** | Who you are, how you work with a note. Today is 14 November. You can use these tools, and these are the rules for them. |
+| **Instructions** | Who you are, how you work with a note. You can use these tools, and these are the rules for them. |
 | **The conversation so far** | Your first two questions with the answers, and what the tools found |
-| **Your message** | "Is ten centimetres of snow realistic?", then what you changed in the note since the last answer, then the note, or its name and size if it is long |
+| **Your message** | When you sent it, "Is ten centimetres of snow realistic?", then what you changed in the note since the last answer, then the note, or its name and size if it is long |
 
 Three things are not obvious.
 
-**What stays the same comes first, what is new comes last.** Many providers keep the beginning of a prompt ready and charge less for it when the next one starts in the same way. So nothing that changes from question to question may be in the instructions, nor in the descriptions of the tools, which stand even before them. The date is there without the time, and the number of open comments is in your message, not above.
+**What stays the same comes first, what is new comes last.** Many providers keep the beginning of a prompt ready and charge less for it when the next one starts in the same way. So nothing that changes from question to question may be in the instructions, nor in the descriptions of the tools, which stand even before them. The time, the weekday and the time zone (`timeLine`) and the number of open comments are in your message, not above. An earlier message keeps the time it was sent.
 
 **A long note is named, not sent.** Your message says that `winter-mode.md` is open, that it is a Markdown note of 400 lines, and whether it has changes you have not saved. The model reads what it needs with `vault_read`, and that tool gives it the text you see in the tab. Attached files are named in the same way. A PDF is always named, with its size, its number of pages and its title. So a long note does not fill the prompt when the question is about one paragraph.
 
@@ -70,7 +70,7 @@ flowchart TB
 | Your instructions | Only for the architect and the reviewer: what you wrote on your page in Crew for everybody who writes for you. In the other cases it is among the companion's parts. |
 | What earlier work learned (`lessonsBlock`) | Only on a concept note, for the architect and the reviewer, and only where a plugin has such lines: at most 20 lines and 1,000 tokens, yours first, then the most used, then the newest (`lessonsWithin`). If one lies in a folder with text from others, the chat is marked with that folder. Of the companion nothing else comes along. |
 | Working with notes (`noteVoice`) | How to write, how to review, when to draw a diagram |
-| Surroundings (`buildDateNote` and the vaults) | The date, the vaults and what is open to the model there |
+| Surroundings | The vaults and what is open to the model there |
 | Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |
 | Orders (`ordersRule`) | Only when this request can change something, and not in a comment thread or a review: every order in the message is carried out before the answer ends, and *add this* with a file named beside it goes into that file. Without it a model takes such an order for a remark. |
 | Reports (`REPORT_RULE`) | Only with `file_report`: what counts as a report, that the folders are looked at when one is ready, and that the answer then holds the main findings and not the text. |
@@ -80,9 +80,9 @@ flowchart TB
 | An open skill (`SKILL_OPEN_ROLE`) | Only when the note of the chat is a skill: it is improved here, not followed, and how its line should read |
 | Links | How to write a link to a note |
 
-**3. The conversation is read from the chat note** and turned back into messages. If Drey still has a message of yours in memory (`ChatSessions`), it sends the same text again, with one line in place of the note. Otherwise, or if one of its files is now closed to this model, `replayUserTurn` builds the message again. It reads the files anew, and names the long ones that the model can read itself. A model without tools never gets a message that only names a file: it is built again with the text. The model's answers always come from the chat note. Results of tools go along as they were; only where the window of the model is not known are long ones cut to 2,000 characters, with a remark that the tool can be called again. The model's own thinking is not sent again, and an old picture is only mentioned. The full list is on [Conversations](../../../../capabilities/conversations/what-the-model-remembers.md#what-is-sent-again).
+**3. The conversation is read from the chat note** and turned back into messages. If Drey still has a message of yours in memory (`ChatSessions`), it sends the same text again, with one line in place of the note. Otherwise, or if one of its files is now closed to this model, `replayUserTurn` builds the message again. It takes the time from the chat note, which holds no time zone, reads the files anew, and names the long ones that the model can read itself. A model without tools never gets a message that only names a file: it is built again with the text. The model's answers always come from the chat note. Results of tools go along as they were; only where the window of the model is not known are long ones cut to 2,000 characters, with a remark that the tool can be called again. The model's own thinking is not sent again, and an old picture is only mentioned. The full list is on [Conversations](../../../../capabilities/conversations/what-the-model-remembers.md#what-is-sent-again).
 
-**4. Your message is put together** in this order: your question, the skills you put on it, your answers to cards of the last turn, the comment you replied to or the task of a review (`reviewHandOver`), the passage you selected, what you changed since the last answer, the note, the other files. `namingOf` decides for each request which of them are only named, so a model that turns out to know no tools is asked again with the texts. If you asked in the chat panel and comments on the note are waiting, a last block gives their number and says how to deal with them.
+**4. Your message is put together** in this order: when you sent it, your question, the skills you put on it, your answers to cards of the last turn, the comment you replied to or the task of a review (`reviewHandOver`), the passage you selected, what you changed since the last answer, the note, the other files. `namingOf` decides for each request which of them are only named, so a model that turns out to know no tools is asked again with the texts. If you asked in the chat panel and comments on the note are waiting, a last block gives their number and says how to deal with them.
 
 *What you changed* is a comparison with the text of the last turn in which the model saw the note, section by section (`sectionChangesBlock`). If it is longer than 8,000 characters, only the changed sections are named. So the model does not have to compare two versions itself, which it is bad at.
 

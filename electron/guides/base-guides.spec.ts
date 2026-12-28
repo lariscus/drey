@@ -52,7 +52,7 @@ describe('the folders in the guide of Drey', () => {
 
   it('stays with the folders of the turn when the workspace in front changes', async () => {
     let front = [HOME, NOTES];
-    const turn = new TurnProject({ activeVaultId: () => front[0]!.id, listVaults: () => front, listWorkspaces: () => [] });
+    const turn = new TurnProject({ activeVaultId: () => front[0]!.id, listVaults: () => front, listAllVaults: () => front, listWorkspaces: () => [] });
     const { about } = drey({ vaults: () => turn.listVaults() });
     await turn.within(async () => {
       front = [{ ...HOME, id: 'other' }];

@@ -58,7 +58,7 @@ export const NO_ROOM = "Error: not run, because the model's context window is fu
 export class LoopRoom {
   private readonly most: number;
   /** What every round carries beside the messages: the tools and the pictures of the call. */
-  private readonly besideTokens: number;
+  private readonly besideTokens: () => number;
   private readonly again: ReadonlySet<string>;
   private readonly kept: ReadonlySet<string>;
   /** Where the messages of this loop begin; before them is the chat. */
@@ -81,7 +81,8 @@ export class LoopRoom {
     this.start = convo.length;
     this.again = againOf(tools);
     this.kept = keptOf(tools);
-    this.besideTokens = room === undefined ? 0 : tokensOf(JSON.stringify(tools)) + (room.pictures ?? 0) * PICTURE_TOKENS;
+    // The tools can grow while the answer is written.
+    this.besideTokens = () => room === undefined ? 0 : tokensOf(JSON.stringify(options.tools ?? [])) + (room.pictures ?? 0) * PICTURE_TOKENS;
     this.most = room === undefined ? Infinity : room.contextTokens - Math.min(room.replyTokens, Math.floor(room.contextTokens / 2));
     this.used = room === undefined ? 0 : this.estimate();
   }
@@ -135,7 +136,7 @@ export class LoopRoom {
   }
 
   private estimate(): number {
-    return this.besideTokens + this.convo.reduce((sum, message) => sum + sizeOf(message), 0);
+    return this.besideTokens() + this.convo.reduce((sum, message) => sum + sizeOf(message), 0);
   }
 
   /** Sends old results shorter once the window fills up, where `needed` then fits; those of the round that runs stay whole. */

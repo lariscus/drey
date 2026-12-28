@@ -16,6 +16,11 @@ describe('what a plugin reads of the settings', () => {
     expect(settings).toMatchObject({ llm: { enabled: true, model: 'm' }, tools: { external: true, webSearch: true } });
   });
 
+  it('counts what reaches the internet beside the settings', () => {
+    expect(windowSettingsOf(DEFAULT_APP_CONFIG).tools.external).toBe(false);
+    expect(windowSettingsOf(DEFAULT_APP_CONFIG, true).tools).toEqual({ external: true, webSearch: false });
+  });
+
   it('gives the main part copies of the named fields and nothing else', () => {
     const settings = mainSettingsOf(config);
     expect(settings.llm.apiKeys).toEqual({ a: 'KEY-1' });

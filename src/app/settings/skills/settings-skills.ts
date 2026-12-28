@@ -17,6 +17,8 @@ const LEFT: Readonly<Record<SkillLeftOut, MessageKey>> = {
 interface SkillRow {
   readonly key: string;
   readonly skill: SkillView;
+  /** He may switch it here; one of a plugin goes with its plugin. */
+  readonly switchable: boolean;
   readonly inUse: boolean;
   readonly version: string;
   /** Why it does not go along with a message although it is switched on, or cannot be put into use. */
@@ -24,7 +26,7 @@ interface SkillRow {
 }
 
 /**
- * Settings, Assistant, *Skills*: every text of the prompts folders, whether a version is in use, and whether the
+ * Settings, Assistant, *Skills*: every text of the prompts folders and every skill of a plugin folder he agreed to, whether a version is in use, and whether the
  * Assistant may take it by itself. A version is put into use above the open text only, never here.
  */
 @Component({
@@ -43,6 +45,7 @@ export class SettingsSkills {
     this.list.skills().map((skill): SkillRow => ({
       key: `${skill.vaultId}/${skill.path}`,
       skill,
+      switchable: skill.state !== 'draft' && skill.from === undefined,
       inUse: skill.state !== 'draft',
       version: this.versionOf(skill),
       left: [skill.left === undefined ? '' : this.i18n.t(LEFT[skill.left]), skill.tooLong === true ? this.i18n.t('settings.skills.version.too_long') : ''].filter((one) => one !== '').join(' '),
@@ -59,7 +62,10 @@ export class SettingsSkills {
     await this.files.deleteEntries([{ vaultId, entry: { name: relativePath.split('/').pop()!, relativePath, type: kind === 'skill' ? 'directory' : 'file' } }]);
   }
 
-  private versionOf({ kind, state, pressedAt }: SkillView): string {
+  private versionOf({ kind, state, pressedAt, from }: SkillView): string {
+    if (from !== undefined) {
+      return this.i18n.t('settings.skills.version.plugin', { name: from });
+    }
     if (state === 'draft' || pressedAt === undefined) {
       return this.i18n.t(kind === 'prompt' ? 'skill_tab.line.only_slash' : 'settings.skills.version.draft');
     }

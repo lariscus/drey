@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import type { LlmChatResult } from '../../../shared/llm';
 import { cancelledError } from '../../../shared/abort';
@@ -12,8 +12,8 @@ type Sent = NonNullable<Parameters<ChatFn>[1]>;
 
 const ask = (over: Partial<AskRequest> = {}): AskRequest => ({ question: 'Q', note: null, extraFiles: [], images: [], chatPath: null, noteKey: null, vaultIds: [], web: false, ...over });
 
-function world(over: { readonly ports?: Partial<ChatEnginePorts>; readonly images?: boolean; readonly answer?: LlmChatResult } = {}) {
-  const files = new Map<string, string>();
+function world(over: { readonly ports?: Partial<ChatEnginePorts>; readonly images?: boolean; readonly answer?: LlmChatResult; readonly files?: Map<string, string> } = {}) {
+  const files = over.files ?? new Map<string, string>();
   const store = new VaultChatNoteStore({
     read: async (path) => files.get(path) ?? Promise.reject(new Error(`missing ${path}`)),
     writeAnnounced: async (path, text) => void files.set(path, text),
@@ -51,6 +51,41 @@ function world(over: { readonly ports?: Partial<ChatEnginePorts>; readonly image
   );
   return { engine, sent, prompts, config, files };
 }
+
+describe('the time of a message', () => {
+  afterEach(() => void vi.useRealTimers());
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const askAt = (w: ReturnType<typeof world>, at: Date, over: Partial<AskRequest>) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: at });
+    return w.engine.ask(ask(over));
+  };
+  const messagesOf = (w: ReturnType<typeof world>, call: number) => JSON.parse(w.prompts[call]!) as { role: string; content: string }[];
+
+  it('stands in the message with weekday and zone, stays as it was in a longer chat, and is never in the instructions', async () => {
+    const w = world();
+    const { chatPath } = await askAt(w, new Date(2026, 11, 28, 14, 5), { question: 'One' });
+    await askAt(w, new Date(2026, 11, 29, 9, 30), { question: 'Two', chatPath });
+    const [system, first, , second] = messagesOf(w, 1);
+    expect(first!.content).toBe(`It is Monday 2026-12-28, 14:05 (${zone}).\n\nINSTRUCTION / QUESTION:\nOne`);
+    expect(second!.content).toBe(`It is Tuesday 2026-12-29, 09:30 (${zone}).\n\nINSTRUCTION / QUESTION:\nTwo`);
+    expect(system!.content).toBe(messagesOf(w, 0)[0]!.content);
+    expect(system!.content).not.toMatch(/2026|Today is/);
+  });
+
+  it('comes from the chat note after a restart, which knows no zone', async () => {
+    const before = world();
+    const { chatPath } = await askAt(before, new Date(2026, 11, 28, 14, 5), { question: 'One' });
+    const w = world({ files: before.files });
+    await askAt(w, new Date(2026, 11, 29, 9, 30), { question: 'Two', chatPath });
+    expect(messagesOf(w, 0)[1]!.content).toBe('It is Monday 2026-12-28, 14:05.\n\nOne');
+  });
+
+  it.each([{ reply: 'Thread' }, { review: 'Look' }])('goes with a call that is no question of the chat: %j', async (over) => {
+    const w = world();
+    await askAt(w, new Date(2026, 11, 28, 14, 5), { ...over, note: { path: 'a.md', body: 'Text.' } });
+    expect(messagesOf(w, 0).at(-1)!.content).toContain('It is Monday 2026-12-28, 14:05 (');
+  });
+});
 
 describe('the images of a turn', () => {
   it('that the model does not get are named with their reason; the others go, read in the vault they were judged in', async () => {

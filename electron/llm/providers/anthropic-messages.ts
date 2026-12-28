@@ -35,7 +35,7 @@ import { pinnedCall, type PinnedCall } from '../call-target';
 import { ConnectionSource, LlmClient, LlmChatOptions } from '../llm-client';
 import { LlmError } from '../llm-errors';
 import { LlmDebugLog } from '../llm-debug-log';
-import { RequestRound, runToolLoop } from '../tool-loop';
+import { RequestRound, runToolLoop, ToolMode } from '../tool-loop';
 
 /** GET /models is a cheap reachability probe -- fail fast if nothing is listening. */
 const LIST_TIMEOUT_MS = 8_000;
@@ -323,7 +323,8 @@ export class AnthropicMessagesProvider implements LlmClient {
     options: PinnedCall,
     useTools: boolean,
   ): Promise<LlmChatResult> {
-    const toolWire = useTools ? toAnthropicTools(options.tools ?? []) : null;
+    // Read in each round: a guide the model read may have brought tools along.
+    const toolWire = (mode: ToolMode) => (useTools && mode !== 'plain' ? toAnthropicTools(options.tools ?? []) : null);
     const loopOptions: LlmChatOptions = useTools ? options : { ...options, tools: [] };
     let streaming = options.onDelta !== undefined;
     const sent = { current: options };
@@ -333,7 +334,7 @@ export class AnthropicMessagesProvider implements LlmClient {
         const sink = createAnthropicEventSink({ onReasoning: emitReasoning });
         const { status, text } = await this.postWithoutRefused(
           sent,
-          (now) => this.requestBody([...convo], now, true, mode === 'plain' ? null : toolWire, mode === 'closing'),
+          (now) => this.requestBody([...convo], now, true, toolWire(mode), mode === 'closing'),
           (body, now) => this.postStreamed(now, body, sink, emit),
         );
         if (status === 400) {
@@ -349,7 +350,7 @@ export class AnthropicMessagesProvider implements LlmClient {
 
       const { status, text } = await this.postWithoutRefused(
         sent,
-        (now) => this.requestBody([...convo], now, false, mode === 'plain' ? null : toolWire, mode === 'closing'),
+        (now) => this.requestBody([...convo], now, false, toolWire(mode), mode === 'closing'),
         (body, now) => this.http.send(this.post(now, body)),
       );
       if (status < 200 || status >= 300) {

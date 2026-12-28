@@ -13,7 +13,7 @@ export interface SkillPlace {
 /** Why a skill in use does not go along with a message: another one has its name, the list is full, or its folder is closed to the connection. */
 export type SkillLeftOut = 'same-name' | 'no-room' | 'private' | 'closed';
 
-/** One file of a prompts folder as the list shows it. */
+/** One file of a prompts folder, or one skill of a plugin folder he agreed to, as the list shows it. */
 export interface SkillView extends SkillPlace {
   /** `skill`: a folder with `SKILL.md`. `prompt`: any other Markdown file of the prompts folder. */
   readonly kind: 'skill' | 'prompt';
@@ -36,6 +36,8 @@ export interface SkillView extends SkillPlace {
   readonly left?: SkillLeftOut;
   /** The skill's file has more text than a model can read of one: it can neither be tried nor be put into use. */
   readonly tooLong?: true;
+  /** SDK 1.268: the plugin whose folder it comes from (ADR-0204); absent: it is his own, a file of a vault. */
+  readonly from?: string;
 }
 
 /** Who the text is for. */

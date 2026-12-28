@@ -237,6 +237,14 @@ export const IPC_CHANNELS = {
   skillsUse: 'skills:use',
   skillsByItself: 'skills:by-itself',
   skillsChanged: 'skills:changed',
+  // The folders in the Agent Plugins form the owner connected, and what he agreed to of each.
+  agentPluginsPick: 'agent-plugins:pick',
+  agentPluginsList: 'agent-plugins:list',
+  agentPluginsAgree: 'agent-plugins:agree',
+  agentPluginsEnabled: 'agent-plugins:enabled',
+  agentPluginsApproval: 'agent-plugins:approval',
+  agentPluginsRemove: 'agent-plugins:remove',
+  agentPluginsChanged: 'agent-plugins:changed',
   // Windows is about to end the session: the page stores its unsaved text at once.
   sessionStoreNow: 'session:store-now',
   sessionWriteBackup: 'session:write-backup',

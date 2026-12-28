@@ -3,7 +3,7 @@
  * read by `parse.ts` and written by `write.ts`. Owned by the base since req-877 (ADR-0133).
  */
 import type { ManifestView } from '../../llm';
-import type { ViewPlan } from '../../plugin-api';
+import type { AbilityAsk, AbilityDone, ViewPlan } from '../../plugin-api';
 import type { WebTabPage } from '../../plugin-api/web-tabs';
 import type { TurnUsage } from '../conversation';
 import type { ChatLessonMeta } from './chat-lesson.js';
@@ -119,10 +119,10 @@ export type ChatNoteAttachment =
  * line parsed to (object when it was written readable, raw string
  * otherwise); replay stringifies it back for `ChatToolCall.function`. `vault` is the id of the one vault the call worked
  * in; a call over several, one of a tool that knows no vault, and an older note have none. `folders`: where the files
- * lie that the result speaks of without naming them.
+ * lie that the result speaks of without naming them. `done`: what the ability whose tool it is said of the call.
  */
 export type ChatToolEntry =
-  | { kind: 'call'; id: string; name: string; arguments: unknown; vault?: string; folders?: readonly string[] }
+  | { kind: 'call'; id: string; name: string; arguments: unknown; vault?: string; folders?: readonly string[]; done?: AbilityDone }
   | { kind: 'result'; id: string; content: string }
   | { kind: 'edit'; path: string; applied: boolean; after?: string }
   /**
@@ -132,7 +132,8 @@ export type ChatToolEntry =
    * what the line calls it where the file name says nothing (a skill's `SKILL.md`).
    */
   | { kind: 'written'; path: string; sections: string[]; vault?: string; step?: string; record?: string; places?: number; created?: true; name?: string }
-  | ChatReportEntry;
+  | ChatReportEntry
+  | ChatCardEntry;
 
 /**
  * An ASSISTANT turn: a report the owner decides the place of (`report.ts`). `open`: it waits, and `text` holds it;
@@ -145,6 +146,19 @@ export interface ChatReportEntry {
   readonly path: string;
   readonly state: 'open' | 'filed' | 'kept';
   readonly text?: string;
+}
+
+/**
+ * An ASSISTANT turn: a call that waits for the owner's click (`card.ts`). `running`: he clicked, and nobody has said yet
+ * what came of it; read after a restart it may have been done. `unsure`: that is known to stay so. `answer`: what the
+ * model may read of it, once it ran.
+ */
+export interface ChatCardEntry {
+  readonly kind: 'card';
+  readonly ask: AbilityAsk;
+  readonly state: 'open' | 'running' | 'done' | 'failed' | 'unsure' | 'declined';
+  readonly answer?: string;
+  readonly done?: AbilityDone;
 }
 
 /** One turn: `## User`, or an answer under the assistant's name (`speaker.ts`). Identity is the turn INDEX in the note. */
@@ -225,6 +239,8 @@ export interface ChatNoteFrontmatter {
   readForeign?: readonly string[];
   /** The effort level the owner picked for the chat (`effort:`), as written; absent = the default of each turn. */
   effort?: string;
+  /** ADR-0204: the thing of an ability the chat belongs to (`about:`), as its key; absent: none. */
+  about?: string;
 }
 
 export interface ChatNoteView {
@@ -244,4 +260,6 @@ export interface ChatSummary {
   updated: string | null;
   /** The bound document's doc key, or null for an unbound chat. */
   note: string | null;
+  /** ADR-0204: the key of the thing it belongs to; absent: none. */
+  about?: string;
 }

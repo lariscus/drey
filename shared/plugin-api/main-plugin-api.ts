@@ -30,6 +30,7 @@ import type {
   ToolSpec,
 } from '../llm';
 import type { CommentDocumentSource } from '../comment-documents';
+import type { AbilityConversation, PluginAbilities } from './ability-chat';
 import type { MainAppSettings } from './app-settings';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { CompanionLayersProvider } from './companion';
@@ -666,6 +667,12 @@ export interface MainChatOptions {
    * its prompt, only while `ctx.llm.toolSpecs` names the tool. They are read for the vaults of `vaultToolsScope`.
    */
   readonly guides?: true;
+  /**
+   * SDK 1.267 (ADR-0204): the call is a turn of a chat the owner sees, and takes the tools of the abilities plugins
+   * registered (`ctx.abilities`), each held to its rule. Absent: none. It needs `vaultToolsBound`, `vaultToolsForeign`
+   * and what records them, for the rules go by what the chat read.
+   */
+  readonly abilities?: AbilityConversation;
   /**
    * How many rounds of tool calls this call may take. Absent: the user's
    * setting (`tools.maxRounds`, SDK 1.23). When the budget is used up the
@@ -1310,6 +1317,9 @@ export interface MainPluginContext {
     list(): readonly GuideEntry[];
     read(call: GuideCall): Promise<string>;
   };
+
+  /** SDK 1.267 (ADR-0204): what the plugin adds to Pia. It goes with the plugin. */
+  readonly abilities: PluginAbilities;
 
   /** SDK 1.250 (ADR-0181): the owner's skills, as far as a model may have them. */
   readonly skills: PluginSkills;

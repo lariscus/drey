@@ -15,6 +15,8 @@
  * `'folder'`: something of the files below, and it is not known of which, so one closed folder in it closes all.
  * `'guess'`: a word that may be a path: closed when a list closes it and the file is there.
  *
+ * A skill of a folder the owner connected (ADR-0204) lies in no vault; `packagedSkill` answers for it.
+ *
  * `private`: what is read lies in a *Private* folder where it really lies, or is such a record — a read of it binds
  * the caller's conversation. `foreign`: it lies in a folder with text from others, named so (ADR-0152). Never rejects: anything that fails to answer refuses.
  */
@@ -47,7 +49,7 @@ import {
 import { entryExistsIn } from '../mcp';
 import type { PluginHostDeps } from './plugin-host';
 
-export type JudgeReadDeps = Pick<PluginHostDeps, 'readPoint'> & {
+export type JudgeReadDeps = Pick<PluginHostDeps, 'readPoint' | 'packagedSkill'> & {
   readonly vaultManager: Pick<PluginHostDeps['vaultManager'], 'resolveVaultId' | 'realPath' | 'readFile' | 'listAllVaults' | 'listVaults' | 'getActiveVaultId'>;
 };
 type Asked = Parameters<MainPluginContext['vault']['judgeRead']>[1];
@@ -59,7 +61,7 @@ const UNJUDGED = 'Error: the access lists of this workspace could not be read, s
 
 export async function judgeRead(deps: JudgeReadDeps, raw: string, opts: Asked): Promise<Verdict> {
   try {
-    return await judge(deps, raw, opts);
+    return (await deps.packagedSkill?.({ vaultId: opts.vaultId, path: raw }, { mayReadPrivate: opts.mayReadPrivate === true })) ?? (await judge(deps, raw, opts));
   } catch {
     return closedBy(UNJUDGED);
   }

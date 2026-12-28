@@ -1,0 +1,59 @@
+/**
+ * IPC contract, the folders in the Agent Plugins form the owner connected (ADR-0204; `shared/ipc-api.ts` is the
+ * barrel). His agreement is here and nowhere else: neither a tool nor the plugin SDK has one.
+ */
+import type { PackageContent, PackageFinding } from '../agent-plugins';
+import type { ToolApprovalMode } from '../config/schema';
+
+/** What a folder holds now, for the owner to look at before he agrees. */
+export interface AgentPluginLook {
+  readonly folder: string;
+  readonly content: PackageContent;
+  /** What of it Drey does not use, and why. */
+  readonly findings: readonly PackageFinding[];
+  /** Names exactly this content. The agreement hands it back. */
+  readonly seen: string;
+  /** The folder with text from others it lies in; absent: in none. */
+  readonly foreign?: string;
+}
+
+/** What he agreed to, which is what is in force. */
+export interface AgentPluginAgreed extends PackageContent {
+  readonly folder: string;
+  readonly agreedAt: number;
+  readonly enabled: boolean;
+  /** Per server: whether a call is asked for first, and its id among the tool servers. */
+  readonly approvals: readonly { readonly server: string; readonly id: string; readonly approval: ToolApprovalMode }[];
+}
+
+export interface AgentPluginView {
+  readonly agreed: AgentPluginAgreed;
+  /** `same`: the folder holds what he agreed to. `changed`: something else by now, which `look` shows. `unread`: it cannot be read, or is no such package any more. */
+  readonly now: { readonly kind: 'same'; readonly look: AgentPluginLook } | { readonly kind: 'changed'; readonly look: AgentPluginLook } | { readonly kind: 'unread'; readonly finding: PackageFinding };
+}
+
+export type AgentPluginPick = { readonly kind: 'cancelled' } | { readonly kind: 'look'; readonly look: AgentPluginLook } | { readonly kind: 'refused'; readonly finding: PackageFinding };
+
+export type AgentPluginOutcome =
+  | { readonly kind: 'done' }
+  /** The folder does not hold what he looked at: nothing was agreed. */
+  | { readonly kind: 'changed' }
+  /** A package of this name is connected from another folder. */
+  | { readonly kind: 'same-name'; readonly folder: string }
+  /** Neither picked by him in this session nor connected already. */
+  | { readonly kind: 'not-picked' }
+  | { readonly kind: 'refused'; readonly finding: PackageFinding };
+
+export interface AgentPluginsIpc {
+  /** The system's folder dialog, then what the folder holds. */
+  pickAgentPlugin(title: string): Promise<AgentPluginPick>;
+  listAgentPlugins(): Promise<readonly AgentPluginView[]>;
+  /** The owner's agreement to what `seen` names, for a new folder and for a changed one. */
+  agreeToAgentPlugin(folder: string, seen: string): Promise<AgentPluginOutcome>;
+  setAgentPluginEnabled(name: string, enabled: boolean): Promise<void>;
+  setAgentPluginApproval(name: string, server: string, approval: ToolApprovalMode): Promise<void>;
+  /** Takes the package out of Drey; its folder is not touched. */
+  removeAgentPlugin(name: string): Promise<void>;
+  /** Returns the unsubscribe. */
+  onAgentPluginsChanged(listener: () => void): () => void;
+}

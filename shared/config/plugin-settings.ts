@@ -3,16 +3,17 @@ import type { AppSettings, MainAppSettings } from '../plugin-api';
 import { externalToolSources, hasExternalTools } from './normalize';
 import type { AppConfig } from './schema';
 
-export function windowSettingsOf({ assistant, llm, templates, tools }: AppConfig): AppSettings {
+/** `others`: something else reaches the internet too, a server of a folder the owner connected or an ability's tool (ADR-0204). */
+export function windowSettingsOf({ assistant, llm, templates, tools }: AppConfig, others = false): AppSettings {
   return {
     llm: { enabled: llm.enabled, model: llm.model },
     assistant: { name: assistant.name },
     templates: { dir: templates.dir, promptsDir: templates.promptsDir },
-    tools: { external: hasExternalTools(tools), webSearch: externalToolSources(tools).webSearch },
+    tools: { external: others || hasExternalTools(tools), webSearch: externalToolSources(tools).webSearch },
   };
 }
 
-export function mainSettingsOf({ assistant, llm, templates, daily, vault, tools }: AppConfig): MainAppSettings {
+export function mainSettingsOf({ assistant, llm, templates, daily, vault, tools }: AppConfig, otherServers: readonly { readonly enabled: boolean }[] = []): MainAppSettings {
   const { enabled, provider, baseUrl, apiKeys, model, maxOutputTokens, contextWindows, mayReadPrivate } = llm;
   const { webSearch } = tools;
   return {
@@ -27,7 +28,7 @@ export function mainSettingsOf({ assistant, llm, templates, daily, vault, tools 
       templates: { enabled: tools.templates.enabled, write: tools.templates.write },
       webFetch: { enabled: tools.webFetch.enabled },
       webSearch: { enabled: webSearch.enabled, provider: webSearch.provider, apiKeys: { ...webSearch.apiKeys }, baseUrl: webSearch.baseUrl },
-      servers: tools.servers.map((server) => ({ enabled: server.enabled })),
+      servers: [...tools.servers, ...otherServers].map(({ enabled: on }) => ({ enabled: on })),
     },
   };
 }

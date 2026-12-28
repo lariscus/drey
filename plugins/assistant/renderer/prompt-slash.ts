@@ -25,13 +25,13 @@ export const SKILLS_SLASH_SOURCE = 'assistant.prompts';
 
 const OWN_WORDS = ['skills', 'prompts'];
 
-/** The skills a `/word` lists: all for `/` and for `/skills` or `/prompts`; else those with the word in name, line or path, a name that begins with it first. */
+/** The skills a `/word` lists: all for `/` and for `/skills` or `/prompts`; else those with the word in name, line, path or plugin, a name that begins with it first. */
 export function skillsForQuery(skills: readonly SkillView[], query: string): readonly SkillView[] {
   const q = foldText(query.trim());
   if (q === '' || OWN_WORDS.includes(q)) {
     return skills;
   }
-  const rank = ({ name, line, path }: SkillView): number => (foldText(name).startsWith(q) ? 0 : foldText(name).includes(q) ? 1 : [line, path].some((part) => foldText(part).includes(q)) ? 2 : 3);
+  const rank = ({ name, line, path, from = '' }: SkillView): number => (foldText(name).startsWith(q) ? 0 : foldText(name).includes(q) ? 1 : [line, path, from].some((part) => foldText(part).includes(q)) ? 2 : 3);
   return [0, 1, 2].flatMap((wanted) => skills.filter((skill) => rank(skill) === wanted));
 }
 
@@ -41,7 +41,8 @@ function itemOf(skill: SkillView, from: SkillsLoad, own: boolean): SlashItem[] {
   if (draft && skill.tooLong === true) {
     return [{ label: name, description: from.tooLong }];
   }
-  const row = { label: name, ...(draft ? { description: from.draft } : line === '' ? {} : { description: line }) };
+  const said = draft ? from.draft : [skill.from ?? '', line].filter((part) => part !== '').join(' · ');
+  const row = { label: name, ...(said === '' ? {} : { description: said }) };
   if (skill.kind === 'skill' && own) {
     return [{ ...row, run: () => from.pick({ vaultId, path, name, ...(draft ? { draft: true as const } : {}) }) }];
   }

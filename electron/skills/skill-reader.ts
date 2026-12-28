@@ -1,9 +1,11 @@
-import type { GivenSkill, PluginSkills, SkillReader } from '../../shared/plugin-api/skills';
+import type { GivenSkill, PluginSkills, SkillPlace, SkillReader } from '../../shared/plugin-api/skills';
 import { givenText, isTooLong, nameKey, offerLine, parseSkill } from '../../shared/skills';
 import { offeredOf, sourcesOf, type ShelvedSkill, type SkillHome, type SkillShelf } from './skill-shelf';
 
 export interface SkillReaderDeps {
   readonly shelf: SkillShelf;
+  /** The skills of the folders he connected (ADR-0204), behind his own ones. */
+  readonly packaged?: () => Promise<readonly ShelvedSkill[]>;
   /** Where a new skill goes. */
   readonly home: () => SkillHome | null;
   /** The text of an open tab with what is not saved yet; null: no tab has the file. */
@@ -11,11 +13,12 @@ export interface SkillReaderDeps {
 }
 
 /** `ctx.skills` (SDK 1.250): what a model may have of the skills. It reads and never puts anything into use. */
-export function skillReader({ shelf, home, openText }: SkillReaderDeps): PluginSkills {
+export function skillReader({ shelf, packaged = async () => [], home, openText }: SkillReaderDeps): PluginSkills {
+  const find = async (at: SkillPlace): Promise<ShelvedSkill | null> => (await shelf.find(at)) ?? (await packaged()).find(({ vaultId, path }) => vaultId === at.vaultId && path === at.path) ?? null;
   /** Every skill that goes along for this reader, its folder judged now. */
   const inReach = async ({ mayReadPrivate }: SkillReader): Promise<readonly ShelvedSkill[]> => {
     const open: ShelvedSkill[] = [];
-    for (const skill of await shelf.shelved()) {
+    for (const skill of [...(await shelf.shelved()), ...(await packaged())]) {
       if (skill.version !== null && skill.byItself && (await shelf.verdict(skill, mayReadPrivate)).closed === null) {
         open.push(skill);
       }
@@ -41,11 +44,11 @@ export function skillReader({ shelf, home, openText }: SkillReaderDeps): PluginS
       return skill === undefined ? null : give(skill, reader);
     },
     pick: async (at, reader) => {
-      const skill = await shelf.find(at);
+      const skill = await find(at);
       return skill === null ? null : give(skill, reader);
     },
     has: async (at, { mayReadPrivate }) => {
-      const skill = await shelf.find(at);
+      const skill = await find(at);
       return skill !== null && (await shelf.verdict(skill, mayReadPrivate)).closed === null;
     },
     noteForeign: (at, sources) => shelf.noteForeign(at, sources),

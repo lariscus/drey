@@ -22,6 +22,9 @@ import {
 } from '../shared/stage.js';
 import { ChatEngine } from './chat-engine';
 import { fromOthers } from './errand-turn';
+import { OPEN_THING_CHAT, THINGS_CHANGED } from '../shared/ability-card.js';
+import { AbilityCards, handleAbilities } from './ability-cards';
+import { ThingChats } from './thing-chats';
 import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
@@ -110,6 +113,7 @@ const plugin: MainPluginModule = {
       return own === null ? vaultInfos() : infosOf(own.vaults);
     };
     const turnWorkspaces = async () => ctx.conversations.turnProject()?.workspaces ?? ctx.vault.listWorkspaces();
+    const turnWorkspace = async (): Promise<string | null> => (await turnWorkspaces()).find(({ active }) => active)?.id ?? null;
 
     // The embedding retrieval is gone (ADR-0072): what it left in the
     // app's own data folder — the vector indexes and the downloaded
@@ -169,6 +173,27 @@ const plugin: MainPluginModule = {
         void sideFiles.follow(from, { vaultId, path: at });
       }
     });
+
+    const abilityCards = new AbilityCards({
+      store: chatStore,
+      abilities: ctx.abilities,
+      readsOf: (chat, view) => chatEngine.readsOf(chat, view),
+      noteReads: (chat, reads) => chatEngine.noteReads(chat, reads),
+      changed: () => ctx.ipc.emit(THINGS_CHANGED),
+      log: (message) => ctx.log(message, 'warn'),
+    });
+    handleAbilities((channel, run) => ctx.ipc.handle(channel, run), abilityCards, ctx.abilities);
+    ctx.abilities.onChange(() => ctx.ipc.emit(THINGS_CHANGED));
+    const thingChats = new ThingChats({
+      store: chatStore,
+      home: async () => {
+        const vault = (await vaultInfos()).find(({ active }) => active);
+        return vault === undefined ? null : { vaultId: vault.id, chatsDir: vault.chatsDir ?? DEFAULT_CHATS_DIR };
+      },
+      show: (windowId, thing) => ctx.ipc.emitTo(windowId, OPEN_THING_CHAT, thing),
+    });
+    ctx.vault.onChanged((event) => void thingChats.changed(event));
+    ctx.abilities.holdChats(thingChats);
 
     if (ctx.vault.filing !== undefined) {
       const reports = new ReportFiling({
@@ -239,6 +264,13 @@ const plugin: MainPluginModule = {
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
         guides: () => ctx.guides.list(),
+        abilitiesReachWorld: () => ctx.abilities.reachesWorld(),
+        abilityStates: async (request) => ctx.abilities.states({ ...request, workspaceId: await turnWorkspace() }),
+        thingsTold: async (things, request) => {
+          const workspaceId = await turnWorkspace();
+          const told = await Promise.all(things.map(async ({ ability, id }) => ({ id, said: await ctx.abilities.told(ability, id, { ...request, workspaceId }) })));
+          return told.flatMap(({ id, said }) => (said === null ? [] : [{ id, said }]));
+        },
         skills: ctx.skills,
         toolSpecs: (options) => ctx.llm.toolSpecs(sdkChatOptions(options)),
         manifests,

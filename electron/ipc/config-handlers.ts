@@ -12,6 +12,7 @@ import { AppConfigStore } from '../app-config';
 import { CaptureHotkey } from '../capture-hotkey';
 import { GlobalShortcuts } from '../global-shortcuts';
 import { SpellcheckService } from '../spellcheck';
+import type { AgentPlugins } from '../agent-plugins';
 
 export interface ConfigHandlerDeps {
   appConfig: AppConfigStore;
@@ -22,6 +23,8 @@ export interface ConfigHandlerDeps {
   syncMcpHttp: () => Promise<void>;
   /** Connects / drops the external MCP servers to match the stored config (ADR-0063). */
   syncMcpClients: () => void;
+  /** *Always allow* for a server of a folder he connected, which is not in the config (ADR-0204). */
+  agentPlugins: Pick<AgentPlugins, 'allow'>;
   /** Starts / stops the vault watcher to match the stored config (ADR-0045). */
   syncVaultWatcher: () => Promise<void>;
   /** Sets the window / taskbar icon that goes with the stored theme (req-42). */
@@ -39,6 +42,7 @@ export function registerConfigHandlers({
   fullVaultRefresh,
   syncMcpHttp,
   syncMcpClients,
+  agentPlugins,
   syncVaultWatcher,
   syncWindowIcon,
   captureHotkey,
@@ -79,6 +83,9 @@ export function registerConfigHandlers({
     }
     // The MCP block may have flipped -- open/close the HTTP endpoint to match.
     await syncMcpHttp();
+    if (change.allowTool !== undefined) {
+      await agentPlugins.allow(change.allowTool);
+    }
     syncMcpClients();
     // The vault watch switch may have flipped -- start/stop to match.
     await syncVaultWatcher();

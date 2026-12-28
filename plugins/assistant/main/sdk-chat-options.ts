@@ -35,6 +35,7 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.repoTools !== undefined ? { repoTools: options.repoTools } : {}),
     ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),
     ...(options?.guides === true ? { guides: true as const } : {}),
+    ...(options?.abilities !== undefined ? { abilities: options.abilities } : {}),
     ...(options?.toolGroups !== undefined ? { toolGroups: options.toolGroups } : {}),
     ...(options?.tools !== undefined ? { tools: options.tools } : {}),
     ...(options?.onToolCall !== undefined ? { onToolCall: options.onToolCall } : {}),

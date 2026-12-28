@@ -237,7 +237,8 @@ Standalone Markdown notes with `kind: chat` frontmatter (plus assistant
 fields `provider` and `model` of the last answer (of the start until there is
 one), optionally `session` — that provider's own session, present only while it
 holds every turn of the chat — and `note` — the bound
-document as `vaultId::relativePath`; absent for an unbound chat. Switching to
+document as `vaultId::relativePath`; absent for an unbound chat, or in its place `about`: the thing of a plugin the
+chat belongs to, as `abilityId::thingId`, quoted; `%`, `"`, `\` and control characters of the id are percent-encoded (ADR-0204). Switching to
 another note does not change the chat that is shown; and `readPrivate: true` once a turn of the chat read a
 *Private* folder, written when that happens and never taken back, also where the
 turn failed or was cut: the chat is then bound to connections allowed to read
@@ -252,7 +253,9 @@ next line begins with it: `<!-- drey: {"by":"Juno",…} -->`. What is written is
 a turn is appended, earlier turns stay byte for byte. Each heading is optionally
 followed by ` — <local ISO time>` (a plain dash or `--` is read too),
 with tool calls persisted in
-```drey-tool fenced blocks. A user turn asked about a selection starts with that selection as a Markdown blockquote,
+```drey-tool fenced blocks. Words of a turn that look like such a block, like the `drey:` comment or like the heading of a turn are
+written with a space more (```` ``` drey-tool ````, `<!-- drey : …`, `##  User`), so only what Drey writes is read as structure. Where
+an owner's words end in a paragraph of links and he attached nothing, the comment says `"attached":0`. A user turn asked about a selection starts with that selection as a Markdown blockquote,
 a blank line, then the question. An assistant
 turn whose tool calls changed the note holds, in its `drey-tool` fence,
 `{"written":{"path":…,"sections":[…]}}` (the rows *✓ section · written*;
@@ -270,8 +273,8 @@ is not replayed to the model — only metadata, never the diff. An owner's turn 
 `{"hand":…}` line of an old turn is
 ignored on read.) An
 assistant turn whose model reasoned openly holds that reasoning
-in a ````drey-thinking fenced block (four backticks, so code fences
-inside the thinking survive) directly under the meta comment; it is shown
+in a ````drey-thinking fenced block (four backticks, or one more than the longest run
+of them the thinking has on a line, so code fences inside it survive) directly under the meta comment; it is shown
 folded in the panel and, like `written`, never replayed to the
 model. An assistant turn whose `build` tool started an analysis carries
 `"build":{"ticket":"T-0142","note":"nuts.md"}` in its meta comment (`note` is

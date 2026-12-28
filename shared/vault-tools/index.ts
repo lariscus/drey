@@ -56,3 +56,4 @@ export { piaAround, placedSources, shutFoldersOf } from './shut-folders';
 export { raceSignal } from './write-context';
 export { OWN_TABS_SOURCE } from '../web-tab-tools';
 export { FOREIGN_SOURCES_MAX, foreignFolderOf, foreignFoldersIn, foreignLabel, foreignRightsOf, foreignWithin, nobodyToAsk, recordsForeign, recordsOwnTabs, withForeignSources } from './foreign';
+export { ENDING, pathsIn, placesNamed, type NamedVault } from './named-files';

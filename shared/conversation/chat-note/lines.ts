@@ -2,6 +2,7 @@
  * The single-line pieces of a chat note (ADR-0048): the meta comment's view and usage, the attachment links,
  * the ```drey-tool and ```drey-context fence lines. Each parse is defensive: a mangled piece is dropped.
  */
+import { parseCard, parseDone } from './card-line.js';
 import type {
   ChatContextEntry,
   ChatContextStatus,
@@ -112,6 +113,9 @@ export function parseToolLine(line: string): ChatToolEntry | null {
   const result = obj['result'];
   const edit = obj['edit'];
   const written = obj['written'];
+  if (obj['card'] !== undefined) {
+    return parseCard(obj['card']);
+  }
   if (obj['report'] !== undefined) {
     return parseReport(obj['report']);
   }
@@ -129,6 +133,7 @@ export function parseToolLine(line: string): ChatToolEntry | null {
     if (typeof c['name'] !== 'string' || c['name'] === '') {
       return null;
     }
+    const done = parseDone(c['done']);
     return {
       kind: 'call',
       id: typeof c['id'] === 'string' ? c['id'] : '',
@@ -136,6 +141,7 @@ export function parseToolLine(line: string): ChatToolEntry | null {
       arguments: c['arguments'] ?? '',
       ...(typeof c['vault'] === 'string' ? { vault: c['vault'] } : {}),
       ...(isStrings(c['folders']) ? { folders: c['folders'] } : {}),
+      ...(done === undefined ? {} : { done }),
     };
   }
   if (result && typeof result === 'object' && !Array.isArray(result)) {

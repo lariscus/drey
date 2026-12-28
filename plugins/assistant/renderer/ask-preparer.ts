@@ -10,6 +10,7 @@ import { gatherFiles, partsOfTurn, type AskParts } from './ask-parts.js';
 import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
 import { askSkillsOf, type SkillChip } from './skill-chips.js';
+import type { ThingMarks } from './thing-marks.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
 
 type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'goOn' | 'apart' | 'errand'>;
@@ -18,6 +19,7 @@ export interface AskPreparerDeps {
   readonly ports: AssistantPorts;
   readonly shared: AssistantShared;
   readonly parts: MessageParts;
+  readonly things: ThingMarks;
   /** The open chat's path; null for a new one. */
   chat(): string | null;
   /** Which new chat is open; null on a chat note. */
@@ -38,11 +40,15 @@ export class AskPreparer {
     const { ports, parts } = this.deps;
     const own = (ask.data ?? {}) as OwnData;
     const carried = this.carried(ask, own);
+    // What stands there at Send counts, whatever he opens or switches while the files are read.
+    const chat = this.chatRef();
+    const picked = own.errand === undefined && own.apart !== true ? parts.skills.all() : [];
+    const atSend = { ...this.request(ask, { carried, own }), ...this.about(ask, own) };
     const { extraFiles, skipped } = await gatherFiles(ports, carried);
     if (skipped.length > 0 && carried.note === null && extraFiles.length === 0 && carried.images.length === 0) {
       throw new Error('The attached files are no longer in the workspace.');
     }
-    const request = this.request(ask, { carried, extraFiles, own });
+    const request: AskRequest = { ...atSend, extraFiles };
     if (ask.signal.aborted) {
       throw cancelledError(); // stopped meanwhile: another message may be on its way already
     }
@@ -51,10 +57,10 @@ export class AskPreparer {
       if (own.apart !== true) {
         parts.sent();
       }
-      this.sentSkills = { chat: this.chatRef(), chips: own.apart === true ? [] : parts.skills.send() };
+      this.sentSkills = { chat, chips: parts.skills.send(picked) };
     }
     this.sentNote = carried.note;
-    this.sentEffort = { chat: this.chatRef(), level: request.effort };
+    this.sentEffort = { chat, level: request.effort };
     const { parts: turn, notice } = await ports.turnParts(request);
     const said = [...skipped, ...(notice === undefined ? [] : [notice])];
     return { parts: turn, ...(said.length > 0 ? { notice: said.join(' ') } : {}) };
@@ -111,7 +117,7 @@ export class AskPreparer {
       : partsOfTurn(ask.turn, parts.scratchFiles());
   }
 
-  private request(ask: ModelAsk, { carried, extraFiles, own }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; own: OwnData }): AskRequest {
+  private request(ask: ModelAsk, { carried, own }: { carried: AskParts; own: OwnData }): Omit<AskRequest, 'extraFiles'> {
     const { ports, shared, chat, parts } = this.deps;
     const effort = ports.effort?.waiting(this.chatRef());
     const skills = own.errand === undefined ? askSkillsOf(own.apart === true ? parts.skills.tried() : parts.skills.all()) : [];
@@ -119,7 +125,6 @@ export class AskPreparer {
     return {
       question: ask.text,
       note: carried.note,
-      extraFiles,
       images: [...carried.images],
       chatPath: chat(),
       noteKey: ask.document,
@@ -137,5 +142,16 @@ export class AskPreparer {
       ...(own.errand === undefined ? {} : { errand: own.errand }),
       ...(skills.length > 0 ? { skills } : {}),
     };
+  }
+
+  /** What the message is about beside its note, and the thing a new chat belongs to: the one it was opened for, else the one in front. */
+  private about(ask: ModelAsk, own: OwnData): Pick<AskRequest, 'about' | 'things'> {
+    const { things, chat } = this.deps;
+    if (own.errand !== undefined) {
+      return {};
+    }
+    const marks = own.apart === true ? things.ofChat() : things.all();
+    const about = chat() !== null ? undefined : (ask.about ?? (ask.document === null && own.apart !== true ? things.inFront() : null) ?? undefined);
+    return { ...(about === undefined ? {} : { about }), ...(marks.length === 0 ? {} : { things: marks.map(({ thing }) => thing) }) };
   }
 }
