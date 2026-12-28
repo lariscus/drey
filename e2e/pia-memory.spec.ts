@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
+import { firstProfiles, newProfile } from '../shared/config/profiles';
 import { openAssistant } from './fixtures/assistant-head';
 import { expect, test as base, vaultDirOf } from './fixtures/drey';
 import { ensureOut, OUT } from './fixtures/fidelity-desk';
@@ -34,6 +35,10 @@ const model = new ScriptedModel([
   { name: 'asks', when: { user: /Wann/, offers: 'memory_search' }, reply: { toolCalls: [{ name: 'memory_search', args: { query: 'Abnahme' } }] } },
 ]);
 
+const FIRST_PROFILES = firstProfiles('confirm');
+/** Their rows stand above *Memory* in the settings, and come only once the page is there. */
+const profiles = { ...FIRST_PROFILES, all: { ...FIRST_PROFILES.all, proof: newProfile('Proofreader'), planner: newProfile('Planner'), research: newProfile('Researcher') } };
+
 const test = base.extend({
   userDataDir: async ({ userDataDir }, use, testInfo) => {
     const mainFolder = vaultDirOf(testInfo);
@@ -47,7 +52,7 @@ const test = base.extend({
 test.use({
   launchArgs: ['--force-device-scale-factor=1'],
   seedVault: null,
-  appConfig: { llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' } },
+  appConfig: { llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' }, profiles },
 });
 test.beforeAll(() => model.start(PORT));
 test.afterAll(() => model.stop());
@@ -176,6 +181,11 @@ test('what an agent says is wrong waits in the settings for Keep or Drop', async
   await expect(waits).toContainText('Save to memory?');
   await expect(waits).toContainText('So steht es im Protokoll.');
   await expect(waits).toContainText('Replaces “Die Abnahme beim Kunden');
+  await expect(page.locator('app-settings-profiles .profile')).toHaveCount(4);
+  // The entry leads to the card, not to where it stood before the page above it grew.
+  const below = (): Promise<number> => page.locator('app-settings-memory').evaluate((card) => card.getBoundingClientRect().top - card.closest('.detail')!.getBoundingClientRect().top);
+  await expect.poll(below).toBeLessThan(80);
+  expect(await below()).toBeGreaterThanOrEqual(0);
   await shot(page, 'settings-waiting');
   await waits.getByRole('button', { name: 'Keep' }).click();
   await expect(waits).toHaveCount(0);
