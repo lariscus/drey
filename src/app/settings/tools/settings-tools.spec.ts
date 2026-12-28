@@ -78,9 +78,9 @@ describe('Settings, web search: one key per search provider', () => {
 
   it('names a tool of a plugin he always allows, and asks about it again once he says so', async () => {
     expect(field('tools-ability-0')).toBeNull();
-    settings.patchTools((tools) => void (tools.abilities['demo/demo_look'] = 'allow'));
+    settings.patchTools((tools) => void (tools.abilities['demo/demo_look'] = { approval: 'allow', name: 'Garden: Look at the beds' }));
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('demo/demo_look');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Always allowed: Garden: Look at the beds');
     field('tools-ability-0').click();
     fixture.detectChanges();
     expect(field('tools-ability-0')).toBeNull();

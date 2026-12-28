@@ -13,6 +13,8 @@ export interface ConfigChange {
   readonly fields?: Fields<AppConfig>;
   /** *Always allow* for one source of external tools: `web`, `web_search`, the id of a tool server, or a tool of an ability (`ability-approval.ts`). */
   readonly allowTool?: string;
+  /** What the question called that source; kept for a tool of an ability. */
+  readonly allowName?: string;
 }
 
 type Plain = Readonly<Record<string, unknown>>;
@@ -39,7 +41,7 @@ export function withConfigChange(config: AppConfig, change: ConfigChange): AppCo
   const { budgets: _own, ...fields } = change.fields ?? {};
   const next = withFields(config, fields);
   if (change.allowTool !== undefined) {
-    allow(next, change.allowTool);
+    allow(next, change.allowTool, change.allowName);
   }
   return next;
 }
@@ -62,10 +64,10 @@ function merged(target: Plain, fields: Plain): Plain {
   return next;
 }
 
-function allow({ tools }: AppConfig, source: string): void {
+function allow({ tools }: AppConfig, source: string, name?: string): void {
   const ability = abilityKeyOf(source);
   if (ability !== null) {
-    tools.abilities[ability] = 'allow';
+    tools.abilities[ability] = { approval: 'allow', name: name ?? ability };
     return;
   }
   const target = source === 'web' ? tools.webFetch : source === 'web_search' ? tools.webSearch : tools.servers.find((server) => server.id === source);

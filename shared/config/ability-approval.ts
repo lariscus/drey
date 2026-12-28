@@ -14,9 +14,18 @@ export const abilityApprovalSource = (ability: string, tool: string): string => 
 /** The key a source stands for; null: it is another source. */
 export const abilityKeyOf = (source: string): string | null => (source.startsWith(SOURCE) ? source.slice(SOURCE.length) : null);
 
+/** `name`: what the owner read when he said so, the plugin's and the tool's, so that he knows it while the plugin is off. */
+export interface AbilityApproval {
+  readonly approval: 'allow';
+  readonly name: string;
+}
+
 /** `tools.abilities` as stored; anything but *allow* is no entry. */
-export function normalizeAbilityApprovals(raw: unknown): Record<string, 'allow'> {
+export function normalizeAbilityApprovals(raw: unknown): Record<string, AbilityApproval> {
   return typeof raw === 'object' && raw !== null && !Array.isArray(raw)
-    ? Object.fromEntries(Object.entries(raw).filter(([key, value]) => value === 'allow' && key.includes('/')).map(([key]) => [key, 'allow' as const]))
+    ? Object.fromEntries(Object.entries(raw).flatMap(([key, value]) => {
+        const { approval, name } = (value ?? {}) as { readonly approval?: unknown; readonly name?: unknown };
+        return approval === 'allow' && key.includes('/') ? [[key, { approval, name: typeof name === 'string' && name.trim() !== '' ? name : key }]] : [];
+      }))
     : {};
 }

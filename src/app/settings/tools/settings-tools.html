@@ -243,9 +243,9 @@
         {{ 'settings.tools.blocked_sites_open' | t }}
       </button>
     </app-set-row>
-    @for (allowed of allowedAbilities(); track allowed; let at = $index) {
-      <app-set-row [for]="'tools-ability-' + at" [label]="'settings.tools.ability_allowed' | t: { tool: allowed }">
-        <button [id]="'tools-ability-' + at" type="button" class="ghost" (click)="askAgain(allowed)">
+    @for (allowed of allowedAbilities(); track allowed.key; let at = $index) {
+      <app-set-row [for]="'tools-ability-' + at" [label]="'settings.tools.ability_allowed' | t: { tool: allowed.name }">
+        <button [id]="'tools-ability-' + at" type="button" class="ghost" (click)="askAgain(allowed.key)">
           {{ 'settings.tools.ability_ask' | t }}
         </button>
       </app-set-row>

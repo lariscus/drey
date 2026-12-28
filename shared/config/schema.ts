@@ -21,6 +21,7 @@
  * `shared/ipc-api.ts`.
  */
 import type { BudgetEntry } from '../budget';
+import type { AbilityApproval } from './ability-approval';
 import type { LlmProviderId, ProviderKeys } from './providers';
 
 export * from './providers';
@@ -618,7 +619,7 @@ export interface ToolsConfig {
   webSearch: WebSearchConfig;
   servers: McpClientServer[];
   /** What the owner always allows of the tools a plugin's ability brings that reach the internet (`ability-approval.ts`); without an entry he is asked. */
-  abilities: Record<string, 'allow'>;
+  abilities: Record<string, AbilityApproval>;
   /**
    * How many rounds of tool calls one question may take (milestone 76,
    * ADR-0071). When it is used up the model is asked once for its answer

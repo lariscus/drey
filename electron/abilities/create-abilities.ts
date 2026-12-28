@@ -35,7 +35,7 @@ export function createAbilities({ config, guides, mcp, project, vaultTools, appr
     },
     askOwner: (call, foreign) => vaultTools.askOutside({ tool: call.tool, args: { ...call.args } }, foreign),
     askWorld: async ({ ability, source, tool, title, args, once, foreign }, signal) =>
-      (!once && config().tools.abilities[abilityApprovalKey(ability, tool)] === 'allow') ||
+      (!once && config().tools.abilities[abilityApprovalKey(ability, tool)]?.approval === 'allow') ||
       approve({ source: abilityApprovalSource(ability, tool), sourceName: `${source}: ${title}`, tool, args: { ...args }, ...(once ? { once: true, foreign } : {}) }, signal),
   });
 }

@@ -31,8 +31,8 @@ describe('a change of the settings', () => {
   });
 
   it('keeps Always allow for one tool of an ability, and takes it back', () => {
-    const allowed = withConfigChange(base, { allowTool: abilityApprovalSource('demo.second', 'demo_look') });
-    expect(normalizeAppConfig(allowed).tools.abilities).toEqual({ 'demo.second/demo_look': 'allow' });
+    const allowed = withConfigChange(base, { allowTool: abilityApprovalSource('demo.second', 'demo_look'), allowName: 'Demo: Look' });
+    expect(normalizeAppConfig(allowed).tools.abilities).toEqual({ 'demo.second/demo_look': { approval: 'allow', name: 'Demo: Look' } });
     expect(allowed.tools.webFetch.approval).toBe(base.tools.webFetch.approval);
     const edited = structuredClone(allowed);
     delete edited.tools.abilities['demo.second/demo_look'];
