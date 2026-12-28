@@ -5,8 +5,17 @@ import type { EffortLevel } from '../llm';
 export interface TurnProfileRequest {
   /** Its id; absent: the default one. */
   readonly profile?: string;
-  /** The model chosen for the chat, as `LlmModelListing` names it; absent: the profile's. */
-  readonly model?: string;
+  /** The model chosen for the chat; absent: the profile's. */
+  readonly model?: ChosenModel;
+}
+
+/** A model with where it was chosen: at another provider or address the same name is another model. */
+export interface ChosenModel {
+  /** As `LlmModelListing` names it. */
+  readonly id: string;
+  /** Both absent for a model of a plugin. */
+  readonly provider?: string;
+  readonly baseUrl?: string;
 }
 
 /** The profile in force. */

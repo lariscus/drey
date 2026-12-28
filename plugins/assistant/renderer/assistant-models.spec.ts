@@ -5,10 +5,12 @@ import { AssistantModels, modelsOf } from './assistant-models';
 import { EffortPicks } from './effort-picks';
 import { ProfilePicks } from './profile-picks';
 
+const LOCAL = { provider: 'local', baseUrl: '' };
+
 function fakeApi(model: string | null, listing: LlmModelListing, files: Readonly<Record<string, string>> = {}) {
   const takes: { effort: EffortUse | undefined; efforts?: readonly EffortLevel[]; noEffort?: string } = { effort: undefined };
   const pia: ProfileSettings = { id: 'pia', name: 'Pia', model: null, effort: 'medium', web: true };
-  const config: { llm: { model: string | null; provider: string; modelName?: string }; profiles: { default: string; all: ProfileSettings[] } } = { llm: { model, provider: 'local' }, profiles: { default: 'pia', all: [pia] } };
+  const config: { llm: { model: string | null; connection: { provider: string; baseUrl: string }; modelName?: string }; profiles: { default: string; all: ProfileSettings[] } } = { llm: { model, connection: LOCAL }, profiles: { default: 'pia', all: [pia] } };
   const asked: unknown[] = [];
   const main: { modelName?: string; refused?: string } = {};
   let lists = 0;
@@ -61,14 +63,14 @@ describe("the Assistant's model menu as a responder's (req-880, SDK 1.161)", () 
   });
 
   it('a model is picked for the one chat, as its note keeps it, and typed ids lose their spaces', async () => {
-    const fake = fakeApi('gemma', LISTING, { 'chats/a.md': '---\nkind: chat\npickedModel: llama\n---\n' });
+    const fake = fakeApi('gemma', LISTING, { 'chats/a.md': '---\nkind: chat\npickedModel: llama\npickedProvider: local\n---\n' });
     const responder = fake.models.responder();
     const selected = async (id: string | null) => (await responder.models!({ id }))?.selected;
     expect([await selected(null), await selected('chats/a.md')]).toEqual([null, 'llama']);
     await responder.choose!({ id: null }, { model: ' qwen3 ' });
     await responder.choose!({ id: 'chats/a.md' }, { model: null });
     expect([await selected(null), await selected('chats/a.md')]).toEqual(['qwen3', null]);
-    expect(fake.asked.at(-2)).toEqual({ profile: 'pia', model: 'qwen3' });
+    expect(fake.asked.at(-2)).toEqual({ profile: 'pia', model: { id: 'qwen3', ...LOCAL } });
     expect(fake.profiles.shown({ id: 'chats/a.md' })).toMatchObject({ profile: 'pia', model: null });
   });
 
@@ -104,7 +106,7 @@ describe("the Assistant's model menu as a responder's (req-880, SDK 1.161)", () 
     fake.models.watch();
     const own = async () => (await fake.models.models({ id: null })).default?.label;
     expect(await own()).toBe('gemma');
-    fake.config.llm = { model: 'qwen3', provider: 'local' };
+    fake.config.llm = { model: 'qwen3', connection: LOCAL };
     fake.configWritten();
     expect(await own()).toBe('qwen3');
   });
@@ -142,11 +144,13 @@ describe('the profiles of a chat (ADR-0204)', () => {
     return fake;
   };
 
-  it('one alone is no choice; of two, the chat has the one of its note, and a deleted one leaves it with the default', async () => {
+  it('one alone is no choice; of two, the chat has the one of its note, and a deleted one stands there greyed with its reason, nothing in its place', async () => {
     expect((await fakeApi('gemma', LISTING).models.models({ id: null })).profiles).toBeUndefined();
     const fake = withTwo({ 'chats/a.md': '---\nkind: chat\nprofile: p2\n---\n', 'chats/b.md': '---\nkind: chat\nprofile: gone\n---\n' });
     expect(await fake.models.models({ id: 'chats/a.md' })).toMatchObject({ profiles: { selected: 'p2', default: 'pia', options: [{ label: 'Pia' }, { label: 'Proofreader' }] }, default: { label: 'Sonnet 5.5' }, selected: null, effort: { default: 'assistant.effort.low' } });
-    expect((await fake.models.models({ id: 'chats/b.md' })).profiles?.selected).toBe('pia');
+    const gone = await fake.models.models({ id: 'chats/b.md' });
+    expect(gone).toEqual({ options: [], selected: null, profiles: { options: [{ id: 'gone', label: 'assistant.profile.gone', unavailable: 'assistant.profile.gone_why' }, { id: 'pia', label: 'Pia' }, { id: 'p2', label: 'Proofreader' }], selected: 'gone', default: 'pia' } });
+    expect(fake.profiles.shown({ id: 'chats/b.md' })).toEqual({ profile: 'gone', model: null, web: false });
     expect(fake.profiles.shown({ id: 'chats/a.md' })).toEqual({ profile: 'p2', model: null, web: false, name: 'Proofreader' });
   });
 
@@ -168,6 +172,17 @@ describe('the profiles of a chat (ADR-0204)', () => {
     expect(fake.profiles.shown(chat)).toMatchObject({ profile: 'p2', name: 'Proofreader' });
     fake.profiles.carried(chat, { profile: 'p2', model: null });
     expect(fake.profiles.waiting(chat)).toEqual({});
+  });
+
+  it('a model picked at another provider stands greyed with its reason, and the one of that name here can be picked', async () => {
+    const fake = withTwo({ 'chats/a.md': '---\nkind: chat\npickedModel: qwen3\npickedProvider: other\n---\n' });
+    fake.main.refused = 'Another provider is connected.';
+    const menu = await fake.models.models({ id: 'chats/a.md' }, true);
+    expect(menu).toMatchObject({ options: [{ label: 'qwen3', unavailable: 'Another provider is connected.' }, { id: 'qwen3' }, { id: 'gemma' }] });
+    expect([menu.selected, menu.note]).toEqual([menu.options[0]!.id, undefined]);
+    expect(fake.asked.at(-1)).toEqual({ profile: 'pia', model: { id: 'qwen3', provider: 'other', baseUrl: '' } });
+    await fake.models.choose({ id: 'chats/a.md' }, { model: 'qwen3' });
+    expect(fake.profiles.shown({ id: 'chats/a.md' })).toMatchObject({ model: { id: 'qwen3', ...LOCAL } });
   });
 
   it('a profile that cannot answer says why over the models', async () => {

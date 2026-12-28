@@ -16,7 +16,8 @@ import { normalizeAssistant } from './assistant-name';
 import { isLocalEndpoint } from './local-endpoint';
 import { normalizeMcpKeys } from './mcp-keys';
 import { normalizePluginModel, normalizeSources } from './plugin-model';
-import { normalizeProfiles, profileInForce } from './profiles';
+import { profileInForce } from './profiles';
+import { normalizeProfiles } from './stored-profiles';
 import { normalizeProviderKeys, searchKeyOf } from './provider-keys';
 import {
   ACCENT_PRESETS,

@@ -30,24 +30,37 @@ describe('the profile of a running turn (ADR-0204)', () => {
   });
 
   it('a model picked for the chat answers with the rights of the profile, and a plugin’s is taken as it is now', async () => {
-    await profiles.within({ profile: 'p2', model: 'plugin:crew/sonnet' }, async () => {
+    await profiles.within({ profile: 'p2', model: { id: 'plugin:crew/sonnet' } }, async () => {
       expect(profiles.get().llm.pluginModel).toEqual({ ...SONNET, contextTokens: 9 });
       expect(profiles.get().tools.vault.write).toBe('confirm');
     });
   });
 
-  it('a running turn keeps its model, and its tools stop once a right is taken away or the profile is deleted', async () => {
+  it('a running turn keeps its model, and loses exactly what he takes away; deleted, all of it', async () => {
+    const lost = () => [profiles.lost('web', 't'), profiles.lost({ notes: 'any' }, 't'), profiles.lost({ notes: 'unasked' }, 't'), profiles.lost({ use: 'demo' }, 't')].map((why) => why !== null);
+    Object.assign(proofreader().rights, { notes: 'auto', web: true, uses: { demo: true } });
+    expect(lost()).toEqual([false, false, false, false]);
     await profiles.within({ profile: 'p2' }, async () => {
-      const taken = profiles.watch();
       proofreader().model = null;
-      proofreader().rights.web = true;
-      expect([profiles.get().llm.model, taken()]).toEqual(['haiku', null]);
-      proofreader().rights.notes = 'off';
-      expect(taken()).toContain('Proofreader');
-      expect(profiles.get().tools.vault.write).toBe('off');
+      expect([profiles.get().llm.model, ...lost()]).toEqual(['haiku', false, false, false, false]);
+      proofreader().rights.web = false;
+      expect(lost()).toEqual([true, false, false, false]);
+      expect(profiles.lost('web', 'web_search')).toMatch(/"Proofreader".*web_search does not run/);
+      proofreader().rights.notes = 'confirm';
+      expect(lost()).toEqual([true, false, true, false]);
       delete config.profiles.all['p2'];
-      expect([profiles.get().llm.model, taken()]).toEqual(['haiku', expect.stringContaining('took rights away')]);
+      expect([profiles.get().llm.model, profiles.get().tools.vault.write, profiles.mayUse('demo'), ...lost()]).toEqual(['haiku', 'off', false, true, true, true, true]);
     });
+  });
+
+  it('a model picked at one provider is not that of another, whatever its name', async () => {
+    const as = (provider: string, baseUrl = '') => profiles.within({ model: { id: 'big', provider, baseUrl } }, async () => profiles.get().llm.model);
+    expect(await as('anthropic')).toBe('big');
+    await expect(as('lmstudio')).rejects.toThrow(/big/);
+    await expect(profiles.within({ model: { id: 'big' } }, async () => 'ran')).rejects.toThrow();
+    config.llm = { ...config.llm, provider: 'openai-compat', baseUrl: 'http://one:1/v1' };
+    expect(await as('openai-compat', 'http://one:1/v1')).toBe('big');
+    await expect(as('openai-compat', 'http://two:1/v1')).rejects.toThrow();
   });
 
   it('a profile that is gone, or whose provider is no longer connected, answers nothing and says so', async () => {

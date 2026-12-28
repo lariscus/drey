@@ -35,6 +35,7 @@ import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
 import { AwayChats } from './away-chats';
+import { AwayProfiles } from './away-profiles';
 import { handleAway } from './away-ipc';
 import { handleProfile } from './profile-ipc';
 import { SentBook } from './sent-book';
@@ -57,7 +58,7 @@ import { skillDraftOf } from './skill-draft-wiring';
 import { templateJudging } from './template-judge';
 import { DEFAULT_CHATS_DIR } from '../../../shared/structural-folders';
 import { formatDateTime } from '../../../shared/timestamp';
-import { createTemplateTools, templateAt } from './template-tools';
+import { createTemplateTools, templateAt, templateRule } from './template-tools';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { app } from 'electron';
 import * as path from 'node:path';
@@ -271,6 +272,11 @@ const plugin: MainPluginModule = {
       return typeof id === 'string' ? promptLayers.openPath(id) : null;
     });
     // ADR-0215: the same chats on a page a plugin serves.
+    const awayProfiles = new AwayProfiles({
+      profiles: () => ctx.appConfig.get({}).allProfiles,
+      answers: (view) => chatEngine.answers(view),
+      check: (as) => ctx.conversations.withProfile(as, () => Promise.resolve()),
+    });
     const away = new AwayChats({
       model: () => {
         const { enabled, model, modelName } = ctx.appConfig.get({}).llm;
@@ -279,7 +285,8 @@ const plugin: MainPluginModule = {
       },
       home: chatsHome,
       store: chatStore,
-      answers: (view) => chatEngine.answers(view),
+      answers: (view) => awayProfiles.of(view),
+      profiles: () => awayProfiles.ofNewChat(),
       answering: (chat) => chatEngine.answering(chat) !== null,
       news,
       cards: abilityCards,
@@ -488,12 +495,8 @@ const plugin: MainPluginModule = {
             writeAnnounced: (path, content) => ctx.vault.writeAnnounced(path, content, { ...at, insideOnly: true }),
             remove: async (path) => ctx.vault.delete(path, { ...at, insideOnly: true }),
             landingRefusal: (path) => ctx.vault.landingRefusal(path, at),
-            // The group's write rule (ADR-0063): `confirm` shows the
-            // change in the shared diff first.
-            confirm:
-              ctx.appConfig.get().tools.templates.write === 'confirm'
-                ? (request, signal) => ctx.vault.confirmWrite(request, signal)
-                : null,
+            rule: () => templateRule(ctx.appConfig.get().tools),
+            confirm: (request, signal) => ctx.vault.confirmWrite(request, signal),
             // ADR-0071: a model's deletion is always asked.
             confirmDelete: (request, signal) => ctx.vault.confirmWrite(request, signal),
             // ADR-0152: and every change after text from others.

@@ -18,7 +18,7 @@ export interface ResponderOnScreen {
 /** The profile that answers, where it is not the default one. */
 const otherProfile = (models: ConversationModels | null): string | null => {
   const { profiles } = models ?? {};
-  return profiles === undefined || profiles.selected === profiles.default ? null : (profiles.options.find(({ id }) => id === profiles.selected)?.label ?? null);
+  return profiles === undefined || profiles.selected === profiles.default ? null : (profiles.options.find(({ id, unavailable }) => id === profiles.selected && unavailable === undefined)?.label ?? null);
 };
 
 /** What a button in the thread sends up when it wants the model menu: it opens beside that button. */

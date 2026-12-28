@@ -98,6 +98,8 @@
   "assistant.effort.medium": "Medium",
   "assistant.effort.not_taken": "This model does not take this level.",
   "assistant.model.cannot.pdfs": "No PDF files: {reason}",
+  "assistant.profile.gone": "Deleted profile",
+  "assistant.profile.gone_why": "This profile was deleted. Pick another one.",
   "assistant.model.cannot.pictures": "No pictures: {reason}",
   "assistant.model.cannot.tools": "No tools: {reason}",
   "assistant.attach.section_vault": "Workspace",

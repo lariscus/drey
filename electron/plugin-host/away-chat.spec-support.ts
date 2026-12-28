@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-restricted-imports, drey/module-barrel -- stands in for the host with its plugins: the Assistant's engine, its cards and its chats on a page */
 /** The owner's chats on a page of the plugin `demo`: the base's door, the Assistant's holder, engine and cards are the real ones, the model is a script. */
-import type { AppConfig } from '../../shared/app-config';
+import { firstProfiles, type AppConfig } from '../../shared/app-config';
 import { DEFAULT_APP_CONFIG } from '../../shared/config/defaults';
+import { mainSettingsOf } from '../../shared/config/plugin-settings';
 import { parseChatNote } from '../../shared/conversation';
 import { VaultChatNoteStore } from '../../shared/conversation/vault-store';
 import { answerText, type ChatMessage } from '../../shared/llm';
@@ -9,12 +10,13 @@ import type { OwnerChatEvent, PluginAbility, PluginOwnerChats } from '../../shar
 import { AbilityCards } from '../../plugins/assistant/main/ability-cards';
 import { AssistantResponder } from '../../plugins/assistant/main/assistant-responder';
 import { AwayChats } from '../../plugins/assistant/main/away-chats';
+import { AwayProfiles } from '../../plugins/assistant/main/away-profiles';
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
 import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
 import { SentBook } from '../../plugins/assistant/main/sent-book';
 import type { AwayRun } from '../../plugins/assistant/shared/away';
 import { abilityHost, recorded, things, tool } from '../abilities/ability-double.spec-support';
-import { AttachmentGate, ConversationTurns, OwnerChatsDoor } from '../conversation';
+import { AttachmentGate, ConversationTurns, OwnerChatsDoor, TurnProfiles } from '../conversation';
 import { callTools, type ToolDeps } from './call-tools';
 
 export interface AwayAsked {
@@ -40,15 +42,18 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
   Object.assign(config.llm, { enabled: true, provider: 'openai-compat', model: 'm1', mayReadPrivate: true });
   Object.assign(config.tools.webSearch, { enabled: true, provider: 'duckduckgo', approval: 'allow' });
   Object.assign(config.tools.webFetch, { enabled: true, approval: 'ask' });
+  config.profiles = firstProfiles('confirm');
+  const profiles = new TurnProfiles({ settings: () => config, pluginModel: () => null });
   const spec = (name: string) => ({ name, description: '', parameters: { type: 'object' as const, properties: {} } });
   const ran: string[] = [];
   // Everything a desk turn may have: what is missing in an away one is missing because of the rule alone.
   const deps = {
     appConfig: { get: () => config },
+    turnProfiles: profiles,
     vaultManager: { listVaults: () => VAULTS, listAllVaults: () => VAULTS, getActiveVaultId: () => 'v1', resolveVaultId: (id?: string) => id ?? 'v1' },
     vaultTools: { reaches: () => true, toolSpecs: () => [spec('vault_read')], call: async () => ({ content: [{ type: 'text', text: SECRET }] }) },
     repoTools: { repositories: () => [{ id: 'r1' }], tools: { specs: () => [spec('repo_read')], runResult: async () => ({ text: SECRET }) } },
-    conversationTools: { forCall: () => ({ specs: [spec('group_tool')], writes: () => false, foreign: () => null, run: async () => 'ran' }) },
+    conversationTools: { forCall: () => ({ specs: [spec('group_tool')], pluginOf: () => null, writes: () => false, foreign: () => null, run: async () => 'ran' }) },
     readPoint: { readsPrivate: () => true, access: () => undefined },
     assistantToolbox: { specs: (tabs: boolean) => [spec('web_search'), spec('web_fetch'), spec('mcp__mail__send'), ...(tabs ? [spec('web_tabs_list')] : [])], runResult: async (name: string) => (ran.push(name), { text: 'found' }) },
     abilities: double.host,
@@ -94,7 +99,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     };
     const engine: ChatEngine = new ChatEngine(
       store,
-      () => config,
+      (as) => mainSettingsOf(as === undefined ? profiles.get() : profiles.as(as)),
       async (messages, options) => {
         seen.calls += 1;
         const { merged, run } = toolsFor(options);
@@ -122,9 +127,12 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       () => ({ tools: true, streaming: true, sessions: false, modelListing: false, imageAttachments: true }),
       ports,
     );
-    const turns = new ConversationTurns({ judge: () => Promise.reject(new Error('no file')) } as unknown as AttachmentGate);
+    const turns = new ConversationTurns({ judge: () => Promise.reject(new Error('no file')) } as unknown as AttachmentGate, () => undefined, (work) => work(), profiles);
     const door = new OwnerChatsDoor({ off: () => 'The Assistant is off in Drey', log: (message) => void seen.log.push(message) });
+    const picker = new AwayProfiles({ profiles: () => mainSettingsOf(config).allProfiles, answers: (view) => engine.answers(view), check: (as) => profiles.within(as, async () => undefined) });
     const away = new AwayChats({
+      answers: (view) => picker.of(view),
+      profiles: () => picker.ofNewChat(),
       model: () => (config.llm.enabled ? { label: 'Sonnet' } : null),
       home: async () => ({ vaultId: 'v1', chatsDir: 'chats' }),
       store,
@@ -152,6 +160,14 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     const responder: AssistantResponder = new AssistantResponder({
       ask: (request, taskId, signal) => away.follow(taskId, request.chatPath, () => engine.ask(request, taskId, signal)),
       awayAsk: (turnId) => away.askOf(turnId),
+      profileOf: async (request, turnId) => {
+        const as = await engine.profileOf(request);
+        await profiles.within(as, async () => undefined).catch((error: Error) => {
+          away.refuse(turnId, error.message);
+          throw error;
+        });
+        return as;
+      },
       cancel: (taskId) => {
         const stop = stops.get(taskId) ?? new AbortController();
         stops.set(taskId, stop);

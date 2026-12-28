@@ -15,8 +15,9 @@
 import { ATTACHMENT_TEXT_LIMIT, thingOfKey, truncateAttachmentText, type ThingRef } from '../../../shared/conversation';
 import { parseErrandPlace, type ErrandPlace } from '../../../shared/errands/place';
 import { isEffortLevel, type AskOutcome, type EffortLevel } from '../../../shared/llm';
-import type { ViewProposalFacts } from '../../../shared/plugin-api';
+import type { ChosenModel, ViewProposalFacts } from '../../../shared/plugin-api';
 import { parseAnswers, type ChatAnswerMeta } from './chat-question.js';
+import { chosenModelOf } from './profiles.js';
 import { parseViewFacts } from './view-facts.js';
 
 /** One file attached to an ask turn. `body` is the document text (LF). */
@@ -105,7 +106,7 @@ export interface AskRequest {
   /** The id of the profile the window showed for the chat; it answers, and the chat keeps it. Absent: the chat's own. */
   profile?: string;
   /** The model he picked for the chat, null for the one of the profile. Absent: the chat's own. */
-  pickedModel?: string | null;
+  pickedModel?: ChosenModel | null;
   /**
    * The text selected in the open note, sent only while the composer's
    * selection chip showed (req-490). Rides the user message as a
@@ -314,7 +315,7 @@ export function parseAskPayload(payload: unknown): {
       web: web === true,
       ...(shape['effort'] === null || isEffortLevel(shape['effort']) ? { effort: shape['effort'] } : {}),
       ...(typeof shape['profile'] === 'string' && shape['profile'] !== '' ? { profile: shape['profile'] } : {}),
-      ...(shape['pickedModel'] === null || (typeof shape['pickedModel'] === 'string' && shape['pickedModel'] !== '') ? { pickedModel: shape['pickedModel'] } : {}),
+      ...(shape['pickedModel'] === null ? { pickedModel: null } : chosenModelOf(shape['pickedModel']) === undefined ? {} : { pickedModel: chosenModelOf(shape['pickedModel']) }),
       ...(typeof selection === 'string' && selection.trim() !== '' ? { selection } : {}),
       ...(crew === 'absent' || crew === 'elsewhere' ? { crew } : {}),
       ...(typeof crewAnswer === 'string' && crewAnswer.trim() !== '' ? { crewAnswer } : {}),

@@ -41,7 +41,7 @@ export function modelLabel(api: Pick<DreyPluginApi, 'i18n'>, name: string, model
 const profileOf = ({ profiles }: ConversationModels): string | undefined => profiles?.options.find(({ id }) => id === profiles.selected)?.label;
 
 function profileRows({ profiles }: ConversationModels): readonly MenuRow[] {
-  return (profiles?.options ?? []).map(({ id, label }) => ({ kind: 'profile', id, label, detail: '' }));
+  return (profiles?.options ?? []).map(({ id, label, unavailable }) => ({ kind: 'profile', id, label, detail: '', ...(unavailable === undefined ? {} : { unavailable }) }));
 }
 
 /** The model rows: the responder's own model first (*<name>'s model*) where it has one, then the options. */
@@ -210,6 +210,8 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
   };
 
   const render = (): void => {
+    // While a deleted profile has the chat there is no model to pick.
+    head.hidden = body.hidden = models?.profiles?.options.some(({ id, unavailable }) => id === models?.profiles?.selected && unavailable !== undefined) === true;
     head.textContent = models?.source === undefined ? api.i18n.t('conversation.composer.model_picker') : api.i18n.t('conversation.composer.model_picker_of', { source: models.source });
     body.textContent = '';
     if (models?.note !== undefined) {

@@ -35,7 +35,7 @@ export type {
 export type { ConversationToolProvider } from './conversation-tools';
 // SDK 1.267 (ADR-0204): what a plugin adds to Pia, and what the conversation needs to offer it.
 export type { AbilityAnswer, AbilityArgs, AbilityCall, AbilityCard, AbilityEffect, AbilityFile, AbilityNews, AbilityNewsUnknown, AbilityOutside, AbilityRequest, AbilityText, AbilityThing, AbilityThings, AbilityTool, PluginAbility } from './abilities';
-export type { OwnerChat, OwnerChatAnswer, OwnerChatCard, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatMessage, OwnerChatPicture, OwnerChatQuestion, OwnerChatRow, OwnerChatSent, OwnerChatTurn, OwnerChatView, OwnerChats, OwnerChatsState, PluginOwnerChats } from './owner-chats';
+export type { OwnerChat, OwnerChatAnswer, OwnerChatCard, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatMessage, OwnerChatPicture, OwnerChatProfiles, OwnerChatQuestion, OwnerChatRow, OwnerChatSent, OwnerChatTurn, OwnerChatView, OwnerChats, OwnerChatsState, PluginOwnerChats } from './owner-chats';
 export type { AbilityAsk, AbilityChats, AbilityConversation, AbilityDone, AbilityNewsList, AbilityNewsSaid, AbilityPress, AbilityPressed, AbilityRefused, AbilityState, PluginAbilities } from './ability-chat';
 // SDK 1.246 (ADR-0177): a page the Assistant reads in a tab.
 export type { ClosedReason, MainWebTabsApi, OwnTab, OwnTabText, OwnTabOrder, PageBeside, PageControl, PageDid, PageFault, PageSend, PlainResult, SitePass, SiteRefusal, SiteRuling, SitesCheck, TabPass, TabRuling, TabsCheck, UnaskedSearches, WebTabAnswer, WebTabChat, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabPage, WebTabRead, WebTabReader, WebTabUse } from './web-tabs';
@@ -96,7 +96,7 @@ export type {
 export { PLUGIN_PART_LIMITS_MS } from './plugin-service';
 export type { PluginPartCall, PluginServiceApi, PluginServicePart, ServiceFollowOutcome, ServiceLink, ServiceStanding, ServiceStartPlan, ServiceView } from './plugin-service';
 
-export type { ProfileInForce, ProfileSettings, TurnProfileRequest } from './profiles';
+export type { ChosenModel, ProfileInForce, ProfileSettings, TurnProfileRequest } from './profiles';
 export type { AppSettings, MainAppSettings, SettingsKeys, TemplateFolders, WebSearchSettings } from './app-settings';
 export type { AskOptions, PickFileOptions } from './dialogs';
 export type { NewWorkspaceOrigin, NoteHistoryPlace, PrepareWorkspace, RegisteredSource, RegisteredWorkspace } from './workspace-types';

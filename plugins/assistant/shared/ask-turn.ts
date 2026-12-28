@@ -52,7 +52,7 @@ export function askNote(request: AskRequest): TurnNote | undefined {
 }
 
 /** What only the Assistant asks of a message from a page outside Drey: main holds it, for a remote turn carries no blocks. */
-export type AwayAsk = Partial<Pick<AskRequest, 'about' | 'things' | 'answers' | 'typed' | 'images' | 'imageVaults'>>;
+export type AwayAsk = Partial<Pick<AskRequest, 'about' | 'things' | 'answers' | 'typed' | 'images' | 'imageVaults' | 'profile' | 'pickedModel' | 'effort'>>;
 
 /**
  * The ask of a turn, through the one rule of a remote turn (D-253, `scopedTurn`). One from a page outside Drey is marked

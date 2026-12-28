@@ -251,7 +251,7 @@ export interface PluginHostDeps {
   readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'registerTargetReader' | 'privacy' | 'runRemote' | 'cancel'>;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
   /** The settings with the profile of the running turn over them; absent in specs. */
-  readonly turnProfiles?: Pick<TurnProfiles, 'get' | 'as' | 'within' | 'mayUse' | 'watch'>;
+  readonly turnProfiles?: Pick<TurnProfiles, 'get' | 'as' | 'within' | 'mayUse' | 'lost'>;
   readonly turnProject?: Pick<TurnProject, 'runs' | 'activeVaultId' | 'listVaults' | 'listWorkspaces' | 'workspaceId'>;
   /** req-883 (ADR-0133): the conversation tools' registry behind `ctx.tools.register`; absent in specs. */
   readonly conversationTools?: ConversationTools;

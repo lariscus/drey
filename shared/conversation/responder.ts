@@ -222,7 +222,7 @@ export interface ConversationModels {
     readonly default?: string;
   };
   /** SDK 1.278: the profiles, a section above the models; `selected` is the one of the conversation. Absent: there is nothing to choose. */
-  readonly profiles?: { readonly options: readonly { readonly id: string; readonly label: string }[]; readonly selected: string; readonly default: string };
+  readonly profiles?: { readonly options: readonly { readonly id: string; readonly label: string; /** Why it cannot answer, such as a deleted one the conversation still has: greyed. */ readonly unavailable?: string }[]; readonly selected: string; readonly default: string };
   /** SDK 1.161: a model id may be typed by hand (a provider that lists none, or not the one wanted): a filter and a field. */
   readonly typed?: boolean;
   /** SDK 1.161: the menu's head — where the list comes from (the provider's name); absent = the plain *Model*. */

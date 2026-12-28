@@ -10,6 +10,7 @@ import type { NewConversation, StoredConversation } from './conversation';
 import type { ChatCardEntry, ChatMemoryEntry, ChatNoteTurn, ChatNoteView } from './chat-note/types';
 // eslint-disable-next-line drey/module-barrel -- as above
 import type { ReportAt, ReportOutcome } from './chat-note/report';
+import type { ChosenModel } from '../plugin-api/profiles';
 
 /** The id of the base's chat-note store. */
 export const CHAT_NOTE_STORE_ID = 'chat-notes';
@@ -31,10 +32,10 @@ export interface ChatNotePatch {
   readonly session?: string | null;
   /** SDK 1.241: the effort level the owner picked for the chat; `null` removes the key. */
   readonly effort?: string | null;
-  /** SDK 1.278: the id of the profile that answers from here on; `null` removes the key. */
-  readonly profile?: string | null;
-  /** SDK 1.278: the model the owner picked for the chat; `null` removes the key. */
-  readonly pickedModel?: string | null;
+  /** SDK 1.278: the id of the profile that answers from here on. */
+  readonly profile?: string;
+  /** SDK 1.278: the model the owner picked for the chat; `null` removes it. */
+  readonly pickedModel?: ChosenModel | null;
 }
 
 /** The owner's decision on a proposed edit, recorded on the last answer. */

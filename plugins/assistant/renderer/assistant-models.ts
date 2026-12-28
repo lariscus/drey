@@ -1,7 +1,8 @@
 import { EFFORT_LEVELS, isEffortLevel, type EffortLevel, type LlmCapabilities } from '../../../shared/llm';
-import type { ConversationModels, ConversationRef, ConversationResponder, DreyPluginApi, LlmModelListing, ModelChoice, ModelOption, PluginModelRow, ProfileSettings } from '../../../shared/plugin-api/renderer';
+import type { ChosenModel, ConversationModels, ConversationRef, ConversationResponder, DreyPluginApi, LlmModelListing, ModelChoice, ModelOption, PluginModelRow, ProfileSettings } from '../../../shared/plugin-api/renderer';
 import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import { readChatNoteFrontmatter, type ChatNoteFrontmatter } from '../shared/chat-note.js';
+import { pluginModelOf } from '../../../shared/config/plugin-model.js';
 import { PROFILE_IPC, type ProfileAnswer } from '../shared/profiles.js';
 import type { EffortPicks } from './effort-picks.js';
 import type { ProfileChoice, ProfilePicks } from './profile-picks.js';
@@ -18,9 +19,14 @@ export interface AssistantPicks {
 /** Who answers a chat: the profile, and the model chosen for the chat (null: the profile's). */
 interface Answering {
   readonly settings: AppSettings;
-  readonly profile: ProfileSettings;
-  readonly model: string | null;
+  readonly id: string;
+  /** Null: it was deleted, and nothing answers in its place until he picks another. */
+  readonly profile: ProfileSettings | null;
+  readonly model: ChosenModel | null;
 }
+
+/** The row of a chosen model that cannot answer: the list may hold another one of that name. */
+const CHOSEN_ELSEWHERE = 'chosen-elsewhere:';
 
 /**
  * The Assistant as a responder of the renderer (SDK 1.161): its name and its menu of profiles, models and efforts. What is
@@ -69,17 +75,24 @@ export class AssistantModels {
       // Settings that cannot be read name no model; the menu still works.
       return modelsOf(this.api.i18n, { model: null }, this.listing);
     }
-    const { settings, profile, model } = answering;
+    const { settings, id, profile, model } = answering;
+    const all = settings.profiles?.all ?? [];
+    const choice = all.map((one) => ({ id: one.id, label: one.name }));
+    if (profile === null) {
+      const { i18n } = this.api;
+      return { options: [], selected: null, profiles: { options: [{ id, label: i18n.t('assistant.profile.gone'), unavailable: i18n.t('assistant.profile.gone_why') }, ...choice], selected: id, default: settings.profiles!.default } };
+    }
     const answer = await this.api.backend.invoke(PROFILE_IPC, { profile: profile.id, ...(model === null ? {} : { model }) }).then((said) => said as ProfileAnswer, () => null);
     const refused = answer !== null && 'refused' in answer ? answer.refused : undefined;
     const taken = answer !== null && 'capabilities' in answer ? answer : null;
     const effort = this.effort(conversation, { kept, profile, caps: taken?.capabilities ?? null });
     const own = profile.model === null ? { model: settings.llm.model, name: settings.llm.modelName } : { model: profile.model, name: profile.modelName };
-    const all = settings.profiles?.all ?? [];
+    const elsewhere = refused !== undefined && model?.provider !== undefined;
+    const menu = modelsOf(this.api.i18n, { model: elsewhere ? null : (model?.id ?? null), name: taken?.modelName, own: own.name ?? own.model ?? '' }, this.listing);
     return {
-      ...modelsOf(this.api.i18n, { model, name: taken?.modelName, own: own.name ?? own.model ?? '' }, this.listing),
-      ...(all.length < 2 ? {} : { profiles: { options: all.map(({ id, name }) => ({ id, label: name })), selected: profile.id, default: settings.profiles!.default } }),
-      ...(refused === undefined ? {} : { note: refused }),
+      ...(elsewhere ? withElsewhere(menu, model.id, refused) : menu),
+      ...(all.length < 2 ? {} : { profiles: { options: choice, selected: profile.id, default: settings.profiles!.default } }),
+      ...(refused === undefined || elsewhere ? {} : { note: refused }),
       ...(effort === undefined ? {} : { effort }),
     };
   }
@@ -93,12 +106,20 @@ export class AssistantModels {
       return;
     }
     if ('model' in choice) {
-      await this.pick(conversation, { model: (choice.model ?? '').trim() || null });
+      await this.pick(conversation, { model: await this.chosen((choice.model ?? '').trim()) });
       return;
     }
     // Another profile brings its own model and effort.
     this.picks.effort.pick(conversation, null);
     await this.pick(conversation, { profile: choice.profile, model: null });
+  }
+
+  private async chosen(id: string): Promise<ChosenModel | null> {
+    if (id === '') {
+      return null;
+    }
+    const { connection } = (await this.known()).llm;
+    return { id, ...(pluginModelOf(id) !== null || connection === undefined ? {} : connection) };
   }
 
   /** From here on it counts for the next message, also before the button was drawn again. */
@@ -115,18 +136,21 @@ export class AssistantModels {
   /** Who answers next, told to whoever sends the message: at once, before the menu has read anything that takes time. */
   private async show(conversation: ConversationRef, kept: Kept): Promise<Answering> {
     const answering = await this.answering(conversation, kept);
-    const { settings, profile, model } = answering;
-    this.picks.profiles.show(conversation, { profile: profile.id, model, web: profile.web, ...(profile.id === settings.profiles!.default ? {} : { name: profile.name }) });
+    const { settings, id, profile, model } = answering;
+    this.picks.profiles.show(conversation, { profile: id, model, web: profile?.web === true, ...(profile === null || id === settings.profiles!.default ? {} : { name: profile.name }) });
     return answering;
   }
 
+  private known(): Promise<AppSettings> {
+    return (this.settings ??= this.api.appConfig.get());
+  }
+
   private async answering(conversation: ConversationRef, kept: Kept): Promise<Answering> {
-    const settings = await (this.settings ??= this.api.appConfig.get());
+    const settings = await this.known();
     const waiting = this.picks.profiles.waiting(conversation);
     const { default: first, all } = settings.profiles!;
-    const find = (id: string | undefined): ProfileSettings | undefined => all.find((one) => one.id === id);
-    const profile = find(waiting.profile) ?? find(kept.profile) ?? find(first)!;
-    return { settings, profile, model: waiting.model === undefined ? (kept.pickedModel ?? null) : waiting.model };
+    const id = waiting.profile ?? kept.profile ?? first;
+    return { settings, id, profile: all.find((one) => one.id === id) ?? null, model: waiting.model === undefined ? (kept.pickedModel ?? null) : waiting.model };
   }
 
   /** The effort section; undefined while the model takes no level. */
@@ -161,6 +185,9 @@ export class AssistantModels {
     }
   }
 }
+
+/** The menu with the chosen model greyed above the others, and why it cannot answer. */
+const withElsewhere = (menu: ConversationModels, id: string, why: string): ConversationModels => ({ ...menu, options: [{ id: `${CHOSEN_ELSEWHERE}${id}`, label: id, detail: '', unavailable: why }, ...menu.options], selected: `${CHOSEN_ELSEWHERE}${id}` });
 
 /** The menu for the picked model over a listing (none read yet = no rows, the pick alone): the provider's models, then those of plugins. `own`: the model of the profile. */
 export function modelsOf(i18n: Pick<DreyPluginApi['i18n'], 't'>, { model, name, own: ofProfile = '' }: { readonly model: string | null; readonly name?: string | undefined; readonly own?: string }, listing: LlmModelListing | null): ConversationModels {

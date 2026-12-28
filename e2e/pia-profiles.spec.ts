@@ -8,7 +8,7 @@ import { workerPort } from './fixtures/worker-port';
 
 /**
  * Several profiles (ADR-0204), in the built app: one is made in the settings, picked in the menu of the model, and answers in the
- * same chat under its name, with its instructions and its rights. Deleted, it leaves the chat with the default one.
+ * same chat under its name, with its instructions and its rights. Deleted, it answers nothing until he picks another.
  * With `DREY_BOARD_OUT` it writes the pictures.
  */
 const OUT = process.env['DREY_BOARD_OUT'] ?? '';
@@ -120,7 +120,7 @@ test('another profile answers in the same chat, under its name and within its ri
   expect(fs.existsSync(path.join(vaultDirOf(testInfo), 'saturday.md'))).toBe(false);
 });
 
-test('a deleted profile leaves its chat with the default one, and Undo brings it back', async ({ page, electronApp }) => {
+test('a deleted profile answers nothing until he picks another, and Undo brings it back', async ({ page, electronApp }) => {
   test.setTimeout(180_000);
   await size(electronApp);
   await openAssistant(page);
@@ -142,7 +142,7 @@ test('a deleted profile leaves its chat with the default one, and Undo brings it
   await list(page).locator('.profile', { hasText: 'Proofreader' }).click();
   await own(page).locator('[data-action="delete"]').click();
   await expect(list(page).locator('.profile')).toHaveCount(1);
-  await expect(menuButton(page)).not.toContainText('Proofreader');
+  await expect(menuButton(page)).toContainText('Deleted profile');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(list(page).locator('.profile')).toHaveCount(2);
   await expect(menuButton(page)).toContainText('Proofreader');
@@ -150,6 +150,16 @@ test('a deleted profile leaves its chat with the default one, and Undo brings it
   await own(page).locator('[data-action="delete"]').click();
   await page.keyboard.press('Escape');
 
+  await ask(page, 'Thanks.');
+  await expect(page.locator('.assistant-panel')).toContainText('this profile was deleted', { timeout: 30_000 });
+  expect(model.answersOf('thanks')).toEqual([]);
+  await menuButton(page).click();
+  await expect(profileRow(page, 'Deleted profile')).toHaveAttribute('aria-disabled', 'true');
+  await shot(page, 'deleted');
+  await profileRow(page, 'Pia').click();
+  await expect(menuButton(page)).not.toContainText('Deleted profile');
+  await composer(page).locator('.composer-input .cm-content').click();
+  await page.keyboard.press('Control+a');
   await ask(page, 'Thanks.');
   await expect(thread(page)).toContainText('Enjoy the evening.', { timeout: 30_000 });
   // Its earlier answer keeps its name; the new one is the default profile's.

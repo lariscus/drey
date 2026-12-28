@@ -2,19 +2,21 @@
 import type { AppSettings, MainAppSettings, ProfileSettings } from '../plugin-api';
 import { externalToolSources, hasExternalTools } from './normalize';
 import { activeLlm, pluginModelId } from './plugin-model';
-import { isPluginPick, profileInForce, type PiaProfile } from './profiles';
+import { isPluginPick, profileInForce, type PiaProfile, type ProfilesConfig } from './profiles';
 import type { AppConfig } from './schema';
 
 /** `others`: something else reaches the internet too, a server of a folder the owner connected or an ability's tool (ADR-0204). */
 export function windowSettingsOf({ assistant, llm, templates, tools, profiles }: AppConfig, others = false): AppSettings {
   return {
-    profiles: { default: profiles.default, all: Object.entries(profiles.all).map(([id, one]) => profileSettingsOf(id, one)) },
-    llm: { enabled: llm.enabled, ...(llm.pluginModel == null ? { model: llm.model } : { model: pluginModelId(llm.pluginModel), modelName: llm.pluginModel.name }) },
+    profiles: profilesOf(profiles),
+    llm: { enabled: llm.enabled, connection: { provider: llm.provider, baseUrl: llm.baseUrl }, ...(llm.pluginModel == null ? { model: llm.model } : { model: pluginModelId(llm.pluginModel), modelName: llm.pluginModel.name }) },
     assistant: { name: assistant.name },
     templates: { dir: templates.dir, promptsDir: templates.promptsDir },
     tools: { external: others || hasExternalTools(tools), webSearch: externalToolSources(tools).webSearch },
   };
 }
+
+const profilesOf = ({ default: first, all }: ProfilesConfig): NonNullable<AppSettings['profiles']> => ({ default: first, all: Object.entries(all).map(([id, one]) => profileSettingsOf(id, one)) });
 
 function profileSettingsOf(id: string, { name, model, effort, rights }: PiaProfile): ProfileSettings {
   const own = model === null ? { model: null } : isPluginPick(model) ? { model: pluginModelId(model), modelName: model.name } : { model: model.model };
@@ -27,6 +29,7 @@ export function mainSettingsOf({ assistant, llm, templates, daily, vault, tools,
   const { name, effort, instructions, rights } = profileInForce({ profiles });
   return {
     profile: { id: profiles.default, name, effort, instructions, web: rights.web },
+    allProfiles: profilesOf(profiles),
     llm: { enabled, provider, baseUrl, apiKeys: { ...apiKeys }, model, maxOutputTokens, contextWindows: { ...contextWindows }, mayReadPrivate, ...(modelName === undefined ? {} : { modelName }), ...(local === true ? { local } : {}) },
     assistant: { name: assistant.name },
     templates: { dir: templates.dir, promptsDir: templates.promptsDir },

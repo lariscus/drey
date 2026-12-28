@@ -3,7 +3,7 @@ import { changedFields, withConfigChange } from './config-change';
 import { DEFAULT_APP_CONFIG } from './defaults';
 import { normalizeAppConfig } from './normalize';
 import { mainSettingsOf } from './plugin-settings';
-import { atProvider, mayUse, newProfile, profileInForce, settingsAs, takesAway } from './profiles';
+import { atProvider, mayUse, newProfile, profileInForce, settingsAs } from './profiles';
 import type { AppConfig } from './schema';
 import { keepUnknownSettings } from './unknown-keys';
 
@@ -40,6 +40,8 @@ describe('the first profile', () => {
   });
 });
 
+const LEAST = { notes: 'off', web: false, uses: {}, othersToo: false };
+
 describe('the profiles as they are stored', () => {
   it('keep the change of each of two windows', () => {
     const before = both();
@@ -62,10 +64,42 @@ describe('the profiles as they are stored', () => {
     expect(Object.keys(onDisk.profiles.all)).toEqual(['pia']);
   });
 
+  it.each([
+    ['rights that are none', { rights: 'all' }, LEAST],
+    ['no rights at all', { rights: undefined }, LEAST],
+    ['one word nobody knows', { rights: { notes: 'free', web: 'yes', uses: { tide: 'no' }, othersToo: true } }, { notes: 'off', web: false, uses: { tide: false }, othersToo: true }],
+    ['lost exceptions', { rights: { notes: 'auto', web: true, uses: 4, othersToo: true } }, { notes: 'auto', web: true, uses: {}, othersToo: false }],
+    ['no name', { name: 5 }, PROOF.rights],
+  ])('give nothing for what cannot be read, and leave it in the file until he changes the profile: %s', (_what, damage, rights) => {
+    const stored = JSON.parse(JSON.stringify({ profiles: { default: 'pia', all: { ...both().profiles.all, proof: { ...PROOF, ...damage } } } })) as Record<string, unknown>;
+    const read = normalizeAppConfig(stored);
+    expect(read.profiles.all['proof']!.rights).toEqual(rights);
+    const saved = (change: (config: AppConfig) => void) => {
+      const next = structuredClone(read);
+      change(next);
+      return JSON.parse(JSON.stringify(keepUnknownSettings(stored, next))) as { profiles: { default: unknown; all: Record<string, unknown> } };
+    };
+    const inFile = (stored['profiles'] as AppConfig['profiles']).all['proof'];
+    expect(saved(({ profiles }) => void (profiles.all['pia']!.name = 'Other')).profiles.all['proof']).toEqual(inFile);
+    expect(saved(({ profiles }) => void (profiles.all['proof']!.effort = 'low')).profiles.all['proof']).toMatchObject({ effort: 'low', rights });
+  });
+
+  it('keep a damaged default in the file until he picks another', () => {
+    const stored = { profiles: { default: 7, all: both().profiles.all } };
+    const read = normalizeAppConfig(stored);
+    const next = structuredClone(read);
+    next.profiles.all['pia']!.name = 'Other';
+    expect((keepUnknownSettings(stored, next) as unknown as AppConfig).profiles).toEqual({ default: 7, all: { ...stored.profiles.all, pia: { ...stored.profiles.all['pia'], name: 'Other' } } });
+    next.profiles.default = 'pia';
+    expect((keepUnknownSettings(stored, next) as unknown as AppConfig).profiles.default).toBe('pia');
+  });
+
   it('have a default one whatever the file says', () => {
     const { all } = both().profiles;
-    expect(normalizeAppConfig({ profiles: { default: 'gone', all } }).profiles.default).toBe('pia');
-    expect(profileInForce(normalizeAppConfig({ profiles: { default: 'x', all: { x: 3 } } })).name).toBe('Pia');
+    // Never a fuller one in its place.
+    for (const broken of [{ default: 'gone', all }, { default: 7, all }, { all }, { default: 'x', all: { ...all, x: 3 } }, { default: 'x' }, 3, null]) {
+      expect(profileInForce(normalizeAppConfig({ profiles: broken }))).toMatchObject({ name: 'Unreadable profile', rights: LEAST });
+    }
   });
 });
 
@@ -84,14 +118,6 @@ describe('the settings of a turn', () => {
     const { pia, proof } = both().profiles.all;
     expect([mayUse(pia!.rights, 'tide'), mayUse(proof!.rights, 'tide')]).toEqual([true, false]);
     expect(mayUse({ ...pia!.rights, uses: { tide: false } }, 'tide')).toBe(false);
-  });
-
-  it('say when a right was taken away, and not when one was given', () => {
-    const { rights } = both().profiles.all['pia']!;
-    expect(takesAway(rights, { ...rights, notes: 'auto', uses: { tide: true } })).toBe(false);
-    for (const less of [{ notes: 'off' as const }, { web: false }, { othersToo: false }, { uses: { tide: false } }]) {
-      expect(takesAway(rights, { ...rights, ...less })).toBe(true);
-    }
   });
 });
 

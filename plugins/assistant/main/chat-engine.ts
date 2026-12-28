@@ -48,6 +48,7 @@ import { foreignOf, judgeOne, nameJudge, type ReadJudge } from './replay-access.
 import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
 import { pickPreviewStyle } from '../../../shared/text-diff';
 import { isPdfPath, PDF_NAMED } from '../../../shared/pdf-text';
+import { ownToolRefusal, ownTools, type RightsNow } from './own-tools.js';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
 import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
@@ -109,7 +110,7 @@ import { systemLayers, type PromptAction, type SystemPromptInput } from './syste
 import { ERRAND_KEYS, errandBlock, namesOf, openErrands, startErrand } from './errand-turn';
 import type { ErrandPlace, FoundErrand } from '../../../shared/errands';
 import type { WebClosed } from './web-reach';
-import { templateAt, type TemplateTools } from './template-tools';
+import { templateAt, templateRule, type TemplateTools } from './template-tools';
 import {
   TASKS_LIST_TOOL_NAME,
   matchTasksInAnswer,
@@ -542,6 +543,12 @@ function turnUsageOf(usage: LlmChatResult['usage']): ChatTurnUsage | undefined {
   };
 }
 
+/** A comment, a review and an errand are the default profile's, whatever the chat has. */
+const ofDefault = ({ errand, reply, review }: AskRequest): boolean => errand !== undefined || reply !== undefined || review !== undefined;
+
+/** What a chat keeps, also a profile that was deleted: nothing answers in its place until he picks another. */
+export const keptProfile = ({ profile, pickedModel }: ChatNoteFrontmatter): TurnProfileRequest => ({ ...(profile === undefined ? {} : { profile }), ...(pickedModel === undefined ? {} : { model: pickedModel }) });
+
 /** Nothing was sent, for a reason that stands in the catalog: the owner may read it wherever he wrote. */
 export class AskRefused extends Error {}
 
@@ -639,38 +646,31 @@ export class ChatEngine {
 
   /** The profile a message runs with: of an errand, a reply or a review the default one; of a chat's, the one it names, else the chat's own. */
   async profileOf(request: AskRequest): Promise<TurnProfileRequest> {
-    if (request.errand !== undefined || request.reply !== undefined || request.review !== undefined) {
+    if (ofDefault(request)) {
       return {};
     }
-    const kept = request.chatPath === null ? {} : this.keptProfile((await this.store.read(request.chatPath)).frontmatter);
+    const kept = request.chatPath === null ? {} : keptProfile((await this.store.read(request.chatPath)).frontmatter);
     const profile = request.profile ?? kept.profile;
     const model = request.pickedModel === undefined ? kept.model : (request.pickedModel ?? undefined);
     return { ...(profile === undefined ? {} : { profile }), ...(model === undefined ? {} : { model }) };
   }
 
-  /** What a chat keeps; a profile that was deleted leaves it with the default one. */
-  private keptProfile({ profile, pickedModel }: ChatNoteFrontmatter): TurnProfileRequest {
-    const model = pickedModel === undefined ? {} : { model: pickedModel };
-    try {
-      this.getConfig({ ...(profile === undefined ? {} : { profile }) });
-      return { ...(profile === undefined ? {} : { profile }), ...model };
-    } catch {
-      return model;
-    }
-  }
-
-  /** Who answers the chat's next message, in words. */
+  /** Who answers the chat's next message, in words. Throws where its profile was deleted. */
   answers({ frontmatter }: Pick<ChatNoteView, 'frontmatter'>): string | undefined {
-    const { llm, profile } = this.getConfig(this.keptProfile(frontmatter));
+    const { llm, profile } = this.getConfig(keptProfile(frontmatter));
     const words = [...(profile === undefined || this.isDefault(profile) ? [] : [profile.name]), llm.modelName ?? llm.model ?? ''].filter((word) => word !== '');
     return words.length === 0 ? undefined : words.join(' · ');
   }
 
-  /** What the note keeps of the profile and the model the message was sent with. */
-  private profilePatch(request: AskRequest, profile: ProfileInForce | undefined): ChatNotePatch {
+  /**
+   * What the note keeps of the profile and the model the message was sent with. Also of the default one: another made the
+   * default later must not answer a chat it was not picked for.
+   */
+  private profilePatch(request: AskRequest, profile: ProfileInForce | undefined, kept: ChatNoteFrontmatter): ChatNotePatch {
+    const ofChat = !ofDefault(request) || kept.profile === undefined;
     return {
       ...(request.effort === undefined ? {} : { effort: request.effort }),
-      ...(request.profile === undefined || profile === undefined ? {} : { profile: this.isDefault(profile) ? null : profile.id }),
+      ...(profile === undefined || !ofChat ? {} : { profile: profile.id }),
       ...(request.pickedModel === undefined ? {} : { pickedModel: request.pickedModel }),
     };
   }
@@ -815,7 +815,7 @@ export class ChatEngine {
       contextStatus: null,
       start: 0,
     };
-    await this.store.append(chatPath, userTurn, this.profilePatch(request, config.profile));
+    await this.store.append(chatPath, userTurn, this.profilePatch(request, config.profile, view.frontmatter));
     if (taskId !== undefined) {
       this.ports.onAsked?.(taskId, { chat: chatPath, at: askedAt, turn: userTurnIndex });
     }
@@ -924,7 +924,8 @@ export class ChatEngine {
     // sentence for it. Without a crew plugin there is no sentence, and neither the tool nor its line.
     // req-684: where a crew exists, "build it" reaches the `build` tool, which starts the analysis at once
     // (no card, no question: it changes nothing) — the attached note, a note the owner names, or a plain order.
-    const crewUsable = request.crewPlugin === undefined || this.ports.mayUse?.(request.crewPlugin) !== false;
+    const rightsNow = (): RightsNow => ({ notes: this.getConfig().tools.vault.write, plugin: request.crewPlugin === undefined || this.ports.mayUse?.(request.crewPlugin) !== false });
+    const crewUsable = rightsNow().plugin;
     const crewSentence = canCall && errand === null && crewUsable ? request.crewAnswer : undefined;
     const buildPort = canCall && errand === null && crewUsable && request.crew === 'elsewhere' ? this.ports.build : undefined;
     let buildStarted: ChatBuildMeta | undefined;
@@ -978,7 +979,7 @@ export class ChatEngine {
               ? { vault: { write: groups.vault.write, ...(offered?.some((tool) => tool.name === VAULT_LOOK_TOOL) === true ? { look: true as const } : {}) } }
               : {}),
             ...(tasksTool !== null ? { tasks: true } : {}),
-            ...(templateTools !== null ? { templates: { write: groups.templates.write } } : {}),
+            ...(templateTools !== null ? { templates: { write: templateRule(groups) } } : {}),
             ...(crewSentence !== undefined ? { crew: true } : {}),
             ...(buildPort !== undefined ? { build: true } : {}),
             ...(viewSpec !== null ? { views: true } : {}),
@@ -1122,20 +1123,26 @@ export class ChatEngine {
         : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
             ? {
                 tools: [
-                  ...(templateTools !== null ? templateTools.specs : []),
-                  ...(tasksTool !== null ? [tasksTool.spec] : []),
-                  ...(crewSentence !== undefined ? [crewRequestSpec(buildPort !== undefined)] : []),
-                  ...(buildPort !== undefined ? [BUILD_SPEC] : []),
-                  ...(viewSpec !== null ? [viewSpec] : []),
-                  ...(questionTool !== null ? [QUESTION_SPEC] : []),
-                  ...(reports !== null ? [FILE_REPORT_SPEC] : []),
-                  ...(memory !== null ? MEMORY_SPECS : []),
-                  ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
-                  ...(skills.lines.length > 0 ? [skills.spec] : []),
-                  ...(skillDraft !== null ? [skillDraft.spec] : []),
+                  ...ownTools([
+                    ...(templateTools !== null ? templateTools.specs : []),
+                    ...(tasksTool !== null ? [tasksTool.spec] : []),
+                    ...(crewSentence !== undefined ? [crewRequestSpec(buildPort !== undefined)] : []),
+                    ...(buildPort !== undefined ? [BUILD_SPEC] : []),
+                    ...(viewSpec !== null ? [viewSpec] : []),
+                    ...(questionTool !== null ? [QUESTION_SPEC] : []),
+                    ...(reports !== null ? [FILE_REPORT_SPEC] : []),
+                    ...(memory !== null ? MEMORY_SPECS : []),
+                    ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
+                    ...(skills.lines.length > 0 ? [skills.spec] : []),
+                    ...(skillDraft !== null ? [skillDraft.spec] : []),
+                  ], rightsNow()),
                   ...companionTools,
                 ],
                 onToolCall: async (name: string, argsJson: string, signal?: AbortSignal) => {
+                  const refused = companionTools.some((tool) => tool.name === name) ? null : ownToolRefusal(name, rightsNow());
+                  if (refused !== null) {
+                    return refused;
+                  }
                   if (templateTools !== null && templateTools.names.has(name)) {
                     // The library read is the one of the project in front: after a switch that is another project's.
                     const own = activeVault?.id ?? null;
@@ -1688,7 +1695,16 @@ ${openCommentsBlock(noteFile.path, openComments)}`
   /** What a chat read so far, for a text of it that becomes a note: its reader, *Private* folders, text from others. */
   async readsOf(chat: string, view: ChatNoteView): Promise<FilingReads> {
     const foreign = await this.foreignReads.turn(chat, view.frontmatter.readForeign ?? []);
-    return { mayReadPrivate: readsPrivate(this.getConfig(this.keptProfile(view.frontmatter)).llm), private: isBound(view) || this.privateReads.holds(chat), foreign: foreign.sources() };
+    return { mayReadPrivate: this.chatReadsPrivate(view.frontmatter), private: isBound(view) || this.privateReads.holds(chat), foreign: foreign.sources() };
+  }
+
+  /** False while nobody can answer the chat. */
+  private chatReadsPrivate(frontmatter: ChatNoteFrontmatter): boolean {
+    try {
+      return readsPrivate(this.getConfig(keptProfile(frontmatter)).llm);
+    } catch {
+      return false;
+    }
   }
 
   /** Records with the chat what a call read that ran on his click; rejects where its note cannot say it. */
@@ -1815,7 +1831,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     return {
       layers,
       tools: provider.tools,
-      call: (name, argsJson) => provider.call(name, toolArgsOf(argsJson), view),
+      // Its plugin may have been switched off, or taken from the profile, while the answer is written.
+      call: (name, argsJson) => (this.ports.companion?.() == null ? Promise.resolve(`Error: ${name} is not there any more. Go on without it.`) : provider.call(name, toolArgsOf(argsJson), view)),
     };
   }
 

@@ -16,6 +16,7 @@ describe('the rights of a profile and the tools of its answer', () => {
   const double = abilityHost({ mayUse: (plugin) => profiles.mayUse(plugin) });
   double.register({ tools: [tool('demo_read'), tool('demo_send', { outside: 'world' })] });
   const conversationTools = new ConversationTools(() => undefined);
+  conversationTools.register('demo', { group: 'demo.write', writes: true, specs: () => [{ name: 'demo_write', description: 'For the model.', parameters: { type: 'object', properties: {} } }], call: async () => 'done' });
   conversationTools.register('demo', { group: 'demo', writes: false, specs: () => [{ name: 'demo_group', description: 'For the model.', parameters: { type: 'object', properties: {} } }], call: async () => 'done' });
   const vaults = [{ id: 'v1', name: 'Home', path: 'E:/home', active: true, exists: true, chatsDir: 'chats' }];
   const deps = {
@@ -33,29 +34,36 @@ describe('the rights of a profile and the tools of its answer', () => {
   const tools = () =>
     callTools(
       deps,
-      { toolGroups: ['demo'], externalTools: true, abilities: { guidesRead: [], pointed: true, onAsk: () => undefined, onDone: () => undefined } },
+      { toolGroups: ['demo', 'demo.write'], vaultToolsScope: ['v1'], externalTools: true, abilities: { guidesRead: [], pointed: true, onAsk: () => undefined, onDone: () => undefined } },
       { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } },
     );
   const names = () => tools().merged.map(({ name }) => name);
 
   beforeEach(() => {
-    config = structuredClone({ ...DEFAULT_APP_CONFIG, profiles: firstProfiles('confirm') });
+    config = structuredClone({ ...DEFAULT_APP_CONFIG, profiles: firstProfiles('auto') });
     config.profiles.all['p2'] = newProfile('Proofreader');
   });
 
   it('hands out what a plugin adds only where the profile may use it, and what reaches the web only with the web', async () => {
-    expect(await profiles.within({}, async () => names())).toEqual(['demo_group', 'demo_read', 'demo_send']);
+    expect(await profiles.within({}, async () => names())).toEqual(['demo_write', 'demo_group', 'demo_read', 'demo_send']);
     expect(await profiles.within({ profile: 'p2' }, async () => names())).toEqual([]);
     config.profiles.all['p2']!.rights.uses['demo'] = true;
     expect(await profiles.within({ profile: 'p2' }, async () => names())).toEqual(['demo_group', 'demo_read']);
   });
 
-  it('runs nothing more once a right was taken away while the answer runs', async () => {
+  it('stops what rests on a right he takes away, and nothing else of the answer', async () => {
     await profiles.within({}, async () => {
       const { run } = tools();
-      expect(answerText(await run!('demo_read', '{}'))).toBe('done');
+      const say = async (name: string) => answerText(await run!(name, '{}'));
+      config.profiles.all['pia']!.rights.web = false;
+      expect([await say('demo_read'), await say('demo_group'), await say('demo_write')]).toEqual(['done', 'done', 'done']);
+      expect(await say('demo_send')).toMatch(/^Error/);
+      config.profiles.all['pia']!.rights.notes = 'confirm';
+      expect([await say('demo_read'), await say('demo_group')]).toEqual(['done', 'done']);
+      expect(await say('demo_write')).toContain('took this right away');
       config.profiles.all['pia']!.rights.uses['demo'] = false;
-      expect(answerText(await run!('demo_read', '{}'))).toContain('took rights away');
+      expect(await say('demo_read')).toContain('took this right away');
+      expect(await say('demo_group')).toContain('took this right away');
     });
   });
 

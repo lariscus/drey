@@ -913,15 +913,17 @@ lists them. **New profile** makes one, and a click on a row opens it:
 In the chat, the menu under the field picks the profile, once there is more than one. The
 next message goes to it, in the same chat. Model and effort can be changed there for the
 chat, rights only in Settings. An answer that is being written ends with the profile it
-began with; if you take a right away meanwhile, it can no longer use it.
+began with; if you take a right away meanwhile, what needs it stops, and the answer goes on.
 
 One profile is the **default**: it answers in new chats, comments, reviews and errands. It cannot
-be deleted; make another one the default first. Chats of a deleted profile go on with
-the default one. All profiles share the [memory](#memory), and what a chat has read
+be deleted; make another one the default first. A chat keeps its profile, also when you make another
+one the default. If you delete the profile of a chat, nothing answers there until you pick another
+one. All profiles share the [memory](#memory), and what a chat has read
 of private folders or from others still counts after a change of profile.
 
 If the model of a profile cannot be reached, for example because another provider is
-connected, the profile says so and answers nothing until you choose another model.
+connected, the profile says so and answers nothing until you choose another model. A model you picked
+in a chat belongs to its provider in the same way.
 
 ### Having answers read aloud {#voice}
 
@@ -1239,7 +1241,9 @@ How far it may change notes is a right of its [profile](#profiles). **Notes** th
 A deletion is always asked, and the file goes to the recycle bin.
 
 **Tasks** lets the Assistant answer questions about your tasks. **Templates**
-lets it read and write templates. **Tool rounds per question** limits how often
+lets it read and write templates. A template counts as a note: with
+*Read only* it changes none, and with *Change notes, ask before new notes and moves* it asks before
+each change, whatever is set here. **Tool rounds per question** limits how often
 it may look something up or change something before it must answer: 50 times, or up to 200.
 When they are used up, it answers with what it has, and **Continue** stands under the
 answer. It goes on from there with as many rounds again. The same button stands there

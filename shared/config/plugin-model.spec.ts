@@ -33,7 +33,7 @@ describe('the model of a plugin in place of the provider’s', () => {
   it('plugins see it with its name, in main and in the window', () => {
     const config = { ...normalizeAppConfig({}), llm: llmOf({}) };
     expect(mainSettingsOf(config).llm).toMatchObject({ provider: 'plugin:crew.claude', model: 'org/sonnet', modelName: PICK.name });
-    expect(windowSettingsOf(config).llm).toEqual({ enabled: true, model: 'plugin:crew.claude/org/sonnet', modelName: PICK.name });
+    expect(windowSettingsOf(config).llm).toEqual({ enabled: true, model: 'plugin:crew.claude/org/sonnet', modelName: PICK.name, connection: { provider: config.llm.provider, baseUrl: config.llm.baseUrl } });
   });
 
   it('goes when he sets another provider, address or model, and stays with every other setting', () => {

@@ -3,7 +3,7 @@
  * options, the merge of every tool set a call opts into, and the dispatcher that runs a name where it was offered
  * from. The reader of the call is its {@link CallReader} — decided once when the request starts (ADR-0141, M3).
  */
-import { knownContextWindow, profileInForce, type AppConfig } from '../../shared/app-config';
+import { knownContextWindow, pluginUse, type AppConfig } from '../../shared/app-config';
 import { activeLlm } from '../../shared/config/plugin-model';
 import { AWAY_ASKS, resultCharsFor, type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
@@ -360,7 +360,7 @@ function abilityCalls(deps: ToolDeps, options: ChatOptions, reader: CallReader, 
   }
   const { bound, foreign, taken, guides, vault } = call;
   const turn = deps.turnProfiles?.get();
-  const web = options.externalTools === true && (turn === undefined || profileInForce(turn).rights.web);
+  const web = (): boolean => options.externalTools === true && deps.turnProfiles?.lost('web', '') == null;
   return abilities.forChat({ ...(turn === undefined ? {} : { profile: turn.profiles.default }), ...(options.away === true ? { away: true as const } : {}), conversation: options.abilities, bound, foreign, taken, guides, web, vaultIds: guideVaults(options, vault), workspaceId: turnProject?.workspaceId() ?? null, mayReadPrivate: reader.readsPrivate });
 }
 
@@ -425,6 +425,23 @@ function guideVaults(options: ChatOptions, vault: VaultCallOptions): readonly st
 const offers = (specs: readonly ToolSpec[], name: string): boolean => specs.some((spec) => spec.name === name);
 
 /**
+ * Why a tool that was offered no longer runs: he took the one right it rests on away while the answer is written. The vault
+ * set asks the right to notes itself, for the attached note may be changed also with *Read only*; a plugin's own tools are
+ * its own to judge.
+ */
+function lostRight({ turnProfiles }: ToolDeps, { externalSpecs, abilities, grouped }: Offered, name: string): string | null {
+  if (turnProfiles === undefined) {
+    return null;
+  }
+  if (offers(externalSpecs, name)) {
+    return turnProfiles.lost('web', name);
+  }
+  const plugin = abilities?.pluginOf(name) ?? grouped?.pluginOf(name) ?? null;
+  const lost = plugin === null ? null : turnProfiles.lost({ use: pluginUse(plugin) }, name);
+  return lost ?? (grouped?.writes(name) === true ? turnProfiles.lost({ notes: 'unasked' }, name) : null);
+}
+
+/**
  * The tools of one call (ADR-0049, ADR-0063, ADR-0071): one merge for the request and for `toolSpecs`, so what a
  * caller measures and records is what the model is given. Each name runs where it was offered from — and a name
  * that was not offered runs nowhere: a vault tool the scope or the group switch left out must not execute because
@@ -460,16 +477,15 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
   if (tools.merged.length === 0) {
     return { merged: tools.merged, run: null, maxToolRounds: maxRounds, cleared, nextRound };
   }
-  const tookAway = deps.turnProfiles?.watch();
   const run = async (name: string, argsJson: string, callSignal?: AbortSignal): Promise<ToolAnswer> => {
     if (call.closing?.() === true) {
       return 'Error: Drey is closing, so no tool runs any more.';
     }
     // M3 (ADR-0141): no tool runs for a request whose connection changed in Settings since it was judged.
     reader.check?.();
-    const less = tookAway?.() ?? null;
-    if (less !== null) {
-      return less;
+    const lost = lostRight(deps, tools, name);
+    if (lost !== null) {
+      return lost;
     }
     if (tools.pluginNames.has(name) && options?.onToolCall !== undefined) {
       return options.onToolCall(name, argsJson, callSignal);
@@ -499,7 +515,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       return reporting({ name, argsJson, readPrivate, workedIn: undefined, reads }, tools.abilities.run(name, argsShown(argsJson), callSignal ?? signal ?? new AbortController().signal, signal));
     }
     if (offers(tools.vaultSpecs, name)) {
-      return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, callSignal === undefined ? vaultOptions : { ...vaultOptions, signal: callSignal }));
+      return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, { ...vaultOptions, write: settingsOf(deps).tools.vault.write, ...(callSignal === undefined ? {} : { signal: callSignal }) }));
     }
     if (deps.repoTools !== undefined && offers(tools.repoSpecs, name)) {
       return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, { signal: callSignal ?? signal, ...sized }));

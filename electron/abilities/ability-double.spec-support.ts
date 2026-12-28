@@ -48,7 +48,7 @@ export function abilityHost(more: { readonly stateLimitMs?: number; readonly may
     const asks: AbilityAsk[] = [];
     const done: AbilityDone[] = [];
     const conversation: AbilityConversation = { guidesRead, pointed, onAsk: (ask) => void asks.push(ask), onDone: (one) => void done.push(one) };
-    const calls = host.forChat({ conversation, taken: new Set(taken), guides: canRead, web, bound: () => isPrivate, foreign: () => foreign, vaultIds: ['v1'], workspaceId: 'w1', mayReadPrivate });
+    const calls = host.forChat({ conversation, taken: new Set(taken), guides: canRead, web: () => web, bound: () => isPrivate, foreign: () => foreign, vaultIds: ['v1'], workspaceId: 'w1', mayReadPrivate });
     return { calls, asks, done, call: (name: string, args: Record<string, unknown> = {}, signal = new AbortController().signal) => calls.run(name, args, signal) };
   };
   const press = (ask: AbilityAsk, more: { readonly isPrivate?: boolean; readonly signal?: AbortSignal; readonly starting?: () => Promise<void> } = {}) =>

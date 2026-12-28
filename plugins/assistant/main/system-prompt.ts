@@ -68,7 +68,7 @@ export interface PromptTools {
    */
   vault?: { write: 'off' | 'confirm' | 'auto'; /** `vault_look` rides the call. */ look?: true };
   tasks?: boolean;
-  templates?: { write: 'confirm' | 'auto' };
+  templates?: { write: 'off' | 'confirm' | 'auto' };
   /**
    * What reaches outside the machine in this call: `web_search`,
    * `web_fetch`, the tools of the user's MCP servers. Absent while the
@@ -350,7 +350,9 @@ function toolList(input: SystemPromptInput): string {
   }
   if (tools.templates !== undefined) {
     lines.push(
-      `- template_list, template_read, template_write, template_delete: the owner's template library (reusable Markdown blocks). List before you create one. ${writeRule('template_write or template_delete', tools.templates.write)}`,
+      tools.templates.write === 'off'
+        ? "- template_list, template_read: the owner's template library (reusable Markdown blocks). You cannot change it in this conversation."
+        : `- template_list, template_read, template_write, template_delete: the owner's template library (reusable Markdown blocks). List before you create one. ${writeRule('template_write or template_delete', tools.templates.write)}`,
     );
   }
   if (tools.crew === true) {

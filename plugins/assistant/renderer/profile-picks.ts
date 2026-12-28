@@ -1,11 +1,11 @@
-import type { ConversationRef } from '../../../shared/plugin-api/renderer';
+import type { ChosenModel, ConversationRef } from '../../../shared/plugin-api/renderer';
 
 type Chat = Pick<ConversationRef, 'id' | 'newChat'>;
 
 export interface ProfileChoice {
   readonly profile: string;
   /** Null: the one of the profile. */
-  readonly model: string | null;
+  readonly model: ChosenModel | null;
 }
 
 interface Shown extends ProfileChoice {
@@ -49,7 +49,7 @@ export class ProfilePicks {
   /** A message of that chat was answered with it; what was picked meanwhile still waits. */
   carried(chat: Chat, sent: ProfileChoice): void {
     const { profile, model } = this.waiting(chat);
-    const left = { ...(profile === undefined || profile === sent.profile ? {} : { profile }), ...(model === undefined || model === sent.model ? {} : { model }) };
+    const left = { ...(profile === undefined || profile === sent.profile ? {} : { profile }), ...(model === undefined || model?.id === sent.model?.id ? {} : { model }) };
     if (Object.keys(left).length === 0) {
       this.picks.delete(keyOf(chat));
     } else {

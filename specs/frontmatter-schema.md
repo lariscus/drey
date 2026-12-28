@@ -245,9 +245,11 @@ turn failed or was cut: the chat is then bound to connections allowed to read
 *Private* (ADR-0141), and its draft is never written to disk; and `readForeign: ["<source>", …]`, one line of quoted
 names, once a turn read text from others (ADR-0152), written and kept in the same way: every change of the chat is then
 asked. A value that cannot be read counts as one unnamed source); and `effort: low|medium|high`, the effort level the
-owner picked for the chat, taken away when he goes back to *Default*. Any other value counts as none); and `profile`, the id of the Assistant's profile the chat goes on with, absent for
-the default one (an id that no longer exists counts as the default one); and `pickedModel`, the model the owner picked for
-the chat in place of the profile's, taken away when he goes back to it (ADR-0204). Body: one heading per turn, `## User` or the name of who
+owner picked for the chat, taken away when he goes back to *Default*. Any other value counts as none); and `profile`, the id of the Assistant's profile the chat goes on with, the default
+one too (absent: the default one, until the next message writes it; an id that no longer exists: nothing answers until he
+picks another); and `pickedModel`, the model the owner picked for the chat in place of the profile's, with `pickedProvider`
+and `pickedAddress`, where he picked it (without a provider it does not count, but for a plugin's model,
+`plugin:<source>/<model>`), all taken away when he goes back to the profile's (ADR-0204). Body: one heading per turn, `## User` or the name of who
 answered: `## Assistant`, or the name of the companion a plugin brings (Crew: `## Pia`). Both
 are read in every file, also mixed in one. Any other name (letters, digits, spaces, `.`, `'`, `’`, `-`, at most 40
 characters, never `User`; else `Assistant` is written) counts as a turn only when the meta comment on the

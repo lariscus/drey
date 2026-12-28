@@ -2,9 +2,9 @@
  * The profiles of Pia (ADR-0204): name, model, effort, instructions and rights. Memory is no part of one. The profile of
  * a turn lies over the settings while the turn runs ({@link settingsAs}); whoever asks the settings gets its rights.
  */
-import { isEffortLevel, type EffortLevel } from '../llm';
+import type { EffortLevel } from '../llm';
 import { sameAddress } from './key-address';
-import { normalizePluginModel, type PluginModelPick } from './plugin-model';
+import type { PluginModelPick } from './plugin-model';
 import type { AppConfig, LlmConfig, VaultWriteMode } from './schema';
 
 /** A model of the provider, with where it was chosen: at another one the same name is another model. */
@@ -55,6 +55,9 @@ export const firstProfiles = (notes: VaultWriteMode): ProfilesConfig => ({
 
 export const newProfile = (name: string): PiaProfile => ({ name, model: null, effort: 'medium', instructions: '', rights: { notes: 'confirm', web: false, uses: {}, othersToo: false } });
 
+/** What is left where nothing says what is allowed. */
+export const leastRights = (): ProfileRights => ({ notes: 'off', web: false, uses: {}, othersToo: false });
+
 /** The default one; in the settings of a running turn, its own. */
 export function profileInForce({ profiles }: Pick<AppConfig, 'profiles'>): PiaProfile {
   return profiles.all[profiles.default]!;
@@ -88,68 +91,12 @@ function withModel(llm: LlmConfig, model: ProfileModel): LlmConfig {
   return isPluginPick(model) ? { ...llm, pluginModel: model } : { ...llm, pluginModel: null, model: model.model };
 }
 
-const WRITES: readonly VaultWriteMode[] = ['off', 'confirm', 'auto'];
-
-/** Whether something allowed `before` no longer is. */
-export function takesAway(before: ProfileRights, now: ProfileRights): boolean {
-  const uses = new Set([...Object.keys(before.uses), ...Object.keys(now.uses)]);
-  return (
-    WRITES.indexOf(now.notes) < WRITES.indexOf(before.notes) ||
-    (before.web && !now.web) ||
-    (before.othersToo && !now.othersToo) ||
-    [...uses].some((key) => mayUse(before, key) && !mayUse(now, key))
+/** A window that still changes a profile another one deleted must not bring back what is left of it. */
+export function withoutLateChanges({ all }: ProfilesConfig, changed: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(changed).filter(([id, change]) => {
+      const { name, rights } = (change ?? {}) as Partial<PiaProfile>;
+      return change === undefined || Object.hasOwn(all, id) || (name !== undefined && rights?.notes !== undefined);
+    }),
   );
 }
-
-/** `notes`: what the settings said before there were profiles. */
-export function normalizeProfiles(raw: unknown, notes: VaultWriteMode): ProfilesConfig {
-  const source = fieldsOf(raw);
-  const all = Object.fromEntries(Object.entries(fieldsOf(source['all'])).flatMap(([id, one]) => profileOf(id, one)));
-  const [first] = Object.keys(all);
-  if (first === undefined) {
-    return firstProfiles(notes);
-  }
-  const chosen = source['default'];
-  return { default: typeof chosen === 'string' && Object.hasOwn(all, chosen) ? chosen : first, all };
-}
-
-/** One without a name and rights is what a late change left of a profile that was deleted: it does not come back. */
-function profileOf(id: string, raw: unknown): [string, PiaProfile][] {
-  const { name, model, effort, instructions, rights } = fieldsOf(raw);
-  if (typeof name !== 'string' || !isFields(rights) || id === '__proto__') {
-    return [];
-  }
-  return [
-    [
-      id,
-      {
-        name: name.trim() === '' ? 'Pia' : name,
-        model: modelOf(model),
-        effort: isEffortLevel(effort) ? effort : 'medium',
-        instructions: typeof instructions === 'string' ? instructions : '',
-        rights: rightsOf(rights),
-      },
-    ],
-  ];
-}
-
-const rightsOf = ({ notes, web, uses, othersToo }: Fields): ProfileRights => ({
-  notes: WRITES.find((mode) => mode === notes) ?? 'confirm',
-  web: web === true,
-  uses: Object.fromEntries(Object.entries(fieldsOf(uses)).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean')),
-  othersToo: othersToo === true,
-});
-
-function modelOf(raw: unknown): ProfileModel {
-  const { provider, baseUrl, model } = fieldsOf(raw);
-  if (typeof provider === 'string' && typeof model === 'string' && model !== '') {
-    return { provider, baseUrl: typeof baseUrl === 'string' ? baseUrl : '', model };
-  }
-  return normalizePluginModel(raw);
-}
-
-type Fields = Readonly<Record<string, unknown>>;
-
-const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const fieldsOf = (value: unknown): Fields => (isFields(value) ? value : {});

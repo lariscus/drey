@@ -146,6 +146,22 @@ describe('the one model and effort menu (req-880; req-400, req-873)', () => {
     expect(picks).toEqual([{ profile: 'pia' }]);
   });
 
+  it('a deleted profile stands greyed with its reason, and only another one can be picked', async () => {
+    const { api } = fakeApi();
+    const picks: ModelChoice[] = [];
+    const gone: ConversationModels = { options: [], selected: null, profiles: { options: [{ id: 'p2', label: 'Deleted profile', unavailable: 'It was deleted.' }, { id: 'pia', label: 'Pia' }], selected: 'p2', default: 'pia' } };
+    expect(modelLabel(api, 'Ben', gone)).toBe('Deleted profile');
+    openModelMenu(api, anchor(), host(picks), gone);
+    expect(labels()).toEqual(['Deleted profile', 'Pia']);
+    expect([rows()[0]!.textContent, rows()[0]!.getAttribute('aria-disabled')]).toEqual([expect.stringContaining('It was deleted.'), 'true']);
+    expect(document.querySelector<HTMLElement>('.assistant-model-menu > .assistant-picker-head')!.hidden).toBe(true);
+    expect(document.querySelector<HTMLElement>('.assistant-model-menu > .assistant-picker-body')!.hidden).toBe(true);
+    rows()[0]!.click();
+    rows()[1]!.click();
+    await settle();
+    expect(picks).toEqual([{ profile: 'pia' }]);
+  });
+
   it("the Assistant's menu: its provider as the head, no own-model row, a filter and a typed id", async () => {
     const { api } = fakeApi();
     const picks: ModelChoice[] = [];

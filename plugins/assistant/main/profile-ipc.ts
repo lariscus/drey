@@ -1,5 +1,5 @@
 import type { MainPluginContext, TurnProfileRequest } from '../../../shared/plugin-api';
-import { PROFILE_IPC, type ProfileAnswer } from '../shared/profiles.js';
+import { PROFILE_IPC, chosenModelOf, type ProfileAnswer } from '../shared/profiles.js';
 
 /** What a window asks of the profile and the model it shows for a chat. */
 export function handleProfile(ctx: Pick<MainPluginContext, 'appConfig' | 'ipc' | 'conversations' | 'llm'>): void {
@@ -17,5 +17,6 @@ export function handleProfile(ctx: Pick<MainPluginContext, 'appConfig' | 'ipc' |
 
 function requestOf(payload: unknown): TurnProfileRequest {
   const { profile, model } = (payload ?? {}) as Record<string, unknown>;
-  return { ...(typeof profile === 'string' ? { profile } : {}), ...(typeof model === 'string' ? { model } : {}) };
+  const chosen = chosenModelOf(model);
+  return { ...(typeof profile === 'string' ? { profile } : {}), ...(chosen === undefined ? {} : { model: chosen }) };
 }

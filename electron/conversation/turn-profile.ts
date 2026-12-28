@@ -1,9 +1,9 @@
 // i18n: catalog
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { i18n } from '../../shared/i18n';
-import { PROVIDER_PRESETS, atProvider, isPluginPick, mayUse, profileInForce, settingsAs, takesAway, type AppConfig, type PiaProfile, type ProfileModel, type ProfileRights } from '../../shared/app-config';
+import { PROVIDER_PRESETS, atProvider, isPluginPick, leastRights, mayUse, profileInForce, settingsAs, type AppConfig, type PiaProfile, type ProfileModel } from '../../shared/app-config';
 import { pluginModelOf, type PluginModelPick } from '../../shared/config/plugin-model';
-import type { TurnProfileRequest } from '../../shared/plugin-api';
+import type { ChosenModel, TurnProfileRequest } from '../../shared/plugin-api';
 
 export interface TurnProfilePorts {
   /** The settings as they are stored. */
@@ -14,11 +14,14 @@ export interface TurnProfilePorts {
 
 interface Begun {
   readonly id: string;
-  /** As it was when the turn began: what stays in use should it be deleted meanwhile. */
+  /** As it was when the turn began: should it be deleted meanwhile, the answer goes on with it, without its rights. */
   readonly profile: PiaProfile;
   /** The one that answers; null: the one of *AI model*. */
   readonly model: ProfileModel;
 }
+
+/** What a tool may rest on. Notes `unasked`: it changes them without a question. */
+export type ProfileRight = 'web' | { readonly notes: 'any' | 'unasked' } | { readonly use: string };
 
 /**
  * The profile a running turn has (ADR-0204): the one the message was sent with, whatever is chosen for the chat
@@ -51,7 +54,7 @@ export class TurnProfiles {
     if (own === null) {
       throw new Error(i18n.t('conversation.profile.gone'));
     }
-    const picked = model === undefined ? own.model : this.modelNamed(model, config);
+    const picked = model === undefined ? own.model : this.modelNamed(model);
     // What its plugin says of it now, such as the room it has.
     return { id, profile: structuredClone(own), model: picked !== null && isPluginPick(picked) ? (this.ports.pluginModel(picked) ?? picked) : picked };
   }
@@ -63,7 +66,7 @@ export class TurnProfiles {
       return config;
     }
     const { id, profile, model } = begun;
-    const kept = Object.hasOwn(config.profiles.all, id) ? config : { ...config, profiles: { ...config.profiles, all: { ...config.profiles.all, [id]: profile } } };
+    const kept = Object.hasOwn(config.profiles.all, id) ? config : { ...config, profiles: { ...config.profiles, all: { ...config.profiles.all, [id]: { ...profile, rights: leastRights() } } } };
     return settingsAs(kept, id, model);
   }
 
@@ -72,22 +75,20 @@ export class TurnProfiles {
     return this.turn.getStore() === undefined || mayUse(profileInForce(this.get()).rights, key);
   }
 
-  /** The rights as they are now, and why a tool no longer runs once the owner took one of them away. */
-  watch(): () => string | null {
-    const { name, rights } = structuredClone(profileInForce(this.get()));
-    const begun = this.turn.getStore();
-    return () => (begun !== undefined && this.narrowed(begun.id, rights) ? `Error: the user took rights away from the profile "${name}" while you answered, so no tool runs any more in this answer. Say what is left to do.` : null);
+  /** Why a tool resting on this right no longer runs, once he took it away while the answer is written. */
+  lost(right: ProfileRight, tool: string): string | null {
+    if (this.turn.getStore() === undefined) {
+      return null;
+    }
+    const { name, rights } = profileInForce(this.get());
+    const has = typeof right === 'string' ? rights.web : 'use' in right ? mayUse(rights, right.use) : right.notes === 'unasked' ? rights.notes === 'auto' : rights.notes !== 'off';
+    return has ? null : `Error: the user took this right away from the profile "${name}" while you answered, so ${tool} does not run any more. Go on without it, and say what is left to do.`;
   }
 
-  private narrowed(id: string, before: ProfileRights): boolean {
-    const now = this.ports.settings().profiles.all[id];
-    return now === undefined || takesAway(before, now.rights);
-  }
-
-  private modelNamed(id: string, { llm }: AppConfig): ProfileModel {
+  private modelNamed({ id, provider, baseUrl }: ChosenModel): ProfileModel {
     const named = pluginModelOf(id);
     if (named === null) {
-      return { provider: llm.provider, baseUrl: llm.baseUrl, model: id };
+      return { provider: provider ?? '', baseUrl: baseUrl ?? '', model: id };
     }
     return this.ports.pluginModel(named) ?? { ...named, name: named.model };
   }

@@ -39,7 +39,8 @@ export interface ChatCallRequest {
   readonly taken: ReadonlySet<string>;
   /** The model can read guides in this answer. */
   readonly guides: boolean;
-  readonly web: boolean;
+  /** The Web button is on, and the profile may use the web, now. */
+  readonly web: () => boolean;
   /** Whether the chat read something private, now. */
   readonly bound: () => boolean;
   /** The sources of text from others it read, now. */
@@ -64,6 +65,8 @@ export interface ChatCalls {
   /** What comes once it read the guide `id`; each tool once. */
   afterGuide(id: string): readonly ToolSpec[];
   has(name: string): boolean;
+  /** The plugin whose tool `name` is. */
+  pluginOf(name: string): string | null;
   /** `signal`: nobody waits for the call any more. `stop`: his Stop, which also ends the wait for a call that runs; absent: `signal` is that too. */
   run(name: string, args: AbilityArgs, signal: AbortSignal, stop?: AbortSignal): Promise<ChatCallResult>;
 }
@@ -77,7 +80,7 @@ const WAITS_ALREADY = 'Error: a card for exactly this call stands under your ans
 export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatCalls {
   const { conversation } = request;
   const away = request.away === true ? { away: true as const } : {};
-  const stands = (): ChatStands => ({ private: request.bound(), pointed: conversation.pointed, web: request.web });
+  const stands = (): ChatStands => ({ private: request.bound(), pointed: conversation.pointed, web: request.web() });
   const offered = new Map<string, OwnedTool>();
   const asked = new Set<string>();
   const add = (owner: RegisteredAbility, which: (tool: OwnedTool['tool']) => boolean): readonly ToolSpec[] =>
@@ -144,6 +147,7 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     specs,
     afterGuide: (id) => ports.abilities().flatMap((owner) => (owner.guided && owner.ability.guide?.id === id ? add(owner, () => true) : [])),
     has: (name) => offered.has(name),
+    pluginOf: (name) => offered.get(name)?.owner.pluginId ?? null,
     run: async (name, args, signal, stop) => {
       const one = offered.get(name);
       if (one === undefined) {

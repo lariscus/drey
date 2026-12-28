@@ -14,6 +14,8 @@ export interface AppSettings {
     readonly model: string | null;
     /** SDK 1.273. The name of a model a plugin brings, as the user reads it; absent: `model` is one. */
     readonly modelName?: string;
+    /** SDK 1.278. Where the models of the provider come from now: what is chosen of them is chosen there. */
+    readonly connection?: { readonly provider: string; readonly baseUrl: string };
   };
   /** SDK 1.245. The name the owner chose for the Assistant, also while a companion answers; empty: none. */
   readonly assistant: { readonly name: string };
@@ -39,6 +41,8 @@ export type SettingsKeys = Readonly<Record<string, string>>;
 export interface MainAppSettings {
   /** SDK 1.278. The profile in force: that of the running turn, else the default one. */
   readonly profile?: ProfileInForce;
+  /** SDK 1.278. All profiles, in the order they were made; `default` is the id of one. */
+  readonly allProfiles?: { readonly default: string; readonly all: readonly ProfileSettings[] };
   readonly llm: {
     readonly enabled: boolean;
     readonly provider: string;

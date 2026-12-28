@@ -5,6 +5,7 @@
  */
 import { Document, Scalar, isScalar, parseDocument, type YAMLSeq } from 'yaml';
 import { lineEndingOf, toLf, withLineEnding } from '../../line-endings';
+import type { ChosenModel } from '../../plugin-api';
 import { CHAT_KIND } from '../chat-note';
 import { frontmatterBlock } from '../../frontmatter-end';
 
@@ -15,8 +16,8 @@ export interface ChatFrontmatterPatch {
   readonly provider?: string;
   readonly session?: string | null;
   readonly effort?: string | null;
-  readonly profile?: string | null;
-  readonly pickedModel?: string | null;
+  readonly profile?: string;
+  readonly pickedModel?: ChosenModel | null;
   readonly title?: string;
   /** D-293: a turn read a *Private* folder; never taken back. */
   readonly readPrivate?: true;
@@ -93,7 +94,11 @@ function patchLf(noteText: string, patch: ChatFrontmatterPatch): string {
   setOrDrop(doc, 'session', patch.session);
   setOrDrop(doc, 'effort', patch.effort);
   setOrDrop(doc, 'profile', patch.profile);
-  setOrDrop(doc, 'pickedModel', patch.pickedModel);
+  if (patch.pickedModel !== undefined) {
+    setOrDrop(doc, 'pickedModel', patch.pickedModel?.id ?? null);
+    setOrDrop(doc, 'pickedProvider', patch.pickedModel?.provider ?? null);
+    setOrDrop(doc, 'pickedAddress', patch.pickedModel?.baseUrl || null);
+  }
   // Nothing went into an empty block: the YAML would be written as `null`.
   return doc.contents === null ? noteText : `---\n${yamlText(doc)}---\n${noteText.slice(block.end)}`;
 }

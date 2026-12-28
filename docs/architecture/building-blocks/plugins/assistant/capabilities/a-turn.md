@@ -106,11 +106,11 @@ sequenceDiagram
 
 ### The profile of a turn
 
-You can keep several **profiles** of the Assistant: a name, a model, an effort, instructions and rights. `ChatEngine.profileOf` names the one a turn runs with: what the window showed when you sent the message, else what the chat note keeps, else the default one. A comment, a review and an errand always take the default one.
+You can keep several **profiles** of the Assistant: a name, a model, an effort, instructions and rights. `ChatEngine.profileOf` names the one a turn runs with: what the window showed when you sent the message, else what the chat note keeps, else the default one. The note keeps the default one too, so that another profile you make the default later does not answer a chat it was not picked for. A comment, a review and an errand always take the default one. On a page outside Drey, `AwayProfiles` names the profiles and the one of the chat, and your pick goes along with the message.
 
-Before the turn begins, `TurnProfiles` in the core puts this profile in force for everything the turn does. Whoever asks for the settings within the turn gets the model and the rights of the profile, whoever asks outside gets those of the default one. The model stays the same until the turn has ended. The rights are looked up again at every call: a right you take away stops the next tool of a running answer, and one you give counts from the next message on.
+Before the turn begins, `TurnProfiles` in the core puts this profile in force for everything the turn does. Whoever asks for the settings within the turn gets the model and the rights of the profile, whoever asks outside gets those of the default one. The model stays the same until the turn has ended. The rights are looked up again at every call: a right you take away stops the tools of a running answer that rest on it and no others, and one you give counts from the next message on.
 
-A profile whose model cannot be reached answers nothing and says why. No other model steps in, because the next one might be at another provider.
+A profile that was deleted, or whose model cannot be reached, answers nothing and says why. No other one steps in: another profile might be allowed more, and another model might be at another provider. A model you picked for a chat is kept with its provider and address for the same reason. A profile the settings file holds damaged gets the least rights, and stays in the file as it is until you change it.
 
 ### When something fails
 

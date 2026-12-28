@@ -1,4 +1,5 @@
 import type { AppConfig } from './schema';
+import { keepStoredProfiles } from './stored-profiles';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -16,10 +17,12 @@ const isFields = (value: unknown): value is Fields => typeof value === 'object' 
 /**
  * The settings as they go to disk: `next`, plus every key of `stored` this Drey does not know. A newer Drey wrote
  * those, and going back one version for a while must not lose them. The running app never sees them. An unknown
- * *value* of a known key is not kept: the app replaced it by one it can use, and the owner may have changed it.
+ * *value* of a known key is not kept: the app replaced it by one it can use, and the owner may have changed it. Only a
+ * profile keeps it until he changes that profile.
  */
 export function keepUnknownSettings(stored: Fields, next: AppConfig): Fields {
-  return merge(stored, next as unknown as Fields, '');
+  const merged = merge(stored, next as unknown as Fields, '');
+  return { ...merged, profiles: keepStoredProfiles(stored['profiles'], next.profiles, merged['profiles']) };
 }
 
 /** The keys of a stored object this Drey does not know, to be written back beside its own. */
