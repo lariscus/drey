@@ -26,11 +26,11 @@ describe('the dream and the archive rules (req-702)', () => {
     expect(daysBetween('nonsense', '2026-12-07')).toBe(0);
   });
 
-  it('calls an insight unused after 30 days without use, unless it was rated useful', () => {
-    expect(isUnusedMemory(insight('a', '2026-11-01'), '2026-12-07')).toBe(true);
-    expect(isUnusedMemory(insight('b', '2026-11-01', { used: 2, lastUsed: '2026-12-01' }), '2026-12-07')).toBe(false);
-    expect(isUnusedMemory(insight('c', '2026-10-01', { useful: 1 }), '2026-12-07')).toBe(false);
-    expect(isUnusedMemory(insight('d', '2026-11-20'), '2026-12-07')).toBe(false);
+  it('archives nothing because of its age, and nothing the owner said himself', () => {
+    expect(isUnusedMemory(insight('a', '2025-01-01'), '2026-12-07')).toBe(false);
+    const his = Array.from({ length: MEMORY_CAP }, (_, n) => insight(`h${n}`, '2025-01-01', {}, 'owner'));
+    expect(overCapMemory([...his, insight('run', '2026-12-06')], '2026-12-07').map((e) => e.id)).toEqual(['run']);
+    expect(overCapMemory([...his, insight('more', '2025-01-01', {}, 'owner')], '2026-12-07')).toEqual([]);
   });
 
   it('names the lowest-ranked insights beyond the cap', () => {

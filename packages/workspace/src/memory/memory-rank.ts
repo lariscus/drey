@@ -4,11 +4,11 @@
  * - **The order** every index and the Memory page show: new insights first (younger than
  *   {@link MEMORY_FRESH_DAYS} days, newest first) — a session cannot use what it never sees —, then by how
  *   often an insight was rated useful, then how often it was used, then by its last use (else its day).
- * - **No longer used**: neither used nor created in the last {@link MEMORY_UNUSED_DAYS} days and never rated
- *   useful (the research of concept §7b: what is rarely retrieved or rated goes).
- * - **Over the cap**: the lowest-ranked insights beyond {@link MEMORY_CAP}.
+ * - **Age alone moves nothing**: an entry nobody asked for in weeks may be the one that is needed next month. It goes
+ *   down in the order, so its title leaves the start of a chat, and the search still finds it.
+ * - **Over the cap**: beyond {@link MEMORY_CAP} the lowest-ranked entries leave, never one in the owner's own words.
  */
-import { MEMORY_CAP, MEMORY_FRESH_DAYS, MEMORY_UNUSED_DAYS, type MemoryEntry } from './memory-entry';
+import { MEMORY_CAP, MEMORY_FRESH_DAYS, type MemoryEntry } from './memory-entry';
 
 const DAY_MS = 86_400_000;
 
@@ -46,12 +46,14 @@ export function memoryOrder(entries: readonly MemoryEntry[], today: string): Mem
   });
 }
 
-/** Whether an insight is no longer used on `today` (see the module comment). */
-export function isUnusedMemory(entry: MemoryEntry, today: string): boolean {
-  return entry.use.useful === 0 && daysBetween(lastTouched(entry), today) >= MEMORY_UNUSED_DAYS;
+/** Always false: age alone moves nothing (see the module comment). Kept for the callers that still ask. */
+export function isUnusedMemory(_entry: MemoryEntry, _today: string): boolean {
+  return false;
 }
 
-/** The insights beyond the cap, lowest-ranked last in the order, after the unused ones are gone. */
+/** The entries beyond the cap, lowest-ranked last in the order; what the owner said or wrote himself stays. */
 export function overCapMemory(entries: readonly MemoryEntry[], today: string, cap: number = MEMORY_CAP): MemoryEntry[] {
-  return memoryOrder(entries, today).slice(cap);
+  const over = Math.max(0, entries.length - cap);
+  const others = memoryOrder(entries, today).filter((entry) => entry.source.kind !== 'owner');
+  return over === 0 ? [] : others.slice(-over);
 }
