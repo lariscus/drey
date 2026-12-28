@@ -1,9 +1,4 @@
-import type { ModelChatPlace, ConversationMeta } from '../../../../shared/conversation';
-
-/** `chats/2026/11/2026-11-25-slug.md` → `2026-11-25`; null when the name carries no date. */
-export function dayOfChat(id: string): string | null {
-  return /^(\d{4}-\d{2}-\d{2})/u.exec(id.split('/').pop() ?? '')?.[1] ?? null;
-}
+import { dayOfChat, type ModelChatPlace, type ConversationMeta } from '../../../../shared/conversation';
 
 /** The chats of a document, of a thing, or begun on a day, in the list's order. */
 export function chatsAt(chats: readonly ConversationMeta[], place: ModelChatPlace): readonly ConversationMeta[] {

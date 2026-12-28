@@ -24,6 +24,7 @@ import type {
   LlmUsage,
   TurnManifest,
 } from '../../../shared/llm';
+import { isUnasked } from '../../../shared/conversation';
 import { LearnedWindows, PICTURE_TOKENS, againOf, calledToolsOf, manifestFor, manifestUsageOf, partialOf, windowExceeded } from '../../../shared/llm';
 import { accessReach, nobodyToAsk, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
 import { connectionKey } from '../../../shared/config/connection-key';
@@ -409,7 +410,8 @@ function toolRoomOf({ llm }: MainAppSettings, withTools: boolean): number {
  * (`turnUsageOf`): in a chat from before the session was cleared by such an answer, the session misses that turn.
  */
 function ownLastAnswer(turns: readonly ChatNoteTurn[]): boolean {
-  return [...turns].reverse().find((turn) => turn.role === 'assistant' && turn.text !== '')?.meta.usage === undefined;
+  const last = [...turns].reverse().find((turn) => turn.role === 'assistant' && turn.text !== '');
+  return last?.meta.usage === undefined && (last === undefined || !isUnasked(last)); // a session knows nothing of what was said unasked since
 }
 
 /**
@@ -605,6 +607,23 @@ export class ChatEngine {
     const turn = before.catch(() => undefined).then(() => this.askNow(request, { taskId, signal }));
     this.holdTurn(chatPath, turn);
     return turn;
+  }
+
+  /** Ends with the turns that run or wait on the chat; null: none does. */
+  answering(chatPath: string): Promise<unknown> | null {
+    return this.turns.get(chatPath) ?? null;
+  }
+
+  /** Writes into a chat between its turns: after those that run, before the next. */
+  between(chatPath: string, write: () => Promise<void>): Promise<void> {
+    const written = (this.answering(chatPath) ?? Promise.resolve()).then(write);
+    this.holdTurn(chatPath, written);
+    return written;
+  }
+
+  /** Whether the connection in force may read *Private* folders. */
+  mayReadPrivate(): boolean {
+    return readsPrivate(this.getConfig().llm);
   }
 
   /** The next turn on `chatPath` waits for `turn`. */
@@ -931,7 +950,7 @@ export class ChatEngine {
     // The user message (req-349).
     // req-810: what she asked on cards last time and what he answered from them rides this call's message — never the history,
     // which holds the questions in her turn and the answers in his.
-    const lastTurn = view.turns[view.turns.length - 1];
+    const lastTurn = view.turns.filter((turn) => !isUnasked(turn)).at(-1);
     const questionsLine =
       lastTurn !== undefined && lastTurn.role === 'assistant' && lastTurn.meta.questions !== undefined ? questionsBlock(lastTurn.meta.questions, request.answers ?? []) : null;
     // A review's hand-over is Drey's text inside the owner's message: his wording goes in here, before his note joins it.

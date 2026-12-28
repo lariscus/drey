@@ -172,6 +172,10 @@ flowchart LR
 
 **A chat can belong to a thing of an ability**, for example to one bed of the garden. When a tab of the plugin shows a thing, `ThingMarks` puts its title above the message field, and only what stands there goes along. The plugin is asked about a file open as text too: where it names a thing, the page goes along as that and not as a note. The engine asks the plugin for each message what the model should know of it (`thingsBlock`), marks the chat by the files named, and keeps nothing of the text. The chat note names the thing in `about`. `ThingChats` looks in which of these chats something waits for you and tells the core, which hands each plugin its own list (`AbilityWaiting`).
 
+**She speaks by herself** only of what an ability lists as waiting for you or broken ([ADR-0214](../../../../../09_architecture_decisions/0214-pia-speaks-by-herself-only-of-what-a-plugin-lists.md)). `PluginNews` reads the lists at the start and after each change, two seconds later, so that what comes together is one message. It writes the plugin's own sentence into the newest chat of the thing, or into the general chat of the day; no model runs. While you write there or an answer is on its way, it waits and then reads the list again. `NewsBooks` keeps what was said and which chats you have not seen, over a restart. In the window `UnreadChats` lights the panel's icon and marks the chat in the list.
+
+If the thing of a chat cannot be found, the line under the thread says so, and the message goes out without it.
+
 Abilities go along only where you see the chat: not in an errand, a reply or a review. The tools come in once the model has read the guide of their ability.
 
 ### A page in a tab

@@ -19,6 +19,7 @@ export * from './paths';
 export * from './chat-question';
 export * from './chat-lesson';
 export * from './chat-skill';
+export * from './chat-news';
 export * from './report';
 export * from './card';
 export * from './memory';

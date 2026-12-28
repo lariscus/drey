@@ -2,13 +2,14 @@
  * What plugins add to Pia (ADR-0204): `ctx.abilities` behind the SDK, the tools of an answer, the owner's click, and the
  * tools for connected programs. Nothing here calls an ability by itself.
  */
-import type { AbilityChats, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
+import type { AbilityChats, AbilityNewsList, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
 import { AbilityRegistry, isIdOf, type RegistryPorts } from './ability-registry';
 import { chatCalls, type ChatCallPorts, type ChatCallRequest, type ChatCalls } from './ability-chat-calls';
 import { programTools, type ProgramPorts } from './ability-mcp';
 import { pressCard, type PressPorts } from './ability-press';
 import { mayReachWorld } from './ability-rule';
 import { STATE_LIMIT_MS, stateOf, thingOf, toldOf, type AbilityTextPorts } from './ability-texts';
+import { newsOf } from './ability-news';
 import { AbilityWaiting } from './ability-waiting';
 
 /** The plugin that keeps the owner's chats. */
@@ -60,6 +61,11 @@ export class Abilities {
   async states(request: AbilityRequest): Promise<readonly AbilityState[]> {
     const read = await Promise.all(this.registry.all().map((owner) => stateOf(this.texts, owner, request)));
     return read.filter((state) => state !== null);
+  }
+
+  async news(request: AbilityRequest): Promise<readonly AbilityNewsList[]> {
+    const speaking = this.registry.all().filter(({ ability }) => ability.things?.news !== undefined);
+    return Promise.all(speaking.map(async (owner) => ({ ability: owner.ability.id, news: await newsOf(this.texts, owner, request) })));
   }
 
   async thing(ability: string, id: string): Promise<AbilityThing | null> {

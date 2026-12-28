@@ -16,6 +16,11 @@ export function chatNotePathFor(dateStr: string, slug: string, chatsDir: string 
   return `${chatsDir}/${year}/${month}/${dateStr}-${slug}.md`;
 }
 
+/** `chats/2026/11/2026-11-25-slug.md` → `2026-11-25`; null when the name carries no date. */
+export function dayOfChat(id: string): string | null {
+  return /^(\d{4}-\d{2}-\d{2})/u.exec(id.split('/').pop() ?? '')?.[1] ?? null;
+}
+
 /**
  * First free path for a new chat: `-2`, `-3` … against the sibling names
  * (NOT copy-style " copy" — a chat note's name should stay a clean slug).

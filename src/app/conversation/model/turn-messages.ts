@@ -8,6 +8,7 @@ import {
   MODEL_ACTION,
   type ModelTurn,
   type StreamingTurn,
+  isUnasked,
   unreadCard,
 } from '../../../../shared/conversation';
 import type { ManifestView } from '../../../../shared/llm';
@@ -155,9 +156,22 @@ function buildMessage(t: Translate, { id, turn }: ModelTurn, build: ChatBuildMet
   return { id: `${id}.build`, role: 'agent', text: `${words} · ${build.ticket}`, handOver: { ref: build.ticket, ...(build.note !== undefined ? { note: build.note } : {}) }, ...stampOf(turn) };
 }
 
+/** What nobody asked for: each report's row with its sentence under it. A note changed by hand may not tell them apart: then the rows come first. */
+function newsMessages(t: Translate, { id, turn }: ModelTurn, rows: readonly ConversationCard[]): ConversationMessage[] {
+  const said = turn.text.split(/\n\s*\n/);
+  const pairs = said.length === rows.length ? rows.map((row, at) => ({ cards: [row], text: said[at] ?? '' })) : [{ cards: rows, text: turn.text }];
+  return pairs.flatMap(({ cards, text }, at): ConversationMessage[] => [
+    { id: `${id}.r${at}`, role: 'agent', text: '', cards, ...stampOf(turn) },
+    { id: at === 0 ? id : `${id}.s${at}`, role: 'agent', text, actions: [action(t, MODEL_ACTION.copy, 'copy')], ...stampOf(turn) },
+  ]);
+}
+
 /** An answer as its messages: the cards before it, the head, the build line, the reply. */
 function answerMessages(t: Translate, at: ModelTurn, manifest: ManifestView | undefined, hook: CardsHook | undefined): ConversationMessage[] {
   const drawn = cardsOf(hook, at);
+  if (isUnasked(at.turn)) {
+    return newsMessages(t, at, drawn.before);
+  }
   const cards = { ...drawn, written: [...lookCards(at), ...drawn.written] };
   const head = headOf(t, at, cards);
   const reply = replyOf(t, at, cards, manifest);
@@ -191,7 +205,7 @@ export function turnMessages(t: Translate, named: string | NamedChat, view: Pick
       if (turn.role === 'user') {
         return [...line, userMessage(t, turn, id)];
       }
-      const next = view.turns[index + 1];
+      const next = view.turns.slice(index + 1).find((later) => !isUnasked(later));
       const manifest = turn.at !== null ? view.manifests?.[turn.at] : undefined;
       return [...line, ...answerMessages(t, { id, chat, turn, ...(next === undefined ? {} : { next }) }, manifest, hook)];
     } catch (error) {

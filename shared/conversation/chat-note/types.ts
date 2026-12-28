@@ -8,6 +8,7 @@ import type { WebTabPage } from '../../plugin-api/web-tabs';
 import type { TurnUsage } from '../conversation';
 import type { ChatLessonMeta } from './chat-lesson.js';
 import type { ChatSkillMeta } from './chat-skill.js';
+import type { ChatNewsMeta } from './chat-news.js';
 import type { ChatAnswerMeta, ChatQuestionMeta } from './chat-question.js';
 
 /** The fence tag around persisted tool calls/results/edit outcomes. */
@@ -61,6 +62,8 @@ export interface ChatTurnMeta {
   lessons?: ChatLessonMeta[];
   /** ADR-0181: the skills he put on his message; on an answer, every one whose text the model was given. */
   skills?: ChatSkillMeta[];
+  /** ADR-0214: nobody asked for this turn: a plugin reported these, and its text is their sentences, a paragraph each. */
+  news?: ChatNewsMeta[];
   /**
    * Milestone 896: a model on this computer answered this turn from a *Local only* folder
    * (an attachment, a retrieved section, a tool read) or from an earlier turn that did. Such a turn is never replayed

@@ -1865,6 +1865,8 @@ export interface ConversationComposer {
   mentions?(query: string): Promise<readonly MentionItem[]>;
   /** SDK 1.174: the owner came to the composer (pointer or focus) — a moment to read again what only Settings changes. */
   visited?(): void;
+  /** SDK 1.275: other words stand in the message field. `typed`: he wrote or dictated them just now. */
+  draft?(text: string, typed: boolean): void;
   /** Told when its chips changed; the composer draws them again. */
   onChange?(listener: () => void): Unsubscribe;
 }

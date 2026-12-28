@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ConversationMeta, TurnStep } from '../../../../shared/conversation';
 import { i18n } from '../../../../shared/i18n';
-import { ChatList, chatsAt, dayOfChat } from './chat-list';
+import { dayOfChat } from '../../../../shared/conversation';
+import { ChatList, chatsAt } from './chat-list';
 import { ModelConversations, type ModelConversationsDeps } from './model-conversations';
 import { applyToolStep, TurnStream } from './streaming';
 

@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AbilityNewsSaid } from '../../../shared/plugin-api';
+import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
+import { parseChatNote } from '../shared/chat-note';
+import type { NewsTold } from '../shared/news';
+import { NewsBooks } from './news-books';
+import { PluginNews, TOGETHER_MS, TYPING_MS } from './plugin-news';
+
+const NOW = new Date(2026, 11, 28, 9, 0, 0);
+const item = (id: string, more: Partial<AbilityNewsSaid> = {}): AbilityNewsSaid => ({ id, why: 'waits', key: 'plan', text: `Plan ${id} is ready.`, private: false, foreign: [], ...more });
+const chat = (updated: string, more = ''): string => `---\nkind: chat\nupdated: ${updated}\n${more}---\n\n## User\n\nHi.\n\n## Assistant\n\nHello.\n`;
+const TODAY = 'chats/2026/12/2026-12-28-hello.md';
+
+beforeEach(() => vi.useFakeTimers({ now: NOW }));
+afterEach(() => vi.useRealTimers());
+
+function setUp(notes: Record<string, string> = {}, config = new Map<string, unknown>()) {
+  const files = new Map(Object.entries(notes));
+  const lists: Record<string, readonly AbilityNewsSaid[] | null> = {};
+  const says = { enabled: true, workspace: 'w1', mayReadPrivate: true, failing: false };
+  const reads: unknown[] = [];
+  const told: NewsTold[] = [];
+  const log: string[] = [];
+  let running: Promise<unknown> | null = null;
+  const store = new VaultChatNoteStore({
+    read: async (path) => files.get(path) ?? Promise.reject(new Error('gone')),
+    writeAnnounced: async (path, content) => {
+      if (says.failing && content.includes('"news"')) {
+        throw new Error('disk full');
+      }
+      files.set(path, content);
+    },
+    listMarkdownFiles: async () => [...files.keys()],
+  });
+  const start = () =>
+    new PluginNews({
+      enabled: () => says.enabled,
+      abilities: { news: async ({ workspaceId }) => (workspaceId === 'w1' ? Object.entries(lists).map(([ability, news]) => ({ ability, news })) : []) },
+      home: async () => ({ vaultId: 'v1', vaultIds: ['v1'], workspaceId: says.workspace }),
+      store,
+      newChat: () => ({ provider: 'openai-compat', model: 'm' }),
+      turns: { mayReadPrivate: () => says.mayReadPrivate, answering: () => running, between: async (_chat, write) => write(), noteReads: async (into, read) => void reads.push([into, read]) },
+      books: new NewsBooks({ get: async <T>(key: string) => structuredClone(config.get(key)) as T, set: async (key, value) => void config.set(key, structuredClone(value)) }),
+      sentence: (why) => `Something ${why}.`,
+      told: (one) => void told.push(one),
+      log: (line) => void log.push(line),
+    });
+  const news = start();
+  const pass = async (one = news, ms = TOGETHER_MS): Promise<void> => {
+    one.look();
+    await vi.advanceTimersByTimeAsync(ms);
+    await one.idle();
+  };
+  const turnsOf = (path: string) => parseChatNote(files.get(path) ?? '').turns;
+  const lastOf = (path: string) => turnsOf(path).at(-1)!;
+  /** An answer runs until the returned function is called. */
+  const answer = (): (() => void) => {
+    let end = (): void => undefined;
+    running = new Promise<void>((resolve) => (end = () => ((running = null), resolve())));
+    return end;
+  };
+  return { files, lists, says, reads, told, log, config, news, start, pass, turnsOf, lastOf, answer };
+}
+
+describe('Pia speaks by herself', () => {
+  it('in the newest chat of the thing, else in the general one of today, each once', async () => {
+    const own = 'chats/2026/12/2026-12-20-own.md';
+    const w = setUp({
+      [TODAY]: chat('2026-12-28T08:00:00'),
+      'chats/2026/12/2026-12-28-note.md': chat('2026-12-28T08:30:00', 'note: "v1::a.md"\n'),
+      'chats/2026/12/2026-12-28-other.md': chat('2026-12-28T08:40:00', 'about: "demo::9"\n'),
+      'chats/2026/12/2026-12-27-old.md': chat('2026-12-28T08:50:00'),
+      'chats/2026/12/2026-12-19-own.md': chat('2026-12-19T08:00:00', 'about: "demo::1"\n'),
+      [own]: chat('2026-12-20T08:00:00', 'about: "demo::1"\n'),
+    });
+    w.lists['demo'] = [item('1'), item('2'), item('3', { why: 'broken', text: 'It stopped.' })];
+    await w.pass();
+    expect([w.lastOf(own).text, w.lastOf(own).meta]).toEqual(['Plan 1 is ready.', { news: [{ ability: 'demo', id: '1', why: 'waits' }] }]);
+    expect([w.lastOf(TODAY).text, w.lastOf(TODAY).meta.news?.map(({ id, why }) => [id, why])]).toEqual(['Plan 2 is ready.\n\nIt stopped.', [['2', 'waits'], ['3', 'broken']]]);
+    expect(w.told).toEqual([{ chat: own, day: false }, { chat: TODAY, day: true }]);
+    expect(await w.news.unread()).toEqual([own, TODAY]);
+    await w.pass();
+    await w.pass(w.start()); // after a restart
+    expect([w.turnsOf(own).length, w.turnsOf(TODAY).length, w.files.size]).toEqual([3, 3, 6]);
+  });
+
+  it('begins the chat of the day where there is none, and takes the next word there', async () => {
+    const w = setUp();
+    w.lists['demo'] = [item('1')];
+    await w.pass();
+    const [path] = [...w.files.keys()];
+    expect(path).toBe('chats/2026/12/2026-12-28-plan-1-is-ready.md');
+    w.lists['demo'] = [item('1'), item('1', { key: 'result', text: 'Done.' })];
+    await w.pass();
+    expect([w.files.size, w.turnsOf(path!).map(({ text }) => text)]).toEqual([1, ['Plan 1 is ready.', 'Done.']]);
+  });
+
+  it('once more when it comes back, but not after the plugin only did not know', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    for (const list of [[item('1')], null, [item('1')], [], [item('1')]]) {
+      w.lists['demo'] = list;
+      await w.pass();
+    }
+    expect(w.turnsOf(TODAY).filter(({ meta }) => meta.news !== undefined)).toHaveLength(2);
+  });
+
+  it('after her answer and after he stopped writing, in one message with what came meanwhile', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    const end = w.answer();
+    w.lists['demo'] = [item('1')];
+    await w.pass();
+    w.news.typing(TODAY);
+    end();
+    await vi.advanceTimersByTimeAsync(TOGETHER_MS);
+    w.lists['demo'] = [item('1'), item('2')];
+    expect(w.turnsOf(TODAY)).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(TYPING_MS);
+    await w.news.idle();
+    expect(w.turnsOf(TODAY).slice(2).map(({ text }) => text)).toEqual(['Plan 1 is ready.\n\nPlan 2 is ready.']);
+  });
+
+  it('marks the chat for what the sentence holds, and says only that something waits where it is held back', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    w.lists['demo'] = [item('1', { private: true, foreign: ['Mails'] }), item('2', { text: null })];
+    await w.pass();
+    expect(w.reads).toEqual([[TODAY, { private: true, foreign: ['Mails'] }]]);
+    expect(w.lastOf(TODAY).text).toBe('Plan 1 is ready.\n\nSomething waits.');
+    expect(w.lastOf(TODAY).meta.news![1]).toEqual({ ability: 'demo', id: '2', why: 'waits', closed: true });
+  });
+
+  it('not while models are off, and not in the chats of another workspace', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    w.lists['demo'] = [item('1')];
+    w.says.enabled = false;
+    await w.pass();
+    w.says.enabled = true;
+    w.says.workspace = 'w2';
+    await w.pass();
+    expect([w.turnsOf(TODAY).length, w.config.size]).toEqual([2, 0]);
+    w.news.stop();
+    w.says.workspace = 'w1';
+    await w.pass();
+    expect(w.turnsOf(TODAY)).toHaveLength(2);
+  });
+
+  it('again later where the chat could not be written, into the one it began', async () => {
+    const w = setUp();
+    w.lists['demo'] = [item('1')];
+    w.says.failing = true;
+    await w.pass();
+    expect([w.files.size, w.log.length, w.told]).toEqual([1, 1, []]);
+    w.says.failing = false;
+    await w.pass();
+    expect([w.files.size, w.told.length]).toEqual([1, 1]);
+  });
+
+  it('a chat he saw is unread no more, over a restart too', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    w.lists['demo'] = [item('1')];
+    await w.pass();
+    expect(await w.start().unread()).toEqual([TODAY]);
+    await w.news.seen(TODAY);
+    expect([await w.news.unread(), await w.start().unread()]).toEqual([[], []]);
+  });
+});

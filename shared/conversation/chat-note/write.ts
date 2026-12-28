@@ -5,6 +5,7 @@
 import type { ChatMessage } from '../../llm';
 import { normalizeEol } from './frontmatter.js';
 import { endsInLinks, fenceAround, withoutOwnMarks } from './own-marks.js';
+import { isUnasked } from './chat-news.js';
 import { parseChatNote } from './parse.js';
 import { isKnownSpeaker, speakerOf } from './speaker.js';
 import {
@@ -193,7 +194,7 @@ export function appendEditOutcome(
   const view = parseChatNote(normalized);
   let lastIndex = -1;
   for (let i = view.turns.length - 1; i >= 0; i--) {
-    if (view.turns[i].role === 'assistant') {
+    if (view.turns[i].role === 'assistant' && !isUnasked(view.turns[i])) {
       lastIndex = i;
       break;
     }

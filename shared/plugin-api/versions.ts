@@ -150,8 +150,9 @@
  * names what one call did in the step's row.
  * 1.273 (ADR-0211): `ctx.models.register` (`ModelSource`): a plugin brings models for Pia, run by a program with a tool loop of its own, which gets Drey's tools through a server for one answer. `LlmModelListing.pluginModels`, `LlmCapabilities.pdfAttachments`, `efforts` and `noEffort`, `ChatAttachment.kind` `pdf`, and a `detail`, `lacks` and `unavailable` of an option of `ConversationModels`.
  * 1.274 (ADR-0208): `ConversationTarget.send` gets `typed`: what of the message the owner typed or dictated himself.
+ * 1.275 (ADR-0214): `AbilityThings.news`: what waits for the owner or is broken, which Pia says once by herself. `ConversationComposer.draft` tells a conversation what stands in the message field.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 274 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 275 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

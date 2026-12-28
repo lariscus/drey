@@ -3,7 +3,7 @@
  * the plugin's own list, and the way from there into the chat. Kept in memory and read again where a chat's note changed.
  */
 import type { ChatNoteStore } from '../../../shared/conversation';
-import { thingOfKey } from '../../../shared/conversation';
+import { isUnasked, thingOfKey } from '../../../shared/conversation';
 import type { AbilityChats, VaultChangeEvent } from '../../../shared/plugin-api';
 import { isChatNotePath } from '../../../shared/structural-folders';
 import type { ThingRef } from '../shared/ability-card.js';
@@ -19,7 +19,7 @@ export interface ThingChatsDeps {
 
 /** Whether something in the chat waits for his answer: a card, a report without a place, a question nothing followed. */
 export function waitsForOwner(turns: readonly Pick<ChatNoteTurn, 'role' | 'tool' | 'meta'>[]): boolean {
-  const last = turns.at(-1);
+  const last = turns.filter((turn) => !isUnasked(turn)).at(-1);
   return turns.some(({ tool }) => tool.some((entry) => (entry.kind === 'card' || entry.kind === 'report' || entry.kind === 'memory') && entry.state === 'open')) || (last?.role === 'assistant' && (last.meta.questions ?? []).length > 0);
 }
 

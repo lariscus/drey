@@ -28,6 +28,7 @@
  */
 import { cutText, type ChatMessage, type ChatToolCall } from '../../../shared/llm';
 import {
+  type ChatNewsMeta,
   ChatNoteTurn,
   ChatSkillMeta,
   EDIT_PROPOSAL_MARKER,
@@ -206,8 +207,18 @@ interface AssistantTurnOptions extends ReplayOptions {
   readonly leftOut: ReadonlyMap<string, string>;
 }
 
+/** Why the words after it stand there though nobody asked. */
+function newsNote(news: readonly ChatNewsMeta[]): string {
+  const things = news.map(({ ability, id, why, closed }) => `${closed === true ? `something of ${ability}` : `${ability}: ${id}`} ${why === 'broken' ? 'is broken' : 'waits for the owner'}`);
+  return `[Not from the owner. The app reported by itself: ${things.join('; ')}. It put the next words into the chat for you; nothing was started.]`;
+}
+
 /** Maps one persisted assistant turn onto messages, in the provider loop's order. */
 function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen, closedAt, leftOut, wholeResults }: AssistantTurnOptions): void {
+  if (turn.meta.news !== undefined) {
+    out.push({ role: 'user', content: newsNote(turn.meta.news) }, { role: 'assistant', content: turn.text });
+    return;
+  }
   if (turn.tool.length === 0) {
     if (turn.text !== '') {
       out.push({ role: 'assistant', content: withContextLine(turn.text, turn) });

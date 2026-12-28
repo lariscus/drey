@@ -23,9 +23,13 @@ import {
 import { ChatEngine } from './chat-engine';
 import { fromOthers } from './errand-turn';
 import { OPEN_THING_CHAT, THINGS_CHANGED } from '../shared/ability-card.js';
+import { NEWS_TOLD } from '../shared/news.js';
 import { MemoryCards, handleMemory } from './memory-cards';
 import { AbilityCards, handleAbilities } from './ability-cards';
 import { ThingChats } from './thing-chats';
+import { PluginNews } from './plugin-news';
+import { NewsBooks } from './news-books';
+import { handleNews } from './news-ipc';
 import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
@@ -82,7 +86,10 @@ function flattenFileTree(
  * chat-note store behind the chat-first panel (ADR-0048). The Actions engine
  * went with req-481.
  */
+let quiet = (): void => undefined;
+
 const plugin: MainPluginModule = {
+  deactivate: () => quiet(),
   activate(ctx: MainPluginContext) {
     // req-481: the two prompt files that replaced the Action templates, once per vault.
     void seedPrompts(ctx);
@@ -195,6 +202,29 @@ const plugin: MainPluginModule = {
     });
     ctx.vault.onChanged((event) => void thingChats.changed(event));
     ctx.abilities.holdChats(thingChats);
+
+    const news = new PluginNews({
+      enabled: () => ctx.appConfig.get().llm.enabled,
+      abilities: ctx.abilities,
+      home: async () => {
+        const vaults = await vaultInfos();
+        const vaultId = vaults.find(({ active }) => active)?.id;
+        return vaultId === undefined ? null : { vaultId, vaultIds: vaults.map(({ id }) => id), workspaceId: await turnWorkspace() };
+      },
+      store: chatStore,
+      newChat: () => ({ provider: ctx.appConfig.get().llm.provider, model: ctx.appConfig.get().llm.model || null }),
+      turns: { mayReadPrivate: () => chatEngine.mayReadPrivate(), answering: (chat) => chatEngine.answering(chat), between: (chat, write) => chatEngine.between(chat, write), noteReads: (chat, reads) => chatEngine.noteReads(chat, reads) },
+      books: new NewsBooks(ctx.config),
+      sentence: (why) => ctx.i18n.t(why === 'broken' ? 'assistant.news.broken' : 'assistant.news.waits'),
+      told: (chat) => ctx.ipc.emit(NEWS_TOLD, chat),
+      log: (message) => ctx.log(message, 'warn'),
+    });
+    handleNews((channel, run) => ctx.ipc.handle(channel, run), news);
+    ctx.abilities.onChange(news.look);
+    ctx.appConfig.onChange(news.look);
+    ctx.vault.onChanged(({ kind }) => (kind === 'refresh' ? news.look() : undefined));
+    quiet = () => news.stop();
+    news.look();
 
     const memoryCards = new MemoryCards({ store: chatStore, memory: ctx.memory, readsOf: (chat, view) => chatEngine.readsOf(chat, view), log: (message) => ctx.log(message, 'warn') });
     handleMemory((channel, run) => ctx.ipc.handle(channel, run), memoryCards);

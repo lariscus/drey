@@ -284,6 +284,7 @@ class HostComposer implements Composer {
         if (this.listening.changed(place) && !this.putting) {
           this.talk.typing();
         }
+        this.sender.side()?.draft?.(text, !this.putting);
         this.conversation.drafts.set(this.shownKey, text);
         this.frame.dictation.line.hidden = true;
         this.size();

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { i18n } from '../../../shared/i18n';
 import { turnMessages } from '../../../src/app/conversation/model/turn-messages';
 import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
+import { THING_RENDERER } from './ability-card';
 import { CARD_RENDERER } from './card-renderers';
 import { chatTurn } from './model-chat-fake';
 import { REPORT_RENDERER } from './report-card';
@@ -33,6 +34,18 @@ describe("the Assistant's cards of a turn", () => {
     const asking = (decided: boolean, ...turns: ChatNoteTurn[]) => turnMessages(t, 'c', { turns }, (at) => turnCards(t, at, () => decided)).flatMap((message) => message.cards ?? []).filter((card) => card.asks !== false).map((card) => card.render?.renderer);
     expect(asking(false, turn)).toEqual([REPORT_RENDERER, CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send]);
     expect(asking(true, turn, chatTurn('user', 'A.'))).toEqual([REPORT_RENDERER]);
+  });
+
+  it('what nobody asked for has a row above each sentence, no Retry, and leaves a question before it open', () => {
+    const news = [{ ability: 'demo', id: '1', why: 'waits' as const }, { ability: 'demo', id: '2', why: 'broken' as const }];
+    const asked = chatTurn('assistant', 'Hello.', { meta: { questions: [{ q: 'Platform?', options: ['A', 'B'] }] } });
+    const [, first, said, second, saidToo, ...more] = messagesOf(asked, chatTurn('assistant', 'The plan is ready.\n\nIt stopped.', { meta: { news } }));
+    expect([first, second].map((message) => message?.cards?.map(({ render }) => render))).toEqual([[{ renderer: THING_RENDERER, data: news[0] }], [{ renderer: THING_RENDERER, data: news[1] }]]);
+    expect([said, saidToo].map((message) => [message?.text, message?.actions?.map(({ id }) => id)])).toEqual([['The plan is ready.', ['copy']], ['It stopped.', ['copy']]]);
+    expect(more).toEqual([]);
+    expect(messagesOf(asked, chatTurn('assistant', 'Ready.', { meta: { news: news.slice(0, 1) } }))[0]!.cards!.some(({ asks }) => asks !== false)).toBe(true);
+    // Changed by hand: nobody can tell which sentence is whose.
+    expect(messagesOf(chatTurn('assistant', 'One.', { meta: { news } })).map(({ text, cards }) => [text, cards?.length ?? 0])).toEqual([['', 2], ['One.', 0]]);
   });
 
   it('the button for the web stands below the last answer alone, and keeps an answer that did something', () => {

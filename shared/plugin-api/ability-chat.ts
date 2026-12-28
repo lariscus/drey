@@ -2,7 +2,7 @@
  * The other side of abilities (SDK 1.267, ADR-0204): what the plugin that holds the conversation with the owner needs to
  * offer them. Drey holds the rules. The conversation keeps the cards and the marks of its chat, and hands over his click.
  */
-import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
+import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityNews, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
 import type { Unsubscribe } from './main-plugin-api';
 
 /** A call that waits for the owner's click: what its card shows, and all that the click needs. The chat keeps it as it is. */
@@ -90,6 +90,20 @@ export interface AbilityState {
   readonly closed?: true;
 }
 
+/** SDK 1.275: what an ability has to say by itself, judged for the reader. */
+export interface AbilityNewsList {
+  readonly ability: string;
+  /** Null: the plugin does not know yet, or could not be asked. */
+  readonly news: readonly AbilityNewsSaid[] | null;
+}
+
+export interface AbilityNewsSaid extends Pick<AbilityNews, 'id' | 'why' | 'key'> {
+  /** In one line; null: held back from this reader. */
+  readonly text: string | null;
+  readonly private: boolean;
+  readonly foreign: readonly string[];
+}
+
 /** SDK 1.268: the chats that belong to things, from the plugin that keeps the chats. */
 export interface AbilityChats {
   /** Shows the newest chat of the thing in that window, or a new one that belongs to it. */
@@ -114,6 +128,8 @@ export interface PluginAbilities {
   openChat(ability: string, id: string, windowId: number): boolean;
   /** The lines of all abilities for one message. */
   states(request: AbilityRequest): Promise<readonly AbilityState[]>;
+  /** SDK 1.275: what waits or is broken by now, of every ability that says so. */
+  news(request: AbilityRequest): Promise<readonly AbilityNewsList[]>;
   press(press: AbilityPress): Promise<AbilityPressed>;
   /** A thing as it is now; null: it is gone, or its plugin is. */
   thing(ability: string, id: string): Promise<AbilityThing | null>;

@@ -24,6 +24,11 @@ export interface AbilityCardData {
   readonly card: ChatCardEntry;
 }
 
+/** A thing's row; `why`: she speaks of it by herself. */
+interface ThingRowData extends ThingRef {
+  readonly why?: 'waits' | 'broken';
+}
+
 type CardApi = Pick<DreyPluginApi, 'backend' | 'i18n' | 'ui'>;
 
 /** The cards of an answer's calls, and one row for each thing they name. */
@@ -46,6 +51,13 @@ export function abilityCards({ id, chat, turn }: ModelTurn): ConversationCard[] 
   }
   return [...cards, ...things.values()];
 }
+
+/** A row for each thing she speaks of by herself. */
+export const newsCards = ({ id, turn }: ModelTurn): ConversationCard[] =>
+  (turn.meta.news ?? []).map(({ ability, id: thing, why }, at) => {
+    const data: ThingRowData = { ability, id: thing, why };
+    return { id: `${id}.news${at}`, kind: 'card', text: '', asks: false, render: { renderer: THING_RENDERER, data } };
+  });
 
 /** The input as rows of name and value, but for what the title says: the click runs exactly this. */
 function inputRows({ args, title, button }: ChatCardEntry['ask']): HTMLElement | null {
@@ -240,7 +252,7 @@ export class AbilityCardViews {
   }
 
   /** A row for a thing: hidden until it is read, and where it is gone. */
-  private thing(ref: ThingRef): ConversationCardDrawn {
+  private thing({ why, ...ref }: ThingRowData): ConversationCardDrawn {
     const row = el('button', 'report-filed ability-thing') as HTMLButtonElement;
     row.type = 'button';
     row.hidden = true;
@@ -251,7 +263,7 @@ export class AbilityCardViews {
       void this.api.backend.invoke(ABILITY_IPC.thing, ref).then(
         (found) => {
           if (look === looks) {
-            this.fill(row, found as AbilityThing | null);
+            this.fill(row, found as AbilityThing | null, why);
           }
         },
         () => undefined, // the last known state stands
@@ -262,10 +274,10 @@ export class AbilityCardViews {
     return { node: row, destroy: () => void this.onScreen.delete(read) };
   }
 
-  private fill(row: HTMLElement, thing: AbilityThing | null): void {
+  private fill(row: HTMLElement, thing: AbilityThing | null, why: ThingRowData['why']): void {
     row.hidden = thing === null;
     if (thing !== null) {
-      row.replaceChildren(this.api.ui.icon('layers'), el('span', 'ability-thing-title', shown(thing.title)), el('span', 'ability-thing-state', shown(thing.state ?? '')));
+      row.replaceChildren(this.api.ui.icon(why === undefined ? 'layers' : why === 'broken' ? 'triangle-alert' : 'bell'), el('span', 'ability-thing-title', shown(thing.title)), el('span', 'ability-thing-state', shown(thing.state ?? '')));
     }
   }
 }

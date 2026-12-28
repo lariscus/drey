@@ -124,9 +124,37 @@ You say what a call does, and Drey decides what follows from it. In a chat:
   | `ofTab(key)` | Which thing a tab you opened shows. It then stands as a mark above the message field, goes along with the message, and a chat begun there belongs to it. |
   | `tell(id, request)` | What the model should know of it. Read anew for each message that carries the thing, judged like an answer (`files`), and never kept in the chat. |
   | `waiting(ids)` | The things in whose chats something waits for the user. Always the whole list. |
+  | `news(request)` | What the Assistant should say without being asked. See [below](#news). |
   | `ctx.abilities.openChat(ability, id, windowId)` | Shows the chat of a thing, for example from your own list. False: no assistant is switched on. |
 
 - `mcp: true` offers a tool on Drey's MCP server as well. A program gets no card: a deletion, and a tool with `asks`, are asked in Drey.
+
+### News
+
+The Assistant speaks by itself only of what waits for the user or is broken, and only if you list it ([ADR-0214](../../docs/09_architecture_decisions/0214-pia-speaks-by-herself-only-of-what-a-plugin-lists.md)):
+
+```ts
+things: {
+  read: async (id) => bedOf(id),
+  news: async () =>
+    beds === null
+      ? null // not read yet
+      : beds.filter((bed) => bed.dry).map((bed) => ({
+          id: bed.id,
+          why: 'waits',
+          key: `dry-${bed.drySince}`,
+          text: ctx.i18n.t('garden.news.dry'),
+        })),
+},
+onChange: (changed) => onBedsChanged(changed),
+```
+
+1. **Answer with all that waits now**, not with what happened last. Drey asks at the start and after each `changed()`, and says only what is new. Leave out what is settled.
+2. **Answer `null` until you know.** `[]` means that nothing waits, and what comes after it is said again.
+3. **`key` is the occasion.** With the same key nothing is said twice, also when the text is another one. A second plan for the same thing needs another key.
+4. **`text` is one or two sentences for the user**, true by themselves. No model touches them. The title and the state of the thing stand above, so do not repeat them. Name the files it holds something of, as in an answer.
+
+It goes into the newest chat of the thing, else into the chat of the day. Drey waits while the user writes there or an answer is being written, and puts what comes together into one message. With language models or the Assistant off nothing is said, so keep the notices you have. Do not say the same in a chat of your own.
 
 ## Models for Pia
 

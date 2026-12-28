@@ -106,7 +106,7 @@ export async function anyOrderWorld(pick: (n: number) => number) {
   } as unknown as AssistantPorts;
   const state = new AssistantState(ports, createAssistantShared(ports));
   asking = () => state.asking();
-  all.push(createChatTarget({ api, state, reports: { save: () => undefined }, composer: parts(), today: () => '2026-12-22' }).target);
+  all.push(createChatTarget({ api, state, reports: { save: () => undefined }, composer: parts(), unread: { any: () => false, has: () => false, seen: () => undefined, onChange: () => () => undefined }, today: () => '2026-12-22' }).target);
   all.push(relay.target);
 
   const targets = createTargetController(api, { ...hostParts(api), targets: () => all });
