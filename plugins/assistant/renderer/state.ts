@@ -206,7 +206,7 @@ export class AssistantState {
   }
 
   /**
-   * req-585, req-697: places the chat on a work — a note or a thing (its chats; a new one binds to it) or the day — opening
+   * req-585, req-697: places the chat on a work, a note or a thing (its chats; a new one binds to it) or the day, opening
    * its newest chat or a new one; `chat` opens that chat instead, `null` a new one. Skipped while a turn runs.
    */
   async followWork(work: PanelWork, chat?: string | null): Promise<void> {
