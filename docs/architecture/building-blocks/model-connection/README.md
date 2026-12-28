@@ -13,7 +13,7 @@ A **model connection** is one configured way to reach a model: provider, address
 **It is responsible for**
 
 - one call form for every provider, and picking the provider from Settings;
-- the two HTTP dialects (OpenAI-compatible and Anthropic Messages) and the command-line program;
+- the two HTTP dialects (OpenAI-compatible and Anthropic Messages), the command-line program, and the models plugins bring;
 - the tool loop: the model asks for a tool, Drey runs it, the result goes back;
 - cancelling a generation, and a log of the HTTP traffic for the owner;
 - web search, web fetch and external tool servers, with the owner's approval;
@@ -37,6 +37,7 @@ A **model connection** is one configured way to reach a model: provider, address
 | `runToolLoop` and the dialect adapters | The HTTP providers, Crew's engine, the companion package | Same tool behaviour and wire format in every process |
 | `AssistantToolbox` | Plugin host, on a call that asks for external tools | Offer and run web and tool-server tools |
 | `runWebSearch` and the web fetch | `AssistantToolbox`, Crew's engine | Search and fetch without depending on Drey |
+| `ModelSources` | The plugin host, for `ctx.models` and the list of models | Register the models of a plugin, say what each can do |
 | `BudgetService` | Settings, status bar, plugins that report spend | Set a budget, record spend, show the state |
 
 **Uses**
@@ -82,6 +83,14 @@ Both providers send through `LoggedHttp`. Every request goes through `modelFetch
 ### `ClaudeCodeCliProvider`: a program instead of an address
 
 `ClaudeCodeCliProvider` runs Claude Code as a program, sends the prompt on its input and reads its output line by line. It starts the program with no built-in tools, no tool servers, no settings, no skills, and in an empty folder. So the program answers from the prompt only. Images go in with the prompt, as one message of the program's JSON input. It can continue its own session. Stop ends the program with everything it started: on Windows the process tree, elsewhere the process group that the program leads. A program that is not installed is named as such, on Windows after a look at the search path, because the shell there only reports an exit code. What does not depend on Claude Code, that is starting a program, reading its lines and ending it, stands in the base class `CliProviderBase`; `CliReply` puts the answer together from the lines.
+
+### `PluginModelClient`: a model a plugin brings
+
+`PluginModelClient` answers while the owner has chosen a model that a plugin registered with `ctx.models` ([ADR-0211](../../../09_architecture_decisions/0211-a-plugin-brings-models-and-drey-lends-them-its-tools.md)). `ModelSources` holds the registered models with what each can do. The choice (`llm.pluginModel`) lies over the connection in Settings and leaves it as it is; `activeLlm` says where a request goes now, and everything that decides about a request asks it. Such a model takes nothing over from the provider: no key, no address, and *May read private folders* has a switch of its own for each source.
+
+The program behind it runs its own tool loop, so Drey cannot hand over a result round by round. `PluginAnswer` runs one answer: it starts the program through the plugin with the whole prompt, reads its stream, and does at each tool call what `runToolLoop` does for a provider. It runs one call after the other through the same `runToolCall`, keeps the round budget, ends at a tool that ends the turn, and asks the caller before the start and before each result whether the request may still go there.
+
+`AnswerTools` is the way the program reaches the tools: an MCP server on the loopback address with a random port and a random key, made for one answer and closed with it. Each answer is a stream that opens at once and says every 20 seconds that the call still runs, because programs give up a silent one while the owner has not clicked yet. If the program closes the connection of a call, the call's signal aborts: the question leaves the screen and a late click does nothing.
 
 ### `toAnthropicMessages` and its neighbours: the dialect adapters
 

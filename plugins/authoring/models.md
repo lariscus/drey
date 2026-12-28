@@ -4,6 +4,7 @@ Part of the [plugin guide](../AUTHORING.md). `MainChatOptions` is in [`shared/pl
 
 - [Calling the model](#calling-the-model)
 - [Abilities](#abilities): what the Assistant can do with your plugin
+- [Models for Pia](#models-for-pia): a program or service of yours that answers in the chat
 - [Pia's memory](#pias-memory): what she remembers about the user and the project
 - [Tools of your own](#tools-of-your-own) for one call, [tool groups](#tool-groups) for every chat and for the MCP server
 - [Guides](#guides): what a model should know of your plugin
@@ -126,6 +127,42 @@ You say what a call does, and Drey decides what follows from it. In a chat:
   | `ctx.abilities.openChat(ability, id, windowId)` | Shows the chat of a thing, for example from your own list. False: no assistant is switched on. |
 
 - `mcp: true` offers a tool on Drey's MCP server as well. A program gets no card: a deletion, and a tool with `asks`, are asked in Drey.
+
+## Models for Pia
+
+A plugin can bring models that answer in Pia's chat ([ADR-0211](../../docs/09_architecture_decisions/0211-a-plugin-brings-models-and-drey-lends-them-its-tools.md)). It starts a program that has a tool loop of its own, or asks a service, and hands back a stream. The user picks such a model in the composer:
+
+```ts
+ctx.models.register({
+  id: 'my-plugin',
+  name: 'My program',
+  leavesComputer: true,
+  models: () => [
+    { id: 'large', name: 'Large 2', account: 'Work', tools: true, pictures: true, pdfs: ctx.i18n.t('my.no_pdf'), efforts: ['low', 'high'], contextTokens: 200_000 },
+  ],
+  answer: async function* (request) {
+    for await (const line of startProgram(request)) {
+      yield* eventsOf(line);
+    }
+  },
+});
+```
+
+The types with all they ask of you are in [`shared/plugin-api/models.ts`](../../shared/plugin-api/models.ts), a whole example is [`test-support/scripted-models/main.cjs`](../../test-support/scripted-models/main.cjs). In short:
+
+- **Drey keeps the prompt, the tools, the chat and the rules.** You get `system` and `prompt` with the whole conversation each time. Keep no session and nothing of a request, for it can hold private text.
+- **The tools are an MCP server for this one answer.** Give the program `tools.url` and `tools.key`, and none of its own tools. The key goes into no log and no command line.
+- **A call can wait for the user's click for hours.** Hand `tools.callTimeoutMs` to the program as its limit for one call. In the `mcp.json` of Claude Code:
+
+  ```json
+  { "mcpServers": { "pia": { "type": "http", "url": "…", "headers": { "Authorization": "Bearer …" }, "timeout": 604800000 } } }
+  ```
+
+- **If the program puts something before a tool's name**, such as `mcp__pia__`, put it there in `system` too. `tools.names` has the names to look for.
+- **Yield `step` before each reply of the model**, `usage` for each request, and `end` last. `refused` is for an account that takes nothing now; its reason is shown.
+- **When `request.signal` aborts**, ask the program to stop, and end its process if it does not.
+- **What a model cannot do** is a sentence for the user in place of `true`. A model with `unavailable` stays in the list, greyed. Call the `changed` of `onChange` when something of this changes.
+- The user decides for each source whether it may read *Private* folders. Drey judges each request; there is nothing for you to check.
 
 ## Pia's memory
 
