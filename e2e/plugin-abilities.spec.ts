@@ -84,11 +84,19 @@ async function picture(page: Page, name: string): Promise<void> {
   }
 }
 
-/** Ends Drey as a crash does. */
+const alive = (pid: number): boolean => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+
+/** Ends Drey as Task Manager does: none of its own quit runs. Its helpers hold the user data a moment longer. */
 async function kill(app: ElectronApplication): Promise<void> {
-  const gone = new Promise((resolve) => app.process().once('exit', resolve));
-  app.process().kill();
-  await gone;
+  const pids = await app.evaluate(({ app: drey }) => [process.pid, ...drey.getAppMetrics().map(({ pid }) => pid)]);
+  process.kill(pids[0]!, 'SIGKILL');
+  await expect.poll(() => pids.filter(alive), { timeout: 20_000 }).toEqual([]);
 }
 
 test('a call waits on a card, runs once on his click, and stands after a restart', async ({ page, electronApp, dreyApp, userDataDir, runs }) => {
