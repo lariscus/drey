@@ -2,14 +2,15 @@ import { _electron, type ElectronApplication, type Page } from '@playwright/test
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { openAssistant } from './fixtures/assistant-head';
-import { expect, test as base, waitForStartup } from './fixtures/drey';
-import { lastOf, ScriptedModel } from './fixtures/scripted-model';
+import { expect, test as base, vaultDirOf, waitForStartup } from './fixtures/drey';
+import { lastOf, ScriptedModel, type ModelRequest } from './fixtures/scripted-model';
 import { workerPort } from './fixtures/worker-port';
 import { PLUGIN_API_VERSION } from '../shared/plugin-api/versions';
 
 /**
  * A plugin of somebody else gives the Assistant abilities (ADR-0204), in the built app: a call that changes something
- * waits on a card, his click runs it once, and card and result are there after Drey was ended and started again.
+ * waits on a card, his click runs it once, and card and result are there after Drey was ended and started again. What a
+ * tab of the plugin shows goes along with a message, and the plugin leads back to the chat that belongs to it.
  */
 const OUT = process.env['DREY_BOARD_OUT'] ?? '';
 const PORT = workerPort(27511);
@@ -17,6 +18,7 @@ const model = new ScriptedModel([
   { name: 'title', when: { noTools: true }, reply: { content: 'Garden' } },
   { name: 'waits', when: { toolResult: /has not run yet/ }, reply: { content: 'It waits for your click.' } },
   { name: 'dig', when: { user: /Dig/, offers: 'garden_dig' }, reply: { toolCalls: [{ name: 'garden_dig', args: { where: 'beside the pond' } }] } },
+  { name: 'hello', when: { user: /Hello/ }, reply: { content: 'Hello.' } },
   { name: 'plant', when: { user: /Plant/, offers: 'garden_plant' }, reply: { toolCalls: [{ name: 'garden_plant', args: { what: 'an oak' } }] } },
 ]);
 
@@ -28,11 +30,17 @@ let trees = 0;
 module.exports = { activate(ctx) {
   let changed = () => {};
   const text = (name) => ({ type: 'object', properties: { [name]: { type: 'string' } }, required: [name] });
+  ctx.ipc.handle('chat', (id, windowId) => ctx.abilities.openChat('garden', id, windowId));
   ctx.abilities.register({
     id: 'garden', name: 'Garden',
     state: async () => trees + ' trees stand in the garden.',
     onChange: (tell) => { changed = tell; return () => {}; },
-    things: { read: async (id) => (id === 'garden' ? { title: 'The garden', state: trees === 1 ? '1 tree' : trees + ' trees' } : null) },
+    things: {
+      read: async (id) => (id === 'garden' ? { title: 'The garden', state: trees === 1 ? '1 tree' : trees + ' trees' } : id === 'bed-1' ? { title: 'The rose bed' } : null),
+      ofTab: (key) => (key === 'garden://bed-1' ? 'bed-1' : null),
+      tell: async (id) => (id === 'bed-1' ? 'Six roses, ' + trees + ' oaks beside them.' : null),
+      waiting: (ids) => fs.writeFileSync(process.env.GARDEN_WAITS, JSON.stringify(ids)),
+    },
     tools: [
       { name: 'garden_plant', title: 'Plant a tree', description: 'Plants a tree.', parameters: text('what'), does: 'changes',
         card: async ({ what }) => ({ title: 'Plant ' + what, button: 'Plant' }),
@@ -44,13 +52,28 @@ module.exports = { activate(ctx) {
   });
 } };`;
 
-const test = base.extend<{ runs: string }>({
+/** A tab for a bed, with a button that leads to the chat about it. */
+const RENDERER = `export default { activate(api) {
+  api.ui.registerDocKind({ kind: 'garden-bed', icon: 'file', serialize: () => ({}), restore: () => {}, mount(el) {
+    const chat = document.createElement('button');
+    chat.textContent = 'Chat about this bed';
+    chat.addEventListener('click', () => void api.backend.invoke('chat', 'bed-1'));
+    el.append(chat);
+    return () => el.replaceChildren();
+  } });
+  window.openBed = () => api.documents.addDoc('garden-bed', 'garden://bed-1', 'Rose bed');
+} };`;
+
+const test = base.extend<{ runs: string; waits: string }>({
+  waits: async ({}, use, testInfo) => use(testInfo.outputPath('waits.json')),
   runs: async ({}, use, testInfo) => use(testInfo.outputPath('runs.txt')),
-  launchEnv: async ({ runs }, use) => use({ GARDEN_RUNS: runs }),
+  launchEnv: async ({ runs, waits }, use) => use({ GARDEN_RUNS: runs, GARDEN_WAITS: waits }),
   extraPluginDir: async ({}, use, testInfo) => {
     const dir = testInfo.outputPath('extra-plugins', 'garden');
     fs.mkdirSync(path.join(dir, 'main'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'garden', name: 'Garden', version: '1.0.0', apiVersion: PLUGIN_API_VERSION.major, main: 'main/index.js' }));
+    fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'garden', name: 'Garden', version: '1.0.0', apiVersion: PLUGIN_API_VERSION.major, main: 'main/index.js', renderer: 'renderer/index.js' }));
+    fs.mkdirSync(path.join(dir, 'renderer'));
+    fs.writeFileSync(path.join(dir, 'renderer', 'index.js'), RENDERER);
     fs.writeFileSync(path.join(dir, 'main', 'index.js'), MAIN);
     await use(path.dirname(dir));
   },
@@ -150,4 +173,49 @@ test('a call waits on a card, runs once on his click, and stands after a restart
   await picture(third.page, 'ability-unsure');
   expect(done()).toBe('plant an oak\ndig beside the pond\n');
   await kill(third.app);
+});
+
+test('what a tab of the plugin shows goes along, and the plugin leads back to its chat', async ({ page, waits }, testInfo) => {
+  const waiting = (): unknown => (fs.existsSync(waits) ? JSON.parse(fs.readFileSync(waits, 'utf8')) : null);
+  const mark = page.locator('.assistant-panel .composer-chips .chip.lead');
+  const heard = (request: ModelRequest): string => JSON.stringify(request.messages);
+  await expect.poll(waiting).toEqual([]);
+
+  await page.evaluate(() => (window as unknown as { openBed(): void }).openBed());
+  await openAssistant(page);
+  await expect(mark).toHaveText('The rose bed');
+  const before = model.answersOf('plant').length;
+  await ask(page, 'Plant an oak here.');
+  const plant = cardOf(page, 'Plant an oak');
+  await expect(plant.getByRole('button', { name: 'Plant', exact: true })).toBeVisible({ timeout: 30_000 });
+  expect(heard(model.answersOf('plant')[before]!)).toContain('Six roses, 0 oaks beside them.');
+  await expect.poll(waiting).toEqual(['bed-1']);
+  await picture(page, 'thing-mark');
+
+  const chats = path.join(vaultDirOf(testInfo), 'chats');
+  const notes = fs.readdirSync(chats, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.md'));
+  expect(notes).toHaveLength(1);
+  const note = fs.readFileSync(path.join(chats, notes[0]!), 'utf8');
+  expect(note).toContain('about: "garden::bed-1"');
+  expect(note).not.toContain('Six roses');
+
+  await page.locator('.chat-new').filter({ visible: true }).click();
+  await expect(plant).toHaveCount(0);
+  await mark.getByRole('button').click();
+  await expect(mark).toHaveCount(0);
+  await ask(page, 'Hello.');
+  await expect(thread(page)).toContainText('Hello.');
+  await expect.poll(() => model.answersOf('hello').length).toBe(1);
+  expect(heard(model.answersOf('hello')[0]!)).not.toContain('Six roses');
+
+  await page.getByRole('button', { name: 'Chat about this bed' }).click();
+  await expect(plant.getByRole('button', { name: 'Plant', exact: true })).toBeVisible();
+  await expect(mark).toHaveText('The rose bed');
+  await page.locator('.chat-switch').click();
+  await expect(page.locator('.assistant-panel .assistant-chatlist')).toContainText('The rose bed');
+  await picture(page, 'thing-chat-list');
+  await page.keyboard.press('Escape');
+  await plant.getByRole('button', { name: 'Plant', exact: true }).click();
+  await expect(plant).toContainText('1 tree planted');
+  await expect.poll(waiting).toEqual([]);
 });

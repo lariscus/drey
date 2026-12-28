@@ -988,6 +988,11 @@ Before a plugin reaches the internet, you are asked, and only while the **Web** 
 If you chose *Always allow*, Settings → Assistant → **Web** lists it, with **Ask again**.
 After the chat has read a private folder, nothing goes out this way.
 
+What you look at in a plugin can stand as a mark above the message field, like an open
+note. The Assistant then knows how it stands with every message you send. **×** leaves it out. A chat
+you begin there belongs to it: the chat list shows it under that title while you look at it, and the
+chat stays as it is when you open something else.
+
 ### Errands in a note {#errands}
 
 You can leave a task for the Assistant right where you need the result. Write `!assistant`

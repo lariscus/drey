@@ -115,7 +115,15 @@ You say what a call does, and Drey decides what follows from it. In a chat:
 - **After Stop, or when your plugin goes while a call runs, nobody knows whether it was done.** Drey says so and never repeats a call, so stop at `signal` and leave nothing half done.
 - **Name the files your answer holds something of** in `files`, with `of: 'name'` for a name alone. Drey judges them for the reader of the chat and marks the chat. A plain string says that the answer holds nothing of any file.
 - **`guide`** says when to use the tools. They come into the chat once the model has read it; `first: true` is there before. A rule that must hold belongs into the code, for a model can skip the guide.
-- **`things`** are what your ability is about. Name their ids in `shows`, and each stands as a row under the answer, read anew when `onChange` tells so.
+- **`things`** are what your ability is about. Name their ids in `shows`, and each stands as a row under the answer, read anew when `onChange` tells so. A chat can belong to a thing:
+
+  | Member | What it is for |
+  |---|---|
+  | `ofTab(key)` | Which thing a tab you opened shows. It then stands as a mark above the message field, goes along with the message, and a chat begun there belongs to it. |
+  | `tell(id, request)` | What the model should know of it. Read anew for each message that carries the thing, judged like an answer (`files`), and never kept in the chat. |
+  | `waiting(ids)` | The things in whose chats something waits for the user. Always the whole list. |
+  | `ctx.abilities.openChat(ability, id, windowId)` | Shows the chat of a thing, for example from your own list. False: no assistant is switched on. |
+
 - `mcp: true` offers a tool on Drey's MCP server as well. A program gets no card: a deletion, and a tool with `asks`, are asked in Drey.
 
 ## Guides

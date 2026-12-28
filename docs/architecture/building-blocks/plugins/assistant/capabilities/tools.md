@@ -165,6 +165,8 @@ flowchart LR
 4. **A call runs once.** The note says that it runs before it does. After Stop, or if Drey ended meanwhile, the card says that it may have been done, and it never runs again. No text of an answer can stand in the note as a card: `withoutOwnMarks` keeps words that look like a record of Drey's from being read as one.
 5. **What a call read marks the chat** before the model gets the answer, by the files the plugin names. A later model gets the answer only if it may read those files.
 
+**A chat can belong to a thing of an ability**, for example to one bed of the garden. When a tab of the plugin shows a thing, `ThingMarks` puts its title above the message field, and only what stands there goes along. The engine asks the plugin for each message what the model should know of it (`thingsBlock`), marks the chat by the files named, and keeps nothing of the text. The chat note names the thing in `about`. `ThingChats` looks in which of these chats something waits for you and tells the core, which hands each plugin its own list (`AbilityWaiting`).
+
 Abilities go along only where you see the chat: not in an errand, a reply or a review. The tools come in once the model has read the guide of their ability.
 
 ### A page in a tab

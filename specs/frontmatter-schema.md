@@ -237,7 +237,8 @@ Standalone Markdown notes with `kind: chat` frontmatter (plus assistant
 fields `provider` and `model` of the last answer (of the start until there is
 one), optionally `session` — that provider's own session, present only while it
 holds every turn of the chat — and `note` — the bound
-document as `vaultId::relativePath`; absent for an unbound chat. Switching to
+document as `vaultId::relativePath`; absent for an unbound chat, or in its place `about`: the thing of a plugin the
+chat belongs to, as `abilityId::thingId`, quoted; `%`, `"`, `\` and control characters of the id are percent-encoded (ADR-0204). Switching to
 another note does not change the chat that is shown; and `readPrivate: true` once a turn of the chat read a
 *Private* folder, written when that happens and never taken back, also where the
 turn failed or was cut: the chat is then bound to connections allowed to read
