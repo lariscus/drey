@@ -125,7 +125,7 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     const { ability } = one.owner;
     const foreign = request.foreign();
     if (nature.outside === 'world' && !(await ports.askWorld({ ability: ability.id, source: ability.name, tool: one.tool.name, title: one.tool.title, args, once: foreign.includes(OWN_TABS_SOURCE), foreign }, stop))) {
-      return { text: 'The user declined this call.' };
+      return { text: 'Error: the user declined this call.' };
     }
     const { judged, done } = await runAbility(ports, one, args, { facts: facts(), stop, cut, nature });
     conversation.onDone(done);

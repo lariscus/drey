@@ -100,7 +100,7 @@ function ownUseRows(t: Translate, page: Page, call: { readonly state: Transcript
   }
   const asks = page.state === 'waiting' && (page.need?.kind === 'send' || page.need?.kind === 'release');
   const meta = page.state === 'failed' ? t('conversation.step.page.tab_failed') : openedMeta(t, page);
-  return [...rows, { name: asks ? t('conversation.step.verb.asks_first') : stepVerb(t, WEB_TAB_USE_TOOL_NAME), icon: stepIcon(WEB_TAB_USE_TOOL_NAME), state: call.state, target: page.title === '' ? page.site : page.title, ...(meta === null ? {} : { result: meta }), ...detail }];
+  return [...rows, { name: asks ? t('conversation.step.verb.asks_first') : stepVerb(t, WEB_TAB_USE_TOOL_NAME, didRows(t, page).length === 0 ? 'called' : 'done'), icon: stepIcon(WEB_TAB_USE_TOOL_NAME), state: call.state, target: page.title === '' ? page.site : page.title, ...(meta === null ? {} : { result: meta }), ...detail }];
 }
 
 /** The rows of a call that worked with the page: what was typed, what was pressed, and the page after that. */
@@ -111,7 +111,7 @@ function useRows(t: Translate, page: Page, call: { readonly state: TranscriptToo
   const detail = call.detail === undefined ? {} : { detail: call.detail };
   const last = { icon: stepIcon(WEB_PAGE_USE_TOOL_NAME), state: call.state, target: page.title === '' ? page.site : page.title, ...(meta === null ? {} : { result: meta }), ...detail };
   const asks = page.state === 'waiting' && page.need?.kind === 'send';
-  const name = asks ? t('conversation.step.verb.asks_first') : read || rows.length > 0 ? t('conversation.step.verb.read_in_tab') : stepVerb(t, WEB_PAGE_USE_TOOL_NAME);
+  const name = asks ? t('conversation.step.verb.asks_first') : read || rows.length > 0 ? t('conversation.step.verb.read_in_tab') : stepVerb(t, WEB_PAGE_USE_TOOL_NAME, 'called');
   return [...rows, { name, ...last }];
 }
 

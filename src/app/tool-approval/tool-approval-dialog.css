@@ -23,7 +23,16 @@
 }
 
 header {
+  min-height: 0;
+  overflow-y: auto;
   padding: var(--space-4) 20px var(--space-3);
+}
+
+/* A name from a file or a model: whole, with its spaces, however long. */
+h2,
+.place {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .summary {

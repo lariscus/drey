@@ -170,7 +170,7 @@ describe('a change after text from others', () => {
     const config = structuredClone(DEFAULT_APP_CONFIG);
     config.tools.webFetch = { ...config.tools.webFetch, enabled: true, approval: 'ask' };
     const toolbox = new AssistantToolbox(() => config, { server: () => null } as never, async () => false, WEB);
-    expect(await toolbox.runResult('web_fetch', '{"url":"https://example.org"}')).toEqual({ text: 'The user declined this call.' });
+    expect(await toolbox.runResult('web_fetch', '{"url":"https://example.org"}')).toEqual({ text: 'Error: the user declined this call.' });
     expect(await toolbox.runResult(REMOTE, '{}')).toEqual({ text: `Error: unknown tool ${REMOTE}.` });
     expect(w.asked).toEqual([]);
   });

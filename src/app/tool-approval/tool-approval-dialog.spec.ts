@@ -4,6 +4,8 @@ import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog';
 import { ConfirmationService } from '../llm';
 import { ToolApprovalDialog } from './tool-approval-dialog';
 import { ToolApprovalService } from './tool-approval.service';
+import type { VaultStatus } from '../../../shared/ipc-api';
+import { VaultService } from '../vault';
 
 /** Names, paths and texts of a question come from models, files and servers: none may look like another one. */
 const TURNED = '\u202e';
@@ -48,6 +50,32 @@ describe('a question with hostile names', () => {
       expect(shown(ToolApprovalDialog)).toContain(`${who} wants to run`);
       approvals.withdraw(1);
     }
+  });
+
+  it('asks in his words for a tool of the vault, every value whole and as it will be used', () => {
+    const approvals = TestBed.inject(ToolApprovalService);
+    const vaults = TestBed.inject(VaultService);
+    const folder = (name: string) => ({ id: name, name, path: name, active: false, missing: false }) as unknown as VaultStatus;
+    vaults.vaults.set([folder('vault')]);
+    const ask = (tool: string, args: Record<string, unknown>): string => {
+      approvals.enqueue({ id: 1, source: 'vault', sourceName: 'Vault', tool, args, once: true });
+      const text = shown(ToolApprovalDialog);
+      approvals.withdraw(1);
+      return text;
+    };
+    const long = 'n'.repeat(300);
+    const deletion = ask('vault_delete', { path: `garden/${long}${TURNED}fdp.md`, vault: 'vault' });
+    expect(deletion).toContain(`Delete ${long}\\u202efdp.md?`);
+    expect(deletion).toMatch(/ garden *Cancel *Delete/);
+    expect(deletion).not.toMatch(/vault_delete|\{|Allow|Deny/);
+    expect(deletion).not.toContain(TURNED);
+    vaults.vaults.set([folder('vault'), folder('work')]);
+    expect(ask('vault_delete', { path: 'pond.md', vault: 'work' })).toMatch(/Delete pond\.md\? +work *Cancel/);
+    expect(ask('vault_move', { from: 'a/pond.md', to: 'b/../\npond.md', vault: 'work', private: 'a/diary' })).toMatch(/work\/a *To b\/\.\.\/\\npond\.md *Holds private folders: a\/diary/);
+    expect(ask('vault_comment_reply', { path: 'pond.md', thread: 'c3', text: 'Six frogs.', vault: 'work' })).toMatch(/Reply to a comment on pond\.md\? *work *Six frogs\. *Cancel *Reply/);
+    // An argument without words here: the whole call, as before.
+    expect(ask('vault_delete', { path: 'pond.md', vault: 'work', also: 'x' })).toContain('"also": "x"');
+    expect(ask('vault_comment_add', { path: 'pond.md', quote: 'q', text: 't', wordings: [], vault: 'work' })).toContain('"wordings"');
   });
 
   it('writes them out in a change', () => {

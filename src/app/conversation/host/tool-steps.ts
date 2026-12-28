@@ -8,6 +8,7 @@
  * `src/app/conversation/`), handed in as `t`.
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
+import type { TranscriptToolState } from '../../../../shared/plugin-api/renderer';
 import { readsOwnTabs, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TAB_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
 import { PICTURE_NOT_SHOWN, WEB_PICTURE_TOOL_NAME } from '../../../../shared/web-picture-tool';
 import { pagesShown } from '../../../../shared/pdf-text';
@@ -45,6 +46,7 @@ const ICONS: Readonly<Record<string, string>> = {
   vault_delete: 'trash',
   vault_comments: 'message-square',
   vault_comment_reply: 'message-square',
+  vault_comment_add: 'message-square',
   vault_comment_resolve: 'check',
   tasks_list: 'check-square',
   web_search: 'globe',
@@ -86,6 +88,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_delete: 'conversation.step.verb.deleted',
   vault_comments: 'conversation.step.verb.read_comments',
   vault_comment_reply: 'conversation.step.verb.replied',
+  vault_comment_add: 'conversation.step.verb.commented',
   vault_comment_resolve: 'conversation.step.verb.resolved',
   tasks_list: 'conversation.step.verb.listed_tasks',
   web_search: 'conversation.step.verb.searched_the_web',
@@ -104,6 +107,38 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   journal_read: 'conversation.step.verb.read_journal',
   propose: 'conversation.step.verb.proposed',
 };
+
+/**
+ * What a row says while its call runs or waits for him, and after it was refused, stopped or failed: what was to be
+ * done, never that it happened. A tool that only reads what is his own keeps its one verb.
+ */
+const WANTED: Readonly<Record<string, MessageKey>> = {
+  vault_edit: 'conversation.step.wanted.edit',
+  errand_write: 'conversation.step.wanted.errand',
+  vault_propose: 'conversation.step.wanted.suggest',
+  vault_write: 'conversation.step.wanted.write',
+  vault_drawing_change: 'conversation.step.wanted.change_drawing',
+  vault_drawing_create: 'conversation.step.wanted.make_drawing',
+  file_report: 'conversation.step.wanted.prepare',
+  vault_move: 'conversation.step.wanted.move',
+  vault_delete: 'conversation.step.wanted.delete',
+  vault_comment_reply: 'conversation.step.wanted.reply',
+  vault_comment_add: 'conversation.step.wanted.comment',
+  vault_comment_resolve: 'conversation.step.wanted.resolve',
+  web_search: 'conversation.step.wanted.search_the_web',
+  web_fetch: 'conversation.step.wanted.fetch',
+  [WEB_PAGE_OPEN_TOOL_NAME]: 'conversation.step.wanted.open_in_tab',
+  [WEB_PAGE_USE_TOOL_NAME]: 'conversation.step.wanted.use_page',
+  [WEB_TAB_USE_TOOL_NAME]: 'conversation.step.wanted.use_tab',
+  skill_draft: 'conversation.step.wanted.write_skill',
+  propose: 'conversation.step.wanted.propose',
+};
+
+/** Marks a kind of the summary line whose call did not happen (yet). */
+const NOT_DONE = '!';
+
+/** The kind a call counts under once it is known whether it was done. */
+export const summaryKind = (kind: string, done: boolean): string => (done || WANTED[kind] === undefined ? kind : `${NOT_DONE}${kind}`);
 
 /** Each tool's words in the summary line: an ICU plural on `count` (req-939: from the catalog). */
 const SUMMARY: Readonly<Record<string, MessageKey>> = {
@@ -127,6 +162,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_delete: 'conversation.step.summary.vault_delete',
   vault_comments: 'conversation.step.summary.vault_comments',
   vault_comment_reply: 'conversation.step.summary.vault_comment_reply',
+  vault_comment_add: 'conversation.step.summary.vault_comment_add',
   vault_comment_resolve: 'conversation.step.summary.vault_comment_resolve',
   tasks_list: 'conversation.step.summary.tasks_list',
   web_search: 'conversation.step.summary.web_search',
@@ -161,8 +197,9 @@ export function stepIcon(name: string): string {
   return ICONS[name] ?? 'circle-check';
 }
 
-export function stepVerb(t: Translate, name: string): string {
-  const key = VERBS[name];
+/** `state`: the call's; absent for a row that stands for something done. */
+export function stepVerb(t: Translate, name: string, state: TranscriptToolState = 'done'): string {
+  const key = (state === 'done' ? undefined : WANTED[name]) ?? VERBS[name];
   return key === undefined ? toolDisplayName(name) : t(key);
 }
 
@@ -200,6 +237,10 @@ export function stepSummary(t: Translate, kinds: readonly string[]): string {
   }
   return [...counts.entries()]
     .map(([kind, n]) => {
+      const wanted = kind.startsWith(NOT_DONE) ? WANTED[kind.slice(NOT_DONE.length)] : undefined;
+      if (wanted !== undefined) {
+        return n === 1 ? t(wanted) : t('conversation.step.mcp_count', { name: t(wanted), count: n });
+      }
       const key = SUMMARY[kind];
       if (key !== undefined) {
         return t(key, { count: n });

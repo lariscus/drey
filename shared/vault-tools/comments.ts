@@ -63,7 +63,7 @@ export async function locateForChange(call: CommentCall, args: Record<string, un
  */
 export async function askedRefusal(call: CommentCall, found: Located, tool: string, args: Record<string, unknown>): Promise<McpToolResult | null> {
   const privateRead = await call.scope.writeAsks(found.vault.id, reviewSidecarPathFor(found.path));
-  return askedToComment(call, { tool, args: { ...args, vault: found.vault.name }, privateRead });
+  return askedToComment(call, { tool, args: { ...args, path: found.path, vault: found.vault.name }, privateRead });
 }
 
 /** The question itself, for a comment of any store: null when none is needed or the owner agreed. */

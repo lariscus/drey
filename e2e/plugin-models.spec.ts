@@ -69,7 +69,10 @@ test('a model of a plugin is picked, reads a note, and deletes one only on his c
 
   const dialog = page.locator('app-tool-approval-dialog [role="dialog"]');
   await ask(page, 'call vault_delete {"path":"pond.md"}');
-  await expect(dialog).toContainText('pond.md', { timeout: 30_000 });
+  await expect(dialog).toContainText('Delete pond.md?', { timeout: 30_000 });
+  // Nothing has happened yet, and the row does not say it has.
+  await expect(thread(page)).toContainText('Delete pond.md');
+  await expect(thread(page)).not.toContainText('Deleted');
   await shot(page, 'waits');
   await page.evaluate(() => document.querySelector<HTMLElement>('.assistant-panel .assistant-composer button.stop')?.click());
   await expect(dialog).toHaveCount(0);
@@ -78,7 +81,7 @@ test('a model of a plugin is picked, reads a note, and deletes one only on his c
   // The stopped question stands in the field again.
   await expect(page.locator('.assistant-panel .assistant-composer .cm-content').first()).toContainText('vault_delete');
   await ask(page, '');
-  await dialog.getByRole('button', { name: 'Allow' }).first().click({ timeout: 30_000 });
+  await dialog.getByRole('button', { name: 'Delete' }).click({ timeout: 30_000 });
   await expect.poll(() => fs.existsSync(note), { timeout: 30_000 }).toBe(false);
 
   await button.click();

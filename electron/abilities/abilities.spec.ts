@@ -64,7 +64,7 @@ describe('a tool of an ability in a chat', () => {
     await chat({ web: true, foreign: [OWN_TABS_SOURCE] }).call('demo_look');
     expect(worldAsked.map(({ ability, tool: name, once }) => [ability, name, once])).toEqual([['demo', 'demo_look', false], ['demo', 'demo_look', true]]);
     says.world = false;
-    expect((await chat({ web: true }).call('demo_look')).text).toBe('The user declined this call.');
+    expect((await chat({ web: true }).call('demo_look')).text).toBe('Error: the user declined this call.');
     expect(one.got).toHaveLength(2);
   });
 

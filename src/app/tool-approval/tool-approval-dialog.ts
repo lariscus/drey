@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, HostListener, computed, inject } fr
 import { visibleArgs, visibleLine } from '../../../shared/visible-text';
 import { I18nPipe, I18nService } from '../i18n';
 import { foreignReason } from '../llm';
+import { VaultService } from '../vault';
 import { ToolApprovalService } from './tool-approval.service';
+import { vaultQuestion } from './vault-question';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { ModalFocusDirective } from '../services/modal-focus.directive';
 
@@ -20,9 +22,16 @@ import { ModalFocusDirective } from '../services/modal-focus.directive';
 export class ToolApprovalDialog {
   protected readonly approvals = inject(ToolApprovalService);
   private readonly i18n = inject(I18nService);
+  private readonly vaults = inject(VaultService).vaults;
 
   protected readonly request = computed(() => this.approvals.pending());
   protected readonly waiting = computed(() => this.approvals.waiting());
+  /** The question in his words, for Drey's own vault tools; null: the call is shown as it is. */
+  protected readonly plain = computed(() => {
+    const request = this.request();
+    const [only, ...more] = this.vaults();
+    return request === null ? null : vaultQuestion(this.i18n, request, more.length === 0 ? (only?.name ?? null) : null);
+  });
   /** The address a page named, whole; null for every other question. */
   protected readonly opens = computed(() => {
     const opens = this.request()?.opens;

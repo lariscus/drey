@@ -101,7 +101,7 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
       return null;
     }
     const agreed = await ports.confirm({ path, before: '', after, mode: 'create', vaultId: home.vaultId, ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }, signal);
-    return agreed ? null : 'The owner declined the new skill, and nothing was written. Leave it there until he asks.';
+    return agreed ? null : 'Error: the owner declined the new skill, and nothing was written. Leave it there until he asks.';
   };
 
   /** The refusal while something lies in the folder of the new skill, or nobody can say so; null: it is free. */
