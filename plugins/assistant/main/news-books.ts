@@ -6,6 +6,8 @@ const KEY = 'news';
 interface Books {
   readonly told: Record<string, readonly string[]>;
   readonly unread: Record<string, readonly string[]>;
+  /** The chats in which he asked for something that brings an answer later. */
+  readonly asked: Record<string, readonly string[]>;
 }
 
 /** Only lists of words: the file may have been written by anybody. */
@@ -40,6 +42,6 @@ export class NewsBooks {
   }
 
   private books(): Promise<Books> {
-    return (this.read ??= this.config.get<Partial<Books>>(KEY).then((kept) => ({ told: listsOf(kept?.told), unread: listsOf(kept?.unread) })));
+    return (this.read ??= this.config.get<Partial<Books>>(KEY).then((kept) => ({ told: listsOf(kept?.told), unread: listsOf(kept?.unread), asked: listsOf(kept?.asked) })));
   }
 }

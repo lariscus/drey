@@ -1,13 +1,14 @@
 /**
- * Pia speaks without being asked (ADR-0214): only of what a plugin lists as waiting for the owner or broken, each once, in
- * the plugin's own sentence. No model runs, so nothing is started, offered or searched. It stands in the chat of the thing,
- * else in the general chat of the day, and never in a chat in which he writes or she answers: that is looked at again after.
+ * Pia speaks without being asked (ADR-0214): only of what a plugin lists as waiting for the owner, broken or the answer he
+ * asked for, each once, in the plugin's own sentence. No model runs, so nothing is started, offered or searched. An answer
+ * stands in the chat he asked in, all else in the chat of the thing or in the general chat of the day, and never in a chat in which he writes or she answers: that is looked at again after.
  */
 import { dayOfChat, keyOfThing, newsText, type ChatNoteStore, type ConversationMeta } from '../../../shared/conversation';
-import type { AbilityNewsSaid, PluginAbilities } from '../../../shared/plugin-api';
+import type { AbilityDone, AbilityNewsSaid, PluginAbilities } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
 import type { ChatNewsMeta } from '../shared/chat-note.js';
 import type { NewsTold } from '../shared/news.js';
+import { AskedIn } from './asked-in';
 import type { NewsBooks } from './news-books';
 
 /** Reports of one piece of work come one after the other: those of this time are one message. */
@@ -23,6 +24,8 @@ interface Home {
 
 interface Item extends AbilityNewsSaid {
   readonly ability: string;
+  /** The chat in which he asked for it. */
+  readonly asked?: string;
 }
 
 export interface PluginNewsDeps {
@@ -83,7 +86,7 @@ function groupedBy<K>(items: readonly Item[], keyOf: (item: Item) => K): Readonl
 
 /** The chat an entry goes into, `chats` with the newest first; null: a new one of the day. */
 function chatFor(item: Item, chats: readonly ConversationMeta[], day: string): string | null {
-  const own = chats.find(({ about }) => about === keyOfThing(item));
+  const own = chats.find(({ id }) => id === item.asked) ?? chats.find(({ about }) => about === keyOfThing(item));
   return (own ?? chats.find(({ id, about, document }) => about === undefined && document === undefined && dayOfChat(id) === day))?.id ?? null;
 }
 
@@ -93,7 +96,11 @@ export class PluginNews {
   private readonly typed = new Map<string | null, number>();
   private readonly ending = new AbortController();
 
-  constructor(private readonly deps: PluginNewsDeps) {}
+  private readonly askedIn: AskedIn;
+
+  constructor(private readonly deps: PluginNewsDeps) {
+    this.askedIn = new AskedIn({ list: (key) => deps.books.list('asked', key), set: (key, list) => this.keep('asked', key, list) });
+  }
 
   /** Something may be new. */
   readonly look = (): void => this.lookIn(TOGETHER_MS);
@@ -116,9 +123,27 @@ export class PluginNews {
     }
   }
 
+  /** A call that ran in the chat brings him an answer later: it is said there. */
+  asked(chat: string, { ability, reports = [] }: Pick<AbilityDone, 'ability' | 'reports'>): void {
+    if (reports.length === 0) {
+      return;
+    }
+    this.queue('where he asked is not known later', async () => {
+      const home = await this.deps.home();
+      if (home !== null) {
+        await this.askedIn.note(bookOf(home, ability), chat, reports);
+        this.look(); // the answer may be there already
+      }
+    });
+  }
+
   /** He took a question and all after it out of the chat. What was said there and still waits is said again. */
   cut(chat: string): void {
-    this.running = this.running.then(() => this.forget(chat)).catch((error: unknown) => this.deps.log(`what went out of a chat is not said again: ${String(error)}`));
+    this.queue('what went out of a chat is not said again', () => this.forget(chat));
+  }
+
+  private queue(failed: string, work: () => Promise<void>): void {
+    this.running = this.running.then(work).catch((error: unknown) => (this.ending.signal.aborted ? undefined : this.deps.log(`${failed}: ${String(error)}`)));
   }
 
   stop(): void {
@@ -159,7 +184,7 @@ export class PluginNews {
     }
     this.timer ??= setTimeout(() => {
       this.timer = null;
-      this.running = this.running.then(() => this.pass()).catch((error: unknown) => (this.ending.signal.aborted ? undefined : this.deps.log(`what the plugins have to say was not said: ${String(error)}`)));
+      this.queue('what the plugins have to say was not said', () => this.pass());
     }, ms);
   }
 
@@ -205,7 +230,13 @@ export class PluginNews {
         await this.keep('told', book, still);
       }
       const said = new Set(still.map((entry) => toldOf(entry).occasion));
-      due.push(...[...listed].flatMap(([occasion, item]) => (said.has(occasion) ? [] : [{ ...item, ability }])));
+      const asked = await this.askedIn.of(book, (id, occasion) => listed.has(occasion) || unknown.has(id));
+      due.push(
+        ...[...listed].flatMap(([occasion, item]): Item[] => {
+          const chat = asked.get(item.id);
+          return said.has(occasion) || (item.why === 'done' && chat === undefined) ? [] : [{ ...item, ability, ...(item.why === 'done' && chat !== undefined ? { asked: chat } : {}) }];
+        }),
+      );
     }
     return due;
   }
@@ -245,6 +276,7 @@ export class PluginNews {
       for (const [ability, said] of groupedBy(items, (item) => item.ability)) {
         const book = bookOf(home, ability);
         await this.keep('told', book, [...(await this.deps.books.list('told', book)), ...said.map((item) => toldEntry(item, into, at))]);
+        await this.askedIn.said(book, said.filter(({ why }) => why === 'done').map((item) => [item.id, occasionOf(item)]));
       }
       const unread = await this.deps.books.list('unread', home.vaultId);
       await this.keep('unread', home.vaultId, [...unread.filter((one) => one !== into && to.known.includes(one)), into]);

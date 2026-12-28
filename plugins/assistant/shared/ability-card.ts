@@ -38,3 +38,5 @@ export const THINGS_CHANGED = 'ability:changed';
 
 /** Pushed to one window, with a {@link ThingRef}: show the chat of that thing. */
 export const OPEN_THING_CHAT = 'ability:openChat';
+/** The window shows the general chat of the day. */
+export const OPEN_DAY_CHAT = 'ability:openDay';

@@ -20,6 +20,7 @@ function setUp(notes: Record<string, string>) {
     },
     home: async () => ({ vaultId: 'v1', chatsDir: 'notes/chats' }),
     show: (...args) => void shown.push(args),
+    showDay: (windowId) => void shown.push(['day', windowId]),
   });
   let told = 0;
   chats.onWaiting(() => told++);

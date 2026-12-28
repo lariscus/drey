@@ -32,6 +32,8 @@ export interface AbilityDone {
   readonly title: string;
   readonly brief?: string;
   readonly shows?: readonly string[];
+  /** SDK 1.277: the things that bring him an answer later (`AbilityAnswer.reports`). */
+  readonly reports?: readonly string[];
   /** The files its answer holds something of: they are judged again when the answer is sent again. */
   readonly files: readonly AbilityFile[];
 }
@@ -111,13 +113,15 @@ export interface AbilityNewsSaid extends Pick<AbilityNews, 'id' | 'why' | 'key'>
 export interface AbilityChats {
   /** Shows the newest chat of the thing in that window, or a new one that belongs to it. */
   open(ability: string, id: string, windowId: number): void;
+  /** SDK 1.277: shows the newest general chat of today in that window, or a new one. */
+  openDay(windowId: number): void;
   /** The things of the ability in whose chats something waits for the owner. */
   waiting(ability: string): Promise<readonly string[]>;
   /** Told when `waiting` may answer otherwise. */
   onWaiting(changed: () => void): Unsubscribe;
 }
 
-/** `ctx.abilities`. All but `register` and `openChat` is for the plugin that holds the conversation. */
+/** `ctx.abilities`. All but `register`, `openChat` and `openDay` is for the plugin that holds the conversation. */
 export interface PluginAbilities {
   /**
    * Never throws: a part that cannot be taken is left out and logged. The ability goes with the plugin. Once the plugin
@@ -129,6 +133,8 @@ export interface PluginAbilities {
    * False: the owner has no assistant switched on, or the ability is not yours.
    */
   openChat(ability: string, id: string, windowId: number): boolean;
+  /** SDK 1.277: shows the newest general chat of today in that window, or a new one. False: no assistant is switched on. */
+  openDay(windowId: number): boolean;
   /** SDK 1.276: whether the card of this call may be pressed on a page outside Drey. */
   pressedAway(ask: AbilityAsk): boolean;
   /** The lines of all abilities for one message. */

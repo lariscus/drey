@@ -107,6 +107,12 @@ export class Abilities {
     return true;
   }
 
+  openDay(windowId: number): boolean {
+    const chats = this.waits.held();
+    chats?.openDay(windowId);
+    return chats !== null;
+  }
+
   holdChats(pluginId: string, chats: AbilityChats): () => void {
     if (pluginId !== CHATS_OF) {
       this.ports.log(`the plugin "${pluginId}" may not keep the chats of the abilities`);

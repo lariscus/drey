@@ -36,6 +36,8 @@ export class AbilityTurn implements AbilityConversation {
   constructor(
     readonly guidesRead: readonly string[],
     readonly pointed: boolean,
+    /** Told of each call that ran. */
+    private readonly ran: (done: AbilityDone) => void = () => undefined,
   ) {}
 
   started(call: { readonly id: string; readonly name: string }): void {
@@ -45,7 +47,9 @@ export class AbilityTurn implements AbilityConversation {
   readonly onAsk = (ask: AbilityAsk): void => void this.asks.push(ask);
 
   /** A model may give two calls one id: then both hold the files of both. */
-  readonly onDone = (done: AbilityDone): void => {
+  readonly onDone = (ran: AbilityDone): void => {
+    this.ran(ran);
+    const { reports: _reports, ...done } = ran;
     const before = this.calls.get(this.running);
     this.calls.set(this.running, before === undefined ? done : { ...done, files: [...before.files, ...done.files] });
   };

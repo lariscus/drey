@@ -17,7 +17,7 @@ const isUnknown = (entry: AbilityNews | AbilityNewsUnknown): entry is AbilityNew
 function wordsOf(entry: AbilityNews): string | null {
   const { id, key, why, text } = (entry ?? {}) as Partial<AbilityNews>;
   const words = typeof text === 'object' ? text?.text : text;
-  return isText(id) && isText(key) && (why === 'waits' || why === 'broken') && isText(words) ? visibleLine(capResult(words).trim().replace(/\s+/g, ' ')) : null;
+  return isText(id) && isText(key) && (why === 'waits' || why === 'broken' || why === 'done') && isText(words) ? visibleLine(capResult(words).trim().replace(/\s+/g, ' ')) : null;
 }
 
 /** Null: the plugin does not know yet, went, or failed. */
