@@ -4,6 +4,7 @@ import { FolderFiles } from '../../packages/workspace/src/memory/stores/folder-f
 import type { MemoryAbout, MemoryAlone, MemoryStore } from '../../packages/workspace/src/memory/stores/memory-store';
 import { OWNER_MEMORY_DIR, OwnerMemory } from '../../packages/workspace/src/memory/stores/owner-memory';
 import { ProjectMemory } from '../../packages/workspace/src/memory/stores/project-memory';
+import type { MemoryCommits } from './memory-commits';
 
 /** A workspace as the memory needs it. */
 export interface MemoryProject {
@@ -31,6 +32,8 @@ export interface PlacesDeps {
   readonly project: (id?: string) => MemoryProject | null;
   readonly alone: MemoryAlone;
   readonly now: () => Date;
+  /** Absent: nothing is committed. */
+  readonly commits?: Pick<MemoryCommits, 'commit'>;
 }
 
 /**
@@ -54,9 +57,9 @@ export class MemoryPlaces {
     const hidden = own === null ? null : path.join(own, PRIVATE_DIR);
     return [
       ...(own === null ? [] : [this.owner(own, false)]),
-      ...(project === null ? [] : [this.entries(path.join(project.folder, ...MEMORY_DIR.split('/')), project.right === 'private', project.right === 'closed')]),
+      ...(project === null ? [] : [this.shared(project)]),
       ...(hidden === null ? [] : [this.owner(hidden, true)]),
-      ...(hidden === null || project === null || project.right !== 'open' ? [] : [this.entries(path.join(hidden, 'projects', encodeURIComponent(project.id)), true)]),
+      ...(hidden === null || project === null || project.right !== 'open' ? [] : [this.hidden(path.join(hidden, 'projects', encodeURIComponent(project.id)))]),
     ];
   }
 
@@ -64,7 +67,14 @@ export class MemoryPlaces {
     return { about: 'owner', private: isPrivate, closed: false, folder, store: new OwnerMemory(new FolderFiles(folder), this.deps.alone, this.deps.now) };
   }
 
-  private entries(folder: string, isPrivate: boolean, closed = false): MemoryPlace {
-    return { about: 'project', private: isPrivate, closed, folder, store: new ProjectMemory(new FolderFiles(folder), this.deps.alone, this.deps.now) };
+  /** The entries in the project's main folder, which its agents read too. */
+  private shared({ folder: main, right }: MemoryProject): MemoryPlace {
+    const folder = path.join(main, ...MEMORY_DIR.split('/'));
+    const store = new ProjectMemory(new FolderFiles(folder), this.deps.alone, this.deps.now, async (what) => this.deps.commits?.commit(main, what));
+    return { about: 'project', private: right === 'private', closed: right === 'closed', folder, store };
+  }
+
+  private hidden(folder: string): MemoryPlace {
+    return { about: 'project', private: true, closed: false, folder, store: new ProjectMemory(new FolderFiles(folder), this.deps.alone, this.deps.now) };
   }
 }

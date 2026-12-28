@@ -35,6 +35,8 @@ export class ProjectMemory implements MemoryStore {
     private readonly files: MemoryFiles,
     private readonly alone: MemoryAlone,
     private readonly now: () => Date,
+    /** After each change, in the words a commit says it with; a use count is no change. */
+    private readonly changed: (what: string) => Promise<void> = async () => undefined,
   ) {}
 
   /** In the order by use, the new ones first. */
@@ -59,7 +61,7 @@ export class ProjectMemory implements MemoryStore {
       const entry: MemoryEntry = { id: memoryIdFor(title, date, taken), title, body, source: { kind: words === 'confirmed' ? 'pia' : 'owner', date }, use: NO_USE, extra: {} };
       await this.put(entry);
       return { item: itemOf(entry), already: false };
-    });
+    }, ({ item, already }) => (already ? null : `store ${item.id}`));
   }
 
   change(id: string, words: { readonly title?: string; readonly text: string }): Promise<MemoryItem> {
@@ -71,7 +73,7 @@ export class ProjectMemory implements MemoryStore {
       await this.refuseBroken(id);
       await this.put(changed);
       return itemOf(changed);
-    });
+    }, () => `edit ${id}`);
   }
 
   remove(id: string, why: MemoryLeft, by?: string): Promise<MemoryItem> {
@@ -87,7 +89,7 @@ export class ProjectMemory implements MemoryStore {
       await this.files.write(archived(free), serializeMemoryEntry(left));
       await this.files.remove(`${id}.md`);
       return itemOf(left);
-    });
+    }, () => (by === undefined ? `delete ${id}` : `correct ${id} with ${by}`));
   }
 
   restore(id: string): Promise<MemoryItem> {
@@ -103,7 +105,7 @@ export class ProjectMemory implements MemoryStore {
       await this.put(back);
       await this.files.remove(archived(id));
       return itemOf(back);
-    });
+    }, (item) => `restore ${item.id}`);
   }
 
   /** Counts that these were read, once a day each: what helps stays in front. */
@@ -119,13 +121,17 @@ export class ProjectMemory implements MemoryStore {
   }
 
   /** One read and write, and the index after it from what stands there then. */
-  private step<T>(task: (entries: readonly MemoryEntry[], date: string) => Promise<T>): Promise<T> {
+  private step<T>(task: (entries: readonly MemoryEntry[], date: string) => Promise<T>, what: (done: T) => string | null = () => null): Promise<T> {
     return this.alone(projectMemoryLock(this.files.folder), async () => {
       const date = today(this.now());
       const done = await task(await this.entries(), date);
       const text = memoryIndexOf(await this.entries(), date).text;
       if ((await this.files.read(MEMORY_INDEX_FILE).catch(() => null)) !== text) {
         await this.files.write(MEMORY_INDEX_FILE, text);
+      }
+      const said = what(done);
+      if (said !== null) {
+        await this.changed(said);
       }
       return done;
     });

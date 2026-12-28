@@ -527,6 +527,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     workspaces: () => turnProject.listWorkspaces(),
     readPoint,
     serviceHome: serviceHomeOf(),
+    gitProgram,
     changed: () => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.memoryChanged),
     log: (message) => consoleLog(message, 'warn'),
   });

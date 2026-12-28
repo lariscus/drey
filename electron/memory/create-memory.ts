@@ -4,6 +4,7 @@ import { NoteLocks } from '../../packages/workspace/src/note-history/note-locks'
 import { workspacesUnread, type RegisteredWorkspace, type RuledWorkspace } from '../../packages/workspace/src/registered';
 import { decideAccess } from '../../shared/vault-tools';
 import type { ReadPoint } from '../access/read-point';
+import { MemoryCommits } from './memory-commits';
 import { MemoryPage } from './memory-page';
 import { MemoryPlaces, type MemoryProject } from './memory-places';
 import { PiaMemory } from './pia-memory';
@@ -14,6 +15,7 @@ export interface CreateMemoryDeps {
   readonly readPoint: Pick<ReadPoint, 'access'>;
   /** The home of Drey Service: Crew takes its locks there, and both write the same files. */
   readonly serviceHome: string;
+  readonly gitProgram: () => Promise<string>;
   readonly changed: () => void;
   readonly log: (message: string) => void;
 }
@@ -26,6 +28,7 @@ export function createMemory(deps: CreateMemoryDeps): { readonly memory: PiaMemo
     project: (id) => projectOf(deps, id),
     alone: (name, task) => locks.forName(name, task),
     now: () => new Date(),
+    commits: new MemoryCommits(deps.gitProgram, deps.log),
   });
   return { memory: new PiaMemory({ places, changed: deps.changed, log: deps.log }), page: new MemoryPage(places, deps.changed) };
 }
