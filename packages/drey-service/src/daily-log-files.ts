@@ -22,7 +22,7 @@ export interface LogFileSystem {
 export const LOG_DIR = 'logs';
 export const LOG_KEEP_DAYS = 14;
 export const COMBINED_LOG = 'service.log';
-const COMBINED_CAP = 1024 * 1024;
+export const COMBINED_CAP = 1024 * 1024;
 /** The name of a component or of a part, which may have hyphens and digits. */
 const FILE_NAME = /^([a-z][a-z0-9-]*)-(\d{4}-\d{2}-\d{2})\.log$/;
 

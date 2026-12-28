@@ -9,8 +9,8 @@ function printsToFile(): boolean {
 }
 
 /**
- * What the service prints of its log. A start from Drey sends it to `service-start.log`, which nobody shortens, so the
- * file gets the start alone: the log's own files have the rest. A terminal goes on showing every line.
+ * What the service prints of its log. A start from Drey sends it to `service-start.log`, which is shortened only at a start,
+ * so the file gets the start alone: the log's own files have the rest. A terminal goes on showing every line.
  */
 export class StartOutput {
   private started = false;

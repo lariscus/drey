@@ -13,11 +13,12 @@
  * the window process are built here and only here.
  */
 import { execFile, spawn } from 'node:child_process';
-import { closeSync, openSync, promises as fsp } from 'node:fs';
+import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 import { atomicReplace } from '../../../packages/workspace/src/atomic-note-write';
 import type { NamedPart } from './load-parts';
+import { StartLog } from './start-log';
 
 export interface LaunchCommand {
   readonly command: string;
@@ -53,18 +54,23 @@ export function serviceLaunchCommand(target: LaunchTarget): LaunchCommand {
   };
 }
 
-/** Starts the service detached: it outlives the Drey that started it. What it prints while it starts goes to `service-start.log`. */
+/**
+ * Starts the service detached: it outlives the Drey that started it. What it prints while it starts goes to `service-start.log`,
+ * and how it ended, as long as the program that started it runs.
+ */
 export function spawnService(cmd: LaunchCommand, home: string): number | null {
-  const output = openSync(path.join(home, 'service-start.log'), 'w');
-  const child = spawn(cmd.command, [...cmd.args], {
+  const log = new StartLog(home);
+  const child = log.into((output) => spawn(cmd.command, [...cmd.args], {
     // Drey may have been started in its own folder, and Windows keeps the folder a process stands in from being replaced.
     cwd: home,
     env: { ...process.env, ...cmd.env },
     detached: true,
     stdio: ['ignore', output, output],
     windowsHide: true,
-  });
-  closeSync(output);
+  }));
+  const name = `Drey Service (pid ${child.pid ?? '?'})`;
+  log.say(`${name} started`);
+  child.once('exit', (code, signal) => log.say(`${name} ended with ${code === null ? `signal ${signal}` : `exit code ${code}`}`));
   child.unref();
   return child.pid ?? null;
 }
