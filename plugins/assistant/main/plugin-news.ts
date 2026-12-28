@@ -1,7 +1,7 @@
 /**
  * Pia speaks without being asked (ADR-0214): only of what a plugin lists as waiting for the owner, broken or the answer he
- * asked for, each once, in the plugin's own sentence. No model runs, so nothing is started, offered or searched. An answer
- * stands in the chat he asked in, all else in the chat of the thing or in the general chat of the day, and never in a chat in which he writes or she answers: that is looked at again after.
+ * asked for, each once, in the plugin's own sentence. No model runs, so nothing is started, offered or searched. What
+ * comes of something he asked for stands in the chat he asked in, all else in the chat of the thing or in the general chat of the day, and never in a chat in which he writes or she answers: that is looked at again after.
  */
 import { dayOfChat, keyOfThing, newsText, type ChatNoteStore, type ConversationMeta } from '../../../shared/conversation';
 import type { AbilityDone, AbilityNewsSaid, PluginAbilities } from '../../../shared/plugin-api';
@@ -234,7 +234,7 @@ export class PluginNews {
       due.push(
         ...[...listed].flatMap(([occasion, item]): Item[] => {
           const chat = asked.get(item.id);
-          return said.has(occasion) || (item.why === 'done' && chat === undefined) ? [] : [{ ...item, ability, ...(item.why === 'done' && chat !== undefined ? { asked: chat } : {}) }];
+          return said.has(occasion) || (item.why === 'done' && chat === undefined) ? [] : [{ ...item, ability, ...(chat === undefined ? {} : { asked: chat }) }];
         }),
       );
     }

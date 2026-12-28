@@ -101,9 +101,9 @@ describe('Pia speaks by herself', () => {
     w.lists['demo'] = [answer, item('2', { why: 'done' })];
     await w.pass(again);
     await w.pass(again);
-    expect(w.turnsOf(asked).map(({ text }) => text)).toEqual(['Hi.', 'Hello.', 'It was the index.']);
+    expect(w.turnsOf(asked).map(({ text }) => text)).toEqual(['Hi.', 'Hello.', 'It stopped.', 'It was the index.']);
     expect(w.lastOf(asked).meta.news).toEqual([{ ability: 'demo', id: '1', why: 'done' }]);
-    expect([w.turnsOf(TODAY).length, w.turnsOf('chats/2026/12/2026-12-19-own.md').length]).toEqual([2, 3]);
+    expect([w.turnsOf(TODAY).length, w.turnsOf('chats/2026/12/2026-12-19-own.md').length]).toEqual([2, 2]);
     // Once it is off the list, nobody knows where he asked any more.
     w.lists['demo'] = [];
     await w.pass(again);
