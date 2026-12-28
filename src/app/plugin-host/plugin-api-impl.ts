@@ -845,7 +845,7 @@ export class PluginApiFactory {
         drop: (key) => this.drafts.keep(pluginId, key, ''),
       },
       appConfig: {
-        get: async () => windowSettingsOf(await window.dreyApi.getConfig()),
+        get: async () => windowSettingsOf(await window.dreyApi.getConfig(), ((await window.dreyApi.getToolsStatus?.()) ?? []).length > 0),
       },
       backend: {
         invoke: (method, payload) => invokeBackend(method, payload),

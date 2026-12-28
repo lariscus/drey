@@ -4,7 +4,7 @@ import { judgeRead, type JudgeReadDeps } from '../plugin-host';
 import { skillReader, type SkillReaderDeps } from './skill-reader';
 import { SkillShelf, type SkillHome, type SkillShelfDeps } from './skill-shelf';
 
-export interface SkillsPorts extends Pick<SkillShelfDeps, 'store' | 'changed' | 'log'>, Pick<SkillReaderDeps, 'openText'> {
+export interface SkillsPorts extends Pick<SkillShelfDeps, 'store' | 'changed' | 'log'>, Pick<SkillReaderDeps, 'openText' | 'packaged'>, Pick<JudgeReadDeps, 'packagedSkill'> {
   readonly vault: JudgeReadDeps['vaultManager'] & {
     listMarkdownFiles(vaultId?: string, under?: string): Promise<string[]>;
     readFileIfPresent(path: string, vaultId?: string): Promise<{ readonly content: string } | null>;
@@ -31,11 +31,11 @@ export function createSkills(ports: SkillsPorts): { readonly shelf: SkillShelf; 
       listMarkdownFiles: (vaultId, under) => vault.listMarkdownFiles(vaultId, under),
       readFileIfPresent: (path, vaultId) => vault.readFileIfPresent(path, vaultId),
     },
-    judge: (path, reader) => judgeRead({ readPoint, vaultManager: vault }, path, reader),
+    judge: (path, reader) => judgeRead({ readPoint, vaultManager: vault, ...(ports.packagedSkill === undefined ? {} : { packagedSkill: ports.packagedSkill }) }, path, reader),
     readsPrivate: () => readPoint.readsPrivate(),
     store,
     changed,
     log,
   });
-  return { shelf, reader: skillReader({ shelf, home: () => notes()[0] ?? project()[0] ?? null, ...(ports.openText === undefined ? {} : { openText: ports.openText }) }) };
+  return { shelf, reader: skillReader({ shelf, home: () => notes()[0] ?? project()[0] ?? null, ...(ports.packaged === undefined ? {} : { packaged: ports.packaged }), ...(ports.openText === undefined ? {} : { openText: ports.openText }) }) };
 }

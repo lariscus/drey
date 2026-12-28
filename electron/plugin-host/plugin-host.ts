@@ -138,6 +138,10 @@ export interface PluginHostDeps {
   readonly ownsUserData: boolean;
   /** `ctx.plugins` of the plugin with this name (SDK 1.264). */
   readonly pluginsFor: (askedBy: string) => MainPluginContext['plugins'];
+  /** The verdict on a skill of a folder the owner connected (ADR-0204); null: the place is none of one. */
+  readonly packagedSkill?: (at: { readonly vaultId?: string; readonly path: string }, reader: { readonly mayReadPrivate: boolean }) => Promise<{ readonly closed: string | null; readonly private: boolean; readonly foreign?: string } | null>;
+  /** The tool servers of those folders, beside the ones in the settings. */
+  readonly packagedServers?: () => readonly { readonly enabled: boolean }[];
   readonly getMainWindow: () => BrowserWindow | null;
   readonly vaultManager: VaultManager;
   readonly appConfig: AppConfigStore;
@@ -1066,8 +1070,8 @@ export class PluginHost {
       app: this.buildAppContext(plugin, track),
       vault: this.buildVault(plugin, track),
       appConfig: {
-        get: () => mainSettingsOf(this.deps.appConfig.get()),
-        onChange: (cb) => track(this.deps.appConfig.onChange((config) => cb(mainSettingsOf(config)))),
+        get: () => mainSettingsOf(this.deps.appConfig.get(), this.deps.packagedServers?.()),
+        onChange: (cb) => track(this.deps.appConfig.onChange((config) => cb(mainSettingsOf(config, this.deps.packagedServers?.())))),
       },
       config: {
         get: <T>(key: string) => this.configStore.get<T>(id, key),

@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { app, type BrowserWindow, powerMonitor, session } from 'electron';
+import { app, type BrowserWindow, powerMonitor, session, shell } from 'electron';
 import * as path from 'node:path';
 import { CommentDocumentRegistry } from '../shared/comment-documents';
 import { companionSignature, sameAuthor } from '../shared/review';
@@ -12,6 +12,7 @@ import { attachedPdfLine, PDF_MAX_BYTES } from '../shared/pdf-text';
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
+import { AgentPlugins, AgreedStore, folderJudge } from './agent-plugins';
 import { SkillStore, createSkills, type SkillShelf } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
@@ -102,6 +103,10 @@ export interface AppServices {
   readonly changeSteps: ChangeSteps;
   /** The owner's skills and the versions he put into use (ADR-0181). */
   readonly skills: SkillShelf;
+  /** The folders in the Agent Plugins form he connected (ADR-0204). */
+  readonly agentPlugins: AgentPlugins;
+  /** Brings the tool servers in line with the settings and the connected folders. */
+  readonly syncToolServers: () => Promise<void>;
   /** The save lock (ADR-0060), one per note across Drey and Drey Service. */
   readonly noteLocks: NoteLocks;
   readonly vaultManager: VaultManager;
@@ -359,10 +364,23 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     // The connection as Settings hold it now — its flag, model, provider and address (`ConnectionView`).
     connection: () => appConfig.get().llm,
   });
+  const syncToolServers = (): Promise<void> => mcpClients.sync([...appConfig.get().tools.servers, ...agentPlugins.servers()]);
+  const agentPlugins: AgentPlugins = new AgentPlugins({
+    store: new AgreedStore({ root: path.join(app.getPath('userData'), 'agent-plugins'), replace: atomicWriteFile, locks: noteLocks }),
+    judge: folderJudge({ readPoint, vaultManager }),
+    changed: async () => {
+      deps.getMainWindow()?.webContents.send(IPC_CHANNELS.agentPluginsChanged);
+      await syncToolServers();
+    },
+    discard: (folder) => shell.trashItem(folder),
+    log: (message) => consoleLog(message, 'warn'),
+  });
   // ADR-0181: the versions of his skills in use lie in Drey's own data, beside the local versions.
   const skills = createSkills({
     vault: vaultManager,
     readPoint,
+    packaged: () => agentPlugins.skills(),
+    packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     vaults: () => turnProject.listVaults(),
     promptsDirOf: (vaultId) => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts,
     openText: async (vaultId, file) => (await deps.openDocsBridge.peek(vaultId, file))?.content ?? null,
@@ -567,6 +585,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTools,
     guides,
     skills: skills.reader,
+    packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
+    packagedServers: () => agentPlugins.servers(),
     // Plugin vault writes that must be visible immediately (chat notes)
     // run the same external-change round as an MCP write.
     vaultAnnouncer: () => vaultAnnouncer,
@@ -653,6 +673,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     noteHistory,
     changeSteps,
     skills: skills.shelf,
+    agentPlugins,
+    syncToolServers,
     noteLocks,
     vaultManager,
     documentRoutes,
