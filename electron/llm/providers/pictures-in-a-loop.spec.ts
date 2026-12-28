@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatAttachment, ChatMessage, ToolSpec } from '../../../shared/llm';
-import { installFakeFetch, streamReply, type FakeFetch } from '../../testing/fake-fetch';
+import { installFakeFetch, jsonReply, streamReply, type FakeFetch } from '../../testing/fake-fetch';
 import { clientOf, DIALECTS } from './dialects.testing';
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, safeStorage: {} }));
@@ -31,6 +31,17 @@ const pictured = (body: Record<string, unknown> | null): string[] =>
   (body?.['messages'] as Wire[])
     .filter(({ content }) => Array.isArray(content) && content.some((part: { type: string }) => part.type.startsWith('image')))
     .map(({ content }) => (content as readonly { type: string; text?: string }[]).find((part) => part.type === 'text')?.text ?? '');
+
+describe.each(DIALECTS)('the tools of a call on $name', (dialect) => {
+  it.each([[false, false], [true, false], [false, true], [true, true]])('that come in while it runs are offered from the next round on (prompt cache: %s, streamed: %s)', async (promptCache, streamed) => {
+    const plain = { openai: { choices: [{ message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'guide_read', arguments: '{}' } }] } }] }, anthropic: { content: [{ type: 'tool_use', id: 'c1', name: 'guide_read', input: {} }], stop_reason: 'tool_use' } };
+    fake = installFakeFetch(streamed ? [streamReply([dialect.call('guide_read')]), streamReply([dialect.text('Done.'), dialect.end()])] : [jsonReply(dialect.name === 'anthropic' ? plain.anthropic : plain.openai), jsonReply(dialect.body('Done.'))]);
+    const tools = [{ ...TOOL, name: 'guide_read' }];
+    await clientOf(dialect).client.chat(TALK, { promptCache, tools, onToolCall: async () => (tools.push({ ...TOOL, name: 'grow' }), 'Use grow.'), ...(streamed ? { onDelta: () => undefined } : {}) });
+    const names = (body: Record<string, unknown> | null): string[] => (body?.['tools'] as { name?: string; function?: { name: string } }[]).map((one) => one.name ?? one.function!.name);
+    expect(fake.requests.map(({ body }) => names(body))).toEqual([['guide_read'], ['guide_read', 'grow']]);
+  });
+});
 
 describe.each(DIALECTS)('the pictures of a call on $name', (dialect) => {
   it.each([false, true])('ride every round on the turn they came with (prompt cache: %s)', async (promptCache) => {
