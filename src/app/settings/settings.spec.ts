@@ -129,12 +129,13 @@ describe('Settings screen (E13-22)', () => {
 
   describe('a programmatic scroll (D-54)', () => {
     let detail: HTMLElement;
+    let tops: number[];
     const scrollTo = vi.fn();
 
     beforeEach(() => {
       scrollTo.mockClear();
       detail = root.querySelector<HTMLElement>('.detail')!;
-      const tops = [0, 400];
+      tops = [0, 400];
       [...detail.querySelectorAll<HTMLElement>('[data-settings-section]')].forEach((a, i) =>
         Object.defineProperty(a, 'getBoundingClientRect', { value: () => ({ top: tops[i] - detail.scrollTop }) }),
       );
@@ -183,6 +184,19 @@ describe('Settings screen (E13-22)', () => {
       frame(40);
       expect(activeLabel()).toBe('Part two');
       detail.dispatchEvent(new Event('wheel'));
+      frame(10);
+      expect(activeLabel()).toBe('Part one');
+    });
+
+    it('ends at the section, though the page above it grew on the way', async () => {
+      await openPartTwo();
+      tops[1] = 600;
+      frame(388);
+      detail.dispatchEvent(new Event('scrollend'));
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 588 });
+      frame(588);
+      detail.dispatchEvent(new Event('scrollend'));
+      expect(scrollTo).toHaveBeenCalledTimes(2);
       frame(10);
       expect(activeLabel()).toBe('Part one');
     });
