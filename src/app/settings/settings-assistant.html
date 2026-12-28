@@ -1,6 +1,8 @@
 <!-- i18n: catalog -->
 @if (folders.page(); as page) {
   <app-plugin-folder-page [page]="page" />
+} @else if (profiles.page(); as row) {
+  <app-profile-page [row]="row" />
 } @else if (memory.page()) {
   <app-memory-page />
 } @else {
@@ -9,6 +11,7 @@
   >
     <app-settings-assistant-name />
     <app-settings-llm />
+    <app-settings-profiles />
     <app-settings-tools />
     <app-settings-plugin-folders />
     <app-settings-memory />

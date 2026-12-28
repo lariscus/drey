@@ -155,6 +155,9 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
   }
   const out: TranscriptEntry[] = [];
   const live = isLive(message);
+  if (message.by !== undefined) {
+    out.push({ kind: 'notice', key: `${key}.by`, tone: 'name', text: message.by, ...stamp });
+  }
   if (message.author !== undefined || message.via !== undefined) {
     // "Paul via Mission Control": plain words above the answer (board 7a).
     out.push({ kind: 'notice', key: `${key}.who`, tone: 'quiet', text: [message.author, message.via].filter((part) => part !== undefined && part !== '').join(' · '), ...stamp });

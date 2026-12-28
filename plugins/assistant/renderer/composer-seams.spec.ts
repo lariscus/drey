@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ComposerChip, ComposerContext, DreyPluginApi, MentionSource } from '../../../shared/plugin-api/renderer';
 import type { AssistantShared } from './assistant-shared';
 import { fileMentions, registerComposerSeams } from './composer-seams';
+import { ProfilePicks } from './profile-picks';
 import type { VaultFileCache } from './vault-files';
 
 const here: ComposerContext = { responderId: 'assistant', conversation: { id: null } };
@@ -38,7 +39,7 @@ function world() {
     },
   } as unknown as AssistantShared;
   const files = { ensureLoaded: () => Promise.resolve(['notes/plan.md', 'work/the plan.md', 'other.md']) } as unknown as VaultFileCache;
-  const off = registerComposerSeams(api, shared, files);
+  const off = registerComposerSeams(api, shared, files, new ProfilePicks());
   return {
     off,
     offs,

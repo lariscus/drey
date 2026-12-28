@@ -506,6 +506,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       llmTasks: built.llmTasks,
       llmDebug,
       modelSources,
+      turnProfiles: built.turnProfiles,
       spellcheck: built.spellcheck,
       plantuml: built.plantuml,
       budgets: built.budgets,

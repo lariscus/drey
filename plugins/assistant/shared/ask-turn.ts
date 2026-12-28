@@ -22,7 +22,7 @@ import { MAX_IMAGES, parseAskPayload, type AskFile, type AskRequest } from './as
 export const ASSISTANT_ASK_CONTEXT = 'assistant.ask';
 
 /** The fields of an ask that ride the `assistant.ask` block; everything else is the base's. */
-const OWN_FIELDS = ['noteKey', 'crew', 'crewAnswer', 'reply', 'review', 'author', 'answers', 'typed', 'views', 'foreign', 'effort', 'again', 'goOn', 'errand', 'skills', 'about', 'things'] as const;
+const OWN_FIELDS = ['noteKey', 'crew', 'crewAnswer', 'crewPlugin', 'profile', 'pickedModel', 'reply', 'review', 'author', 'answers', 'typed', 'views', 'foreign', 'effort', 'again', 'goOn', 'errand', 'skills', 'about', 'things'] as const;
 
 /**
  * The blocks of a request, for the turn the renderer starts: the Assistant's own, and the selection its chip showed
@@ -52,7 +52,7 @@ export function askNote(request: AskRequest): TurnNote | undefined {
 }
 
 /** What only the Assistant asks of a message from a page outside Drey: main holds it, for a remote turn carries no blocks. */
-export type AwayAsk = Partial<Pick<AskRequest, 'about' | 'things' | 'answers' | 'typed' | 'images' | 'imageVaults'>>;
+export type AwayAsk = Partial<Pick<AskRequest, 'about' | 'things' | 'answers' | 'typed' | 'images' | 'imageVaults' | 'profile' | 'pickedModel' | 'effort'>>;
 
 /**
  * The ask of a turn, through the one rule of a remote turn (D-253, `scopedTurn`). One from a page outside Drey is marked

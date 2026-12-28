@@ -8,7 +8,8 @@
  *
  * The tier is its own tool group (`tools.templates`, ADR-0063). Its write rule defaults to `auto`:
  * template files are small structural content outside the tag index (never user notes);
- * set to `confirm`, a write is shown in the shared diff first (the `confirm` port). A delete, and a write of a
+ * set to `confirm`, a write is shown in the shared diff first (the `confirm` port). A profile that
+ * may not change notes changes no template either ({@link templateRule}). A delete, and a write of a
  * conversation that read *Private* (ADR-0141 rule 3, `asks`), are always asked.
  *
  * Guards are baked into the pure path resolver: names may carry
@@ -24,7 +25,10 @@
  */
 import type { ToolSpec } from '../../../shared/llm';
 import { linkedPictures } from '../../../shared/drawn-pictures';
+import type { MainAppSettings } from '../../../shared/plugin-api';
 import { nobodyToAsk } from '../../../shared/vault-tools';
+
+type VaultWriteMode = MainAppSettings['tools']['vault']['write'];
 
 /** The daily-note seed template — user-deletable, agent-refused. */
 export const DAILY_TEMPLATE_FILE = 'daily.md';
@@ -123,6 +127,13 @@ export interface TemplateChange {
   readonly foreign?: readonly string[];
 }
 
+/** Whether a template may be changed, and unasked: a profile that may not change notes changes none, and else the group's own rule says it. */
+export function templateRule({ vault, templates }: MainAppSettings['tools']): VaultWriteMode {
+  return vault.write === 'off' ? 'off' : templates.write;
+}
+
+const READ_ONLY = 'Error: the profile that answers may not change notes, and a template is one. Nothing was changed. Say what is left to do.';
+
 /** What the tools need from the host; built from the plugin context per ask. */
 export interface TemplateToolsPort {
   /** The configured template folder (vault-relative), e.g. `templates`. */
@@ -140,7 +151,9 @@ export interface TemplateToolsPort {
   remove(path: string): Promise<boolean>;
   /** D-274: why a change at `path` would land outside the vault (a folder link); null or absent: it lands inside. */
   landingRefusal?(path: string): Promise<string | null>;
-  /** Asks the user about one change before it is applied; `null` or absent means the group's write rule is `auto`. */
+  /** How far a change may go now ({@link templateRule}); absent: a write is asked where there is `confirm`. */
+  rule?(): VaultWriteMode;
+  /** Asks the user about one change before it is applied. */
   confirm?: ((request: TemplateChange, signal?: AbortSignal) => Promise<boolean>) | null;
   /** ADR-0071: the confirm a delete always waits for, whatever the write rule — and rule 3's ask (absent: `confirm`). */
   confirmDelete?: (request: TemplateChange, signal?: AbortSignal) => Promise<boolean>;
@@ -294,7 +307,8 @@ function buildSpecs(dir: string): readonly ToolSpec[] {
 export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
   const dir = normalizeTemplateDir(port.templatesDir());
   const prompts = normalizePromptsDir(dir, port.promptsDir?.());
-  const specs = buildSpecs(dir);
+  const rule = (): VaultWriteMode => port.rule?.() ?? (port.confirm ? 'confirm' : 'auto');
+  const specs = buildSpecs(dir).filter(({ again }) => again === true || rule() !== 'off');
   const names = new Set(specs.map((spec) => spec.name));
 
   const existingPaths = async (): Promise<Set<string>> =>
@@ -320,7 +334,7 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
   const refusedWrite = async (change: { readonly path: string; readonly after: string }, signal: AbortSignal | undefined): Promise<string | null> => {
     const reasons = because((await port.asks?.(change.path)) === true);
     const asked = reasons.reason !== undefined || reasons.foreign !== undefined;
-    const ask = asked ? (port.confirmDelete ?? port.confirm) : port.confirm;
+    const ask = asked ? (port.confirmDelete ?? port.confirm) : rule() === 'confirm' ? port.confirm : null;
     if (asked && !ask) {
       return reasons.foreign !== undefined ? nobodyToAsk(reasons.foreign) : 'Error: this conversation read a Private folder, and the change cannot be shown to the user here — nothing was written.';
     }
@@ -453,9 +467,9 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
         case 'template_read':
           return await read(argsJson);
         case 'template_write':
-          return await write(argsJson, signal);
+          return rule() === 'off' ? READ_ONLY : await write(argsJson, signal);
         case 'template_delete':
-          return await remove(argsJson, signal);
+          return rule() === 'off' ? READ_ONLY : await remove(argsJson, signal);
         default:
           return `Unknown tool: ${name}`;
       }

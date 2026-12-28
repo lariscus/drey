@@ -1,0 +1,70 @@
+/* A row of the card that opens as a whole: `.sc-row` gives its measure and the line above it. */
+.profile { /* guard: its hover and press are drawn by ::before */
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The hover reaches the edge of the card, the line does not. */
+.profile::before {
+  position: absolute;
+  inset: 0 -18px;
+  z-index: -1;
+  content: '';
+}
+
+.profile:first-child::before {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.profile:last-child::before {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.profile:only-child::before {
+  border-radius: var(--radius-card);
+}
+
+.profile:hover::before {
+  background: var(--hover-bg);
+}
+
+.profile:active::before {
+  background: var(--press-bg);
+}
+
+.profile > app-icon {
+  flex: none;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  line-height: 20px;
+}
+
+.name .badge {
+  border-color: transparent;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+}
+
+.line {
+  line-height: 20px;
+  color: var(--set-hint);
+}
+
+.missing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}

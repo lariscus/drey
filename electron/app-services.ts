@@ -12,7 +12,8 @@ import { attachedPdfLine, PDF_MAX_BYTES } from '../shared/pdf-text';
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
-import { AgentPlugins, AgreedStore, folderJudge } from './agent-plugins';
+import { folderUse } from '../shared/app-config';
+import { AgentPlugins, AgreedStore, folderJudge, packageOfPlace } from './agent-plugins';
 import { SkillStore, createSkills, type SkillShelf } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
@@ -68,7 +69,7 @@ import { createSearchPart, PatternRunner, type SectionIndex } from './search';
 import { TopicPages } from './topic-page';
 import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
-import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, OwnerChatsDoor, TurnProject } from './conversation';
+import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, OwnerChatsDoor, TurnProfiles, TurnProject } from './conversation';
 import { createAbilities } from './abilities';
 import { ModelSources, PluginModelClient } from './plugin-models';
 import { activeLlm } from '../shared/config/plugin-model';
@@ -130,6 +131,7 @@ export interface AppServices {
   readonly llmDebug: LlmDebugLog;
   /** The models plugins bring for Pia (ADR-0211). */
   readonly modelSources: ModelSources;
+  readonly turnProfiles: TurnProfiles;
   readonly vaultTools: VaultTools;
   /** The pictures models are shown (ADR-0186). */
   readonly pictures: ModelPictures;
@@ -255,7 +257,9 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // picked per call from `llm.provider` -- switching in Settings applies
   // on the next request, no restart.
   const modelSources = new ModelSources((message) => consoleLog(message, 'warn'));
-  const llm = new LlmRouter(appConfig, buildClients(appConfig, llmDebug), new PluginModelClient(appConfig, modelSources));
+  // Whoever serves a turn asks the settings here, never `appConfig`: its profile lies over them.
+  const turnProfiles = new TurnProfiles({ settings: () => appConfig.get(), pluginModel: (at) => modelSources.pickOf(at) });
+  const llm = new LlmRouter(turnProfiles, buildClients(turnProfiles, llmDebug), new PluginModelClient(turnProfiles, modelSources));
   const llmTasks = new LlmTaskRegistry();
   // The vault tool set (ADR-0021): one instance backs both the MCP
   // server and the assistant's in-process tool-calling loop.
@@ -295,7 +299,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     page: deskDistDir,
     sightFile: sightFileIn(app.getPath('userData')),
     llm,
-    connection: () => activeLlm(appConfig.get().llm),
+    connection: () => activeLlm(turnProfiles.get().llm),
     spend: (report) => budgets.addSpend(report),
     readBytes: (file, vaultId, maxBytes) => vaultManager.readBytes(file, vaultId, maxBytes),
   });
@@ -314,7 +318,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     // The task-index seam (SDK 1.11): reads the tasks plugin's provider.
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,
     drawings: () => pluginHost?.getDrawingEngine() ?? null,
-    getConfig: () => appConfig.get(),
+    getConfig: () => turnProfiles.get(),
     closing: () => pluginHost?.closing ?? false,
     dayNotes: {
       home: () => {
@@ -372,8 +376,9 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
       },
     },
     // The connection as Settings hold it now — its flag, model, provider and address (`ConnectionView`).
-    connection: () => activeLlm(appConfig.get().llm),
+    connection: () => activeLlm(turnProfiles.get().llm),
   });
+  const mayUseFolder = (name: string | null): boolean => name === null || turnProfiles.mayUse(folderUse(name));
   const syncToolServers = (): Promise<void> => mcpClients.sync([...appConfig.get().tools.servers, ...agentPlugins.servers()]);
   const agentPlugins: AgentPlugins = new AgentPlugins({
     store: new AgreedStore({ root: path.join(app.getPath('userData'), 'agent-plugins'), replace: atomicWriteFile, locks: noteLocks }),
@@ -391,7 +396,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const skills = createSkills({
     vault: vaultManager,
     readPoint,
-    packaged: () => agentPlugins.skills(),
+    packaged: async () => (await agentPlugins.skills()).filter(({ vaultId }) => mayUseFolder(packageOfPlace(vaultId))),
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     vaults: () => turnProject.listVaults(),
     promptsDirOf: (vaultId) => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts,
@@ -422,7 +427,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const known = new KnownAddresses();
   const opened = new OpenedPages();
   const assistantToolbox = new AssistantToolbox(
-    () => appConfig.get(),
+    () => turnProfiles.get(),
     mcpClients,
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
     {
@@ -433,6 +438,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
       known,
       pictures: new WebPictures({ sites, opened, maker: pictures.maker }),
     },
+    undefined,
+    (serverId) => mayUseFolder(agentPlugins.packageOfServer(serverId)),
   );
   // The plugin-tool seam on the MCP server (SDK 1.29, M85): plugins
   // register providers at activation; the server lists and routes them
@@ -479,7 +486,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const conversationTitles = new ConversationTitleService({
     chat: (messages, options) => llm.chat(messages, options),
     connection: () => {
-      const { enabled, provider, model, baseUrl } = activeLlm(appConfig.get().llm);
+      const { enabled, provider, model, baseUrl } = activeLlm(turnProfiles.get().llm);
       return { enabled, provider, model: model ?? null, baseUrl };
     },
     spend: (report) => budgets.addSpend(report),
@@ -504,7 +511,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     readOnlyExternal: (absolutePath) => deps.servedReadOnly(absolutePath) || documentRoutes.readOnlyFileOf(absolutePath),
     chatsDirOf: (vaultId) => vaultManager.listAllVaults().find((vault) => vault.id === vaultId)?.chatsDir,
   });
-  const conversationTurns = new ConversationTurns(attachmentGate, (message) => consoleLog(message, 'warn'), (work) => turnProject.within(work));
+  const conversationTurns = new ConversationTurns(attachmentGate, (message) => consoleLog(message, 'warn'), (work) => turnProject.within(work), turnProfiles);
   const ownerChats = new OwnerChatsDoor({ off: () => i18n.t('conversation.pia_off'), log: (message) => consoleLog(message, 'warn') });
   const conversationChats = new ConversationChats({ store: chatNotes, holds: (id) => chatNotes.holds(id), responder: (id) => conversationTurns.responder(id), log: (message) => consoleLog(message, 'warn') });
   // ADR-0175: what a model may read about Drey and its plugins, in a call of the Assistant's and over MCP.
@@ -512,6 +519,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     (message) => consoleLog(message, 'warn'),
     { assistant: () => i18n.t('conversation.title'), vaults: () => turnProject.listVaults(), access: () => readPoint.access(false), config: () => appConfig.get(), plugins: () => host.listForRenderer() },
     pluginMcpTools,
+    (pluginId) => turnProfiles.mayUse(pluginId),
   );
   // req-883 (ADR-0133): the tool groups plugins register once, for the calls that name them and for the MCP server.
   const conversationTools = new ConversationTools((message) => consoleLog(message, 'warn'));
@@ -524,6 +532,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaultTools,
     approve: (request, signal) => deps.toolApprovalBridge.request(request, signal),
     judge: (file, opts) => judgeRead({ vaultManager, readPoint, packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader) }, file, opts),
+    mayUse: (pluginId) => turnProfiles.mayUse(pluginId),
     reserved: DREY_TOOL_NAMES,
     log: (message) => consoleLog(message, 'warn'),
   });
@@ -620,6 +629,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     chatNotes,
     conversationTitles,
     turnProject,
+    turnProfiles,
     conversationTurns,
     conversationTools,
     guides,
@@ -732,6 +742,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     llmTasks,
     llmDebug,
     modelSources,
+    turnProfiles,
     vaultTools,
     pictures,
     mcpHttp,

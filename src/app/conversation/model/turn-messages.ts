@@ -176,12 +176,13 @@ function answerMessages(t: Translate, at: ModelTurn, manifest: ManifestView | un
   const cards = { ...drawn, written: [...lookCards(at), ...drawn.written] };
   const head = headOf(t, at, cards);
   const reply = replyOf(t, at, cards, manifest);
-  const { build } = at.turn.meta;
+  const { build, profile } = at.turn.meta;
   const before: ConversationMessage[] = cards.before.length === 0 ? [] : [{ id: `${at.id}.ctx`, role: 'agent', text: '', cards: cards.before, ...stampOf(at.turn) }];
-  if (cards.written.length === 0 && build === undefined) {
-    return [...before, { ...head, ...reply }];
-  }
-  return [...before, head, ...(build === undefined ? [] : [buildMessage(t, at, build)]), { ...reply, id: `${at.id}.a` }];
+  const [first, ...rest]: ConversationMessage[] =
+    cards.written.length === 0 && build === undefined
+      ? [...before, { ...head, ...reply }]
+      : [...before, head, ...(build === undefined ? [] : [buildMessage(t, at, build)]), { ...reply, id: `${at.id}.a` }];
+  return [profile === undefined ? first! : { ...first!, by: profile }, ...rest];
 }
 
 /** A chat as its messages name it: `ids` opens their ids, the chat itself unless it began here (`ChatMessages.idsOf`). */
@@ -220,6 +221,8 @@ export function turnMessages(t: Translate, named: string | NamedChat, view: Pick
 export interface RunningTurn {
   readonly question: string | null;
   readonly streaming: StreamingTurn | null;
+  /** The profile that answers, where it is not the default one. */
+  readonly by?: string | null;
 }
 
 /** The messages' chat while its note is not written yet. */
@@ -244,6 +247,7 @@ function liveMessages(t: Translate, ids: string, next: number, running: RunningT
     out.push({
       id,
       role: 'agent',
+      ...(running.by == null ? {} : { by: running.by }),
       text: streaming.text,
       streaming: true,
       ...(streaming.reasoning !== '' ? { thought: streaming.reasoning } : {}),

@@ -760,6 +760,7 @@ export class PluginApiFactory {
         handOverOrder: (text) => this.handOver.order(text),
         takesOrders: () => this.handOver.takesOrders(),
         workAnswer: () => this.handOver.workAnswer(),
+        workPlugin: () => this.handOver.workPlugin(),
       },
       search: {
         // Routed through the host's reserved methods so the surface reads

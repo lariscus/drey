@@ -5,17 +5,16 @@
  * registered client (a preset whose milestone hasn't landed) rejects with an actionable message instead
  * of silently falling back to a different backend.
  */
-import { LlmEndpoint } from '../../shared/app-config';
+import type { AppConfig, LlmEndpoint } from '../../shared/app-config';
 import type { LlmProviderId } from '../../shared/app-config';
 import { LlmCapabilities, LlmChatResult, ChatMessage } from '../../shared/llm';
 import { LlmConnectionTest } from '../../shared/ipc-api';
-import { AppConfigStore } from '../app-config';
 import { LlmClient, LlmChatOptions } from './llm-client';
 import { LlmError } from './llm-errors';
 
 export class LlmRouter implements LlmClient {
   constructor(
-    private readonly config: AppConfigStore,
+    private readonly config: { get(): Pick<AppConfig, 'llm'> },
     private readonly clients: Map<string, LlmClient>,
     /** The models plugins bring (ADR-0211); absent in specs. */
     private readonly plugins?: LlmClient,

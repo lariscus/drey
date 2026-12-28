@@ -299,6 +299,9 @@ export function createEntryNodes(ctx: EntryNodeContext): EntryNodes {
     if (entry.tone === 'quiet') {
       return el('div', 'tx-setup', entry.text);
     }
+    if (entry.tone === 'name') {
+      return el('div', 'tx-name', entry.text);
+    }
     const node = el('div', 'tx-system');
     node.dataset['tone'] = entry.tone ?? 'info';
     if (entry.tone === 'working') {

@@ -1,0 +1,73 @@
+<!-- i18n: catalog -->
+@let profile = row().profile;
+@let choice = model();
+<app-settings-pane [title]="profile.name">
+  <h2 paneTitle class="crumbs">
+    <button type="button" class="icon-btn" data-action="back" [title]="'settings.profiles.back' | t" [attr.aria-label]="'settings.profiles.back' | t" (click)="profiles.back($event.currentTarget)">
+      <app-icon name="arrow-left" />
+    </button>
+    <span class="from">{{ 'settings.profiles.title' | t }} /</span>
+    <span class="here">{{ profile.name }}</span>
+  </h2>
+  <app-set-card>
+    <app-set-row for="profile-name" [label]="'settings.profiles.name' | t">
+      <input #name id="profile-name" type="text" autocomplete="off" [value]="profile.name" (change)="rename(name)" />
+    </app-set-row>
+    <app-set-row for="profile-model" [label]="'settings.llm.model' | t">
+      @if (choice.missing) {
+        <p sc-desc class="sc-desc status-error">{{ choice.missing }}</p>
+      }
+      @if (choice.typed) {
+        <input id="profile-model" type="text" spellcheck="false" autocomplete="off" [value]="choice.own" [placeholder]="choice.general" (change)="pickModel($any($event.target).value)" />
+      } @else {
+        <select id="profile-model" (change)="pickModel($any($event.target).value)">
+          <option value="" [selected]="choice.own === ''">{{ 'settings.profiles.general_model' | t: { model: choice.general } }}</option>
+          @if (choice.absent; as absent) {
+            <option disabled selected>{{ absent }}</option>
+          }
+          @for (one of choice.listed; track one.id) {
+            <option [value]="one.id" [selected]="choice.absent === null && choice.own === one.id">{{ one.name }}</option>
+          }
+          @for (one of choice.plugins; track one.id) {
+            <option [value]="one.id" [disabled]="one.off" [selected]="choice.absent === null && choice.own === one.id">{{ one.name }}</option>
+          }
+        </select>
+      }
+    </app-set-row>
+    <app-set-row [label]="'settings.profiles.effort' | t">
+      @if (noEffort(); as why) {
+        <p sc-desc class="sc-desc">{{ why }}</p>
+      }
+      <div class="segmented" role="group" [attr.aria-label]="'settings.profiles.effort' | t">
+        @for (level of efforts; track level) {
+          <button type="button" [attr.data-effort]="level" [disabled]="noEffort() !== null" [class.active]="profile.effort === level" [attr.aria-pressed]="profile.effort === level" (click)="setEffort(level)">{{ effortLabel(level) }}</button>
+        }
+      </div>
+    </app-set-row>
+    <div class="sc-block">
+      <label class="sc-name" for="profile-instructions">{{ 'settings.profiles.instructions' | t }}</label>
+      <textarea id="profile-instructions" rows="4" [value]="profile.instructions" (input)="instruct($any($event.target).value)"></textarea>
+    </div>
+  </app-set-card>
+  <app-set-card [title]="'settings.profiles.rights' | t">
+    <app-set-row for="profile-notes" [label]="'settings.tools.notes' | t" [description]="'settings.profiles.notes_hint' | t">
+      <select id="profile-notes" (change)="setNotes($any($event.target).value)">
+        <option value="off" [selected]="profile.rights.notes === 'off'">{{ 'settings.tools.notes.off' | t }}</option>
+        <option value="confirm" [selected]="profile.rights.notes === 'confirm'">{{ 'settings.tools.notes.confirm' | t }}</option>
+        <option value="auto" [selected]="profile.rights.notes === 'auto'">{{ 'settings.tools.notes.auto' | t }}</option>
+      </select>
+    </app-set-row>
+    <app-set-row for="profile-web" [label]="'settings.assistant.section.web' | t">
+      <input id="profile-web" type="checkbox" role="switch" class="sc-switch" [checked]="profile.rights.web" (change)="setWeb($any($event.target).checked)" />
+    </app-set-row>
+    @for (use of uses(); track use.key) {
+      <app-set-row [for]="'profile-use-' + $index" [label]="use.name" [description]="use.line">
+        <input [id]="'profile-use-' + $index" [attr.data-use]="use.key" type="checkbox" role="switch" class="sc-switch" [checked]="use.allowed" (change)="allow(use.key, $any($event.target).checked)" />
+      </app-set-row>
+    }
+  </app-set-card>
+  <div class="ends">
+    <button type="button" class="ghost" data-action="delete" [disabled]="row().isDefault" [title]="row().isDefault ? ('settings.profiles.default_stays' | t) : ''" (click)="profiles.remove(row(), $event.currentTarget)">{{ 'settings.profiles.delete' | t }}</button>
+    <button type="button" class="ghost" data-action="make-default" [disabled]="row().isDefault" [title]="row().isDefault ? ('settings.profiles.is_default' | t) : ''" (click)="profiles.makeDefault(row().id)">{{ 'settings.profiles.make_default' | t }}</button>
+  </div>
+</app-settings-pane>

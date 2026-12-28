@@ -3,9 +3,9 @@ import { el, icon } from './dom';
 import { showAnchoredPicker } from './picker-frame';
 import { foldText } from '../../../../shared/section-search';
 
-/** One row of the menu: a model (null = the responder's own) or an effort (null = the default). */
+/** One row of the menu: a profile, a model (null = the responder's own) or an effort (null = the default). */
 interface MenuRow {
-  readonly kind: 'model' | 'effort';
+  readonly kind: 'profile' | 'model' | 'effort';
   readonly id: string | null;
   readonly label: string;
   readonly detail: string;
@@ -30,12 +30,23 @@ export function modelLabel(api: Pick<DreyPluginApi, 'i18n'>, name: string, model
           ? models.default.label
           : api.i18n.t('conversation.composer.target_model', { name });
   const effort = models.effort?.selected == null ? undefined : models.effort.options.find((option) => option.id === models.effort?.selected);
+  const profile = profileOf(models);
+  if (profile !== undefined) {
+    // The profile says the model and the effort as well, unless others were picked for the chat.
+    return [profile, ...(picked === undefined ? [] : [picked]), ...(effort === undefined ? [] : [effort.label])].join(' · ');
+  }
   return effort === undefined ? model : api.i18n.t('conversation.composer.model_with_effort', { model, effort: effort.label });
+}
+
+const profileOf = ({ profiles }: ConversationModels): string | undefined => profiles?.options.find(({ id }) => id === profiles.selected)?.label;
+
+function profileRows({ profiles }: ConversationModels): readonly MenuRow[] {
+  return (profiles?.options ?? []).map(({ id, label, unavailable }) => ({ kind: 'profile', id, label, detail: '', ...(unavailable === undefined ? {} : { unavailable }) }));
 }
 
 /** The model rows: the responder's own model first (*<name>'s model*) where it has one, then the options. */
 export function modelRows(api: Pick<DreyPluginApi, 'i18n'>, name: string, models: ConversationModels): readonly MenuRow[] {
-  const own: MenuRow[] = models.default === undefined ? [] : [{ kind: 'model', id: null, label: api.i18n.t('conversation.composer.target_model', { name }), detail: models.default.label }];
+  const own: MenuRow[] = models.default === undefined ? [] : [{ kind: 'model', id: null, label: api.i18n.t('conversation.composer.target_model', { name: profileOf(models) ?? name }), detail: models.default.label }];
   return [...own, ...models.options.map((option) => ({ kind: 'model' as const, id: option.id, label: option.label, detail: option.detail ?? (option.label === option.id ? '' : option.id), ...(option.lacks === undefined ? {} : { lacks: option.lacks }), ...(option.unavailable === undefined ? {} : { unavailable: option.unavailable }) }))];
 }
 
@@ -53,7 +64,11 @@ export function effortRows(api: Pick<DreyPluginApi, 'i18n'>, models: Conversatio
 }
 
 const isCurrent = (models: ConversationModels, row: MenuRow): boolean =>
-  row.kind === 'model' ? row.id === models.selected : row.id === (models.effort?.selected ?? null);
+  row.id === { profile: models.profiles?.selected ?? null, model: models.selected, effort: models.effort?.selected ?? null }[row.kind];
+
+const choiceOf = ({ kind, id }: MenuRow): ModelChoice => (kind === 'profile' ? { profile: id ?? '' } : kind === 'model' ? { model: id } : { effort: id });
+
+const REFUSED = { profile: 'conversation.composer.profile_refused', model: 'conversation.composer.model_refused', effort: 'conversation.composer.effort_refused' } as const;
 
 /** Who the menu is for: the responder's name (its own model's row) and where a pick goes. */
 export interface ModelMenuHost {
@@ -82,9 +97,10 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
   let activeIndex = 0;
   const box = el('div', 'assistant-picker assistant-model-menu');
   box.setAttribute('aria-label', api.i18n.t('conversation.composer.model_picker'));
+  const profiles = el('div', 'assistant-model-profiles');
   const head = el('div', 'assistant-picker-head');
   const body = el('div', 'assistant-picker-body');
-  box.append(head, body);
+  box.append(profiles, head, body);
   const filterInput = el('input', 'assistant-picker-input') as HTMLInputElement;
   filterInput.type = 'text';
   filterInput.placeholder = api.i18n.t('conversation.composer.model_filter');
@@ -102,7 +118,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
   const apply = (choice: ModelChoice, kind: MenuRow['kind']): void => {
     close();
     host.choose(choice).then(host.picked, (error: unknown) => {
-      void api.ui.showMessage(error instanceof Error ? error.message : String(error), api.i18n.t(kind === 'model' ? 'conversation.composer.model_refused' : 'conversation.composer.effort_refused'));
+      void api.ui.showMessage(error instanceof Error ? error.message : String(error), api.i18n.t(REFUSED[kind]));
       host.picked();
     });
   };
@@ -114,7 +130,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
       close();
       return;
     }
-    apply(row.kind === 'model' ? { model: row.id } : { effort: row.id }, row.kind);
+    apply(choiceOf(row), row.kind);
   };
   const commitHand = (): void => {
     const typed = handInput.value.trim();
@@ -128,7 +144,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     const query = foldText(filter.trim());
     return modelRows(api, host.name, models).filter((row) => query === '' || foldText(row.label).includes(query) || foldText(row.id ?? '').includes(query));
   };
-  const rows = (): readonly MenuRow[] => (models === null ? [] : [...visibleModels(), ...effortRows(api, models)]);
+  const rows = (): readonly MenuRow[] => (models === null ? [] : [...profileRows(models), ...visibleModels(), ...effortRows(api, models)]);
 
   const rowElOf = (row: MenuRow, index: number): HTMLElement => {
     const current = models !== null && isCurrent(models, row);
@@ -169,12 +185,19 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
 
   const renderRows = (): void => {
     listBox.textContent = '';
+    profiles.textContent = '';
     if (models === null) {
       return;
     }
     const shown = visibleModels();
     activeIndex = Math.min(activeIndex, Math.max(0, rows().length - 1));
-    listBox.appendChild(section(api.i18n.t('conversation.composer.model_picker'), shown, 0));
+    const own = profileRows(models);
+    if (own.length > 0) {
+      const profileHead = el('div', 'assistant-picker-head', api.i18n.t('conversation.composer.profile_section'));
+      profileHead.setAttribute('aria-hidden', 'true');
+      profiles.append(profileHead, section(api.i18n.t('conversation.composer.profile_section'), own, 0));
+    }
+    listBox.appendChild(section(api.i18n.t('conversation.composer.model_picker'), shown, own.length));
     if (shown.length === 0 && models.typed === true) {
       listBox.appendChild(el('div', 'assistant-picker-empty', api.i18n.t(models.options.length === 0 ? 'conversation.composer.model_none_listed' : 'conversation.composer.model_no_match')));
     }
@@ -182,11 +205,13 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     if (efforts.length > 0) {
       const effortHead = el('div', 'assistant-model-section-head', api.i18n.t('conversation.composer.effort_section'));
       effortHead.setAttribute('aria-hidden', 'true');
-      listBox.append(effortHead, ...(models.effort?.unavailable === undefined ? [] : [el('div', 'assistant-model-why', models.effort.unavailable)]), section(api.i18n.t('conversation.composer.effort_section'), efforts, shown.length));
+      listBox.append(effortHead, ...(models.effort?.unavailable === undefined ? [] : [el('div', 'assistant-model-why', models.effort.unavailable)]), section(api.i18n.t('conversation.composer.effort_section'), efforts, own.length + shown.length));
     }
   };
 
   const render = (): void => {
+    // While a deleted profile has the chat there is no model to pick.
+    head.hidden = body.hidden = models?.profiles?.options.some(({ id, unavailable }) => id === models?.profiles?.selected && unavailable !== undefined) === true;
     head.textContent = models?.source === undefined ? api.i18n.t('conversation.composer.model_picker') : api.i18n.t('conversation.composer.model_picker_of', { source: models.source });
     body.textContent = '';
     if (models?.note !== undefined) {

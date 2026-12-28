@@ -15,8 +15,9 @@
 import { ATTACHMENT_TEXT_LIMIT, thingOfKey, truncateAttachmentText, type ThingRef } from '../../../shared/conversation';
 import { parseErrandPlace, type ErrandPlace } from '../../../shared/errands/place';
 import { isEffortLevel, type AskOutcome, type EffortLevel } from '../../../shared/llm';
-import type { ViewProposalFacts } from '../../../shared/plugin-api';
+import type { ChosenModel, ViewProposalFacts } from '../../../shared/plugin-api';
 import { parseAnswers, type ChatAnswerMeta } from './chat-question.js';
+import { chosenModelOf } from './profiles.js';
 import { parseViewFacts } from './view-facts.js';
 
 /** One file attached to an ask turn. `body` is the document text (LF). */
@@ -102,6 +103,10 @@ export interface AskRequest {
    * the kept one away. Absent: nothing was picked, the chat's own level or the default of the turn holds.
    */
   effort?: EffortLevel | null;
+  /** The id of the profile the window showed for the chat; it answers, and the chat keeps it. Absent: the chat's own. */
+  profile?: string;
+  /** The model he picked for the chat, null for the one of the profile. Absent: the chat's own. */
+  pickedModel?: ChosenModel | null;
   /**
    * The text selected in the open note, sent only while the composer's
    * selection chip showed (req-490). Rides the user message as a
@@ -128,6 +133,8 @@ export interface AskRequest {
    * invented work.
    */
   crewAnswer?: string;
+  /** The plugin behind `crew` and `crewAnswer`: a profile that may not use it gets neither. */
+  crewPlugin?: string;
   /**
    * req-746: what a proposed view may name now and this window's limits (`api.ui.viewProposals.facts()`), read in
    * the renderer at send time. Present: the call carries `propose_view`, its lists filled from these. Absent = not attached.
@@ -307,9 +314,12 @@ export function parseAskPayload(payload: unknown): {
       vaultIds: vaultIds === undefined ? [] : (vaultIds as string[]),
       web: web === true,
       ...(shape['effort'] === null || isEffortLevel(shape['effort']) ? { effort: shape['effort'] } : {}),
+      ...(typeof shape['profile'] === 'string' && shape['profile'] !== '' ? { profile: shape['profile'] } : {}),
+      ...(shape['pickedModel'] === null ? { pickedModel: null } : chosenModelOf(shape['pickedModel']) === undefined ? {} : { pickedModel: chosenModelOf(shape['pickedModel']) }),
       ...(typeof selection === 'string' && selection.trim() !== '' ? { selection } : {}),
       ...(crew === 'absent' || crew === 'elsewhere' ? { crew } : {}),
       ...(typeof crewAnswer === 'string' && crewAnswer.trim() !== '' ? { crewAnswer } : {}),
+      ...(typeof shape['crewPlugin'] === 'string' ? { crewPlugin: shape['crewPlugin'] } : {}),
       ...(typeof reply === 'string' && reply.trim() !== '' ? { reply } : {}),
       ...(typeof review === 'string' && review.trim() !== '' ? { review } : {}),
       ...(typeof author === 'string' && author.trim() !== '' ? { author: author.trim() } : {}),

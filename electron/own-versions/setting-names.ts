@@ -28,6 +28,7 @@ const NAMES: Readonly<Record<string, MessageKey>> = {
   'tools.tasks': 'settings.tools.tasks',
   'tools.templates': 'settings.tools.templates',
   'tools.vault': 'settings.tools.notes',
+  profiles: 'settings.profiles.title',
   'tools.webSearch': 'settings.tools.web_search',
   'tools.webFetch': 'settings.tools.web_fetch',
   'tools.servers': 'settings.assistant.section.mcp_servers',

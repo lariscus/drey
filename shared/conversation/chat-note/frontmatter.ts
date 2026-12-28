@@ -4,6 +4,7 @@
  */
 import type { ChatNoteFrontmatter } from './types.js';
 import { frontmatterBlock } from '../../frontmatter-end';
+import { pluginModelOf } from '../../config/plugin-model';
 import { OWN_TABS_SOURCE } from '../../web-tab-tools';
 
 const EMPTY_FRONTMATTER: ChatNoteFrontmatter = {
@@ -75,8 +76,19 @@ export function readChatNoteFrontmatter(noteText: string): ChatNoteFrontmatter {
     ...(scalar('readPrivate') === 'true' ? { readPrivate: true as const } : {}),
     ...('readForeign' in fields ? { readForeign: foreignIn(fields['readForeign']!) } : {}),
     ...(scalar('effort') === null ? {} : { effort: scalar('effort')! }),
+    ...(scalar('profile') === null ? {} : { profile: scalar('profile')! }),
+    ...pickedModelIn(scalar),
     ...(scalar('about') === null ? {} : { about: scalar('about')! }),
   };
+}
+
+/** Without its provider a model of one says nothing: at another the name means another model. */
+function pickedModelIn(scalar: (key: string) => string | null): Pick<ChatNoteFrontmatter, 'pickedModel'> {
+  const [id, provider] = [scalar('pickedModel'), scalar('pickedProvider')];
+  if (id === null || (provider === null && pluginModelOf(id) === null)) {
+    return {};
+  }
+  return { pickedModel: provider === null ? { id } : { id, provider, baseUrl: scalar('pickedAddress') ?? '' } };
 }
 
 /** What `readForeign:` holds: Drey writes one line of quoted names. Any other writing still says that something was read. */

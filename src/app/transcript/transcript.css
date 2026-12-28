@@ -699,6 +699,13 @@ details[open] > summary > .tx-think-preview {
   cursor: default;
 }
 
+.tx-name {
+  font-size: var(--tx-s);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
 .tx-setup {
   padding: 0 6px;
   font-size: var(--tx-s);

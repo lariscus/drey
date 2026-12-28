@@ -1,0 +1,19 @@
+<!-- i18n: catalog -->
+<app-set-card [title]="'settings.profiles.title' | t" [section]="section" data-setting-key="assistant.profiles">
+  <button sc-head type="button" class="ghost" data-action="new-profile" (click)="profiles.add($event.currentTarget)">
+    <app-icon name="plus" />
+    {{ 'settings.profiles.new' | t }}
+  </button>
+  @for (row of rows(); track row.id) {
+    <button type="button" class="sc-row profile" [attr.data-profile]="row.id" (click)="profiles.open(row.id, $event.currentTarget)">
+      <span class="sc-text">
+        <span class="name">{{ row.name }} @if (row.isDefault) { <span class="badge">{{ 'settings.profiles.default' | t }}</span> }</span>
+        <span class="line">{{ row.line }}</span>
+        @if (row.missing) {
+          <span class="missing status-error"><app-icon name="triangle-alert" />{{ row.missing }}</span>
+        }
+      </span>
+      <app-icon name="chevron-right" />
+    </button>
+  }
+</app-set-card>

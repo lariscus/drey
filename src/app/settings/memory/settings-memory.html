@@ -23,9 +23,7 @@
       </div>
     </div>
   }
-  @for (part of memory.parts(); track part.about) {
-    <app-set-row [label]="memory.nameOf(part)" [description]="'settings.memory.lines' | t: { n: part.lines.length }">
-      <button type="button" class="ghost" [attr.data-action]="'open-memory-' + part.about" [attr.aria-label]="'settings.memory.open_of' | t: { name: memory.nameOf(part) }" (click)="memory.open(part.about, $event.currentTarget)">{{ 'settings.memory.open' | t }}</button>
-    </app-set-row>
-  }
+  <app-set-row [label]="'settings.memory.all' | t" [description]="memory.counts()">
+    <button type="button" class="ghost" data-action="open-memory" [attr.aria-label]="'settings.memory.open_of' | t: { name: 'settings.memory.title' | t }" (click)="memory.open($event.currentTarget)">{{ 'settings.memory.open' | t }}</button>
+  </app-set-row>
 </app-set-card>

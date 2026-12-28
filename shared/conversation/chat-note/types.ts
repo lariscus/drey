@@ -3,7 +3,7 @@
  * read by `parse.ts` and written by `write.ts`. Owned by the base since req-877 (ADR-0133).
  */
 import type { ManifestView } from '../../llm';
-import type { AbilityAsk, AbilityDone, MemoryAbout, MemoryChange, MemoryWords, ViewPlan } from '../../plugin-api';
+import type { AbilityAsk, AbilityDone, ChosenModel, MemoryAbout, MemoryChange, MemoryWords, ViewPlan } from '../../plugin-api';
 import type { WebTabPage } from '../../plugin-api/web-tabs';
 import type { TurnUsage } from '../conversation';
 import type { ChatLessonMeta } from './chat-lesson.js';
@@ -37,6 +37,8 @@ export interface ChatTurnMeta {
   /** How long the turn's tools ran, first call's start to last call's end (req-423). */
   toolsMs?: number;
   model?: string;
+  /** The name of the profile that answered, where it was not the default one: it stands above the answer. */
+  profile?: string;
   usage?: ChatTurnUsage;
   /** The model reached its output limit, so the answer ends early; the transcript says so under it. */
   truncated?: true;
@@ -269,6 +271,10 @@ export interface ChatNoteFrontmatter {
   readForeign?: readonly string[];
   /** The effort level the owner picked for the chat (`effort:`), as written; absent = the default of each turn. */
   effort?: string;
+  /** The id of the profile the chat has (`profile:`); absent = written before there were profiles, or by nobody yet: the default one. */
+  profile?: string;
+  /** The model the owner picked for the chat (`pickedModel:`, with `pickedProvider:` and `pickedAddress:`); absent = the profile's. */
+  pickedModel?: ChosenModel;
   /** ADR-0204: the thing of an ability the chat belongs to (`about:`), as its key; absent: none. */
   about?: string;
 }

@@ -3,6 +3,7 @@ import {
   createTemplateTools,
   normalizeTemplateDir,
   resolveTemplate,
+  templateRule,
   templatePathsInDir,
   type ResolvedTemplate,
   type TemplateToolsPort,
@@ -300,5 +301,31 @@ describe('a bound conversation without a confirm to show', () => {
     const port = makePort([], { confirm: null, confirmDelete, asks: async () => true });
     await createTemplateTools(port).run('template_write', '{"name":"memo","content":"# x"}');
     expect(confirmDelete.mock.calls[0]?.[0].reason).toBe('private-read');
+  });
+});
+
+describe('the right to notes, for a template is one (ADR-0204)', () => {
+  const rule = (notes: 'off' | 'confirm' | 'auto', own: 'confirm' | 'auto') => templateRule({ vault: { write: notes }, templates: { enabled: true, write: own } } as never);
+
+  it('a profile that only reads changes none, and else the rule of the group decides', () => {
+    expect([rule('off', 'auto'), rule('confirm', 'auto'), rule('auto', 'confirm'), rule('auto', 'auto')]).toEqual(['off', 'auto', 'confirm', 'auto']);
+  });
+
+  it('read only offers no writing tool and runs none, also when it was set while the answer is written', async () => {
+    let now: 'off' | 'confirm' | 'auto' = 'auto';
+    const port = makePort(['templates/a.md'], { rule: () => now, confirm: async () => true });
+    const before = createTemplateTools(port);
+    now = 'off';
+    expect(createTemplateTools(port).specs.map(({ name }) => name)).toEqual(['template_list', 'template_read']);
+    expect(await before.run('template_write', '{"name":"x","content":"y"}')).toContain('may not change notes');
+    expect(await before.run('template_delete', '{"name":"a"}')).toContain('may not change notes');
+    expect([port.written, port.removed]).toEqual([[], []]);
+  });
+
+  it('ask first asks before a template is written', async () => {
+    const asked: string[] = [];
+    const port = makePort([], { rule: () => 'confirm', confirm: async ({ path }) => (asked.push(path), false) });
+    expect(await createTemplateTools(port).run('template_write', '{"name":"x","content":"y"}')).toContain('declined');
+    expect([asked, port.written]).toEqual([['templates/x.md'], []]);
   });
 });

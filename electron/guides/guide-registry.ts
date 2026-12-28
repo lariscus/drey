@@ -38,6 +38,8 @@ export class GuideRegistry {
   constructor(
     private readonly log: (message: string) => void,
     private readonly limitMs: number = GUIDE_LIMIT_MS,
+    /** Whether the profile of the running turn may use what a plugin adds. */
+    private readonly mayUse: (pluginId: string) => boolean = () => true,
   ) {}
 
   /** A guide of Drey's own. */
@@ -53,7 +55,7 @@ export class GuideRegistry {
   /** The guides now, in the order of the prompt. */
   list(): readonly GuideEntry[] {
     const base = this.entries.filter(({ owner }) => owner === BASE);
-    const plugins = this.entries.filter(({ owner }) => owner !== BASE).sort((a, b) => (a.guide.id < b.guide.id ? -1 : 1));
+    const plugins = this.entries.filter(({ owner }) => owner !== BASE && this.mayUse(owner)).sort((a, b) => (a.guide.id < b.guide.id ? -1 : 1));
     return [...base, ...plugins].map(({ guide, when }) => ({ id: guide.id, when }));
   }
 
@@ -66,7 +68,7 @@ export class GuideRegistry {
     if (asked.id === GUIDE_LIST_ID) {
       return `The guides:\n${this.all()}`;
     }
-    const entry = this.entries.find(({ guide }) => guide.id === asked.id);
+    const entry = this.entries.find(({ owner, guide }) => guide.id === asked.id && (owner === BASE || this.mayUse(owner)));
     if (entry === undefined) {
       return `Error: there is no guide "${asked.id.slice(0, 40)}". The guides:\n${this.all()}`;
     }

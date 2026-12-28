@@ -33,6 +33,7 @@ import type { CommentDocumentSource } from '../comment-documents';
 import type { AbilityConversation, PluginAbilities } from './ability-chat';
 import type { PluginOwnerChats } from './owner-chats';
 import type { MainAppSettings } from './app-settings';
+import type { TurnProfileRequest } from './profiles';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { CompanionLayersProvider } from './companion';
 import type { CommandRunner } from './command-runner';
@@ -1120,7 +1121,11 @@ export interface MainPluginContext {
    * assistant LLM settings into its engine) re-syncs there instead of
    * only at activation. Unsubscribed automatically on deactivate.
    */
-  readonly appConfig: { get(): MainAppSettings; onChange(cb: (settings: MainAppSettings) => void): Unsubscribe };
+  readonly appConfig: {
+    /** In a turn, what its profile and its model make of them. SDK 1.278: `as`, the same for another profile; throws where it is gone. */
+    get(as?: TurnProfileRequest): MainAppSettings;
+    onChange(cb: (settings: MainAppSettings) => void): Unsubscribe;
+  };
 
   /**
    * The plugin's own config (`<userData>/plugins/<id>/config.json`). `get` answers `undefined` for a key without a value,
@@ -1202,6 +1207,14 @@ export interface MainPluginContext {
      * `vault.listVaults` and `vault.listWorkspaces`, which say what is in front now.
      */
     turnProject(): { readonly vaults: readonly VaultStatus[]; readonly workspaces: readonly RegisteredWorkspace[] } | null;
+    /**
+     * SDK 1.278 (ADR-0204): runs a turn, or a part of one, with a profile: its model answers and its rights hold for
+     * every tool and every setting read in `work`, whatever becomes of the profile meanwhile. Rejects with a sentence for
+     * the owner where the profile or its model is not there.
+     */
+    withProfile<T>(as: TurnProfileRequest, work: () => Promise<T>): Promise<T>;
+    /** SDK 1.278: whether the profile of the running turn may use what the plugin adds to Pia; true outside a turn. */
+    mayUse(pluginId: string): boolean;
     /**
      * SDK 1.160 (req-878, ADR-0133): registers who answers a turn — its `respond(turn, sink, signal)`. The base
      * starts the turn when a renderer asks (`api.conversations.startTurn`), streams what the sink gets to that

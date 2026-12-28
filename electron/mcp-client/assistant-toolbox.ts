@@ -81,6 +81,8 @@ export class AssistantToolbox {
     private readonly approve: ApproveToolCall,
     readonly web: WebPages,
     private readonly search: typeof runWebSearch = runWebSearch,
+    /** Whether the running turn may use a tool server. */
+    private readonly mayCall: (serverId: string) => boolean = () => true,
   ) {}
 
   /**
@@ -96,7 +98,7 @@ export class AssistantToolbox {
       ...(webSearchReady(tools.webSearch) ? [WEB_SEARCH_SPEC] : []),
       ...(tools.webFetch.enabled ? [withPdf(WEB_FETCH_SPEC), ...(tabs ? [WEB_PICTURE_SPEC] : [])] : []),
       ...(tools.webFetch.enabled && inTabs ? [WEB_NEEDS_YOU_SPEC, ...PAGE_TOOLS_SPECS, ...(ownTabs ? [...OWN_TABS_SPECS, OWN_TABS_USE_SPEC] : [])] : []),
-      ...this.clients.toolSpecs(),
+      ...this.clients.toolSpecs().filter(({ name }) => this.mayCall(serverIdOfTool(name) ?? '')),
     ];
   }
 
@@ -214,7 +216,7 @@ export class AssistantToolbox {
 
     const serverId = serverIdOfTool(name);
     const server = serverId === null ? null : this.clients.server(serverId);
-    if (server === null) {
+    if (server === null || !this.mayCall(server.id)) {
       return `Error: unknown tool ${name}.`;
     }
     if (

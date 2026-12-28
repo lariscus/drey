@@ -12,8 +12,17 @@ import type { Unsubscribe } from './main-plugin-api';
 /**
  * `models-off`: language models are switched off in Drey. `off`: the Assistant is. `model`: what the owner reads for the
  * model that answers.
+ * `profiles`: who can answer a new chat; absent: there is nothing to choose.
  */
-export type OwnerChatsState = { readonly kind: 'on'; readonly model?: string } | { readonly kind: 'models-off' } | { readonly kind: 'off' };
+export type OwnerChatsState = { readonly kind: 'on'; readonly model?: string; readonly profiles?: OwnerChatProfiles } | { readonly kind: 'models-off' } | { readonly kind: 'off' };
+
+/** SDK 1.278: the profiles of Pia for a picker. His pick goes along as {@link OwnerChatMessage.profile}. */
+export interface OwnerChatProfiles {
+  /** In the order they were made. */
+  readonly options: readonly { readonly id: string; readonly name: string }[];
+  /** The one that answers the next message; none of `options` where it was deleted. */
+  readonly selected: string;
+}
 
 export interface OwnerChat {
   readonly id: string;
@@ -58,6 +67,8 @@ export interface OwnerChatTurn {
   /** `said`: Pia by herself, in words that are no Markdown. */
   readonly by: 'owner' | 'assistant' | 'said';
   readonly at: string | null;
+  /** SDK 1.278: the profile that answered, where it was not the default one. */
+  readonly profile?: string;
   readonly text: string;
   /** How many pictures went along with it. */
   readonly pictures?: number;
@@ -73,6 +84,12 @@ export interface OwnerChatTurn {
 
 export interface OwnerChatView {
   readonly chat: OwnerChat;
+  /** SDK 1.278: who answers the next message, as the owner reads it: the model, with the profile where the chat has another than the default. */
+  readonly model?: string;
+  /** SDK 1.278. Absent: there is nothing to choose. */
+  readonly profiles?: OwnerChatProfiles;
+  /** SDK 1.278: why the next message is not answered until he picks another profile, in the owner's words. */
+  readonly refused?: string;
   readonly turns: readonly OwnerChatTurn[];
 }
 
@@ -86,6 +103,11 @@ export interface OwnerChatMessage {
   readonly chat: string | null;
   /** His own words. Hand over nothing else as his. */
   readonly text: string;
+  /**
+   * SDK 1.278: the id of the profile he picked, on the first message after the pick. It answers with its own model, and the
+   * chat keeps it. Absent: the one the chat has, for a new chat the default one.
+   */
+  readonly profile?: string;
   /** What a new chat belongs to: a thing of your ability. */
   readonly about?: ThingRef;
   /** Things of your ability that go along with this message, as the mark above the field shows them. */
@@ -143,7 +165,7 @@ export interface OwnerChatClick {
 export type OwnerChatClicked = { readonly kind: 'settled' | 'changed' | 'gone' | 'desk' } | { readonly kind: 'refused'; readonly text?: string };
 
 export type OwnerChatEvent =
-  /** The list, or what `state` answers, may be another. */
+  /** The list, or what `state` answers, may be another. SDK 1.278: the profiles too, so read the chat in front again. */
   | { readonly kind: 'chats' }
   /** The chat has to be read again. */
   | { readonly kind: 'chat'; readonly chat: string }

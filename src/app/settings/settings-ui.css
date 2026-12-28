@@ -784,6 +784,57 @@
   background: var(--press-bg);
 }
 
+/* ---- Segmented control ---- */
+
+:where(.settings-ui) .segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+:where(.settings-ui) .segmented button {
+  height: calc(var(--set-control-h) - 2px);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-left: 1px solid var(--field-border);
+  background: var(--bg-input);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+:where(.settings-ui) .segmented button:first-child {
+  border-left: 0;
+}
+
+:where(.settings-ui) .segmented button:hover {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) .segmented button:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) .segmented button.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+:where(.settings-ui) .segmented button:focus-visible {
+  outline-offset: -2px;
+}
+
+:where(.settings-ui) .segmented button:disabled {
+  background: var(--bg-input);
+  color: var(--text-6);
+  cursor: default;
+}
+
 /* A narrow page: a wide control (a list, a field) drops under the text; a switch stays beside it. */
 @container settings-page (max-width: 520px) {
   :where(.settings-ui) .sc-row:has(> .sc-ctl > :is(select, textarea, input:not([type='checkbox'], [type='number']))) > .sc-text {

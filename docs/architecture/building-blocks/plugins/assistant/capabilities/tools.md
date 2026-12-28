@@ -29,7 +29,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | Drawings: `vault_drawing`, `vault_drawing_change`, `vault_drawing_create` | read a draw.io drawing as a list of names, change it by names, make one from Mermaid text ([Vault toolset](../../../vault-toolset/README.md)) | as the notes, while the plugin Diagrams is on |
 | Comments: `vault_comments`, `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` | read and write comments beside a note | the turn has a vault or an attached note, also when Settings do not allow writing |
 | `tasks_list` | your tasks, from the vaults of the turn | the Tasks plugin is on, the group is on in Settings |
-| `template_list`, `template_read`, `template_write`, `template_delete` | your templates, in the active vault. If another project was opened during the turn, they answer an error | the group is on in Settings |
+| `template_list`, `template_read`, `template_write`, `template_delete` | your templates, in the active vault. If another project was opened during the turn, they answer an error | the group is on in Settings; the last two unless *Notes* is *Read only* |
 | Code: `repo_list`, `repo_grep`, `repo_read`, `git_log` | read the repositories of the workspace | the workspace has one. They can only read |
 | Web: `web_search`, `web_fetch`, and tools of servers you have connected, named `mcp__` with the server's name | everything outside | you have switched them on in Settings **and** the **Web** button is on for this question |
 | `web_needs_you` | asks you to do something in the page that `web_fetch` opened in a tab last, and waits | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
@@ -201,6 +201,10 @@ The instructions hold the name and one line of each skill in use (`skillLayer`):
 
 While a skill is the open note, `SKILL_OPEN_ROLE` tells the model that it is worked on here and not followed.
 
+### What a profile may use
+
+A [profile](a-turn.md#the-profile-of-a-turn) has rights: how it may change notes, whether it may use the web, and which plugins and plugin folders it may use. `callTools` leaves out what the profile may not use, and refuses the call too, should a model name such a tool all the same. A profile that may not change notes changes no templates either; for every other one the templates' own setting decides. Which right each tool rests on stands in one table, `tool-rights.spec.ts`; one of the Assistant's own tools without a row in `OWN_TOOL_GATES` is not offered. What a chat has read, private folders or text from others, belongs to the chat and stays when you change the profile.
+
 ## The flow of a call
 
 ```mermaid
@@ -251,7 +255,7 @@ The rounds are limited: 50, unless you set another number in Settings. After the
 | A new note, another kind of file, a move | It goes by the setting for writing: not at all, ask first (this is how Drey comes), or write at once |
 | A deletion | You are always asked. The file goes to the recycle bin where there is one. |
 | The draft of a new skill | Written at once: it has no effect before you put it into use. After private notes or text from others you are asked |
-| A template | Written at once, unless you have set it to ask. A deletion is always asked |
+| A template | As a new note, or asked where you have set templates to ask. With *Read only*, not possible. A deletion is always asked |
 | A search, a page, a tool of a server | You are asked, unless you have allowed this source for good. If you say no, the model is told so and goes on without it. The question waits until you answer. Stop takes it away, and the call does not run |
 | The attached note, when writing is switched off | A suggestion is still possible. A direct change is asked |
 

@@ -822,10 +822,10 @@ line.
   pasting or dropping a picture. Files from your computer are copied into the
   workspace.
 - **Skills and prompts** are listed when you type `/`; see [Your skills](#your-skills).
-- **The model** can be changed in the menu under the field. **Effort** in the same
-  menu says how much the model thinks and writes: *Low*, *Medium* or *High*. Drey
-  uses *Medium* for chats and changes and *High* for reviews and concepts. A level
-  you pick holds for that chat. Models without such a setting show no levels; for
+- **The model** can be changed in the menu under the field, for this chat. **Effort** in the same
+  menu says how much the model thinks and writes: *Low*, *Medium* or *High*. *Default* is
+  the level of the [profile](#profiles). At *Medium*, reviews and concepts still get
+  *High*. A level you pick holds for that chat. Models without such a setting show no levels; for
   a local or OpenAI-compatible server a level is sent only once you pick one.
   A plugin can add models to this menu, such as *Sonnet 5.5 · Claude Code*. A
   greyed one cannot be used now; the line below it says why, or what a model
@@ -894,6 +894,38 @@ Settings → Assistant → **Memory** lists everything, about you and about the 
 change a line, delete it, and bring back what was deleted or replaced. What waits for your word stands above it under
 **Save to memory?**, for example when an agent says that a line about the project is wrong: **Keep** puts the new
 line in the old one's place, **Drop** lets it go.
+
+### Profiles {#profiles}
+
+![A profile](img/settings-assistant-profile.png)
+
+A profile is one way the Assistant works for you: a proofreader that is quick and changes
+nothing but spelling, a researcher that may use the web. Settings → Assistant → **Profiles**
+lists them. **New profile** makes one, and a click on a row opens it:
+
+- **Name** stands in the menu of the chat and above its answers.
+- **Model** is the one connected in Settings → Assistant → *Model*, or one of its own from
+  the same provider or a plugin.
+- **Effort** and **Instructions** say how it works. The instructions are added to what
+  every profile is told.
+- **Rights** say how it may change [notes](#11-tools-and-mcp), whether it may use the web, and which
+  plugins and plugin folders it may use. A new profile may use none of them until you
+  switch them on.
+
+In the chat, the menu under the field picks the profile, once there is more than one. The
+next message goes to it, in the same chat. Model and effort can be changed there for the
+chat, rights only in Settings. An answer that is being written ends with the profile it
+began with; if you take a right away meanwhile, what needs it stops, and the answer goes on.
+
+One profile is the **default**: it answers in new chats, comments, reviews and errands. It cannot
+be deleted; make another one the default first. A chat keeps its profile, also when you make another
+one the default. If you delete the profile of a chat, nothing answers there until you pick another
+one. All profiles share the [memory](#memory), and what a chat has read
+of private folders or from others still counts after a change of profile.
+
+If the model of a profile cannot be reached, for example because another provider is
+connected, the profile says so and answers nothing until you choose another model. A model you picked
+in a chat belongs to its provider in the same way.
 
 ### Having answers read aloud {#voice}
 
@@ -1165,7 +1197,7 @@ pictures and nothing else of your workspace, and proposes changes to the
 attached note.
 
 A plugin can bring models too. You pick them in the menu under the field of the
-chat, and the provider you set here stays as it is. **Models of plugins** lists
+chat or in a [profile](#profiles), and the provider you set here stays as it is. **Models of plugins** lists
 them; each plugin's has its own switch *May read private folders*, which is off
 at first.
 
@@ -1200,7 +1232,7 @@ sent nowhere else.
 
 Settings → Assistant → **Tools** sets what the model may do on its own.
 
-**Notes** has three levels:
+How far it may change notes is a right of its [profile](#profiles). **Notes** there has three levels:
 
 | Level | A change to a note | A new note, a move |
 | --- | --- | --- |
@@ -1211,7 +1243,7 @@ Settings → Assistant → **Tools** sets what the model may do on its own.
 A deletion is always asked, and the file goes to the recycle bin.
 
 **Tasks** lets the Assistant answer questions about your tasks. **Templates**
-lets it read and write templates. **Tool rounds per question** limits how often
+lets it read and write templates. A profile with *Read only* changes none. **Tool rounds per question** limits how often
 it may look something up or change something before it must answer: 50 times, or up to 200.
 When they are used up, it answers with what it has, and **Continue** stands under the
 answer. It goes on from there with as many rounds again. The same button stands there
@@ -2276,7 +2308,7 @@ workspace…* there. API keys have to be entered again.
   language models* is on and a model is chosen, then *Test connection*. The *Request
   log* on that page shows the exact error. 401 or 403 means the API key is wrong.
 - **The Assistant says it cannot read or change a note.** Look at *Notes* in
-  Settings → Assistant → *Tools* and at the workspace's [access card](#access).
+  Settings → Assistant → *Profiles*, in the profile of the chat, and at the workspace's [access card](#access).
 - **A program connected over MCP changes nothing.** Its change waits for your
   answer in Drey's window.
 - **New files from another program do not appear.** Choose *Refresh* in the menu

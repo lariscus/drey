@@ -10,6 +10,7 @@ import type { ContextBlock } from './context';
 import type { TurnNote } from './turn-note';
 import type { WebPictureQuestion } from '../plugin-api/web-pictures';
 import type { WebTabPage } from '../plugin-api/web-tabs';
+import type { TurnProfileRequest } from '../plugin-api/profiles';
 
 /** The conversation a turn belongs to: the store's id of it (null = the turn starts a new one) and the store. */
 export interface ConversationRef {
@@ -169,6 +170,8 @@ export interface ResponderImpl {
    * nothing of the vault the reduction does not already drop, except the chat's own note.
    */
   readonly servesRemote?: boolean;
+  /** SDK 1.278 (ADR-0204): the profile a turn runs with. What the turn carries is judged for its model, and its rights hold until the turn is over. */
+  profileOf?(turn: TurnRequest): Promise<TurnProfileRequest>;
   /**
    * SDK 1.171 (req-945): what this responder adds to the base's read of one of its chat notes — data it keeps apart
    * from the note (`ChatAnnotations`: the Assistant's turn manifests). Asked after the read, only for a conversation
@@ -218,6 +221,8 @@ export interface ConversationModels {
     /** SDK 1.241: the level the default stands for now, in words, shown on the *Default* row; absent = none is sent. */
     readonly default?: string;
   };
+  /** SDK 1.278: the profiles, a section above the models; `selected` is the one of the conversation. Absent: there is nothing to choose. */
+  readonly profiles?: { readonly options: readonly { readonly id: string; readonly label: string; /** Why it cannot answer, such as a deleted one the conversation still has: greyed. */ readonly unavailable?: string }[]; readonly selected: string; readonly default: string };
   /** SDK 1.161: a model id may be typed by hand (a provider that lists none, or not the one wanted): a filter and a field. */
   readonly typed?: boolean;
   /** SDK 1.161: the menu's head — where the list comes from (the provider's name); absent = the plain *Model*. */
@@ -227,7 +232,8 @@ export interface ConversationModels {
 }
 
 /** One pick in the model and effort menu (SDK 1.161): a model or an effort; null = back to the default. */
-export type ModelChoice = { readonly model: string | null } | { readonly effort: string | null };
+/** SDK 1.278: or a profile. */
+export type ModelChoice = { readonly profile: string } | { readonly model: string | null } | { readonly effort: string | null };
 
 /** The renderer half of a responder: how it is named and drawn, and its model menu. */
 export interface ConversationResponder {

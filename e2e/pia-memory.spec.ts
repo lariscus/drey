@@ -194,9 +194,9 @@ test('the page in the settings reads, changes, deletes and brings back', async (
   const entry = page.locator('app-settings .section-entry', { hasText: 'Memory' });
   await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
   await entry.click();
-  await expect(page.locator('app-settings-memory')).toContainText('About Cookbook');
+  await expect(page.locator('app-settings-memory')).toContainText('about Cookbook');
   await shot(page, 'settings');
-  await page.locator('[data-action="open-memory-owner"]').click();
+  await page.locator('[data-action="open-memory"]').click();
   const him = page.locator('app-memory-page [data-memory="owner"]');
   const project = page.locator('app-memory-page [data-memory="project"]');
   await expect(him).toContainText(ABOUT_HIM);
