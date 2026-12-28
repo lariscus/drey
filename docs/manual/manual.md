@@ -1003,8 +1003,10 @@ chat has read a private folder and the note lies outside it, and after
 ### What a plugin adds {#plugin-abilities}
 
 A plugin can let the Assistant do more, for example start work or change something outside
-Drey. When that changes or deletes something, a card stands under the answer. It shows
-everything that goes to the plugin, and nothing happens until you click its button. **Discard** drops it.
+Drey. When that changes or deletes something, a card stands under the answer. Its
+title and the lines below it say everything that goes to the plugin, and nothing happens until you
+click its button. If something leaves your computer or goes to another AI model that the title does
+not name, the card says so. **Discard** drops it.
 You can click later, also after you closed Drey.
 
 A call runs once. While it runs, **Stop** ends it. If you stop it, or Drey closes meanwhile, the card
@@ -1016,7 +1018,7 @@ If you chose *Always allow*, Settings → Assistant → **Web** lists it under *
 After the chat has read a private folder, nothing goes out this way.
 
 What you look at in a plugin can stand as a mark above the message field, like an open
-note. The Assistant then knows how it stands with every message you send. **×** leaves it out. A chat
+note. A page of a plugin over one of your files counts as that thing, not as a note. The Assistant then knows how it stands with every message you send. **×** leaves it out. A chat
 you begin there belongs to it: the chat list shows it under that title while you look at it, and the
 chat stays as it is when you open something else.
 

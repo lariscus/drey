@@ -164,13 +164,13 @@ flowchart LR
 
 *A change by a plugin waits for your click. The answer is finished meanwhile.*
 
-1. **The card shows the whole input**, the plugin it is from, whether something leaves the computer and which text from others the chat had read. Signs nobody can see are written out.
+1. **The card says the whole input.** What its title names already does not stand below it again (`unnamedIn`). It also says when the call deletes something, reaches the internet, or gives another AI model something the title does not name, each with the name of the plugin, and which text from others the chat had read. Signs nobody can see are written out.
 2. **The card outlives the answer.** It stands in the chat note, so the click works days later, in the workspace the call was made in. `AbilityCards` takes the input from the note, never from the window. The window only says what its card showed; if the note's card says something else, nothing runs.
 3. **At the click everything is asked again.** If the plugin would show another card by now, that one is shown and nothing runs. If the chat read something private since, a call that leaves the computer does not run.
 4. **A call runs once.** The note says that it runs before it does. After Stop, or if Drey ended meanwhile, the card says that it may have been done, and it never runs again. No text of an answer can stand in the note as a card: `withoutOwnMarks` keeps words that look like a record of Drey's from being read as one.
 5. **What a call read marks the chat** before the model gets the answer, by the files the plugin names. A later model gets the answer only if it may read those files.
 
-**A chat can belong to a thing of an ability**, for example to one bed of the garden. When a tab of the plugin shows a thing, `ThingMarks` puts its title above the message field, and only what stands there goes along. The engine asks the plugin for each message what the model should know of it (`thingsBlock`), marks the chat by the files named, and keeps nothing of the text. The chat note names the thing in `about`. `ThingChats` looks in which of these chats something waits for you and tells the core, which hands each plugin its own list (`AbilityWaiting`).
+**A chat can belong to a thing of an ability**, for example to one bed of the garden. When a tab of the plugin shows a thing, `ThingMarks` puts its title above the message field, and only what stands there goes along. The plugin is asked about a file open as text too: where it names a thing, the page goes along as that and not as a note. The engine asks the plugin for each message what the model should know of it (`thingsBlock`), marks the chat by the files named, and keeps nothing of the text. The chat note names the thing in `about`. `ThingChats` looks in which of these chats something waits for you and tells the core, which hands each plugin its own list (`AbilityWaiting`).
 
 Abilities go along only where you see the chat: not in an errand, a reply or a review. The tools come in once the model has read the guide of their ability.
 

@@ -5,8 +5,8 @@
 import { keyOfThing, thingOfKey, type ThingRef } from '../../../shared/conversation';
 
 export interface ThingPorts {
-  /** The thing a tab shows, by the tab's key. */
-  ofTab(tab: string): Promise<ThingRef | null>;
+  /** The thing a tab shows, by the tab's key; for a text file by its path and its vault. */
+  ofTab(tab: string, vaultId?: string): Promise<ThingRef | null>;
   /** Null: the thing or its ability is gone. */
   titleOf(thing: ThingRef): Promise<string | null>;
 }
@@ -22,6 +22,7 @@ const MOMENT_MS = 500;
 
 export class ThingMarks {
   private tab: string | null = null;
+  private vaultId: string | undefined;
   private shown: string | null = null;
   /** Null: gone, or not to be read. */
   private readonly titles = new Map<string, string | null>();
@@ -37,10 +38,11 @@ export class ThingMarks {
     private readonly changed: () => void,
   ) {}
 
-  /** The tab of a plugin in front; null: another one, or none. */
-  follow(tab: string | null): void {
-    if (tab !== this.tab) {
+  /** The tab in front, a text file by its path and its vault; null: none. */
+  follow(tab: string | null, vaultId?: string): void {
+    if (tab !== this.tab || vaultId !== this.vaultId) {
       this.tab = tab;
+      this.vaultId = vaultId;
       if (this.shown !== null && this.shown !== this.own()) {
         this.dropped.delete(this.shown); // the one of the chat stays off until another chat is opened
       }
@@ -73,6 +75,11 @@ export class ThingMarks {
   /** The key of the thing in front, while its mark stands. */
   inFront(): string | null {
     return this.all().find(({ key }) => key === this.shown)?.key ?? null;
+  }
+
+  /** Whether the tab `tab` is in front and shows a thing, also once he took its mark off. */
+  standsFor(tab: string): boolean {
+    return tab === this.tab && this.shown !== null && this.titleOf(this.shown) !== null;
   }
 
   drop(key: string): void {
@@ -116,11 +123,11 @@ export class ThingMarks {
   }
 
   private look(): void {
-    const tab = this.tab;
-    const asked = tab === null ? Promise.resolve(null) : this.ports.ofTab(tab).catch(() => null);
+    const { tab, vaultId } = this;
+    const asked = tab === null ? Promise.resolve(null) : this.ports.ofTab(tab, vaultId).catch(() => null);
     void asked.then(async (thing) => {
       const key = thing === null ? null : keyOfThing(thing);
-      if (tab === this.tab && key !== this.shown) {
+      if (tab === this.tab && vaultId === this.vaultId && key !== this.shown) {
         this.shown = key;
         this.changed();
       }

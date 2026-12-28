@@ -20,7 +20,8 @@ describe('a thing of an ability', () => {
   it('is found by the tab that shows it, whatever another plugin throws', () => {
     const { host, log } = abilityHost();
     host.register('broken', { id: 'broken', name: 'Broken', ...things({ ofTab: () => { throw new Error('no'); } }) });
-    host.register('demo', { id: 'demo', name: 'Demo', ...things({ ofTab: (key) => (key === 'demo://1' ? '1' : null) }) });
+    host.register('demo', { id: 'demo', name: 'Demo', ...things({ ofTab: (key, vaultId) => (key === 'demo://1' || (key === 'a.md' && vaultId === 'v1') ? '1' : null) }) });
+    expect([host.thingOfTab('a.md', 'v1'), host.thingOfTab('a.md', 'v2')]).toEqual([{ ability: 'demo', id: '1' }, null]);
     expect([host.thingOfTab('demo://1'), host.thingOfTab('demo://2')]).toEqual([{ ability: 'demo', id: '1' }, null]);
     expect(log[0]).toContain('"broken"');
   });
