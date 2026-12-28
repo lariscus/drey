@@ -68,9 +68,10 @@ export class ProjectEntries {
     return memoryIdFor(title, date, new Set([...(await this.ids()), ...(await this.ids(MEMORY_ARCHIVE_DIR))]));
   }
 
-  async put(entry: MemoryEntry): Promise<void> {
+  async put(entry: MemoryEntry): Promise<MemoryEntry> {
     refuseUnsavable(entry);
     await this.files.write(nameOf(entry.id), serializeMemoryEntry(entry));
+    return entry;
   }
 
   /** Writes a use count, where the file can be written back whole. */

@@ -1,6 +1,6 @@
 import { MEMORY_ARCHIVE_DIR, MEMORY_BODY_MAX, MEMORY_TITLE_MAX, NO_USE, isJudgingRole, isMemoryId, memoryIdFor, memoryLine, memoryText, type MemoryEntry } from '../memory-entry';
 import { entryOfDraft } from '../memory-file';
-import { askWord, isAgentsEntry, mergedEntry, rolesInOrder, type EntryDraft, type EntryMerge, type EntryStored, type MemoryWord, type RolesChange, type TidiedWhy } from './agent-entries';
+import { askWord, correcting, correctionsIn, isAgentsEntry, mergedEntry, rolesInOrder, settled, type Correction, type EntryDraft, type EntryMerge, type EntryStored, type MemoryWord, type RolesChange, type TidiedWhy } from './agent-entries';
 import { MemoryRefused, type MemoryAlone, type MemoryFiles, type MemoryItem, type MemoryLeft, type MemoryStore, type MemoryWords } from './memory-store';
 import { ProjectEntries, foundIn, gone, refuseUnsavable, type EntryRead } from './project-entries';
 
@@ -58,6 +58,11 @@ export class ProjectMemory implements MemoryStore {
     return [...(await this.at.entries(MEMORY_ARCHIVE_DIR))].sort((a, b) => day(b).localeCompare(day(a)));
   }
 
+  /** Entries that say another one is wrong, where only he may take that one out. */
+  async corrections(): Promise<readonly Correction[]> {
+    return correctionsIn(await this.at.entries());
+  }
+
   keep(text: string, words: MemoryWords): Promise<{ readonly item: MemoryItem; readonly already: boolean }> {
     return this.at.step(async (entries, date) => {
       const body = fitting(text);
@@ -83,17 +88,8 @@ export class ProjectMemory implements MemoryStore {
       if (same !== undefined) {
         return { entry: same, already: true };
       }
-      const old = draft.word === 'pressed' || draft.replaces === undefined ? null : foundIn(entries, draft.replaces);
-      const goes = old !== null && isAgentsEntry(old) ? old : null;
-      if (goes !== null) {
-        await this.at.refuseBroken(goes.id);
-      }
       const entry = await this.drafted(draft, title, date);
-      await this.at.put(goes === null ? entry : { ...entry, extra: { replaces: goes.id } });
-      if (goes !== null) {
-        await this.at.leave(goes, 'refuted', date, entry.id);
-      }
-      return { entry, already: false, ...(old === null || goes !== null ? {} : { stays: old }) };
+      return draft.word === 'pressed' || draft.replaces === undefined ? { entry: await this.at.put(entry), already: false } : this.corrected(entry, foundIn(entries, draft.replaces), draft.by === 'run', date);
     }, ({ entry, already }) => (already ? null : `store ${entry.id}`));
   }
 
@@ -123,6 +119,22 @@ export class ProjectMemory implements MemoryStore {
       await this.at.put(changed);
       return changed;
     }, () => `roles of ${id}`);
+  }
+
+  /** He decided about a correction: the old entry leaves for it, or both stay. */
+  settle(id: string, how: 'replace' | 'both'): Promise<void> {
+    return this.at.step(async (entries, date) => {
+      const found = correctionsIn(entries).find(({ entry }) => entry.id === id);
+      if (found === undefined) {
+        throw gone(id);
+      }
+      await this.at.refuseBroken(id);
+      if (how === 'replace') {
+        await this.at.refuseBroken(found.old.id);
+        await this.at.leave(found.old, 'refuted', date, id);
+      }
+      await this.at.put(settled(found.entry));
+    }, () => (how === 'replace' ? `correct with ${id}` : `keep both beside ${id}`));
   }
 
   /** Several entries become one, and they leave for the archive. Nothing is written when one of them is gone or may not go. */
@@ -199,11 +211,22 @@ export class ProjectMemory implements MemoryStore {
     if (draft.word === 'pressed') {
       return { ...entryOfDraft(id, { title, body: fitting(draft.body), ...roles, source: { kind: 'owner', date } }) };
     }
-    const { ticket, run } = draft;
-    const source = { kind: 'run' as const, ...(ticket === undefined ? {} : { ticket }), ...(run === undefined ? {} : { run }), date };
+    const { by, ticket, run } = draft;
+    const source = { kind: by, ...(ticket === undefined ? {} : { ticket }), ...(run === undefined ? {} : { run }), date };
     const entry = entryOfDraft(id, { title, body: draft.body, ...roles, source });
     fitting(entry.body);
     return entry;
+  }
+
+  /** The new entry in the place of `old`, or beside it where only his click may take that one out. */
+  private async corrected(entry: MemoryEntry, old: MemoryEntry, byRun: boolean, date: string): Promise<EntryStored> {
+    if (!byRun || !isAgentsEntry(old)) {
+      return { entry: await this.at.put(correcting(entry, old.id)), already: false, stays: old };
+    }
+    await this.at.refuseBroken(old.id);
+    const put = await this.at.put({ ...entry, extra: { replaces: old.id } });
+    await this.at.leave(old, 'refuted', date, entry.id);
+    return { entry: put, already: false };
   }
 
   /** The entries that are about to leave, each asked first, so that either all go or none. */

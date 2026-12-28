@@ -39,6 +39,11 @@ describe('the lines about the owner', () => {
     expect((await memory().removed())[0]).toMatchObject({ id: pinned!.id, left: '2026-12-28' });
     await memory().restore(pinned!.id);
     expect((await memory().list())[0]).toEqual(pinned);
+    const marked = file('memory.md');
+    await memory().always(pinned!.id, false);
+    expect(file('memory.md')).toBe(marked.replace(' [pinned]', ''));
+    expect(await memory().always(pinned!.id, true)).toEqual(pinned);
+    expect(file('memory.md')).toBe(marked);
     expect(await memory().removed()).toEqual([]);
   });
 

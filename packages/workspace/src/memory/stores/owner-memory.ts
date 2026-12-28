@@ -84,6 +84,15 @@ export class OwnerMemory implements MemoryStore {
     });
   }
 
+  /** Marks a line *Always*, or takes the mark away. */
+  always(id: string, on: boolean): Promise<MemoryItem> {
+    return this.step(async (held) => {
+      const memory = held.memory.pinned(refOf(held.memory, id), on);
+      await this.write({ ...held, memory }, held);
+      return itemOf(memory.lines[refOf(memory, id).index]!);
+    });
+  }
+
   remove(id: string, why: MemoryLeft): Promise<MemoryItem> {
     return this.step(async (held, date) => {
       const at = refOf(held.memory, id);

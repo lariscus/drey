@@ -14,7 +14,16 @@ export type MemoryWord = 'pressed' | 'agent';
 /** A new entry with a title of its own. Only the owner stores one as his, and only he names who judges. */
 export type EntryDraft = { readonly title: string; readonly body: string } & (
   | { readonly word: 'pressed'; readonly roles?: readonly MemoryRole[] }
-  | { readonly word: 'agent'; readonly ticket?: string; readonly run?: string; readonly roles?: readonly MakingRole[]; /** The id of an entry it puts right. One that is not an agent's stays beside it. */ readonly replaces?: string }
+  | {
+      readonly word: 'agent';
+      /** `pia`: she stores it in a chat, where nothing is replaced without his click. */
+      readonly by: 'run' | 'pia';
+      readonly ticket?: string;
+      readonly run?: string;
+      readonly roles?: readonly MakingRole[];
+      /** The id of an entry it puts right. One that may not go without his click stays beside it, and the new one names it (`corrects`) until he decides. */
+      readonly replaces?: string;
+    }
 );
 
 export interface EntryStored {
@@ -56,6 +65,26 @@ export function askWord(entries: readonly MemoryEntry[], word: MemoryWord): void
     throw new OwnersEntry(his.id);
   }
 }
+
+/** The header key of an entry that waits for his word: the id of the one it would replace. */
+const CORRECTS = 'corrects';
+export const correcting = (entry: MemoryEntry, old: string): MemoryEntry => ({ ...entry, extra: { ...entry.extra, [CORRECTS]: old } });
+export function settled(entry: MemoryEntry): MemoryEntry {
+  const { [CORRECTS]: _old, ...extra } = entry.extra;
+  return { ...entry, extra };
+}
+
+/** An entry, and the one it says is wrong. Both stand until the owner decides. */
+export interface Correction {
+  readonly entry: MemoryEntry;
+  readonly old: MemoryEntry;
+}
+
+export const correctionsIn = (entries: readonly MemoryEntry[]): readonly Correction[] =>
+  entries.flatMap((entry) => {
+    const old = entries.find(({ id }) => id !== entry.id && id === entry.extra[CORRECTS]);
+    return old === undefined ? [] : [{ entry, old }];
+  });
 
 export const rolesInOrder = (roles: readonly MemoryRole[]): readonly MemoryRole[] => MEMORY_ROLES.filter((role) => roles.includes(role));
 

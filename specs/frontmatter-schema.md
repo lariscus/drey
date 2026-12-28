@@ -586,6 +586,8 @@ git-ignored. Its format is specified with Crew.
     - `replaces` (optional): on an insight that corrects one a session's work
       disproved (`memory_save` with `replaces`): the id of the refuted one, now
       in `archive/`.
+    - `corrects` (optional): the id of an entry this one says is wrong and that only the owner
+      may take out. Both stand until he decides; then the key goes.
     - **Every other key is kept as read** and written back after the known
       ones, so a later version's fields (the dream's merge marks)
       survive an edit by this one — no migration (older files read

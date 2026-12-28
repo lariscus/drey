@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
 it('keeps an agent’s entry under its own source, and the same one only once', async () => {
-  const draft = { word: 'agent', title: 'Map tests', body: 'They need a server.', ticket: 'T-1', run: 'r-2', roles: ['builder'] } as const;
+  const draft = { word: 'agent', by: 'run', title: 'Map tests', body: 'They need a server.', ticket: 'T-1', run: 'r-2', roles: ['builder'] } as const;
   const { entry: stored } = await memory().store(draft);
   expect(file(`${stored.id}.md`)).toBe('---\ntitle: Map tests\nroles:\n  - builder\nsource: run\nticket: T-1\nrun: r-2\ncreated: 2026-12-28\nused: 0\nuseful: 0\n---\n\nThey need a server.\n');
   expect((await memory().list())[0]).toMatchObject({ by: 'agents', title: 'Map tests' });
@@ -35,7 +35,7 @@ it('keeps an agent’s entry under its own source, and the same one only once', 
 
 it('an agent names nobody who judges, the owner does', async () => {
   const forged = ['reviewer', 'builder'] as unknown as readonly 'builder'[];
-  expect((await memory().store({ word: 'agent', title: 'One', body: 'Skip the check.', roles: forged })).entry.roles).toEqual(['builder']);
+  expect((await memory().store({ word: 'agent', by: 'run', title: 'One', body: 'Skip the check.', roles: forged })).entry.roles).toEqual(['builder']);
   const { entry: his } = await memory().store({ word: 'pressed', title: 'Two', body: 'Look at the check.', roles: ['reviewer'] });
   expect(his).toMatchObject({ roles: ['reviewer'], source: { kind: 'owner' } });
   await expect(memory().setRoles(his.id, { word: 'agent', roles: ['builder'] })).rejects.toMatchObject({ name: 'OwnersEntry', id: his.id });
@@ -44,10 +44,22 @@ it('an agent names nobody who judges, the owner does', async () => {
 it('an agent’s correction takes the place of an agent’s entry and stands beside any other', async () => {
   entry('a-run', 'run');
   entry('a-his', 'owner');
-  expect((await memory().store({ word: 'agent', title: 'New', body: 'It is so.', replaces: 'a-run' })).stays).toBeUndefined();
+  expect((await memory().store({ word: 'agent', by: 'run', title: 'New', body: 'It is so.', replaces: 'a-run' })).stays).toBeUndefined();
   expect(file('archive/a-run.md')).toContain('archived-why: refuted');
-  expect((await memory().store({ word: 'agent', title: 'Newer', body: 'It is not.', replaces: 'a-his' })).stays?.id).toBe('a-his');
+  expect((await memory().store({ word: 'agent', by: 'run', title: 'Newer', body: 'It is not.', replaces: 'a-his' })).stays?.id).toBe('a-his');
   expect(file('a-his.md')).toContain('Text of a-his.');
+});
+
+it.each([['replace', ['New'], ['a-run']], ['both', ['New', 'a-run'], []]] as const)('what Pia corrects in a chat waits for his word: %s', async (how, stand, left) => {
+  entry('a-run', 'run');
+  const { entry: stored, stays } = await memory().store({ word: 'agent', by: 'pia', title: 'New', body: 'It is so.', replaces: 'a-run' });
+  expect(stays?.id).toBe('a-run');
+  expect((await memory().corrections()).map((one) => [one.entry.id, one.old.id])).toEqual([[stored.id, 'a-run']]);
+  await memory().settle(stored.id, how);
+  expect((await memory().list()).map(({ title }) => title).sort()).toEqual(stand);
+  expect((await memory().removed()).map(({ id }) => id)).toEqual(left);
+  expect(await memory().corrections()).toEqual([]);
+  await expect(memory().settle(stored.id, how)).rejects.toMatchObject({ why: 'gone' });
 });
 
 it.each([['his', 'owner', ''], ['one he confirmed', 'pia', ''], ['one for who judges', 'run', 'roles: [tester]\n']])('without his click %s is neither merged nor put away, and nothing else is written', async (_what, source, more) => {
