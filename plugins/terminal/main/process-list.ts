@@ -2,10 +2,11 @@ import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import type { AppSweepPorts } from './leftover-plan';
 import type { ProcessInfo, ShellSweepPorts } from './leftover-shells';
 import type { LostShellPorts } from './lost-shells';
+import { endArgs, wasEnded } from './process-end';
 
 /**
  * The process facts the leftover proof needs (`leftover-shells.ts`), Windows only: a process's parent pid and
- * creation time through CIM, ending a tree through `taskkill /T /F`. On Windows a process keeps its parent's pid after
+ * creation time through CIM, and the end of a listed process (`process-end.ts`). On Windows a process keeps its parent's pid after
  * that parent is gone, which is what lets "a child of the recorded host" be proven at all; elsewhere an orphan is
  * re-parented and the proof cannot be made, so every listing there is empty and nothing is ended.
  */
@@ -102,15 +103,15 @@ export function processAlive(pid: number, probe: (pid: number, signal: 0) => voi
 export const nodeShellSweepPorts: ShellSweepPorts = {
   alive: (pid) => processAlive(pid),
   childrenOf: (parents) => childrenOfSync(parents),
-  endTree(pid) {
+  endTree(proc) {
     if (process.platform !== 'win32') {
       return false;
     }
-    return spawnSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).status === 0;
+    return wasEnded(spawnSync('powershell.exe', endArgs([proc], true), { windowsHide: true, encoding: 'utf8' }).stdout ?? '', proc);
   },
 };
 
-/** The ports of the end at quit (`LostShells`), Windows only: one listing, one `taskkill` for all, both bounded. */
+/** The ports of the end at quit (`LostShells`), Windows only: one listing, one end for all, both bounded. */
 export const nodeLostShellPorts: LostShellPorts = {
   alive: (pid) => processAlive(pid),
   processes(timeoutMs) {
@@ -123,23 +124,23 @@ export const nodeLostShellPorts: LostShellPorts = {
       return [];
     }
   },
-  end(pids, timeoutMs) {
+  end(processes, timeoutMs) {
     if (process.platform === 'win32') {
-      spawnSync('taskkill.exe', [...pids.flatMap((pid) => ['/PID', String(pid)]), '/F'], { windowsHide: true, stdio: 'ignore', timeout: timeoutMs });
+      spawnSync('powershell.exe', endArgs(processes), { windowsHide: true, stdio: 'ignore', timeout: timeoutMs });
     }
   },
 };
 
-/** The start sweep's ports: every end is of one exact pid (no `/T`: a tree walk by parent pid can reach a stranger). */
+/** The start sweep's ports: every end is of one exact process (without its tree: a tree walk by parent pid can reach a stranger). */
 export const nodeAppSweepPorts: AppSweepPorts = {
   alive: (pid) => processAlive(pid),
   childrenOf: (parents) => childrenOf(parents),
-  end(pid) {
+  end(proc) {
     if (process.platform !== 'win32') {
       return Promise.resolve(false);
     }
     return new Promise((resolve) => {
-      execFile('taskkill.exe', ['/PID', String(pid), '/F'], { windowsHide: true }, (error) => resolve(error === null));
+      execFile('powershell.exe', endArgs([proc]), { windowsHide: true, encoding: 'utf8' }, (_error, stdout) => resolve(wasEnded(stdout, proc)));
     });
   },
 };

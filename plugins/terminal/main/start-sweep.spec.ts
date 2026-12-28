@@ -22,7 +22,7 @@ function ports(live: Set<number>, children: ProcessInfo[]): AppSweepPorts & { en
       out.queries++;
       return children.filter((c) => parents.includes(c.parentPid) && live.has(c.pid));
     },
-    end: async (pid: number) => {
+    end: async ({ pid }: ProcessInfo) => {
       out.ended.push(pid);
       live.delete(pid);
       return true;

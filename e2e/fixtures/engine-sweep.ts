@@ -20,7 +20,7 @@ import * as path from 'node:path';
  * is provably ours, remove the home. The decision is in `classifyLock`,
  * pure, so it has a spec; the process work around it is deliberately
  * paranoid -- a pid can be reused, so a live pid is ended only when its
- * command line names `service-main` (or the old `engine-main`) too.
+ * command line names `service-main` (or the old `engine-main`) and the home.
  */
 
 export const HOME_PREFIX = 'drey-e2e-home-';
@@ -59,9 +59,11 @@ export function classifyLock(lock: EngineLock | null): LockVerdict {
   return { kind: 'ours', pid: lock.pid };
 }
 
-/** Whether the command line of a live process names the service entry (Drey's own, Crew's, or the pre-service engine's). */
-export function isEngineCommandLine(commandLine: string | null): boolean {
-  return commandLine !== null && /(service-(main|entry)|engine-main)\.(js|ts)\b/.test(commandLine);
+const slashed = (text: string): string => text.replaceAll('\\', '/').toLowerCase();
+
+/** Whether the command line of a live process names the service entry (Drey's own, Crew's, or the pre-service engine's) and this home. */
+export function isEngineCommandLine(commandLine: string | null, home: string): boolean {
+  return commandLine !== null && /(service-(main|entry)|engine-main)\.(js|ts)\b/.test(commandLine) && slashed(commandLine).includes(slashed(`${home}/.drey-engine`));
 }
 
 /** The home's service lock, else a pre-service engine lock; both carry `pid` and `vaultPath`. */
@@ -76,7 +78,7 @@ function readLock(home: string): EngineLock | null {
   return null;
 }
 
-function alive(pid: number): boolean {
+export function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
@@ -86,7 +88,7 @@ function alive(pid: number): boolean {
 }
 
 /** The process's command line, or null when it cannot be read (gone, foreign user). */
-function commandLineOf(pid: number): string | null {
+export function commandLineOf(pid: number): string | null {
   try {
     if (process.platform === 'win32') {
       const out = execFileSync(
@@ -143,8 +145,8 @@ export function sweepLeftoverEngines(options: SweepOptions = {}): SweepReport {
     }
     if (verdict.kind === 'ours' && alive(verdict.pid)) {
       const commandLine = commandLineOf(verdict.pid);
-      if (!isEngineCommandLine(commandLine)) {
-        skipped.push(`${entry.name}: pid ${verdict.pid} is alive but not an engine (${commandLine ?? 'command line unreadable'})`);
+      if (!isEngineCommandLine(commandLine, home)) {
+        skipped.push(`${entry.name}: pid ${verdict.pid} is alive but not an engine of this home (${commandLine ?? 'command line unreadable'})`);
         continue;
       }
       try {

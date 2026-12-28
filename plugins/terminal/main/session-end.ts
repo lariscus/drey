@@ -16,10 +16,18 @@ export interface SessionEndDeps {
 
 /** Ends a session on the owner's word, with everything it started: the family of processes first, then its PTY. */
 export class SessionEnd {
+  private readonly ending = new Map<string, Promise<void>>();
+
   constructor(private readonly deps: SessionEndDeps) {}
 
   /** Resolves once the family was ended, or could not be in time, and the PTY was told to end. */
-  async end(sessionId: string): Promise<void> {
+  end(sessionId: string): Promise<void> {
+    const ending = this.ending.get(sessionId) ?? this.endOnce(sessionId).finally(() => this.ending.delete(sessionId));
+    this.ending.set(sessionId, ending);
+    return ending;
+  }
+
+  private async endOnce(sessionId: string): Promise<void> {
     if (this.deps.runs.isLive(sessionId)) {
       await this.deps.runs.stop(sessionId);
       return;
