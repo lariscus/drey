@@ -14,8 +14,10 @@ import { ExternalFileGate } from '../external-open';
 import type { ChangeSteps } from '../change-steps/change-steps';
 import { registerChangeStepsHandlers } from './change-steps-handlers';
 import type { AgentPlugins } from '../agent-plugins';
+import type { MemoryPage } from '../memory';
 import type { SkillShelf } from '../skills';
 import { registerAgentPluginsHandlers } from './agent-plugins-handlers';
+import { registerMemoryHandlers } from './memory-handlers';
 import { registerSkillsHandlers } from './skills-handlers';
 import { NoteHistoryStore } from '../../packages/workspace/src/note-history/note-history-store';
 import { LlmClient, LlmDebugLog, LlmTaskRegistry } from '../llm';
@@ -86,6 +88,8 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   skills: SkillShelf;
   /** The folders he connected (ADR-0204). */
   agentPlugins: AgentPlugins;
+  /** What Pia remembers, for the settings. */
+  memoryPage: MemoryPage;
   vaultManager: VaultManager;
   /** The workspaces (ADR-0116, req-494). */
   workspaces: WorkspaceManager;
@@ -164,6 +168,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerChangeStepsHandlers(deps);
   registerSkillsHandlers(deps);
   registerAgentPluginsHandlers(deps);
+  registerMemoryHandlers(deps);
   registerPluginHandlers(deps);
   registerPluginProjectHandlers(deps);
   registerUpdateHandlers(deps);

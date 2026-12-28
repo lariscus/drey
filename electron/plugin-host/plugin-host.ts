@@ -82,6 +82,7 @@ import type { ChatNoteStore, ConversationTitles } from '../../shared/conversatio
 import type { Abilities } from '../abilities';
 import type { GuideRegistry } from '../guides';
 import type { PluginAbilities } from '../../shared/plugin-api/ability-chat';
+import type { PluginMemory } from '../../shared/plugin-api/memory';
 import type { PluginSkills } from '../../shared/plugin-api/skills';
 import { registerToolGroup, type ConversationTools, type ConversationTurns, type TurnProject, chatNotesFor } from '../conversation';
 import { toolCaller } from '../mcp';
@@ -254,6 +255,8 @@ export interface PluginHostDeps {
   readonly guides?: GuideRegistry;
   /** ADR-0204: what plugins add to Pia, behind `ctx.abilities`; absent in specs. */
   readonly abilities?: Abilities;
+  /** ADR-0208: what Pia remembers, behind `ctx.memory`; absent in specs. */
+  readonly memory?: PluginMemory;
   /** ADR-0181: what a model may have of the owner's skills, behind `ctx.skills`; absent in specs. */
   readonly skills?: PluginSkills;
   /**
@@ -304,6 +307,16 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
   };
 }
 
+const NO_PLACE = { ok: false, why: 'no-place', error: 'this Drey has no memory' } as const;
+/** A host without a memory. */
+const NO_MEMORY: PluginMemory = {
+  standing: async () => ({ owner: [], ownerMore: 0, project: null, private: 0 }),
+  search: async () => [],
+  older: async () => ({ replaced: null, near: [] }),
+  keep: async () => NO_PLACE,
+  forget: async () => NO_PLACE,
+  undo: async () => NO_PLACE,
+};
 const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined };
 
 export class PluginHost {
@@ -1184,6 +1197,8 @@ export class PluginHost {
       },
       // SDK 1.267 (ADR-0204): what the plugin adds to Pia goes with it.
       abilities: pluginAbilities(this.deps.abilities, id, track),
+      // SDK 1.270 (ADR-0208): the memory is Drey's; a plugin asks for it here.
+      memory: this.deps.memory ?? NO_MEMORY,
       // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press.
       skills: this.deps.skills ?? NO_SKILLS,
       companion: {

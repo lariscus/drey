@@ -39,6 +39,7 @@ import type { ConversationToolProvider } from './conversation-tools';
 import type { DrawingsApi } from './drawings';
 import type { GuideCall, GuideEntry, PluginGuide } from './guides';
 import type { NoteFilingApi } from './note-filing';
+import type { PluginMemory } from './memory';
 import type { PluginSkills } from './skills';
 import type { AskOptions, PickFileOptions } from './dialogs';
 import type {
@@ -1320,6 +1321,9 @@ export interface MainPluginContext {
 
   /** SDK 1.267 (ADR-0204): what the plugin adds to Pia. It goes with the plugin. */
   readonly abilities: PluginAbilities;
+
+  /** SDK 1.270 (ADR-0208): what Pia remembers about the owner and about the project in front. */
+  readonly memory: PluginMemory;
 
   /** SDK 1.250 (ADR-0181): the owner's skills, as far as a model may have them. */
   readonly skills: PluginSkills;

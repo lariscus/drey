@@ -60,6 +60,7 @@ interface DreyApiForE2E {
   installPluginPackage(zipPath: string): Promise<Record<string, unknown>>;
   uninstallPlugin(pluginId: string): Promise<Record<string, unknown>>;
   listAgentPlugins(): Promise<readonly unknown[]>;
+  listMemory(): Promise<readonly { readonly about: string; readonly lines: readonly { readonly text: string }[] }[]>;
   listPlugins(): Promise<
     Array<{
       id: string;

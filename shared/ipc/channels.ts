@@ -245,6 +245,12 @@ export const IPC_CHANNELS = {
   agentPluginsApproval: 'agent-plugins:approval',
   agentPluginsRemove: 'agent-plugins:remove',
   agentPluginsChanged: 'agent-plugins:changed',
+  // The Memory page: what Pia remembers about the owner and about the project in front.
+  memoryList: 'memory:list',
+  memoryChange: 'memory:change',
+  memoryDelete: 'memory:delete',
+  memoryRestore: 'memory:restore',
+  memoryChanged: 'memory:changed',
   // Windows is about to end the session: the page stores its unsaved text at once.
   sessionStoreNow: 'session:store-now',
   sessionWriteBackup: 'session:write-backup',

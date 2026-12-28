@@ -488,6 +488,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       changeSteps: built.changeSteps,
       skills: built.skills,
       agentPlugins: built.agentPlugins,
+      memoryPage: built.memoryPage,
       vaultManager,
       workspaces: built.workspaces,
       dailyNotes,

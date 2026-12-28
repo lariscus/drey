@@ -73,15 +73,17 @@ function notMeant(sentence: string, after: string, small: readonly string[]): bo
   return TAKES_BACK.test(after) || TAKEN_BACK_INSIDE.test(sentence) || NOT_MEANT.test(`${sentence} ${after}`) || small.some((word) => NOT_HIS.has(word));
 }
 
+const asks = (sentence: string, small: readonly string[]): boolean => sentence.includes('?') || ASKS.has(small[0] ?? '');
+
 function judged(sentences: readonly string[], i: number, next: string): SaidReply {
   const sentence = sentences[i]!;
   const small = (sentence.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((word) => !FILLERS.has(word));
-  if (sentence.includes('?') || ASKS.has(small[0] ?? '')) {
+  if (asks(sentence, small)) {
     return { ok: false, why: 'question' };
   }
-  const statement = whole(sentences, i);
   const answersHimself = small.length < FRAGMENT && sentences[i - 1]?.includes('?') === true;
-  if (statement === null || statement.includes('?') || answersHimself || notMeant(sentence, sentences[i + 1] ?? next, small)) {
+  const statement = answersHimself ? null : whole(sentences, i);
+  if (statement === null || statement.includes('?') || notMeant(sentence, sentences[i + 1] ?? next, small)) {
     return { ok: false, why: 'unclear' };
   }
   return statement.length > OWNER_LINE_MAX ? { ok: false, why: 'long' } : { ok: true, statement };

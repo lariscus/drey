@@ -2,6 +2,7 @@ import type { ChangeStep, StepRange } from '../shared/change-steps';
 import type { AcceptOutcome, AcceptRequest } from '../shared/ipc/change-steps';
 import type { ConfigChange } from '../shared/config/config-change';
 import type { ToolApprovalMode } from '../shared/config/schema';
+import type { MemoryPagePart, MemoryPageRef, MemoryPageReply } from '../shared/ipc/memory';
 import type { AgentPluginOutcome, AgentPluginPick, AgentPluginView } from '../shared/ipc/agent-plugins';
 import { contextBridge, ipcRenderer, IpcRendererEvent, webUtils } from 'electron';
 import {
@@ -534,6 +535,15 @@ const dreyApi: DreyApi = {
     const wrapped = (): void => listener();
     ipcRenderer.on(IPC_CHANNELS.agentPluginsChanged, wrapped);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.agentPluginsChanged, wrapped);
+  },
+  listMemory: (): Promise<readonly MemoryPagePart[]> => ipcRenderer.invoke(IPC_CHANNELS.memoryList),
+  changeMemory: (line: MemoryPageRef, words: { readonly title?: string; readonly text: string }): Promise<MemoryPageReply> => ipcRenderer.invoke(IPC_CHANNELS.memoryChange, line, words),
+  deleteMemory: (line: MemoryPageRef): Promise<MemoryPageReply> => ipcRenderer.invoke(IPC_CHANNELS.memoryDelete, line),
+  restoreMemory: (line: MemoryPageRef): Promise<MemoryPageReply> => ipcRenderer.invoke(IPC_CHANNELS.memoryRestore, line),
+  onMemoryChanged: (listener: () => void): (() => void) => {
+    const wrapped = (): void => listener();
+    ipcRenderer.on(IPC_CHANNELS.memoryChanged, wrapped);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.memoryChanged, wrapped);
   },
   onSkillsChanged: (listener: () => void): (() => void) => {
     const wrapped = (): void => listener();
