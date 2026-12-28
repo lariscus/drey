@@ -256,7 +256,7 @@ class HostTargets implements TargetController {
       return;
     }
     this.show(id);
-    if (target.responder !== undefined && state.ownTurn(id) !== null) {
+    if (target.responder !== undefined && state.holds(id)) {
       state.notify(); // a general chat stays where its turn runs (SDK 1.174)
       return;
     }

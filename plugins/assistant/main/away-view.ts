@@ -30,11 +30,13 @@ export async function awayTurns(turns: readonly ChatNoteTurn[], ports: AwayViewP
     return answer;
   };
   return Promise.all(turns.map(async (turn): Promise<OwnerChatTurn> => {
+    const pictures = turn.attachments.filter(({ kind }) => kind === 'image').length;
     const questions = turn === asking && turn.role === 'assistant' ? (turn.meta.questions ?? []) : [];
     return {
       by: turn.role === 'user' ? 'owner' : isUnasked(turn) ? 'said' : 'assistant',
       at: turn.at,
       text: turn.text,
+      ...(pictures === 0 ? {} : { pictures }),
       rows: await rowsOf(turn, thing),
       cards: turn.tool.flatMap((entry) => (entry.kind === 'card' ? [cardOf(entry, ports)] : [])),
       ...(questions.length === 0 ? {} : { questions: questions.map(({ q, options }) => ({ text: q, options })) }),

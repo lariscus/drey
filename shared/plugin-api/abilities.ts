@@ -99,8 +99,9 @@ export interface AbilityRequest {
   /** Whether the model may read *Private* folders. Drey judges the answer in any case. */
   readonly mayReadPrivate: boolean;
   /**
-   * SDK 1.276 (ADR-0215): the message, or the click, comes from a page outside Drey. His notes and the code of his projects
-   * stay on the computer then: leave their text out and say so in the answer. Drey cannot tell it from yours.
+   * SDK 1.276 (ADR-0215): the message, or the click, comes from a page outside Drey, where Drey's own tools
+   * for his notes and code are closed. What your tool answers there is your rule: what should stay on the computer, leave
+   * out and say so. The marks of the files in the answer hold as in every call.
    */
   readonly away?: true;
   readonly signal: AbortSignal;

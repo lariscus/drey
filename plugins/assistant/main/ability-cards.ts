@@ -59,9 +59,10 @@ export class AbilityCards {
     this.running.get(keyOf(ref))?.abort();
   }
 
-  async discard({ chat, id }: CardRef): Promise<boolean> {
+  /** `seen`: what the card showed; one that says something else by now is not put away. */
+  async discard({ chat, id, seen }: CardRef & { readonly seen?: string }): Promise<boolean> {
     const card = this.running.has(keyOf({ chat, id })) ? null : findCard((await this.deps.store.read(chat)).turns, id);
-    return card !== null && this.deps.store.setCard(chat, { ...card, state: 'declined' }, 'open');
+    return card !== null && (seen === undefined || seenOf(card.ask) === seen) && this.deps.store.setCard(chat, { ...card, state: 'declined' }, 'open');
   }
 
   private async pressNow({ chat, id, seen }: PressRef, signal: AbortSignal, away: boolean): Promise<CardPressed> {

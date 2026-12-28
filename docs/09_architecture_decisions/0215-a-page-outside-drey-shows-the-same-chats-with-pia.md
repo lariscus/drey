@@ -1,9 +1,9 @@
-# 0215. A page outside Drey shows the same chats with Pia, answered by the one engine, and reaches no note and no code
+# 0215. A page outside Drey shows the same chats with Pia, answered by the one engine, without Drey's own tools for notes and code
 
 | **Status** | Proposed |
 |---|---|
 | **Date** | 2026-12-28 |
-| **Decided by** | Owner: Pia answers on the phone too while Drey is open, and notes and code stay closed to her there. The rest was worked out on that |
+| **Decided by** | Owner: Pia answers on the phone too while Drey is open, and notes and code stay closed to her there; what a ticket shows may be read there. The rest was worked out on that |
 | **Supersedes** | none. Settles for the Assistant what [ADR-0204](0204-pia-is-dreys-and-gets-abilities-over-two-layers.md) left open |
 | **Superseded by** | none |
 
@@ -18,7 +18,7 @@ The phone is not the desk. It is carried around and lost, it stands on another n
 **Must**
 
 - What the owner writes on the page is his own word, and nothing the page adds is.
-- Notes and code do not reach a message from the page, whatever the plugin does.
+- Drey's own tools for notes and code are closed to a message from the page, whatever the plugin does. What the tool of a plugin answers follows that tool's own rule and marks.
 - No message is lost, and none is answered twice, over a restart too.
 
 **Weighed**, most important first
@@ -52,13 +52,15 @@ Option C.
    - templates, because they are notes;
    - his web tabs and the operation of pages, because their release needs the screen;
    - the servers he connected, because Drey does not know what they reach, and they can reach his files.
-4. **What an earlier turn read of notes and code is not sent again.** The words of the answers stay: they are the chat he sees on the page.
+4. **What Drey's own tools read of notes and code in an earlier turn is not sent again.** What a plugin's tool answered goes along by the marks of its files, as at the desk. The words of the answers stay: they are the chat he sees on the page.
 5. **The web search and the reading of a page work.** What Drey would have to ask in its window does not run. Pia hears why, and that *Always allow* opens it for the page too.
 6. **She says "not from the phone", never "I cannot".** The prompt names what works only in Drey.
-7. **An ability hears that a call is `away`** and leaves out text of notes and code itself: Drey cannot tell it from the rest. A tool says whether its card may be pressed on a page (`AbilityTool.away`). Without a word it can only be put away there, and Drey refuses the press.
+7. **An ability hears that a call is `away`** and decides by its own rule what it answers then: Drey does not know what its text is. The marks of the files in it hold as at the desk. A tool says whether its card may be pressed on a page (`AbilityTool.away`). Without a word it can only be put away there, and Drey refuses the press.
 8. **Private holds as at the desk.** A chat that read something *Private* stands in the list and is shown whole. It is answered only by a connection that may read *Private*; otherwise the page gets that sentence. The private part of her memory stays out of every message from a page.
-9. **Each message has a key.** The same key joins the turn that runs. The Assistant notes the key before the turn and the place in the chat as soon as the question stands there. After a restart it answers from the chat: the message was answered, or it stands there without an answer, or nobody knows. It never begins such a turn again. A message of which nothing stayed in a chat may be sent anew with its key.
+9. **Each message has a key.** The same key joins the turn that runs. The Assistant notes the key before the turn and the place in the chat as soon as the question stands there. After a restart it answers from the chat: the message was answered, or it stands there without an answer, or nobody knows. It never begins such a turn again. A message of which nothing stayed in a chat may be sent anew with its key. One that failed and could not be taken out, because the note changed meanwhile, counts as standing there.
 10. **The page gets little**: words, what abilities did, their things and their cards without the input. It gets no reasoning, no step of another tool and no error of a model, because these can name notes.
+11. **One chat has one Stop, from either side.** The page ends a turn of a window, and a window shows a turn of the page and ends it. The words go back to where they were written.
+12. **A picture from the page is an attachment of the chat.** The Assistant keeps it beside the chat, as one that he pastes at the desk. The same rules judge it, and the same words name one that the model did not get.
 
 ## Consequences
 

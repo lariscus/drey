@@ -26,6 +26,7 @@ import { EffortPicks } from './effort-picks.js';
 import { defaultEffort } from '../shared/effort.js';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
 import { uid } from './uid.js';
+import { AwayRuns } from './away-runs.js';
 import { UnreadChats } from './unread-chats.js';
 import { AssistantState, type AssistantPorts } from './state.js';
 import { createAssistantShared } from './assistant-shared.js';
@@ -178,7 +179,8 @@ const plugin: PluginRendererModule = {
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
     const lists = { files, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
     const unread = new UnreadChats(api.backend, { known: () => state.chats(), told: (news) => state.refreshChats().then(() => state.wrote(news)) });
-    const chat = createChatTarget({ api, state, reports, unread, composer: createChatComposer({ api, state, shared, lists, unread }) });
+    const away = new AwayRuns(api.backend);
+    const chat = createChatTarget({ api, state, reports, unread, away, composer: createChatComposer({ api, state, shared, lists, unread }) });
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
@@ -203,6 +205,7 @@ const plugin: PluginRendererModule = {
     void shared.refreshWeb();
     // An ability that came or went may be the only thing the Web button opens.
     void unread.read();
+    void away.read();
     api.backend.on(THINGS_CHANGED, () => {
       void shared.refreshWeb();
       state.things.refresh();

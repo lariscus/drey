@@ -23,6 +23,7 @@ import {
 import { ChatEngine } from './chat-engine';
 import { fromOthers } from './errand-turn';
 import { OPEN_THING_CHAT, THINGS_CHANGED } from '../shared/ability-card.js';
+import { AWAY_RUNS } from '../shared/away.js';
 import { NEWS_TOLD } from '../shared/news.js';
 import { MemoryCards, handleMemory } from './memory-cards';
 import { AbilityCards, handleAbilities } from './ability-cards';
@@ -34,6 +35,7 @@ import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
 import { AwayChats } from './away-chats';
+import { handleAway } from './away-ipc';
 import { SentBook } from './sent-book';
 import { AssistantPromptLayers } from './assistant-prompt-layers';
 import { promptSources } from './prompt-sources';
@@ -282,10 +284,13 @@ const plugin: MainPluginModule = {
       stop: (turnId) => ctx.conversations.stopRemote(turnId),
       book: new SentBook(ctx.config),
       told: (chat) => ctx.ipc.emit(NEWS_TOLD, chat),
-      sentence: (key) => ctx.i18n.t(key),
+      runs: (runs) => ctx.ipc.emit(AWAY_RUNS, runs),
+      pictures: { save: (bytes, ext, beside, vaultId) => ctx.vault.saveAsset(bytes, ext, beside, { vaultId }), drop: (path, vaultId) => ctx.vault.delete(path, { vaultId }) },
+      sentence: (key, params?: { path: string }) => ctx.i18n.t(key, params),
       log: (message) => ctx.log(message, 'warn'),
     });
     ctx.chats.hold(away);
+    handleAway((channel, run) => ctx.ipc.handle(channel, run), away);
     ctx.vault.onChanged((event) => void away.changed(event));
     ctx.appConfig.onChange(away.look);
     ctx.abilities.onChange(away.look);

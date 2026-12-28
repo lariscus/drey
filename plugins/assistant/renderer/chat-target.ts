@@ -15,6 +15,7 @@ import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './mode
 import type { ReportCards } from './report-card.js';
 import type { AskOptions, AssistantState } from './state.js';
 import { uid } from './uid.js';
+import type { AwayRuns } from './away-runs.js';
 import type { UnreadChats } from './unread-chats.js';
 import { localToday, noteTitleOf, pathOfDocKey, type PanelWork } from './work.js';
 
@@ -65,6 +66,7 @@ export interface ChatTargetDeps {
   readonly composer: ConversationComposer;
   readonly reports: Pick<ReportCards, 'save'>;
   readonly unread: Pick<UnreadChats, 'any' | 'has' | 'seen' | 'onChange'>;
+  readonly away: Pick<AwayRuns, 'in' | 'onChange'>;
   /** Today, `YYYY-MM-DD`; absent = the clock's. */
   today?(): string;
 }
@@ -101,6 +103,7 @@ class ModelChatTarget implements ChatTarget {
     const changed = (): void => this.changed.fire();
     this.offs = [
       state.subscribe(changed),
+      deps.away.onChange(changed),
       // req-844: the note became (or stopped being) a concept, or was opened or closed: the head follows.
       api.documents.onChange((event) => {
         if (event.type === 'docs-changed' || event.type === 'dirty-changed') {
@@ -263,7 +266,7 @@ class ModelChatTarget implements ChatTarget {
         return move === this.moves ? this.adapter.kept() : { id: path, title: '', messages: [] };
       },
       live: () => this.adapter.live(),
-      running: () => (state.asking() ? { since: state.since(), stop: () => state.cancelRunning() } : null),
+      running: () => (state.asking() ? { since: state.since(), stop: () => state.cancelRunning() } : this.deps.away.in(state.activeChatPath())),
       onThreadChange: (listener) => this.changed.add(listener),
       onWords: (listener) => this.words.add(listener),
       head: () => this.head(),

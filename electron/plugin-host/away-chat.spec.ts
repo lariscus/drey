@@ -174,8 +174,8 @@ describe('what a message from a page reaches', () => {
     expect(w.files.get(chat)).not.toContain(SECRET);
   });
 
-  it('is not what a turn at the desk read before, though its words stay', async () => {
-    const w = awayWorld({ tools: [tool('demo_look', { run: async () => ({ text: 'Ticket text.', files: [] }) }), tool('demo_note', { run: async () => ({ text: SECRET, files: [{ vaultId: 'v1', path: 'a.md' }] }) })] });
+  it('is not what Drey read at the desk before, though its words stay; what a plugin answered goes along', async () => {
+    const w = awayWorld({ tools: [tool('demo_look', { run: async () => ({ text: 'Ticket text.', files: [] }) }), tool('demo_note', { run: async () => ({ text: 'Changes of the ticket.', files: [{ vaultId: 'v1', path: 'a.md' }] }) })] });
     const { page, desk } = w.start();
     w.script.run = async ({ call }) => {
       expect(await call('vault_read', { path: 'a.md' })).toContain(SECRET);
@@ -190,6 +190,7 @@ describe('what a message from a page reaches', () => {
     await page.send(message('k1', 'And?', chatPath));
     expect(all).toContain('I read it.');
     expect(all).toContain('Ticket text.');
+    expect(all).toContain('Changes of the ticket.');
     expect(all).not.toContain(SECRET);
     await desk('And now?', chatPath);
     expect(all).toContain(SECRET);

@@ -1,8 +1,9 @@
 /**
  * The owner's chats with Pia on a page a plugin serves (SDK 1.276, ADR-0215): a plugin that shows a page of its own, on a
  * paired phone for instance, reads the chats here and passes on what he writes there. The Assistant holds them and
- * answers. A message from such a page is *away*: his notes, the code of his projects and what a window of Drey has to
- * ask him for stay on the computer, whatever the plugin says.
+ * answers. A message from such a page is *away*: Drey's own tools for his notes and code, and what a window of Drey has
+ * to ask him for, stay on the computer, whatever the plugin says. What the tool of a plugin answers follows its own rule
+ * and marks.
  */
 // eslint-disable-next-line drey/module-barrel -- the barrel leads inside Drey, which the types of the SDK must not
 import type { ThingRef } from '../conversation/thing-key';
@@ -58,6 +59,8 @@ export interface OwnerChatTurn {
   readonly by: 'owner' | 'assistant' | 'said';
   readonly at: string | null;
   readonly text: string;
+  /** How many pictures went along with it. */
+  readonly pictures?: number;
   readonly rows: readonly OwnerChatRow[];
   readonly cards: readonly OwnerChatCard[];
   /** What the last answer asks, until he writes. */
@@ -89,6 +92,20 @@ export interface OwnerChatMessage {
   readonly things?: readonly ThingRef[];
   /** What he picked of the questions of the last answer. `text` may be empty then. */
   readonly answers?: readonly OwnerChatAnswer[];
+  /**
+   * Pictures for Pia, at most `IMAGE_DATA_MAX_COUNT` of `IMAGE_DATA_MAX_BYTES` each. Drey keeps them beside the chat as
+   * those of a window. One that did not reach the model is named in {@link OwnerChatSent}.
+   */
+  readonly pictures?: readonly OwnerChatPicture[];
+}
+
+export interface OwnerChatPicture {
+  /** What the owner knows it by. */
+  readonly name: string;
+  /** One of `IMAGE_DATA_TYPES`. */
+  readonly mime: string;
+  /** Base64, without a `data:` prefix. */
+  readonly data: string;
 }
 
 export interface OwnerChatAnswer {
@@ -101,13 +118,13 @@ export interface OwnerChatAnswer {
 }
 
 export type OwnerChatSent =
-  /** The turn is over and stands in the chat. */
-  | { readonly kind: 'answered'; readonly chat: string }
+  /** The turn is over and stands in the chat. `left`: which pictures Pia did not get and why, in the owner's words. */
+  | { readonly kind: 'answered'; readonly chat: string; readonly left?: string }
   /** Nothing of it is in a chat: his words belong back into the field. `text` says why, in the owner's words. */
   | { readonly kind: 'refused'; readonly why: 'off' | 'models-off' | 'stopped' | 'failed'; readonly text: string }
   /**
-   * Drey ended while it worked on this message, and does not begin it again. `chat`: it stands there without an answer;
-   * null: nobody can say whether it stands in a chat.
+   * Drey has the message, there is no answer, and it is not begun again: Drey ended while it worked on it, or it could
+   * not be taken out of the chat. `chat`: it stands there; null: nobody can say whether it stands in a chat.
    */
   | { readonly kind: 'cut'; readonly chat: string | null };
 
@@ -145,7 +162,7 @@ export interface OwnerChats {
   read(chat: string): Promise<OwnerChatView | null>;
   /** Resolves when the turn is over; a window and a page on one chat wait for each other. */
   send(message: OwnerChatMessage): Promise<OwnerChatSent>;
-  /** Ends the turns of the chat that came through `send`. False: none runs. */
+  /** Ends what runs in the chat, a turn of a window too. False: nothing does. */
   stop(chat: string): Promise<boolean>;
   /** He sees the chat. */
   seen(chat: string): Promise<void>;

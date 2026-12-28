@@ -12,6 +12,7 @@ import { AwayChats } from '../../plugins/assistant/main/away-chats';
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
 import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
 import { SentBook } from '../../plugins/assistant/main/sent-book';
+import type { AwayRun } from '../../plugins/assistant/shared/away';
 import { abilityHost, recorded, things, tool } from '../abilities/ability-double.spec-support';
 import { AttachmentGate, ConversationTurns, OwnerChatsDoor } from '../conversation';
 import { callTools, type ToolDeps } from './call-tools';
@@ -20,6 +21,8 @@ export interface AwayAsked {
   readonly messages: readonly ChatMessage[];
   /** All that goes to the model, as one text. */
   readonly all: string;
+  /** The pictures that go to the model. */
+  readonly pictures: readonly unknown[];
   readonly offered: readonly string[];
   readonly signal: AbortSignal;
   readonly call: (name: string, args?: Record<string, unknown>) => Promise<string>;
@@ -62,7 +65,9 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     remove: async (path: string) => void files.delete(path),
   } as never);
   const script: { run: AwayScript } = { run: async () => 'Answer.' };
-  const seen = { calls: 0, windows: [] as string[], log: [] as string[], unread: [] as string[] };
+  const seen = { calls: 0, windows: [] as string[], log: [] as string[], unread: [] as string[], runs: [] as readonly AwayRun[] };
+  /** The files of pictures, and whether the model sees any. */
+  const pictures = { files: new Map<string, Uint8Array>(), see: true, vaults: new Set<string>() };
 
   /** Drey starts: what was kept in files is there, what it had in memory is not. */
   const start = () => {
@@ -72,8 +77,8 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       readVaultText: async () => SECRET,
       listVaults: async () => VAULTS,
       activeVaultId: async () => 'v1',
-      resolveAssetPath: () => null,
-      picturesOf: async () => [],
+      resolveAssetPath: (path) => (pictures.files.has(path) ? path : null),
+      picturesOf: async (paths) => (pictures.see ? paths.map((path) => ({ kind: 'image' as const, mimeType: 'image/png', data: Buffer.from(pictures.files.get(path)!).toString('base64') }) as never) : null),
       pagesOf: async () => [],
       onDelta: (taskId, text) => responder.delta(taskId, text),
       onAsked: (taskId, asked) => away.asked(taskId, asked),
@@ -100,6 +105,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
         const text = await script.run({
           messages,
           all: JSON.stringify(messages),
+          pictures: options?.attachments ?? [],
           offered: merged.map(({ name }) => name),
           signal: stop.signal,
           call: async (name, args = {}) => {
@@ -113,7 +119,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
         options?.onDelta?.(text);
         return { text, toolTrace };
       },
-      () => ({ tools: true, streaming: true, sessions: false, modelListing: false, imageAttachments: false }),
+      () => ({ tools: true, streaming: true, sessions: false, modelListing: false, imageAttachments: true }),
       ports,
     );
     const turns = new ConversationTurns({ judge: () => Promise.reject(new Error('no file')) } as unknown as AttachmentGate);
@@ -127,10 +133,20 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       cards: new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), changed: () => undefined, log: () => undefined }),
       abilities: double.host,
       run: (turn, sink) => turns.runRemote('assistant', turn, sink, 'assistant'),
-      stop: (turnId) => void turns.cancel(turnId),
+      stop: (turnId) => void (turns.cancel(turnId) || stops.get(turnId)?.abort(Object.assign(new Error('stopped'), { name: 'AbortError' }))),
+      runs: (runs) => void (seen.runs = runs),
+      pictures: {
+        save: async (bytes, ext, beside, vaultId) => {
+          const name = `attachments/${pictures.files.size + 1}.${ext}`;
+          pictures.vaults.add(vaultId);
+          pictures.files.set(`${beside.slice(0, beside.lastIndexOf('/') + 1)}${name}`, bytes);
+          return name;
+        },
+        drop: async (path) => void pictures.files.delete(path),
+      },
       book: new SentBook({ get: async <T>(key: string) => structuredClone(kept.get(key)) as T, set: async (key: string, value: unknown) => void kept.set(key, structuredClone(value)) } as never),
       told: ({ chat }) => void seen.windows.push(chat),
-      sentence: (key) => key,
+      sentence: (key, params) => (params === undefined ? key : `${key} ${params.path}`),
       log: (message) => void seen.log.push(message),
     });
     const responder: AssistantResponder = new AssistantResponder({
@@ -148,7 +164,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     const page: PluginOwnerChats = door.of('demo', track);
     page.onChange((event) => void events.push(event));
     const desk = (question: string, chatPath: string | null, more: Record<string, unknown> = {}) => away.follow('desk', chatPath, () => engine.ask({ question, note: null, extraFiles: [], images: [], chatPath, noteKey: null, vaultIds: ['v1'], web: true, ...more }, 'desk'));
-    return { page, door, desk, events, release, turns, engine };
+    return { page, door, desk, events, release, turns, engine, stop: (chat: string) => away.stop(chat) };
   };
-  return { ...double, config, files, kept, script, seen, ran, start, turns: (chat: string) => parseChatNote(files.get(chat)!).turns };
+  return { ...double, config, files, kept, script, seen, ran, pictures, start, turns: (chat: string) => parseChatNote(files.get(chat)!).turns };
 }
