@@ -1,7 +1,12 @@
 import { EventEmitter } from 'node:events';
+import * as fs from 'node:fs';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { placeSaid } from './place-said';
 
 /**
  * The bridge is a script a foreign client starts with `node`: it reads stdin when it is loaded. Here its reader is
@@ -92,6 +97,39 @@ describe('the stdio bridge', () => {
     const port = await listen('{"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"no"}}');
 
     expect(await answersTo(port, [NOTIFICATION])).toHaveLength(2);
+  });
+
+  it('sends the folder it was started in and the branch checked out there, also in a worktree', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-bridge-'));
+    const repo = path.join(root, 'Küche');
+    const tree = path.join(root, 'cookbook-share');
+    const deep = path.join(tree, 'src');
+    fs.mkdirSync(path.join(repo, '.git', 'worktrees', 'share'), { recursive: true });
+    fs.mkdirSync(deep, { recursive: true });
+    fs.writeFileSync(path.join(repo, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+    fs.writeFileSync(path.join(repo, '.git', 'worktrees', 'share', 'HEAD'), 'ref: refs/heads/share/picture\n');
+    fs.writeFileSync(path.join(tree, '.git'), `gitdir: ${path.join(repo, '.git', 'worktrees', 'share')}\n`);
+    const said: unknown[] = [];
+    server = http.createServer((req, res) => (said.push(placeSaid(req.headers)), res.end('{"jsonrpc":"2.0","id":7,"result":{}}')));
+    await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as AddressInfo).port;
+    const cwd = vi.spyOn(process, 'cwd');
+    try {
+      for (const folder of [repo, deep]) {
+        cwd.mockReturnValue(folder);
+        await answersTo(port, [REQUEST]);
+      }
+      fs.writeFileSync(path.join(repo, '.git', 'worktrees', 'share', 'HEAD'), '0123456789012345678901234567890123456789\n');
+      await answersTo(port, [REQUEST]);
+    } finally {
+      cwd.mockRestore();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+    expect([said[0], said[3], said[6]]).toEqual([
+      { folder: repo, branch: 'main' },
+      { folder: deep, branch: 'share/picture' },
+      { folder: deep, branch: null },
+    ]);
   });
 
   it('sends the key of its environment, and says so when it is refused', async () => {

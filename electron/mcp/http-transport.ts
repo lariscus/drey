@@ -24,6 +24,7 @@ import type { McpKey } from '../../shared/app-config';
 import { isLocalHost, isLocalOrigin } from '../../shared/loopback-request';
 import { keySent } from './access-key';
 import { runAsCaller, type McpCaller } from './caller';
+import { placeSaid } from './place-said';
 
 /** Who may come in, read anew for every request. */
 export interface McpAccess {
@@ -125,7 +126,7 @@ export class McpHttpTransport {
     if (sent !== null) {
       this.keyUsed(sent.name);
     }
-    await this.answer(req, res, { program: sent?.name ?? null, admitted: () => this.admits(key) });
+    await this.answer(req, res, { program: sent?.name ?? null, place: placeSaid(req.headers), admitted: () => this.admits(key) });
   }
 
   private async answer(req: http.IncomingMessage, res: http.ServerResponse, caller: McpCaller): Promise<void> {

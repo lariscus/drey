@@ -57,11 +57,11 @@ The owner can ask for a key. Each program has its own, under a name the owner ga
 
 ### `McpCaller`: who is calling
 
-The name of the key goes with the call (`runAsCaller`), so a question to the owner and a comment, in a note or on a [plugin's document](../../capabilities/comments.md#documents-that-are-no-notes), name the program. It never comes from what the program says about itself. A program that sends no key has no name. If its key is removed while a question is open, a yes no longer counts (`askForCaller`). `noteMcpKeyUse` keeps the day a key was last used, with one write of the settings per key and day at most.
+The name of the key goes with the call (`runAsCaller`), so a question to the owner and a comment, in a note or on a [plugin's document](../../capabilities/comments.md#documents-that-are-no-notes), name the program. It never comes from what the program says about itself. A program that sends no key has no name. With the name go the folder and the Git branch the program says it works in (`placeSaid`), and a plugin's tool gets all three (`McpToolCaller`). The place is a claim of the caller: it is shown, and nothing is allowed or refused by it. If its key is removed while a question is open, a yes no longer counts (`askForCaller`). `noteMcpKeyUse` keeps the day a key was last used, with one write of the settings per key and day at most.
 
 ### `stdio-bridge.ts`: the way for clients that start a process
 
-The stdio bridge is a small script that a client starts itself. It passes each line of input to the HTTP endpoint and returns the answer. It decides nothing about content. It takes the key from its environment (`DREY_MCP_KEY`), where the client's configuration puts it, never from the command line. It needs a running Drey with the endpoint switched on, and `node` on the client's side. If Drey cannot be reached, it answers a request with an error. A message that expects no answer gets none.
+The stdio bridge is a small script that a client starts itself. It passes each line of input to the HTTP endpoint and returns the answer. It decides nothing about content. It takes the key from its environment (`DREY_MCP_KEY`), where the client's configuration puts it, never from the command line. With each message it sends the folder it was started in and the branch checked out there. It needs a running Drey with the endpoint switched on, and `node` on the client's side. If Drey cannot be reached, it answers a request with an error. A message that expects no answer gets none.
 
 ### `createVaultMcpServer`: the protocol
 

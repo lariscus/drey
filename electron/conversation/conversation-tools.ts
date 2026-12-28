@@ -5,13 +5,15 @@
  * earlier one, and a name the call's own tools or the vault set offer is theirs. Providers marked `mcp` are put on
  * Drey's MCP server through `mcpProviderOf`.
  */
-import type { ConversationToolProvider, PluginMcpToolProvider } from '../../shared/plugin-api';
+import type { ConversationToolProvider, McpToolCaller, PluginMcpToolProvider } from '../../shared/plugin-api';
 import type { ToolSpec } from '../../shared/llm';
 
 /** Where a group goes: the registry and, with `mcp`, Drey's MCP server (`PluginMcpTools`). */
 export interface ToolGroupTargets {
   readonly tools: Pick<ConversationTools, 'register'>;
   readonly mcp: { register(key: string, provider: PluginMcpToolProvider): void; unregister(key: string): void };
+  /** The program whose call on the MCP server runs now. */
+  readonly caller: () => McpToolCaller | undefined;
 }
 
 /**
@@ -27,7 +29,7 @@ export function registerToolGroup(targets: ToolGroupTargets, pluginId: string, p
   const key = `${pluginId}#${provider.group}`;
   const onMcp = provider.mcp === true;
   if (onMcp) {
-    targets.mcp.register(key, mcpProviderOf(provider));
+    targets.mcp.register(key, mcpProviderOf(provider, targets.caller));
   }
   return () => {
     off();
@@ -142,7 +144,7 @@ async function runTool(provider: ConversationToolProvider, name: string, argsJso
  * A provider as Drey's MCP server takes it: its specs as MCP tools, its result as it came (a string a plain result,
  * `{ text, isError }` as flagged); a throw reaches the server, which answers its own failure result.
  */
-export function mcpProviderOf(provider: ConversationToolProvider): PluginMcpToolProvider {
+export function mcpProviderOf(provider: ConversationToolProvider, caller: () => McpToolCaller | undefined): PluginMcpToolProvider {
   return {
     tools: () =>
       provider.specs().map((spec) => ({
@@ -151,7 +153,7 @@ export function mcpProviderOf(provider: ConversationToolProvider): PluginMcpTool
         inputSchema: { type: 'object' as const, properties: spec.parameters.properties, ...(spec.parameters.required === undefined ? {} : { required: spec.parameters.required }) },
       })),
     call: async (name, args) => {
-      const result = await provider.call(name, JSON.stringify(args));
+      const result = await provider.call(name, JSON.stringify(args), undefined, caller());
       const source = foreignGroup(provider);
       return { ...(typeof result === 'string' ? { text: result } : result), ...(source === null ? {} : { foreign: [source] }) };
     },

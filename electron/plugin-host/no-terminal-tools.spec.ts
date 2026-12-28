@@ -51,7 +51,7 @@ const recording = (): MainPluginContext => {
     app: { userRoot: join(root, 'nowhere'), onMainWindowCreated: () => () => undefined, onWillQuit: () => () => undefined, registerQuitGuard: () => () => undefined },
     ipc: { handle: (channel: string) => void channels.push(channel), emit: () => undefined, emitTo: () => undefined },
     terminal: { registerCommandRunner: () => () => undefined },
-    tools: { register: (provider: never) => registerToolGroup({ tools: conversationTools, mcp: mcpTools }, 'terminal', provider) },
+    tools: { register: (provider: never) => registerToolGroup({ tools: conversationTools, mcp: mcpTools, caller: () => undefined }, 'terminal', provider) },
     mcp: { registerTools: (provider: never) => mcpTools.register('terminal', provider) },
     config: { get: () => Promise.resolve(undefined) },
     vault: { listVaults: () => Promise.resolve([]) },

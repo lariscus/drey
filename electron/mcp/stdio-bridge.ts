@@ -19,9 +19,16 @@
  * While Drey asks for a key, the block also carries `DREY_MCP_KEY`. It comes in the environment, never as an argument:
  * a command line is open to other programs of the computer.
  *
+ * With each message go the folder the client started it in and the Git branch checked out there, so that a question of
+ * the program can say where it comes from. Drey shows them and allows nothing by them.
+ *
+ * This file imports nothing of Drey: it is unpacked from the app alone.
+ *
  * Requires the Drey window to be running with the HTTP endpoint enabled.
  */
+import * as fs from 'node:fs';
 import * as http from 'node:http';
+import * as path from 'node:path';
 import * as readline from 'node:readline';
 
 interface Message {
@@ -48,6 +55,41 @@ function answerIds(line: string): unknown[] {
 const port = Number(process.env['DREY_MCP_PORT'] ?? '4319');
 const key = (process.env['DREY_MCP_KEY'] ?? '').trim();
 
+/** Kept from the start: the folder may be gone by the next message. */
+const folder = process.cwd();
+
+/** The branch checked out where `dir` lies, read anew each time; null outside a repository and on no branch. */
+function branchAt(dir: string): string | null {
+  for (let at = dir; ; at = path.dirname(at)) {
+    const head = headOf(path.join(at, '.git'));
+    if (head !== null) {
+      return /^ref: refs\/heads\/(.+)$/m.exec(head)?.[1]?.trim() ?? null;
+    }
+    if (path.dirname(at) === at) {
+      return null;
+    }
+  }
+}
+
+/** The text of a repository's HEAD; `.git` is a file with the way to it in a worktree. Null where there is none. */
+function headOf(git: string): string | null {
+  try {
+    const dir = fs.statSync(git).isDirectory() ? git : path.resolve(path.dirname(git), /^gitdir: (.+)$/m.exec(fs.readFileSync(git, 'utf-8'))?.[1]?.trim() ?? '');
+    return fs.readFileSync(path.join(dir, 'HEAD'), 'utf-8');
+  } catch {
+    return null;
+  }
+}
+
+/** A header holds plain ASCII, so the text is percent-encoded; none for text that cannot be. */
+function header(name: string, text: string | null): Record<string, string> {
+  try {
+    return text === null ? {} : { [name]: encodeURIComponent(text) };
+  } catch {
+    return {}; // half a character, as a Windows file name may hold
+  }
+}
+
 /** Surfaces a JSON-RPC error rather than killing the client's session; empty for a line that takes no answer. */
 function errorAnswer(line: string, text: string): string {
   const errors = answerIds(line).map((id) => ({ jsonrpc: '2.0', id, error: { code: -32000, message: text } }));
@@ -68,6 +110,8 @@ function forward(message: string): Promise<string> {
           // The endpoint's Streamable HTTP transport requires both.
           Accept: 'application/json, text/event-stream',
           'Content-Length': body.length,
+          ...header('X-Drey-Folder', folder),
+          ...header('X-Drey-Branch', branchAt(folder)),
           ...(key === '' ? {} : { Authorization: `Bearer ${key}` }),
         },
       },
