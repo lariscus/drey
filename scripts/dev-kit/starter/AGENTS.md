@@ -29,6 +29,9 @@ dev kit. It loads and does nothing yet.
 ## Rules
 
 - A stylesheet lies under `plugin/renderer/` and is named in `plugin/plugin.json`: `"css": ["renderer/panel.css"]`.
+- A panel stays open for days: read the date, the notes and what is private again when a note changes
+  (`ctx.vault.onChanged`), when a new day begins and when the user comes back to the window.
+- Keep what the user decided about a note while its file is missing: a folder can be away for a day and come back.
 - Texts on screen are English and stand in `plugin/strings.en.json`. A key is the plugin's id, with `_` for `-`, and words of
   small letters, joined by underscores: `{{key}}.copy_all`, not `{{key}}.copyAll`.
 - Buttons take Drey's classes `btn` or `icon-btn`, an empty panel shows `api.ui.state`. The example has all three.
