@@ -68,6 +68,12 @@ export class ThingMarks {
     return own === null ? [] : this.markOf(own);
   }
 
+  /** The thing the open chat belongs to, once it was looked for and not found: it is gone, or its plugin is off. */
+  missing(): string | null {
+    const own = this.own();
+    return own !== null && this.titles.get(own) === null && !this.reading.has(own) ? own : null;
+  }
+
   isOfChat(key: string): boolean {
     return this.own() === key;
   }

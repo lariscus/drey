@@ -120,7 +120,7 @@ Option C with option B. Pia is Drey's: the conversation, her name, notes, web an
 
 **Thought through for other plugins.** One that only looks something up needs a tool and nothing else. One that changes a calendar has `changes` with `world`: the Web button, a card each time, closed after something private, and invitations count as text from others. Neither needs a word of the largest user, a plugin that has work built.
 
-**Decided, and part of the SDK only once it is built:** she speaks by herself about what waits with a plugin, with one of three reasons. The plugin hands over the whole list, not single events, so nothing is lost while Drey is closed and nothing is told twice.
+**She speaks by herself** about what waits with a plugin or is broken. The plugin hands over the whole list, not single events, so nothing is lost while Drey is closed and nothing is told twice ([ADR-0214](0214-pia-speaks-by-herself-only-of-what-a-plugin-lists.md)).
 
 **Not built, because nobody needs it yet:** a change that can be taken back and therefore runs at once with *Undo*, a question that waits inside the answer, several buttons on a card, generating the folder, and tools of a folder that come with its skill.
 

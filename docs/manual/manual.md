@@ -1020,7 +1020,13 @@ After the chat has read a private folder, nothing goes out this way.
 What you look at in a plugin can stand as a mark above the message field, like an open
 note. A page of a plugin over one of your files counts as that thing, not as a note. The Assistant then knows how it stands with every message you send. **×** leaves it out. A chat
 you begin there belongs to it: the chat list shows it under that title while you look at it, and the
-chat stays as it is when you open something else.
+chat stays as it is when you open something else. If the plugin is off or the thing is gone, the
+chat says so; you can still read it and go on without it.
+
+The Assistant speaks without being asked only when something in a plugin waits for you or is
+broken. It says so in the chat about it, or in the chat of the day, and never while you are writing
+there. No AI model is used for that, and nothing is started. While the panel is closed, its icon
+gets a dot; in the chat list, a chat with something you have not seen says **1 open**.
 
 ### Errands in a note {#errands}
 

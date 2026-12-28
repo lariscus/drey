@@ -26,6 +26,7 @@ import { EffortPicks } from './effort-picks.js';
 import { defaultEffort } from '../shared/effort.js';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
 import { uid } from './uid.js';
+import { UnreadChats } from './unread-chats.js';
 import { AssistantState, type AssistantPorts } from './state.js';
 import { createAssistantShared } from './assistant-shared.js';
 import { STAGE_IMAGE_EXTENSIONS } from '../shared/stage.js';
@@ -94,6 +95,7 @@ const plugin: PluginRendererModule = {
       // -- shared -----------------------------------------------------------------
       words: {
         tryEnded: (name) => api.i18n.t('assistant.skill.try_ended', { name }),
+        thingGone: () => api.i18n.t('assistant.thing.gone'),
       },
       describeRefused: (refused) => refusedNotice(refused, (key, params) => api.i18n.t(key, params)),
       readVaultFile: async (path) => {
@@ -175,7 +177,8 @@ const plugin: PluginRendererModule = {
     );
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
     const lists = { files, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
-    const chat = createChatTarget({ api, state, reports, composer: createChatComposer({ api, state, shared, lists }) });
+    const unread = new UnreadChats(api.backend, { known: () => state.chats(), told: (news) => state.refreshChats().then(() => state.wrote(news)) });
+    const chat = createChatTarget({ api, state, reports, unread, composer: createChatComposer({ api, state, shared, lists, unread }) });
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
@@ -199,6 +202,7 @@ const plugin: PluginRendererModule = {
     void api.backend.invoke('chat:windowStarted');
     void shared.refreshWeb();
     // An ability that came or went may be the only thing the Web button opens.
+    void unread.read();
     api.backend.on(THINGS_CHANGED, () => {
       void shared.refreshWeb();
       state.things.refresh();
@@ -216,6 +220,7 @@ const plugin: PluginRendererModule = {
     // round covers registry mutations (add/remove).
     api.vault.onChanged(() => {
       void state.refreshChats();
+      void unread.read(); // another workspace has other chats
       void shared.refreshVaults();
     });
 

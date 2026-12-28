@@ -57,6 +57,13 @@ function setDuration(node: HTMLElement, duration: string | undefined): void {
   node.hidden = node.textContent === '';
 }
 
+/** Words that are no Markdown, as they stand. */
+function plainReply(text: string): HTMLElement {
+  const root = el('div', 'tx-reply');
+  root.append(el('p', undefined, text));
+  return root;
+}
+
 export function createEntryNodes(ctx: EntryNodeContext): EntryNodes {
   const { deps, markdown, userOpen } = ctx;
   const thoughts = new WeakMap<HTMLElement, ThoughtParts>();
@@ -226,7 +233,7 @@ export function createEntryNodes(ctx: EntryNodeContext): EntryNodes {
   };
 
   const replyNode = (entry: Of<'reply'>): HTMLElement => {
-    const reply = markdown(entry.markdown);
+    const reply = entry.plain === true ? plainReply(entry.markdown) : markdown(entry.markdown);
     if (entry.live === true) {
       reply.classList.add('tx-live');
       (reply.lastElementChild ?? reply).classList.add('model-working-after');

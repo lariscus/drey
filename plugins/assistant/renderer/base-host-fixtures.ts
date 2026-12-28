@@ -31,6 +31,7 @@ import type {
   TurnResult,
 } from '../../../shared/plugin-api/renderer';
 import { ABILITY_IPC, type TabRef, type ThingRef } from '../shared/ability-card';
+import { NEWS_IPC } from '../shared/news';
 import { ComposerChipsService } from '../../../src/app/conversation/composer-chips.service';
 import { ConversationPartsService } from '../../../src/app/conversation/conversation-parts.service';
 import { ModelConversations, type ModelConversationsDeps } from '../../../src/app/conversation/model/model-conversations';
@@ -123,6 +124,8 @@ export interface WorldOptions {
   readonly workAnswer?: string;
   /** The things of an ability: by the tab that shows each, its id and its title; without a title it is gone. */
   readonly things?: Readonly<Record<string, { readonly id: string; readonly title?: string }>>;
+  /** The chats main counts as not seen. */
+  readonly unread?: readonly string[];
   /** The open notes lie in a folder with text from others. */
   readonly foreign?: boolean;
   /** What the app draws a thread with, for a spec that reads the nodes; absent, only the entries are kept. */
@@ -195,6 +198,8 @@ export function assistantWorld(options: WorldOptions = {}) {
   const menus = new Map<string, MetaBarMenu>();
   const confirmed: string[] = [];
   const toasts: string[] = [];
+  const unread = new Set(options.unread ?? []);
+  const told: (readonly [string, unknown])[] = [];
   const pushes: { readonly channel: string; readonly listener: (data: unknown) => void }[] = [];
   const apiOf = (pluginId: string): ConversationPanelApi => {
     const api = {
@@ -216,6 +221,13 @@ export function assistantWorld(options: WorldOptions = {}) {
       settings: { get: () => Promise.resolve(false), set: () => Promise.resolve() },
       backend: { on: (channel: string, listener: (data: unknown) => void) => (pushes.push({ channel, listener }), off), invoke: async (channel: string, payload: unknown) => {
         const things = options.things ?? {};
+        if (channel === NEWS_IPC.unread) {
+          return [...unread];
+        }
+        if (channel === NEWS_IPC.seen || channel === NEWS_IPC.typing || channel === NEWS_IPC.cut) {
+          told.push([channel, payload]);
+          unread.delete(payload as string);
+        }
         if (channel === ABILITY_IPC.ofTab) {
           const thing = things[(payload as TabRef).key];
           return thing === undefined ? null : { ability: 'demo', id: thing.id };
@@ -383,6 +395,10 @@ export function assistantWorld(options: WorldOptions = {}) {
       await settle();
     },
     toasts,
+    unread,
+    /** What main heard of unread chats and of his typing. */
+    told,
+    attention: () => widget!.attention?.() ?? false,
     notes,
     menus,
     slashSources,

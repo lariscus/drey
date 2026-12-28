@@ -15,6 +15,7 @@ import { openFilePicker, type VaultLists } from './picker-file.js';
 import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
 import type { AssistantState } from './state.js';
+import type { UnreadChats } from './unread-chats.js';
 
 type Place = Parameters<ComposerAttachSection['entries'][number]['run']>[0];
 
@@ -89,8 +90,8 @@ function commonParts(deps: ChatComposerDeps): Pick<ConversationComposer, 'note' 
 }
 
 /** The composer parts of the Assistant's own chat. */
-export function createChatComposer(deps: ChatComposerDeps): ConversationComposer {
-  const { api, state, shared } = deps;
+export function createChatComposer(deps: ChatComposerDeps & { readonly unread: Pick<UnreadChats, 'typing'> }): ConversationComposer {
+  const { api, state, shared, unread } = deps;
   return {
     ...commonParts(deps),
     noteRefused: () => state.parts.noteRefusal(),
@@ -111,6 +112,12 @@ export function createChatComposer(deps: ChatComposerDeps): ConversationComposer
     ],
     // What the Web chip stands for is switched in Settings, and nothing tells a plugin: look again when he comes.
     visited: () => void shared.refreshWeb(),
+    draft: (text, typed) => {
+      state.drafting(text);
+      if (typed) {
+        unread.typing(state.activeChatPath());
+      }
+    },
   };
 }
 

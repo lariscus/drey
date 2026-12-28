@@ -955,6 +955,8 @@ export interface ConversationMessage {
   readonly at?: string;
   /** Plain Markdown text. */
   readonly text: string;
+  /** SDK 1.275: `text` is no Markdown and is drawn as it stands: no link, picture or formatting in it. */
+  readonly plain?: true;
   /** SDK 1.246: the chat read one of the owner's own web tabs, so every link in its thread is drawn with its whole address. */
   readonly fullAddresses?: boolean;
   /** Who speaks when it is not the target itself (a relay's persona). */
@@ -1865,6 +1867,8 @@ export interface ConversationComposer {
   mentions?(query: string): Promise<readonly MentionItem[]>;
   /** SDK 1.174: the owner came to the composer (pointer or focus) — a moment to read again what only Settings changes. */
   visited?(): void;
+  /** SDK 1.275: other words stand in the message field. `typed`: he wrote or dictated them just now. */
+  draft?(text: string, typed: boolean): void;
   /** Told when its chips changed; the composer draws them again. */
   onChange?(listener: () => void): Unsubscribe;
 }

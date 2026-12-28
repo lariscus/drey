@@ -12,6 +12,7 @@ import { SAVE_ACTION, type ReportCards } from './report-card.js';
 import type { AskOptions, AssistantState } from './state.js';
 import { LEFT_CARD } from './left-card.js';
 import { WEB_CARD } from './web-card.js';
+import { NEWS_IPC } from '../shared/news.js';
 import { GO_ON_CARD } from './go-on-card.js';
 import type { PanelWork } from './work.js';
 
@@ -106,6 +107,9 @@ export class ModelChatActions {
     const chat = state.activeChatPath();
     const errand = errandOf(state, messageId);
     const question = await state.restartFrom(messageId);
+    if (chat !== null) {
+      void this.api.backend.invoke(NEWS_IPC.cut, chat).catch(() => undefined); // what Pia said by herself below the question went too
+    }
     if (question === null) {
       return;
     }

@@ -299,6 +299,7 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
   return {
     register: (ability) => (abilities === undefined ? () => undefined : track(abilities.register(pluginId, ability))),
     states: (request) => abilities?.states(request) ?? Promise.resolve([]),
+    news: (request) => abilities?.news(request) ?? Promise.resolve([]),
     press: (press) => abilities?.press(press) ?? Promise.resolve({ kind: 'refused', why: 'gone' }),
     thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
     openThing: (ability, thing, windowId) => abilities?.openThing(ability, thing, windowId),

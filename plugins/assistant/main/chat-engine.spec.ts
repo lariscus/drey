@@ -876,6 +876,14 @@ describe('ChatEngine -- question (req-810)', () => {
     expect(noteOf(h)).not.toContain('QUESTIONS YOU ASKED LAST TIME');
   });
 
+  it('what was said unasked since leaves her questions the last ones', async () => {
+    const h = makeHarness({ reply: asking() });
+    const { chatPath } = await h.engine.ask(askRequest());
+    h.files.set(chatPath, `${h.files.get(chatPath)}\n## Assistant\n<!-- drey: {"news":[{"ability":"demo","id":"1","why":"waits"}]} -->\n\nThe plan is ready.\n`);
+    await h.engine.ask(askRequest({ question: 'macOS', chatPath, answers: [{ q: ASK.question, ticks: [0] }] }));
+    expect(messageOf(h, 1)).toContain('Answered: Platform');
+  });
+
   it('a message typed freely closes the cards: his turn carries no answers, and she is told none were answered', async () => {
     const h = makeHarness({ reply: asking() });
     const first = await h.engine.ask(askRequest());

@@ -139,6 +139,12 @@ const tool = (key: string, state: 'done' | 'running' | 'failed' = 'done'): Trans
 });
 
 describe('createTranscript', () => {
+  it('draws words that are no Markdown as they stand', () => {
+    const view = createTranscript(deps);
+    view.update([{ kind: 'reply', key: 'r', markdown: '- [a](https://a.example) `b` **c**', plain: true }]);
+    expect(view.element.querySelector('.tx-reply')!.innerHTML).toBe('<p>- [a](https://a.example) `b` **c**</p>');
+  });
+
   it('is a select-all scope: focusable by click, so Ctrl+A selects its text and not the window (D-207)', () => {
     const view = createTranscript(deps);
     expect(view.element.querySelector('.tx')?.hasAttribute('data-select-scope')).toBe(true);

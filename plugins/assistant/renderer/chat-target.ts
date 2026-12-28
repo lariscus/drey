@@ -15,6 +15,7 @@ import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './mode
 import type { ReportCards } from './report-card.js';
 import type { AskOptions, AssistantState } from './state.js';
 import { uid } from './uid.js';
+import type { UnreadChats } from './unread-chats.js';
 import { localToday, noteTitleOf, pathOfDocKey, type PanelWork } from './work.js';
 
 export { MODEL_CHAT, chatMetas };
@@ -63,6 +64,7 @@ export interface ChatTargetDeps {
   readonly state: AssistantState;
   readonly composer: ConversationComposer;
   readonly reports: Pick<ReportCards, 'save'>;
+  readonly unread: Pick<UnreadChats, 'any' | 'has' | 'seen' | 'onChange'>;
   /** Today, `YYYY-MM-DD`; absent = the clock's. */
   today?(): string;
 }
@@ -206,7 +208,7 @@ class ModelChatTarget implements ChatTarget {
   }
 
   private build(): ConversationTarget {
-    const { api, state, composer } = this.deps;
+    const { api, state, composer, unread } = this.deps;
     const t = api.i18n.t.bind(api.i18n);
     const metas = async (): Promise<readonly ConversationThreadMeta[]> => {
       await state.refreshChats();
@@ -215,7 +217,7 @@ class ModelChatTarget implements ChatTarget {
       }
       const { things } = state;
       await things.named(state.chats().flatMap(({ about }) => about ?? []));
-      return chatMetas(state.chats(), { document: state.openDocKey(), thing: things.inFront(), titleOf: (key) => shownTitle(things.titleOf(key)) });
+      return chatMetas(state.chats(), { document: state.openDocKey(), thing: things.inFront(), titleOf: (key) => shownTitle(things.titleOf(key)), unread: (chat) => unread.has(chat) });
     };
     return {
       id: MODEL_CHAT,
@@ -246,6 +248,9 @@ class ModelChatTarget implements ChatTarget {
         return Promise.resolve(this.adapter.kept());
       },
       newThread: () => this.newThread(),
+      needsAttention: () => unread.any(),
+      seen: () => unread.seen(state.activeChatPath()),
+      onAttentionChange: (listener) => unread.onChange(listener),
       history: metas,
       chats: metas,
       open: async (path) => {

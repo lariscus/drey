@@ -192,6 +192,7 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
       kind: 'reply',
       key: `${key}.text`,
       markdown: message.text,
+      ...(message.plain === true ? { plain: true } : {}),
       ...(live ? { live: true } : actions.length > 0 ? { actions } : {}),
       ...(details === null ? {} : { meta: details, metaNode: button }),
       // The answer being written shows no clock under it.

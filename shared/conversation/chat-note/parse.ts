@@ -4,6 +4,7 @@
 import { parsePages } from './page-meta';
 import { parseLessons } from './chat-lesson.js';
 import { parseSkills } from './chat-skill.js';
+import { parseNews } from './chat-news.js';
 import { parseAnswers, parseQuestions } from './chat-question.js';
 import { normalizeEol, readChatNoteFrontmatter } from './frontmatter.js';
 import { isAttachmentLine, parseContextLine, parseToolLine, parseUsage, parseView } from './lines.js';
@@ -183,6 +184,10 @@ export function parseChatNote(noteText: string): ChatNoteView {
           const skills = parseSkills(meta['skills']);
           if (skills !== undefined) {
             turn.meta.skills = skills;
+          }
+          const news = parseNews(meta['news']);
+          if (news !== undefined) {
+            turn.meta.news = news;
           }
           attachmentVaults = parseAttachmentVaults(meta['attachmentVaults']);
           nothingAttached = meta['attached'] === 0;

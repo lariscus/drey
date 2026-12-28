@@ -1,0 +1,259 @@
+/**
+ * Pia speaks without being asked (ADR-0214): only of what a plugin lists as waiting for the owner or broken, each once, in
+ * the plugin's own sentence. No model runs, so nothing is started, offered or searched. It stands in the chat of the thing,
+ * else in the general chat of the day, and never in a chat in which he writes or she answers: that is looked at again after.
+ */
+import { dayOfChat, keyOfThing, newsText, type ChatNoteStore, type ConversationMeta } from '../../../shared/conversation';
+import type { AbilityNewsSaid, PluginAbilities } from '../../../shared/plugin-api';
+import { formatDateTime } from '../../../shared/timestamp';
+import type { ChatNewsMeta } from '../shared/chat-note.js';
+import type { NewsTold } from '../shared/news.js';
+import type { NewsBooks } from './news-books';
+
+/** Reports of one piece of work come one after the other: those of this time are one message. */
+export const TOGETHER_MS = 2_000;
+/** A pause in which he thinks about the next words. Without an end, a draft he left would keep her silent. */
+export const TYPING_MS = 10_000;
+
+interface Home {
+  readonly vaultId: string;
+  readonly vaultIds: readonly string[];
+  readonly workspaceId: string | null;
+}
+
+interface Item extends AbilityNewsSaid {
+  readonly ability: string;
+}
+
+export interface PluginNewsDeps {
+  /** Whether language models are on. */
+  readonly enabled: () => boolean;
+  readonly abilities: Pick<PluginAbilities, 'news'>;
+  readonly home: () => Promise<Home | null>;
+  readonly store: Pick<ChatNoteStore, 'list' | 'read' | 'create' | 'append'>;
+  readonly newChat: () => { readonly provider: string; readonly model: string | null };
+  readonly turns: {
+    mayReadPrivate(): boolean;
+    /** Ends with the turns of the chat; null: none runs. */
+    answering(chat: string): Promise<unknown> | null;
+    between(chat: string, write: () => Promise<void>): Promise<void>;
+    noteReads(chat: string, reads: { readonly private: boolean; readonly foreign: readonly string[] }): Promise<void>;
+  };
+  readonly books: Pick<NewsBooks, 'list' | 'keys' | 'set'>;
+  /** Drey's own words where the plugin's are held back. */
+  readonly sentence: (why: AbilityNewsSaid['why']) => string;
+  readonly told: (news: NewsTold) => void;
+  readonly log: (message: string) => void;
+  readonly now?: () => Date;
+}
+
+const occasionOf = ({ id, key }: Pick<AbilityNewsSaid, 'id' | 'key'>): string => JSON.stringify([id, key]);
+const placeOf = ({ workspaceId, vaultId }: Home): string => workspaceId ?? vaultId;
+const bookOf = (home: Home, ability: string): string => JSON.stringify([placeOf(home), ability]);
+
+/** A list as one of the books keeps it; the file may have been written by anybody. */
+function partsOf(text: string): readonly unknown[] {
+  try {
+    const parts: unknown = JSON.parse(text);
+    return Array.isArray(parts) ? parts : [];
+  } catch {
+    return [];
+  }
+}
+
+/** An occasion that was said, with the turn that said it. */
+interface Told {
+  readonly occasion: string;
+  readonly chat: unknown;
+  readonly at: unknown;
+}
+
+const toldEntry = (item: Item, chat: string, at: string): string => JSON.stringify([occasionOf(item), chat, at]);
+function toldOf(entry: string): Told {
+  const [occasion, chat, at] = partsOf(entry);
+  return { occasion: String(occasion), chat, at };
+}
+
+function groupedBy<K>(items: readonly Item[], keyOf: (item: Item) => K): ReadonlyMap<K, readonly Item[]> {
+  const groups = new Map<K, Item[]>();
+  items.forEach((item) => groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]));
+  return groups;
+}
+
+/** The chat an entry goes into, `chats` with the newest first; null: a new one of the day. */
+function chatFor(item: Item, chats: readonly ConversationMeta[], day: string): string | null {
+  const own = chats.find(({ about }) => about === keyOfThing(item));
+  return (own ?? chats.find(({ id, about, document }) => about === undefined && document === undefined && dayOfChat(id) === day))?.id ?? null;
+}
+
+export class PluginNews {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private running: Promise<void> = Promise.resolve();
+  private readonly typed = new Map<string, number>();
+  private readonly ending = new AbortController();
+
+  constructor(private readonly deps: PluginNewsDeps) {}
+
+  /** Something may be new. */
+  readonly look = (): void => this.lookIn(TOGETHER_MS);
+
+  /** He wrote in the message field of the chat. */
+  typing(chat: string): void {
+    this.typed.set(chat, this.now().getTime());
+  }
+
+  async unread(): Promise<readonly string[]> {
+    const home = await this.deps.home();
+    return home === null ? [] : this.deps.books.list('unread', home.vaultId);
+  }
+
+  async seen(chat: string): Promise<void> {
+    const home = await this.deps.home();
+    const unread = home === null ? [] : await this.deps.books.list('unread', home.vaultId);
+    if (home !== null && unread.includes(chat)) {
+      await this.keep('unread', home.vaultId, unread.filter((one) => one !== chat));
+    }
+  }
+
+  /** He took a question and all after it out of the chat. What was said there and still waits is said again. */
+  cut(chat: string): void {
+    this.running = this.running.then(() => this.forget(chat)).catch((error: unknown) => this.deps.log(`what went out of a chat is not said again: ${String(error)}`));
+  }
+
+  stop(): void {
+    this.ending.abort();
+    clearTimeout(this.timer ?? undefined);
+  }
+
+  /** Resolves once what was due is said. */
+  idle(): Promise<void> {
+    return this.running;
+  }
+
+  private now(): Date {
+    return this.deps.now?.() ?? new Date();
+  }
+
+  private async forget(chat: string): Promise<void> {
+    const { books, store } = this.deps;
+    const home = await this.deps.home();
+    if (home === null) {
+      return;
+    }
+    const { turns } = await store.read(chat);
+    const stands = (told: Told): boolean => told.chat !== chat || turns.some(({ at, meta }) => meta.news !== undefined && at === told.at);
+    for (const book of await books.keys('told')) {
+      const entries = partsOf(book)[0] === placeOf(home) ? await books.list('told', book) : [];
+      const left = entries.filter((entry) => stands(toldOf(entry)));
+      if (left.length < entries.length) {
+        await this.keep('told', book, left);
+        this.look();
+      }
+    }
+  }
+
+  private lookIn(ms: number): void {
+    if (this.ending.signal.aborted) {
+      return;
+    }
+    this.timer ??= setTimeout(() => {
+      this.timer = null;
+      this.running = this.running.then(() => this.pass()).catch((error: unknown) => (this.ending.signal.aborted ? undefined : this.deps.log(`what the plugins have to say was not said: ${String(error)}`)));
+    }, ms);
+  }
+
+  private async pass(): Promise<void> {
+    const home = this.deps.enabled() ? await this.deps.home() : null;
+    if (home === null) {
+      return;
+    }
+    const due = await this.due(home);
+    if (due.length === 0 || this.ending.signal.aborted) {
+      return;
+    }
+    const chats = await this.deps.store.list();
+    const now = await this.deps.home();
+    if (now === null || now.vaultId !== home.vaultId || now.workspaceId !== home.workspaceId) {
+      this.look(); // the chats are those of another place by now
+      return;
+    }
+    const day = formatDateTime(this.now()).slice(0, 10);
+    const byChat = groupedBy(due, (item) => chatFor(item, chats, day));
+    for (const [chat, items] of byChat) {
+      if (chat === null || this.free(chat)) {
+        await this.say(home, { chat, day: chats.find(({ id }) => id === chat)?.about === undefined, known: chats.map(({ id }) => id) }, items);
+      }
+    }
+  }
+
+  /** What was not said yet. What is off the list by now is forgotten, so it is said again when it comes back. */
+  private async due(home: Home): Promise<readonly Item[]> {
+    const { abilities, books, turns } = this.deps;
+    const lists = await abilities.news({ workspaceId: home.workspaceId, vaultIds: home.vaultIds, mayReadPrivate: turns.mayReadPrivate(), signal: this.ending.signal });
+    const due: Item[] = [];
+    for (const { ability, news } of lists) {
+      if (news === null) {
+        continue;
+      }
+      const book = bookOf(home, ability);
+      const told = await books.list('told', book);
+      const listed = new Map(news.map((item) => [occasionOf(item), item]));
+      const still = told.filter((entry) => listed.has(toldOf(entry).occasion));
+      if (still.length < told.length) {
+        await this.keep('told', book, still);
+      }
+      const said = new Set(still.map((entry) => toldOf(entry).occasion));
+      due.push(...[...listed].flatMap(([occasion, item]) => (said.has(occasion) ? [] : [{ ...item, ability }])));
+    }
+    return due;
+  }
+
+  /** Otherwise the chat is looked at again once it is. */
+  private free(chat: string): boolean {
+    const answering = this.deps.turns.answering(chat);
+    if (answering !== null) {
+      void answering.catch(() => undefined).then(() => this.look());
+      return false;
+    }
+    const rest = (this.typed.get(chat) ?? 0) + TYPING_MS - this.now().getTime();
+    if (rest > 0) {
+      this.lookIn(rest);
+      return false;
+    }
+    this.typed.delete(chat);
+    return true;
+  }
+
+  private async say(home: Home, to: { readonly chat: string | null; readonly day: boolean; readonly known: readonly string[] }, items: readonly Item[]): Promise<void> {
+    const { store, turns, sentence, log } = this.deps;
+    const words = (item: Item): string => item.text ?? sentence(item.why);
+    const first = items[0]!;
+    let at = '';
+    try {
+      const into = to.chat ?? (await store.create({ text: first.private ? sentence(first.why) : words(first), ...this.deps.newChat() }));
+      await turns.between(into, async () => {
+        const reads = { private: items.some((item) => item.private), foreign: [...new Set(items.flatMap(({ foreign }) => foreign))] };
+        if (reads.private || reads.foreign.length > 0) {
+          await turns.noteReads(into, reads);
+        }
+        const news = items.map(({ ability, id, why, text, foreign }): ChatNewsMeta => ({ ability, id, why, ...(text === null ? { closed: true } : {}), ...(foreign.length > 0 ? { foreign } : {}) }));
+        at = formatDateTime(this.now());
+        await store.append(into, { role: 'assistant', at, meta: { news }, text: newsText(items.map(words)), attachments: [], tool: [], context: [], contextStatus: null, start: 0 });
+      });
+      for (const [ability, said] of groupedBy(items, (item) => item.ability)) {
+        const book = bookOf(home, ability);
+        await this.keep('told', book, [...(await this.deps.books.list('told', book)), ...said.map((item) => toldEntry(item, into, at))]);
+      }
+      const unread = await this.deps.books.list('unread', home.vaultId);
+      await this.keep('unread', home.vaultId, [...unread.filter((one) => one !== into && to.known.includes(one)), into]);
+      this.deps.told({ chat: into, day: to.day });
+    } catch (error) {
+      log(`what a plugin has to say was not written into the chat: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /** It holds for this session also where the file did not take it. */
+  private keep(...entry: Parameters<NewsBooks['set']>): Promise<void> {
+    return this.deps.books.set(...entry).catch((error: unknown) => this.deps.log(`what was said was not kept: ${String(error)}`));
+  }
+}

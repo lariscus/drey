@@ -62,7 +62,7 @@ function textOf(ports: AbilityTextPorts, owner: RegisteredAbility, request: Abil
 }
 
 /** What the plugin answers within the limit, as long as it is there; `failed` is logged. Only `stop` rejects. */
-async function inTime<T>(ports: AbilityTextPorts, owner: RegisteredAbility, { what, ask, stop }: { readonly what: string; readonly ask: (signal: AbortSignal) => Promise<T | null>; readonly stop?: AbortSignal }): Promise<T | 'failed' | null> {
+export async function inTime<T>(ports: AbilityTextPorts, owner: RegisteredAbility, { what, ask, stop }: { readonly what: string; readonly ask: (signal: AbortSignal) => Promise<T | null>; readonly stop?: AbortSignal }): Promise<T | 'failed' | null> {
   const over = new AbortController();
   const timer = setTimeout(() => over.abort(), ports.limitMs);
   const signal = AbortSignal.any([owner.gone, over.signal, ...(stop === undefined ? [] : [stop])]);

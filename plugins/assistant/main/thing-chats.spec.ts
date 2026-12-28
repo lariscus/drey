@@ -61,6 +61,10 @@ describe('the chats of the things of an ability', () => {
     expect(await chats.waiting('demo')).toEqual(['2', '3']);
   });
 
+  it('a question waits also under what she said unasked since', () => {
+    expect(waitsForOwner([{ role: 'assistant', meta: { questions: [{ q: 'Which?', options: ['A'] }] }, tool: [] }, { role: 'assistant', meta: { news: [{ ability: 'demo', id: '1', why: 'waits' }] }, tool: [] }])).toBe(true);
+  });
+
   it.each([['open', true], ['running', false], ['done', false]] as const)('a card that is %s waits: %s', (state, waits) => {
     expect(waitsForOwner([{ role: 'assistant', meta: {}, tool: [{ kind: 'card', state } as never] }, { role: 'user', meta: {}, tool: [] }])).toBe(waits);
   });

@@ -189,7 +189,7 @@ function setup(options: { llm?: boolean; chatAnnotations?: FakeMain['chatAnnotat
     attachExternal: async () => ({ staged: [], skipped: [] }),
     readVaultFile: async (path) => vaultFiles.get(path) ?? null,
     scratchBody: (docPath) => scratchDocs.get(docPath) ?? null,
-    words: { tryEnded: (name) => `${name} is tried no more` },
+    words: { tryEnded: (name) => `${name} is tried no more`, thingGone: () => 'Not found.' },
     describeRefused: (refused) => refused.map((one) => `left out ${one.path} (${one.reason})`).join(' '),
     writeScratchSnapshot: async (docPath, body) => {
       if (h.failSnapshot) {

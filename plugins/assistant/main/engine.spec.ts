@@ -522,6 +522,15 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
     expect(h.calls[1].messages).toHaveLength(2);
   });
 
+  it('a session does not go on over what was said unasked since (ADR-0214)', async () => {
+    const h = sessionHarness();
+    const { chatPath } = await h.engine.ask(ASK);
+    h.files.set(chatPath, `${h.files.get(chatPath)}\n## Assistant\n<!-- drey: {"news":[{"ability":"demo","id":"1","why":"waits"}]} -->\n\nThe plan is ready.\n`);
+    await h.engine.ask({ ...ASK, question: 'zweite', chatPath });
+    expect(h.calls[1].opts['sessionRef']).toBeUndefined();
+    expect(JSON.stringify(h.calls[1].messages)).toContain('The plan is ready.');
+  });
+
   it('a provider switch mid-chat ignores the stale session and full-replays', async () => {
     const h = sessionHarness();
     const first = await h.engine.ask(ASK);

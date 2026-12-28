@@ -19,6 +19,7 @@ import { MessageParts, type NoteDoc } from './message-parts.js';
 import { SkillChips } from './skill-chips.js';
 import type { AssistantShared, VaultEntry, WebSetup } from './assistant-shared.js';
 import { ThingMarks, type ThingPorts } from './thing-marks.js';
+import type { NewsTold } from '../shared/news.js';
 import { docKeyOf, type PanelWork } from './work.js';
 
 /** What a turn of the Assistant hands back beside the base's fields (`TurnResult.detail`, the engine's result). */
@@ -45,8 +46,8 @@ export interface AssistantPorts extends FileReader {
   readonly noteDoc: NoteDoc;
   /** The things of the abilities, as main reads them. */
   readonly things: ThingPorts;
-  /** The Assistant's sentences about the skills of a message. */
-  readonly words: { tryEnded(name: string): string };
+  /** The Assistant's sentences about the skills of a message and the thing of a chat. */
+  readonly words: { tryEnded(name: string): string; thingGone(): string };
   /**
    * A proposed new text for a note becomes a change in its comments (req-404, req-830: one change with its places and,
    * when given, `why` as its reason): nothing is written into the note. Resolves to how many places were written and,
@@ -94,6 +95,9 @@ export class AssistantState {
   private taken: { readonly question: string; readonly typed?: true | string } | null = null;
   private readonly offs: (() => void)[];
   private bound: PanelWork | null = null;
+  /** The thing whose absence he took note of, until he opens a chat again. */
+  private goneSaid: string | null = null;
+  private draft = '';
   /** The errands started in this window, by the chat and the message each stands in: a Retry starts the errand again. */
   private readonly errands = new Map<string, { readonly errand: ErrandStarted; readonly words: string }>();
 
@@ -190,11 +194,38 @@ export class AssistantState {
   }
 
   notice(): string | null {
-    return this.conversation.notice();
+    return this.conversation.notice() ?? (this.gone() === null ? null : this.ports.words.thingGone());
+  }
+
+  /** What the open chat is about, while it cannot be found and he did not take the line about it away. */
+  private gone(): string | null {
+    const missing = this.things.missing();
+    return missing === this.goneSaid ? null : missing;
   }
 
   dismiss(): void {
+    if (this.conversation.notice() === null) {
+      this.goneSaid = this.gone();
+    }
     this.conversation.say({});
+  }
+
+  /** What he has in the message field. */
+  drafting(text: string): void {
+    this.draft = text;
+  }
+
+  /** Main wrote into a chat by itself: shown where that chat is open, or where he sits before an empty one of the day. */
+  async wrote({ chat, day }: NewsTold): Promise<void> {
+    const open = this.activeChatPath();
+    if (this.asking() || (open !== chat && !(day && open === null && this.bound?.kind === 'day' && this.draft === ''))) {
+      return;
+    }
+    const [notice, error] = [this.conversation.notice(), this.conversation.error()];
+    await this.conversation.open(chat);
+    if (open === chat) {
+      this.conversation.say({ ...(notice === null ? {} : { notice }), ...(error === null ? {} : { error }) });
+    }
   }
 
   /** One quiet line below the thread. */
@@ -216,14 +247,19 @@ export class AssistantState {
   async followWork(work: PanelWork, chat?: string | null): Promise<void> {
     if (!this.asking()) {
       this.bound = work;
-      this.things.anew();
+      this.openedAnew();
       await this.conversation.place(placeOf(work), chat);
       this.sayEndedTry();
     }
   }
 
-  async openChat(path: string): Promise<void> {
+  private openedAnew(): void {
     this.things.anew();
+    this.goneSaid = null;
+  }
+
+  async openChat(path: string): Promise<void> {
+    this.openedAnew();
     await this.conversation.open(path);
     this.sayEndedTry();
   }
@@ -240,7 +276,7 @@ export class AssistantState {
   newChat(): void {
     if (!this.asking()) {
       this.bound = null; // req-697: a chat begun with New chat is general; only a document's own start binds
-      this.things.anew();
+      this.openedAnew();
       this.conversation.startNew();
     }
   }

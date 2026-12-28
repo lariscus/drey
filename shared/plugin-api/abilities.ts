@@ -191,6 +191,32 @@ export interface AbilityThings {
    * `openChat`.
    */
   waiting?(ids: readonly string[]): void;
+  /**
+   * SDK 1.275: all that waits for the owner now, or is broken, in the workspace of `request`. Pia says each of it once by
+   * herself, in the chat of the thing or in the one of the day; nothing else makes her speak. Read at the start and
+   * whenever `onChange` tells, so nothing is lost while Drey is closed. `[]`: nothing waits. Null: you do not know yet.
+   * The five seconds are as for `state`.
+   */
+  news?(request: AbilityRequest): Promise<readonly AbilityNews[] | null>;
+}
+
+/** SDK 1.275: something about a thing that the owner should know without asking. */
+export interface AbilityNews {
+  /** The thing. */
+  readonly id: string;
+  /** `waits`: it goes on once he did something. `broken`: it stopped and does not go on by itself. */
+  readonly why: 'waits' | 'broken';
+  /**
+   * The occasion: `plan-2`. It is said once for as long as it stands on the list, whatever becomes of its text, and once
+   * more when it comes back after it was gone.
+   */
+  readonly key: string;
+  /**
+   * What Pia says, a sentence or two for the owner, in your catalog's words. It is written as it stands, no model is asked,
+   * and line breaks become spaces. Judged like the answer of a tool: where the model of the chat may not have it, the chat
+   * says only that something waits or broke.
+   */
+  readonly text: string | AbilityText;
 }
 
 export interface PluginAbility {

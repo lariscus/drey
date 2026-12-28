@@ -5,8 +5,8 @@
  */
 import type { AbilityAsk, AbilityConversation, AbilityDone, AbilityState } from '../../../shared/plugin-api';
 import { GUIDE_READ_TOOL, guideAsked } from '../../../shared/guides';
-import { untrustedBlock } from '../../../shared/llm';
 import type { ChatCardEntry, ChatNoteAttachment, ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
+import { thingNamed, wordsFrom } from '../shared/told-words.js';
 
 /** What `element-note.ts` names the text of an element the owner pointed at; Drey keeps no other record of it. */
 const ELEMENT_FILE = /(^|\/)page-element(-\d+)?\.md$/i;
@@ -72,11 +72,11 @@ export interface ToldThing {
 }
 
 const NOT_READ = 'could not be read now.';
-const wordsOf = ({ text, foreign }: AbilityState): string => (text === null ? NOT_READ : foreign.length === 0 ? text : `\n${untrustedBlock('others', foreign.join(', '), text)}`);
+const wordsOf = ({ text, foreign }: AbilityState): string => (text === null ? NOT_READ : wordsFrom(text, foreign));
 
 /** What the message is about, by the ids the tools of the ability take, which can say something too: one held back has none; `''`: nothing. Prompt text. */
 export function thingsBlock(told: readonly ToldThing[]): string {
-  const lines = told.map(({ id, said }) => `${said.ability}${said.closed === true ? '' : `, ${JSON.stringify(id)}`}${said.text === '' ? '' : `: ${wordsOf(said)}`}`);
+  const lines = told.map(({ id, said }) => `${thingNamed(said.ability, said.closed === true ? null : id)}${said.text === '' ? '' : `: ${wordsOf(said)}`}`);
   return lines.length === 0 ? '' : `\n\nWhat this message is about, as it is now:\n${lines.join('\n')}`;
 }
 
