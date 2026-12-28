@@ -2,12 +2,12 @@
  * What plugins add to Pia (ADR-0204): `ctx.abilities` behind the SDK, the tools of an answer, the owner's click, and the
  * tools for connected programs. Nothing here calls an ability by itself.
  */
-import type { AbilityChats, AbilityNewsList, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
+import type { AbilityAsk, AbilityChats, AbilityNewsList, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
 import { AbilityRegistry, isIdOf, type RegistryPorts } from './ability-registry';
 import { chatCalls, type ChatCallPorts, type ChatCallRequest, type ChatCalls } from './ability-chat-calls';
 import { programTools, type ProgramPorts } from './ability-mcp';
 import { pressCard, type PressPorts } from './ability-press';
-import { mayReachWorld } from './ability-rule';
+import { mayReachWorld, pressedAway } from './ability-rule';
 import { STATE_LIMIT_MS, stateOf, thingOf, toldOf, type AbilityTextPorts } from './ability-texts';
 import { newsOf } from './ability-news';
 import { AbilityWaiting } from './ability-waiting';
@@ -56,6 +56,11 @@ export class Abilities {
       return owner === null || tool === undefined ? null : { owner, tool };
     };
     return pressCard({ ...this.ports, find }, press);
+  }
+
+  pressedAway({ ability, tool, args }: AbilityAsk): boolean {
+    const found = this.registry.find(ability)?.tools.find(({ name }) => name === tool);
+    return found !== undefined && pressedAway(found, args);
   }
 
   async states(request: AbilityRequest): Promise<readonly AbilityState[]> {

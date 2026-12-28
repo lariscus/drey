@@ -165,10 +165,8 @@ export interface ResponderImpl {
   readonly guests?: readonly string[];
   /**
    * SDK 1.170 (milestone 857's later change): this responder takes a turn from the phone or Mission Control, reduced
-   * by `scopedTurn` (D-253). Absent or false: a relay's turn to it is refused. Declare it only when a turn reads
-   * nothing of the vault the reduction does not already drop (no chat-note history of the vault). The owner ruled on
-   * 2026-12-14 ("chat verlauf auf handy ja") that the Assistant may: it declares this, with exactly the reduction of
-   * D-253 plus its own chat note inside the chats folder, when the relay is built (req-961).
+   * by `scopedTurn` (D-253). Absent or false: a relay's turn to it is refused. Declare it only when such a turn reads
+   * nothing of the vault the reduction does not already drop, except the chat's own note.
    */
   readonly servesRemote?: boolean;
   /**

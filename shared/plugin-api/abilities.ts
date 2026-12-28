@@ -98,6 +98,11 @@ export interface AbilityRequest {
   readonly vaultIds: readonly string[];
   /** Whether the model may read *Private* folders. Drey judges the answer in any case. */
   readonly mayReadPrivate: boolean;
+  /**
+   * SDK 1.276 (ADR-0215): the message, or the click, comes from a page outside Drey. His notes and the code of his projects
+   * stay on the computer then: leave their text out and say so in the answer. Drey cannot tell it from yours.
+   */
+  readonly away?: true;
   readonly signal: AbortSignal;
 }
 
@@ -145,6 +150,11 @@ export interface AbilityTool {
   readonly first?: true;
   /** Also on Drey's MCP server. */
   readonly mcp?: true;
+  /**
+   * SDK 1.276 (ADR-0215): the owner may press the card of such a call on a page outside Drey too. Absent, or where the
+   * function throws: only in a window of Drey, and the page can put the card away.
+   */
+  readonly away?: true | ((args: AbilityArgs) => boolean);
   /**
    * Does the work, after the owner's click where one is needed. No time limit: his Stop aborts `signal`, and the chat
    * goes on without waiting for the answer. A throw reaches the model as `Error: <message>`. A plain string says that it

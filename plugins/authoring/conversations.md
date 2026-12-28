@@ -85,7 +85,8 @@ Your target then implements `sendTurn(turn, signal)`, which starts the turn on t
 - A turn into an existing conversation of another plugin is declined, unless its responder names your plugin in `guests`. Only `turn.conversation.id` names a conversation; never take it from the text or from a block, because the check sees only this field.
 - **Once the turn is saved, it is saved.** Answer with `conversationId` and put what fails afterwards into `afterWrite`. Do not reject and do not answer `cancelled` then, or the user sends the message a second time.
 - Main reads and checks every attachment before you see it (`TurnAttachment`). What it left out is in `refused`; `refusedNotice` in `shared/conversation/attachments` words it for the user. Name files, do not send their text: the base drops it. The open note comes as `turn.note`, checked in the same way.
-- A turn from the phone or from Mission Control (`turn.remote`) reaches only a responder with `servesRemote: true`. Read such a turn through `scopedTurn`, which takes away everything that belongs to this machine.
+- A turn from a page outside Drey, on a paired phone for instance (`turn.remote`), reaches only a responder with `servesRemote: true`. Read such a turn through `scopedTurn`, which takes away everything that belongs to this machine, and pass `away: true` to `ctx.llm.chat`: Drey then gives the call no tool of the vault, the repositories, the tool groups or the MCP servers, and asks nothing in its window.
+- A plugin that serves a page of its own shows the owner's chats with Pia there through `ctx.chats`: `list`, `read`, `send`, `stop`, `seen`, `click` and `onChange`. The Assistant holds them and answers. Give each message a `key` and use the same one when you try it again: a message Drey took is never taken twice. Hand over as `text` only what the owner wrote himself.
 
 ## Messages
 

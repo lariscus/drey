@@ -88,6 +88,16 @@ describe('what she says by herself', () => {
     expect(w.told).toContainEqual([NEWS_IPC.cut, TODAY]);
   });
 
+  it('what a page outside Drey wrote into the open chat while his own message ran stands there after it', async () => {
+    const w = await start({ notes: { [TODAY]: chatNote('Today', '2026-12-28T08:00:00') } });
+    await w.ask('At the desk');
+    await w.speak(TODAY, false);
+    expect(w.shows('The plan is ready.')).toBe(false);
+    await w.started.at(-1)!.answer();
+    await settle();
+    expect(w.shows('The plan is ready.')).toBe(true);
+  });
+
   it('lights nothing for a chat that is gone', async () => {
     const w = await start({ unread: ['chats/gone.md'] });
     expect(w.attention()).toBe(false);

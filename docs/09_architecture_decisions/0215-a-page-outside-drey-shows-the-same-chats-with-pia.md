@@ -1,0 +1,70 @@
+# 0215. A page outside Drey shows the same chats with Pia, answered by the one engine, and reaches no note and no code
+
+| **Status** | Proposed |
+|---|---|
+| **Date** | 2026-12-28 |
+| **Decided by** | Owner: Pia answers on the phone too while Drey is open, and notes and code stay closed to her there. The rest was worked out on that |
+| **Supersedes** | none. Settles for the Assistant what [ADR-0204](0204-pia-is-dreys-and-gets-abilities-over-two-layers.md) left open |
+| **Superseded by** | none |
+
+## Context
+
+A plugin can serve a page of its own to a paired phone. The owner wants to go on there with what he talked about with Pia at the desk, and the other way round. Drey itself serves no page and does not have to.
+
+The phone is not the desk. It is carried around and lost, it stands on another network, and nobody sits before the window in which Drey asks for a yes. A line that breaks makes a page send a message again.
+
+## Decision drivers
+
+**Must**
+
+- What the owner writes on the page is his own word, and nothing the page adds is.
+- Notes and code do not reach a message from the page, whatever the plugin does.
+- No message is lost, and none is answered twice, over a restart too.
+
+**Weighed**, most important first
+
+- One truth: the same list, the same turns, the same rules.
+- Little that a plugin can get wrong.
+- Little to build and to keep.
+
+## Options considered
+
+5 meets the driver fully, 1 hardly.
+
+| Driver \ Option | A | **The plugin keeps chats of its own** for its page | B | **The plugin gets the parts**: chat notes, the start of a turn, the cards | C | **The Assistant hands over its chats** as one small interface |
+|---|:-:|---|:-:|---|:-:|---|
+| One truth | 1 | Two lists, two engines | 4 | One store, but each plugin reads it in its own way | **★ 5** | One list and one engine |
+| Little to get wrong | 2 | Every rule once more | 2 | The rules of notes, cards and repeated messages lie with the plugin | **★ 5** | They lie in Drey |
+| Little to build | 2 | An engine | 3 | Little in Drey, much in the plugin | **★ 4** | A holder in the Assistant, a thin page |
+| **Total** | 5 | | 9 | | **★ 14** | |
+
+**Ruled out:** a page that Drey serves itself. It would open a port in Drey, and the plugin has the page, the pairing and the way there.
+
+## Decision
+
+Option C.
+
+1. **`ctx.chats` (SDK 1.276) is the whole interface**: the state, the list, one chat, send, stop, seen, a click on a card, and news of changes. The Assistant holds the chats, as it holds those of the things. A plugin names only things of its own ability and only chats of the list. While nobody holds them, the state says that the Assistant is off.
+2. **A message goes the way of a window's**: as a turn of the Assistant's responder, marked `remote` by Drey. Turns in one chat run one after the other, wherever they come from. A window that shows the chat reads it again.
+3. **Drey takes away what stays on the computer**, at the place where the tools of a call are put together (`MainChatOptions.away`), so nothing the Assistant or a plugin says can bring it back:
+   - the tools of the vault and of the repositories, the tool groups of plugins, and filing a report;
+   - tasks, because they are lines in notes;
+   - templates, because they are notes;
+   - his web tabs and the operation of pages, because their release needs the screen;
+   - the servers he connected, because Drey does not know what they reach, and they can reach his files.
+4. **What an earlier turn read of notes and code is not sent again.** The words of the answers stay: they are the chat he sees on the page.
+5. **The web search and the reading of a page work.** What Drey would have to ask in its window does not run. Pia hears why, and that *Always allow* opens it for the page too.
+6. **She says "not from the phone", never "I cannot".** The prompt names what works only in Drey.
+7. **An ability hears that a call is `away`** and leaves out text of notes and code itself: Drey cannot tell it from the rest. A tool says whether its card may be pressed on a page (`AbilityTool.away`). Without a word it can only be put away there, and Drey refuses the press.
+8. **Private holds as at the desk.** A chat that read something *Private* stands in the list and is shown whole. It is answered only by a connection that may read *Private*; otherwise the page gets that sentence. The private part of her memory stays out of every message from a page.
+9. **Each message has a key.** The same key joins the turn that runs. The Assistant notes the key before the turn and the place in the chat as soon as the question stands there. After a restart it answers from the chat: the message was answered, or it stands there without an answer, or nobody knows. It never begins such a turn again. A message of which nothing stayed in a chat may be sent anew with its key.
+10. **The page gets little**: words, what abilities did, their things and their cards without the input. It gets no reasoning, no step of another tool and no error of a model, because these can name notes.
+
+## Consequences
+
+- With Drey closed the plugin answers for itself: Pia runs in Drey.
+- The chats are those of the workspace in front. If he switches it at the desk, the page shows other chats.
+- An answer can quote a note that was read at the desk, and the page shows it. Who has the paired phone reads the chats.
+- A chat with a session at the provider starts a new one after a message from a page.
+- A plugin that hands over as his word what he did not write acts in his name. Drey believes it ([ADR-0044](0044-runtime-plugin-system.md)).
+- If Drey ends in the instant between the note of the key and the question in the chat, the page can only say that it does not know.

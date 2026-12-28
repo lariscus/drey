@@ -97,6 +97,7 @@ describe('Drey without Crew', () => {
       getMainWindow: () => null, pluginsFor: () => ({}),
       limits: undefined,
       baseParts: undefined,
+      ownerChats: undefined,
       log: () => undefined,
     }) as unknown as PluginHostDeps);
     try {

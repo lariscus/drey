@@ -28,6 +28,9 @@ export function natureOf(tool: AbilityTool, args: AbilityArgs): CallNature {
 /** Whether a call of the tool can reach the internet or a service outside. */
 export const mayReachWorld = (tool: AbilityTool): boolean => typeof tool.outside === 'function' || natureOf(tool, {}).outside === 'world';
 
+/** Whether the owner may press the card of such a call on a page outside Drey (ADR-0215). */
+export const pressedAway = ({ away }: Pick<AbilityTool, 'away'>, args: AbilityArgs): boolean => said(() => (typeof away === 'function' ? away(args) : away)) === true;
+
 function said(word: () => unknown): unknown {
   try {
     return word();

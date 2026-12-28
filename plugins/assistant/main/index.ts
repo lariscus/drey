@@ -33,6 +33,8 @@ import { handleNews } from './news-ipc';
 import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
+import { AwayChats } from './away-chats';
+import { SentBook } from './sent-book';
 import { AssistantPromptLayers } from './assistant-prompt-layers';
 import { promptSources } from './prompt-sources';
 import { ensureLayerFile } from './ensure-layer-file';
@@ -45,7 +47,7 @@ import { ChatSideFiles } from './chat-side-files';
 import { sideFileDisk } from './side-file-disk';
 import { manifestViewOf } from '../../../shared/llm';
 import { foreignFolderOf, foreignLabel, fromPrivate, gatedTasks, heldTask } from '../../../shared/vault-tools';
-import { MODEL_CHAT } from '../shared/ask';
+import { ASSISTANT_RESPONDER_ID, MODEL_CHAT } from '../shared/ask';
 import { chatPrivacy } from './chat-privacy';
 import { hostReadJudge } from './replay-access';
 import { skillDraftOf } from './skill-draft-wiring';
@@ -192,12 +194,13 @@ const plugin: MainPluginModule = {
     });
     handleAbilities((channel, run) => ctx.ipc.handle(channel, run), abilityCards, ctx.abilities);
     ctx.abilities.onChange(() => ctx.ipc.emit(THINGS_CHANGED));
+    const chatsHome = async () => {
+      const vault = (await vaultInfos()).find(({ active }) => active);
+      return vault === undefined ? null : { vaultId: vault.id, chatsDir: vault.chatsDir ?? DEFAULT_CHATS_DIR };
+    };
     const thingChats = new ThingChats({
       store: chatStore,
-      home: async () => {
-        const vault = (await vaultInfos()).find(({ active }) => active);
-        return vault === undefined ? null : { vaultId: vault.id, chatsDir: vault.chatsDir ?? DEFAULT_CHATS_DIR };
-      },
+      home: chatsHome,
       show: (windowId, thing) => ctx.ipc.emitTo(windowId, OPEN_THING_CHAT, thing),
     });
     ctx.vault.onChanged((event) => void thingChats.changed(event));
@@ -216,7 +219,10 @@ const plugin: MainPluginModule = {
       turns: { mayReadPrivate: () => chatEngine.mayReadPrivate(), answering: (chat) => chatEngine.answering(chat), between: (chat, write) => chatEngine.between(chat, write), noteReads: (chat, reads) => chatEngine.noteReads(chat, reads) },
       books: new NewsBooks(ctx.config),
       sentence: (why) => ctx.i18n.t(why === 'broken' ? 'assistant.news.broken' : 'assistant.news.waits'),
-      told: (chat) => ctx.ipc.emit(NEWS_TOLD, chat),
+      told: (chat) => {
+        ctx.ipc.emit(NEWS_TOLD, chat);
+        away.look();
+      },
       log: (message) => ctx.log(message, 'warn'),
     });
     handleNews((channel, run) => ctx.ipc.handle(channel, run), news);
@@ -259,9 +265,34 @@ const plugin: MainPluginModule = {
       const id = (payload as { id?: unknown } | null)?.id;
       return typeof id === 'string' ? promptLayers.openPath(id) : null;
     });
+    // ADR-0215: the same chats on a page a plugin serves.
+    const away = new AwayChats({
+      model: () => {
+        const { enabled, model, modelName } = ctx.appConfig.get().llm;
+        const label = modelName ?? model ?? '';
+        return enabled ? { ...(label === '' ? {} : { label }) } : null;
+      },
+      home: chatsHome,
+      store: chatStore,
+      answering: (chat) => chatEngine.answering(chat) !== null,
+      news,
+      cards: abilityCards,
+      abilities: ctx.abilities,
+      run: (turn, sink) => ctx.conversations.runRemote(ASSISTANT_RESPONDER_ID, turn, sink),
+      stop: (turnId) => ctx.conversations.stopRemote(turnId),
+      book: new SentBook(ctx.config),
+      told: (chat) => ctx.ipc.emit(NEWS_TOLD, chat),
+      sentence: (key) => ctx.i18n.t(key),
+      log: (message) => ctx.log(message, 'warn'),
+    });
+    ctx.chats.hold(away);
+    ctx.vault.onChanged((event) => void away.changed(event));
+    ctx.appConfig.onChange(away.look);
+    ctx.abilities.onChange(away.look);
     // req-878 (ADR-0133): the model is the first responder — the base starts its turn and owns its Stop.
     const responder = new AssistantResponder({
-      ask: (request, taskId, signal) => chatEngine.ask(request, taskId, signal),
+      ask: (request, taskId, signal) => away.follow(taskId, request.chatPath, () => chatEngine.ask(request, taskId, signal)),
+      awayAsk: (turnId) => away.askOf(turnId),
       cancel: (taskId) => void ctx.llm.cancelTask(taskId),
       // req-581, req-945: a note turn's manifests, keyed by the reply's stamp — added to the base's read of the note.
       annotations: async (chatPath) => {
@@ -349,6 +380,7 @@ const plugin: MainPluginModule = {
         picturesOf: (files, taskId) => ctx.llm.picturesFor(files, taskId === undefined ? {} : { taskId }),
         pagesOf: (file, count, taskId) => ctx.llm.pagesFor(file, count, taskId === undefined ? {} : { taskId }),
         onDelta: (taskId, text) => responder.delta(taskId, text),
+        onAsked: (taskId, asked) => away.asked(taskId, asked),
         onReasoning: (taskId, text) => responder.reasoning(taskId, text),
         onToolEvent: (taskId, event) =>
           responder.step(taskId, { phase: event.phase, id: event.id, name: event.name, argsJson: event.argsJson, ...(event.ok === undefined ? {} : { ok: event.ok }) }),

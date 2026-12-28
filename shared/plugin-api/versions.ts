@@ -151,8 +151,9 @@
  * 1.273 (ADR-0211): `ctx.models.register` (`ModelSource`): a plugin brings models for Pia, run by a program with a tool loop of its own, which gets Drey's tools through a server for one answer. `LlmModelListing.pluginModels`, `LlmCapabilities.pdfAttachments`, `efforts` and `noEffort`, `ChatAttachment.kind` `pdf`, and a `detail`, `lacks` and `unavailable` of an option of `ConversationModels`.
  * 1.274 (ADR-0208): `ConversationTarget.send` gets `typed`: what of the message the owner typed or dictated himself.
  * 1.275 (ADR-0214): `AbilityThings.news`: what waits for the owner or is broken, which Pia says once by herself. `ConversationComposer.draft` tells a conversation what stands in the message field. `ConversationMessage.plain` and `plain` of a transcript's reply: words that are no Markdown.
+ * 1.276 (ADR-0215): `ctx.chats` (`OwnerChats`): a plugin that serves a page of its own shows the owner's chats with Pia there and passes on what he writes. `ctx.conversations.runRemote` and `stopRemote`, `MainChatOptions.away`, `AbilityTool.away`, `AbilityRequest.away` and `PluginAbilities.pressedAway` hold what such a page may do. A remote turn keeps `typed` and `web`.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 275 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 276 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

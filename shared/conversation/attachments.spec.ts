@@ -70,7 +70,7 @@ describe('turn attachments (req-944, SDK 1.169)', () => {
     expect(sortTurnAttachments(Array.from({ length: IMAGE_DATA_MAX_COUNT + 1 }, () => small)).refused).toEqual([{ path: 'image/png', reason: 'over-budget' }]);
   });
 
-  it('D-253 in one place: a remote turn keeps its words, model and the images the client sent, nothing of the vault', () => {
+  it('D-253 in one place: a remote turn keeps its words, model web switch and the images the client sent, nothing of the vault', () => {
     const image = { kind: 'image-data' as const, mime: 'image/png', data: 'AAAA' };
     const full: TurnRequest = {
       turnId: 't',
@@ -83,7 +83,7 @@ describe('turn attachments (req-944, SDK 1.169)', () => {
       web: true,
       attachments: [{ kind: 'file', path: 'a.md', text: 'x' }, { kind: 'scratch', path: 'U', text: 'y' }, { kind: 'image', path: 'p.png' }, image],
     };
-    expect(remoteTurn(full)).toEqual({ turnId: 't', conversation: { id: 'chats/a.md' }, text: 'Hi', model: 'm', vaults: [], web: false, attachments: [image], remote: true });
+    expect(remoteTurn(full)).toEqual({ turnId: 't', conversation: { id: 'chats/a.md' }, text: 'Hi', model: 'm', vaults: [], web: true, attachments: [image], remote: true });
     expect(scopedTurn(remoteTurn(full))).toEqual(remoteTurn(full));
     expect(scopedTurn(full)).toBe(full);
   });

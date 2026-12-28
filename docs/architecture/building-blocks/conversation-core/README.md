@@ -97,7 +97,7 @@ A context provider delivers a block of reference text for a turn, such as the op
 
 Both processes agree on a set of shared types: `TurnRequest` is what is asked, `TurnSink` takes the pieces of the answer, `TurnResult` is what came out, and `ResponderImpl` is the half of a responder that runs in the main process. `responderOfTarget` makes an older conversation target look like a responder, so that the panel handles both alike.
 
-Beside the types stands the rule for a turn from a phone or a browser, a **remote turn** (`scopedTurn`): such a turn loses everything read from the vault; no part of Drey passes such a turn to the core yet. A result is data, never an exception, and names the chat it was written into. A new field of a turn starts here.
+Beside the types stands the rule for a turn from a phone or a browser, a **remote turn** (`scopedTurn`): such a turn loses everything read from the vault. It comes from a page that a plugin serves, through `ctx.chats` ([ADR-0215](../../../09_architecture_decisions/0215-a-page-outside-drey-shows-the-same-chats-with-pia.md)); `OwnerChatsDoor` passes it on to the plugin that holds the owner's chats, the Assistant. A result is data, never an exception, and names the chat it was written into. A new field of a turn starts here.
 
 ### `ConversationTurns`: turns in the main process
 

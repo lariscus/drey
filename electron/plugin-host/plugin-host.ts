@@ -86,7 +86,7 @@ import type { GuideRegistry } from '../guides';
 import type { PluginAbilities } from '../../shared/plugin-api/ability-chat';
 import type { PluginMemory } from '../../shared/plugin-api/memory';
 import type { PluginSkills } from '../../shared/plugin-api/skills';
-import { registerToolGroup, type ConversationTools, type ConversationTurns, type TurnProject, chatNotesFor } from '../conversation';
+import { registerToolGroup, type ConversationTools, type ConversationTurns, OwnerChatsDoor, type TurnProject, chatNotesFor } from '../conversation';
 import { toolCaller } from '../mcp';
 import {
   discoverPlugins,
@@ -248,7 +248,7 @@ export interface PluginHostDeps {
   /** req-874 (ADR-0133): the base's title service, handed to every plugin as `ctx.conversations.titles`. */
   readonly conversationTitles: ConversationTitles;
   /** req-878 (ADR-0133): the base's responder registry behind `ctx.conversations.registerResponder`; absent in specs. */
-  readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'registerTargetReader' | 'privacy'>;
+  readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'registerTargetReader' | 'privacy' | 'runRemote' | 'cancel'>;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
   readonly turnProject?: Pick<TurnProject, 'runs' | 'activeVaultId' | 'listVaults' | 'listWorkspaces' | 'workspaceId'>;
   /** req-883 (ADR-0133): the conversation tools' registry behind `ctx.tools.register`; absent in specs. */
@@ -257,6 +257,8 @@ export interface PluginHostDeps {
   readonly guides?: GuideRegistry;
   /** ADR-0204: what plugins add to Pia, behind `ctx.abilities`; absent in specs. */
   readonly abilities?: Abilities;
+  /** ADR-0215: the owner's chats for a page a plugin serves, behind `ctx.chats`; absent in specs. */
+  readonly ownerChats?: OwnerChatsDoor;
   /** ADR-0211: the models plugins bring, behind `ctx.models`; absent in specs. */
   readonly modelSources?: ModelSources;
   /** ADR-0208: what Pia remembers, behind `ctx.memory`; absent in specs. */
@@ -293,7 +295,9 @@ export interface PluginHostDeps {
 
 export { assistantVaultOptions } from './plugin-context';
 
-/** A host without skills. */
+/** `ctx.chats` of a host without the owner's chats (specs). */
+const NO_CHATS = new OwnerChatsDoor({ off: () => '', log: () => undefined });
+
 /** `ctx.abilities` of one plugin. */
 function pluginAbilities(abilities: Abilities | undefined, pluginId: string, track: (off: () => void) => () => void): PluginAbilities {
   return {
@@ -301,6 +305,7 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
     states: (request) => abilities?.states(request) ?? Promise.resolve([]),
     news: (request) => abilities?.news(request) ?? Promise.resolve([]),
     press: (press) => abilities?.press(press) ?? Promise.resolve({ kind: 'refused', why: 'gone' }),
+    pressedAway: (ask) => abilities?.pressedAway(ask) ?? false,
     thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
     openThing: (ability, thing, windowId) => abilities?.openThing(ability, thing, windowId),
     openChat: (ability, thing, windowId) => abilities?.openChat(pluginId, { ability, id: thing }, windowId) ?? false,
@@ -322,6 +327,7 @@ const NO_MEMORY: PluginMemory = {
   forget: async () => NO_PLACE,
   undo: async () => NO_PLACE,
 };
+/** A host without skills. */
 const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined };
 
 export class PluginHost {
@@ -1170,6 +1176,8 @@ export class PluginHost {
           // D-312: registered under the plugin, which alone (with the base and its `guests`) writes into its conversations.
           return track(this.deps.conversationTurns.register(responder, id));
         },
+        runRemote: (responderId, turn, sink) => this.deps.conversationTurns?.runRemote(responderId, turn, sink, id) ?? Promise.resolve({ text: '', error: 'this Drey runs no turns' }),
+        stopRemote: (turnId) => void this.deps.conversationTurns?.cancel(turnId),
         // SDK 1.189 (ADR-0141): the reader of this plugin's target, so main admits its attachments for that connection.
         registerTargetReader: (targetId, reader) => (this.deps.conversationTurns === undefined ? () => undefined : track(this.deps.conversationTurns.registerTargetReader(targetId, reader))),
         // SDK 1.199 (D-293): whether a chat of this plugin's target has read *Private* content.
@@ -1209,6 +1217,7 @@ export class PluginHost {
       },
       // SDK 1.267 (ADR-0204): what the plugin adds to Pia goes with it.
       abilities: pluginAbilities(this.deps.abilities, id, track),
+      chats: (this.deps.ownerChats ?? NO_CHATS).of(id, track),
       models: { register: (source) => (this.deps.modelSources === undefined ? () => undefined : track(this.deps.modelSources.register(id, source))) },
       // SDK 1.270 (ADR-0208): the memory is Drey's; a plugin asks for it here.
       memory: this.deps.memory ?? NO_MEMORY,

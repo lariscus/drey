@@ -229,7 +229,7 @@ export class AbilityCardViews {
       case 'changed':
         return t('assistant.ability.changed');
       case 'refused':
-        return pressed.why === 'said' ? shown(pressed.text ?? t('assistant.ability.failed')) : t(REFUSED[pressed.why]);
+        return pressed.why === 'said' || pressed.why === 'desk' ? shown(pressed.text ?? t('assistant.ability.failed')) : t(REFUSED[pressed.why]);
       default:
         return null;
     }

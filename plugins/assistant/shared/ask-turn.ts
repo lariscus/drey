@@ -51,19 +51,16 @@ export function askNote(request: AskRequest): TurnNote | undefined {
   return note === null ? undefined : { path: note.path, ...(note.vaultId === undefined ? {} : { vaultId: note.vaultId }) };
 }
 
+/** What only the Assistant asks of a message from a page outside Drey: main holds it, for a remote turn carries no blocks. */
+export type AwayAsk = Pick<AskRequest, 'about' | 'things' | 'answers' | 'typed'>;
+
 /**
- * The ask of a turn, through the one rule of a remote turn (D-253, `scopedTurn`). A remote turn is refused (review of
- * req-944): the Assistant replays and appends to a chat note of the vault on every turn, so even a turn with nothing
- * of the desk reads vault content. The owner ruled it may (2026-12-14: its note in the chats folder only, the rest of
- * D-253 unchanged); until the relay is built (req-961) it stays refused. `ConversationTurns.runRemote` refuses it
- * first; this holds for any other way in.
+ * The ask of a turn, through the one rule of a remote turn (D-253, `scopedTurn`). One from a page outside Drey is marked
+ * so: the engine reaches no note, no code and no window of Drey for it (ADR-0215).
  */
-export function askOfTurn(request: TurnRequest): AskRequest {
+export function askOfTurn(request: TurnRequest, own: AwayAsk = {}): AskRequest {
   const turn = scopedTurn(request);
-  if (turn.remote === true) {
-    throw new Error('The Assistant takes no remote turn yet: it replays a chat note of the vault (D-253, the owner\'s ruling pending).');
-  }
-  return askFromTurn(turn);
+  return turn.remote === true ? { ...askFromTurn(turn), ...own, away: true } : askFromTurn(turn);
 }
 
 /** A desk turn's ask: the base's fields, the note main admitted, and the Assistant's own block, parsed by the ask's parser. */

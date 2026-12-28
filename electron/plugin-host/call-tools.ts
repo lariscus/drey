@@ -3,9 +3,9 @@
  * options, the merge of every tool set a call opts into, and the dispatcher that runs a name where it was offered
  * from. The reader of the call is its {@link CallReader} — decided once when the request starts (ADR-0141, M3).
  */
-import { knownContextWindow } from '../../shared/app-config';
+import { knownContextWindow, type AppConfig } from '../../shared/app-config';
 import { activeLlm } from '../../shared/config/plugin-model';
-import { resultCharsFor, type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
+import { AWAY_ASKS, resultCharsFor, type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
 import { LookRoom } from '../../shared/pictures';
 import { companionSignature } from '../../shared/review';
@@ -322,6 +322,9 @@ interface Offered {
 /** What of the tools outside Drey an errand may use: the web, no server of the owner's. */
 const WEB_TOOLS: ReadonlySet<string> = new Set([WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME]);
 
+/** Whether the owner is asked before each call of a web tool. */
+const asksFirst = (tools: AppConfig['tools'], name: string): boolean => (name === WEB_SEARCH_TOOL_NAME ? tools.webSearch : tools.webFetch).approval === 'ask';
+
 /** Keeps what an errand read of the web: only a page that came is one its result may link to. */
 function noteWeb(errand: ErrandCall, name: string, call: { readonly argsJson: string; readonly text: string }): void {
   errand.pages.lookedUp = true;
@@ -352,7 +355,7 @@ function abilityCalls(deps: ToolDeps, options: ChatOptions, reader: CallReader, 
     return null;
   }
   const { bound, foreign, taken, guides, vault } = call;
-  return abilities.forChat({ conversation: options.abilities, bound, foreign, taken, guides, web: options.externalTools === true, vaultIds: guideVaults(options, vault), workspaceId: turnProject?.workspaceId() ?? null, mayReadPrivate: reader.readsPrivate });
+  return abilities.forChat({ ...(options.away === true ? { away: true as const } : {}), conversation: options.abilities, bound, foreign, taken, guides, web: options.externalTools === true, vaultIds: guideVaults(options, vault), workspaceId: turnProject?.workspaceId() ?? null, mayReadPrivate: reader.readsPrivate });
 }
 
 /** The merge (the names of Drey's own tools are reserved; then the plugin's tools, the repositories, the groups, the external tools, the abilities). */
@@ -360,22 +363,24 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   const pluginTools = ownTools(deps, options);
   const pluginNames = new Set(pluginTools.map((tool) => tool.name));
   // req-817: offered only where the call reaches a vault or a file — the right's vaults count (decision 4).
+  // ADR-0215: a message from a page outside Drey reaches no note, no code, no group and no server of his, whatever the caller says.
+  const away = options?.away === true;
   const vaultSpecs =
-    options?.vaultTools === true && deps.vaultTools !== undefined && deps.vaultTools.reaches(vault.options)
+    !away && options?.vaultTools === true && deps.vaultTools !== undefined && deps.vaultTools.reaches(vault.options)
       ? deps.vaultTools.toolSpecs(vault.options)
       : [];
   // req-611: the repository tools, read once per call — none outside a workspace or without a repository.
-  const repoHost = options?.repoTools === true ? deps.repoTools : undefined;
+  const repoHost = !away && options?.repoTools === true ? deps.repoTools : undefined;
   const repos = repoHost?.repositories(reader.readsPrivate) ?? [];
   const repoSpecs = repoHost === undefined ? [] : repoHost.tools.specs(repos);
   // req-883 (SDK 1.163): a writing group only while the call reaches a vault and the vault set writes unasked
   // (`tools.vault.write` is auto) — a group's call is not asked; ADR-0141 rule 3: never in a bound conversation.
   const writable = (options?.vaultToolsScope ?? []).length > 0 && deps.appConfig.get().tools.vault.write === 'auto' && !vault.bound();
   // An errand gets no group at all: whether a group changes something is only what its plugin says of itself.
-  const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined || options.vaultToolsErrand !== undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_TOOL_NAMES]) });
+  const grouped = away || options?.toolGroups === undefined || deps.conversationTools === undefined || options.vaultToolsErrand !== undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_TOOL_NAMES]) });
   const taken = new Set([...pluginNames, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? [])].map((spec) => (typeof spec === 'string' ? spec : spec.name)));
   const toolbox = deps.assistantToolbox;
-  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs(options.webTabs !== undefined, keepsForeign(options)).filter((spec) => !taken.has(spec.name) && (options.vaultToolsErrand === undefined || WEB_TOOLS.has(spec.name))) : [];
+  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs(!away && options.webTabs !== undefined, keepsForeign(options)).filter((spec) => !taken.has(spec.name) && ((options.vaultToolsErrand === undefined && !away) || WEB_TOOLS.has(spec.name))) : [];
   const guideSpecs = options?.guides === true && (deps.guides?.list().length ?? 0) > 0 ? [guideReadSpec()] : [];
   const others = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...guideSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
   const abilities = abilityCalls(deps, options, reader, { vault: vault.options, bound: vault.bound, foreign: vault.foreign, taken: new Set([...others.map(({ name }) => name), ...DREY_TOOL_NAMES]), guides: guideSpecs.length > 0 });
@@ -464,7 +469,10 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       if (refusal !== null) {
         return refusal;
       }
-      const { source, ...answer } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources(), look: vaultOptions.look, ...sized });
+      if (options?.away === true && asksFirst(deps.appConfig.get().tools, name)) {
+        return AWAY_ASKS;
+      }
+      const { source, ...answer } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.away === true ? undefined : options?.webTabs, foreign: reads.sources(), look: vaultOptions.look, ...sized });
       await reads.add(source === undefined ? [] : [source]);
       if (vaultOptions.errand !== undefined && source !== undefined) {
         noteWeb(vaultOptions.errand, name, { argsJson, text: answer.text });

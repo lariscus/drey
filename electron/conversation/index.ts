@@ -2,6 +2,7 @@
 export { CHAT_NOTE_WRITE_ORIGIN, createChatNoteStore, type ChatNoteStoreDeps } from './chat-note-store';
 export { ConversationTitleService, type TitleConnection, type TitleServiceDeps } from './title-service';
 export { TurnProject, type ProjectPorts } from './turn-project';
+export { OwnerChatsDoor } from './owner-chats';
 export { ConversationTurns } from './conversation-turns';
 export { TargetPrivacy } from './target-privacy';
 export { ANNOTATE_TIMEOUT_MS, ConversationChats, type ConversationChatsPorts } from './conversation-chats';

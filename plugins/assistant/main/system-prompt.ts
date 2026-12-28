@@ -107,6 +107,8 @@ export type PromptAction = 'ask' | 'reply' | 'review' | 'errand';
 
 export interface SystemPromptInput {
   mode: PromptMode;
+  /** ADR-0215: the message came from the owner's phone. */
+  away?: true;
   /** Absent: `ask`. */
   action?: PromptAction;
   tools: PromptTools;
@@ -173,6 +175,9 @@ export const TOOL_RULES = `How to work with tools:
  */
 export const LINKS_RULE = `When your answer refers to notes in the vault, write them as [[vault-relative/path]] or [[vault-relative/path#heading]] wikilinks, with exactly the paths you saw in the attached context or tool results.`;
 
+/** What does not work from the phone, and what to say then: a model that only misses a tool says that Drey cannot do it. Prompt text. */
+export const AWAY_RULE = `The owner wrote this message on his phone. On his computer, in Drey, you read and change his notes, tasks and templates, read the code of his projects, read and use his open web pages and reach the servers he connected. From the phone none of that works, and what you read of it earlier in this conversation is left out. When a message needs it, say in one sentence that it does not work from the phone and that he can ask here in Drey on his computer. Everything your tools do in this call works from the phone too.`;
+
 /** The turn is the architect's: the attached note is a concept and nobody reviews it. */
 function isConceptTurn(input: SystemPromptInput): boolean {
   return input.mode === 'ask' && input.concept === true && input.action !== 'review';
@@ -190,6 +195,7 @@ function hasTools(input: SystemPromptInput): boolean {
     tools.build === true ||
     tools.views === true ||
     tools.skillDraft === true ||
+    (input.away === true && tools.question === true) ||
     tools.repos === true ||
     tools.external !== undefined
   );
@@ -404,6 +410,7 @@ export function systemLayers(input: SystemPromptInput): ContextLayer[] {
     // req-829: nor on a review pass — its hand-over makes each finding a suggestion, where the composer's rule says comments only.
     // req-973, D-287: a review pass's hand-over carries the rules of a review; what stays is the rule for all writing.
     { id: 'note-voice', group: 'identity', text: reviewPass ? NOTE_PLAIN_WRITING_RULE : noteVoice(noteReview(input, withTools), concept) },
+    { id: 'away', group: 'standing', text: input.away === true ? AWAY_RULE : '' },
     { id: 'environment', group: 'standing', text: environment(input) },
     { id: 'tools', group: 'standing', text: withTools ? toolList(input) : '' },
     { id: 'web', group: 'standing', text: input.web === undefined ? '' : webReachText(input.web) },

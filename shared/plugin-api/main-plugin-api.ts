@@ -17,7 +17,7 @@ import type { ErrandPlace } from '../errands';
 import type { ChatNoteStore } from '../conversation/chat-note-store';
 import type { ConversationPrivacy } from '../conversation/conversation-privacy';
 import type { ConversationTitles } from '../conversation/conversation-title';
-import type { ResponderImpl } from '../conversation/responder';
+import type { ResponderImpl, TurnRequest, TurnResult, TurnSink } from '../conversation/responder';
 /* eslint-enable drey/module-barrel */
 import type { BrowserWindow, Certificate, WebContents } from 'electron';
 import type {
@@ -31,6 +31,7 @@ import type {
 } from '../llm';
 import type { CommentDocumentSource } from '../comment-documents';
 import type { AbilityConversation, PluginAbilities } from './ability-chat';
+import type { PluginOwnerChats } from './owner-chats';
 import type { MainAppSettings } from './app-settings';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { CompanionLayersProvider } from './companion';
@@ -676,6 +677,13 @@ export interface MainChatOptions {
    */
   readonly abilities?: AbilityConversation;
   /**
+   * SDK 1.276 (ADR-0215): the message came from a page outside Drey (`TurnRequest.remote`). Drey gives the call no tool of
+   * the vault, the repositories, the tool groups or his MCP servers, and asks nothing in its window: a call that would
+   * have to ask does not run, and the model hears that it works in Drey on the computer. The web search and the reading of
+   * pages stay, as `externalTools` says.
+   */
+  readonly away?: true;
+  /**
    * How many rounds of tool calls this call may take. Absent: the user's
    * setting (`tools.maxRounds`, SDK 1.23). When the budget is used up the
    * model is asked once for its answer without tools and the result
@@ -1204,6 +1212,13 @@ export interface MainPluginContext {
      */
     registerResponder(responder: ResponderImpl): Unsubscribe;
     /**
+     * SDK 1.276 (ADR-0215): starts a turn on a responder of this plugin for a page outside Drey. It is marked `remote` and
+     * reduced to what such a page may bring (`scopedTurn`). Never rejects.
+     */
+    runRemote(responderId: string, turn: TurnRequest, sink: TurnSink): Promise<TurnResult>;
+    /** SDK 1.276: Stop for a turn of `runRemote`. */
+    stopRemote(turnId: string): void;
+    /**
      * SDK 1.189 (ADR-0141): whether the connection the next turn of the conversation target `targetId` (this plugin's
      * own; the host does not check whose it is) runs
      * on may read *Private* (its flag, the model it routes to). Main admits that target's attachments for this reader,
@@ -1329,6 +1344,9 @@ export interface MainPluginContext {
 
   /** SDK 1.267 (ADR-0204): what the plugin adds to Pia. It goes with the plugin. */
   readonly abilities: PluginAbilities;
+
+  /** SDK 1.276 (ADR-0215): the owner's chats with Pia, for a page of his that the plugin serves. */
+  readonly chats: PluginOwnerChats;
 
   /** SDK 1.270 (ADR-0208): what Pia remembers about the owner and about the project in front. */
   readonly memory: PluginMemory;
