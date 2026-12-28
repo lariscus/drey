@@ -33,6 +33,24 @@ export type {
 } from './view-proposal';
 
 export type { ConversationToolProvider } from './conversation-tools';
+// ADR-0204: what a plugin adds to Pia.
+export type {
+  AbilityAnswer,
+  AbilityArgs,
+  AbilityCall,
+  AbilityCard,
+  AbilityEffect,
+  AbilityFile,
+  AbilityRequest,
+  AbilityText,
+  AbilityThing,
+  AbilityThings,
+  AbilityTool,
+  AbilityWait,
+  PluginAbilities,
+  PluginAbility,
+  WindowAbilities,
+} from './abilities';
 // SDK 1.246 (ADR-0177): a page the Assistant reads in a tab.
 export type { ClosedReason, MainWebTabsApi, OwnTab, OwnTabText, OwnTabOrder, PageBeside, PageControl, PageDid, PageFault, PageSend, PlainResult, SitePass, SiteRefusal, SiteRuling, SitesCheck, TabPass, TabRuling, TabsCheck, UnaskedSearches, WebTabAnswer, WebTabChat, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabPage, WebTabRead, WebTabReader, WebTabUse } from './web-tabs';
 // SDK 1.258 (ADR-0190): a picture of a web page on its way into a note.
