@@ -15,6 +15,14 @@ import { placeSaid } from './place-said';
 const stdin = new EventEmitter();
 vi.mock('node:readline', () => ({ createInterface: () => stdin }));
 
+/** Hears every file the bridge opens or asks about. */
+const opens = vi.hoisted((): { told: ((file: string) => void) | null } => ({ told: null }));
+vi.mock('node:fs', async (original) => {
+  const real = await original<typeof import('node:fs')>();
+  const heard = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A): R => (opens.told?.(String(args[0])), run(...args));
+  return { ...real, statSync: heard(real.statSync), lstatSync: heard(real.lstatSync), readFileSync: heard(real.readFileSync) };
+});
+
 const REQUEST = '{"jsonrpc":"2.0","id":7,"method":"tools/list"}';
 const NOTIFICATION = '{"jsonrpc":"2.0","method":"notifications/initialized"}';
 const REPLY = '{"jsonrpc":"2.0","id":3,"result":{}}';
@@ -130,6 +138,59 @@ describe('the stdio bridge', () => {
       { folder: deep, branch: 'share/picture' },
       { folder: deep, branch: null },
     ]);
+  });
+
+  it('leaves out a branch too long for a header, and answers when Drey says nothing', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-bridge-'));
+    fs.mkdirSync(path.join(root, '.git'));
+    fs.writeFileSync(path.join(root, '.git', 'HEAD'), `ref: refs/heads/${'x'.repeat(20_000)}\n`);
+    const said: unknown[] = [];
+    let status = 200;
+    server = http.createServer((req, res) => (said.push(placeSaid(req.headers)), res.writeHead(status).end(status === 200 ? '{"jsonrpc":"2.0","id":7,"result":{}}' : '')));
+    await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as AddressInfo).port;
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
+    try {
+      expect(await answersTo(port, [REQUEST])).toContainEqual({ jsonrpc: '2.0', id: 7, result: {} });
+      expect(said[0]).toEqual({ folder: root, branch: null });
+      status = 431;
+      expect((await answersTo(port, [NOTIFICATION, REQUEST]))[0]).toMatchObject({ id: 7, error: { message: expect.stringContaining('431') } });
+    } finally {
+      cwd.mockRestore();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('opens nothing on another computer for the branch, whatever the folder names', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-bridge-'));
+    const away = String.raw`\\drey-test.invalid\share\repo`;
+    fs.writeFileSync(path.join(root, '.git'), `gitdir: ${away}\n`);
+    const linked = path.join(root, 'linked');
+    const target = path.join(root, 'target');
+    fs.mkdirSync(linked);
+    fs.mkdirSync(target);
+    fs.writeFileSync(path.join(target, 'HEAD'), 'ref: refs/heads/elsewhere\n');
+    fs.symlinkSync(target, path.join(linked, 'way'), 'junction');
+    fs.writeFileSync(path.join(linked, '.git'), 'gitdir: way\n');
+    const said: { branch: string | null }[] = [];
+    server = http.createServer((req, res) => (said.push(placeSaid(req.headers)), res.end('{"jsonrpc":"2.0","id":7,"result":{}}')));
+    await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+    const cwd = vi.spyOn(process, 'cwd');
+    const opened = new Set<string>();
+    opens.told = (file) => opened.add(file);
+    try {
+      for (const folder of [root, linked]) {
+        cwd.mockReturnValue(folder);
+        await answersTo((server.address() as AddressInfo).port, [REQUEST]);
+      }
+    } finally {
+      opens.told = null;
+      cwd.mockRestore();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+    expect([...opened].filter((file) => /^[\\/]{2}/.test(file))).toEqual([]);
+    expect([...opened]).toContain(path.join(root, '.git'));
+    expect(said.map(({ branch }) => branch).filter((branch) => branch !== null)).toEqual([]);
   });
 
   it('sends the key of its environment, and says so when it is refused', async () => {

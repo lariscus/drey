@@ -61,7 +61,7 @@ const folder = process.cwd();
 /** The branch checked out where `dir` lies, read anew each time; null outside a repository and on no branch. */
 function branchAt(dir: string): string | null {
   for (let at = dir; ; at = path.dirname(at)) {
-    const head = headOf(path.join(at, '.git'));
+    const head = headOf(at);
     if (head !== null) {
       return /^ref: refs\/heads\/(.+)$/m.exec(head)?.[1]?.trim() ?? null;
     }
@@ -72,19 +72,45 @@ function branchAt(dir: string): string | null {
 }
 
 /** The text of a repository's HEAD; `.git` is a file with the way to it in a worktree. Null where there is none. */
-function headOf(git: string): string | null {
+function headOf(repository: string): string | null {
   try {
-    const dir = fs.statSync(git).isDirectory() ? git : path.resolve(path.dirname(git), /^gitdir: (.+)$/m.exec(fs.readFileSync(git, 'utf-8'))?.[1]?.trim() ?? '');
-    return fs.readFileSync(path.join(dir, 'HEAD'), 'utf-8');
+    const git = path.join(repository, '.git');
+    const isFolder = isHere(git, repository) && fs.lstatSync(git).isDirectory();
+    const dir = isFolder ? git : path.resolve(repository, /^gitdir: (.+)$/m.exec(fs.readFileSync(git, 'utf-8'))?.[1]?.trim() ?? '');
+    const head = path.join(dir, 'HEAD');
+    return isHere(head, repository) ? fs.readFileSync(head, 'utf-8') : null;
   } catch {
     return null;
   }
 }
 
-/** A header holds plain ASCII, so the text is percent-encoded; none for text that cannot be. */
+/**
+ * Whether `file` can be opened without asking another computer: Windows offers the login to a share it opens, and what
+ * lies in the folder may be from anybody. So a way to a share counts only from a folder on that share, and no link is
+ * followed that the way to `repository` does not go through itself.
+ */
+function isHere(file: string, repository: string): boolean {
+  const { root } = path.parse(file);
+  if (/^[\\/]{2}/.test(root) && (/^[\\/]{2}[?.]/.test(root) || root.toLowerCase() !== path.parse(repository).root.toLowerCase())) {
+    return false;
+  }
+  const own = path.join(repository, path.sep).toLowerCase();
+  for (let at = file; at !== path.dirname(at); at = path.dirname(at)) {
+    if (!own.startsWith(path.join(at, path.sep).toLowerCase()) && fs.lstatSync(at).isSymbolicLink()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** A server of Node's refuses a request with more than 16 KB of headers; these two are the only ones that can be long. */
+const LONGEST_HEADER = 6_000;
+
+/** A header holds plain ASCII, so the text is percent-encoded; none for text that cannot be, or is too long for one. */
 function header(name: string, text: string | null): Record<string, string> {
   try {
-    return text === null ? {} : { [name]: encodeURIComponent(text) };
+    const value = encodeURIComponent(text ?? '');
+    return value === '' || value.length > LONGEST_HEADER ? {} : { [name]: value };
   } catch {
     return {}; // half a character, as a Windows file name may hold
   }
@@ -96,11 +122,23 @@ function errorAnswer(line: string, text: string): string {
   return errors.length === 0 ? '' : JSON.stringify(line.startsWith('[') ? errors : errors[0]);
 }
 
+/** What the client gets for Drey's reply. A request must never stay without an answer: the client would wait for it. */
+function answerOf(message: string, status: number, text: string): string {
+  if (status === 401) {
+    return errorAnswer(message, 'Drey refused the key. Copy the client configuration from Settings, MCP server again.');
+  }
+  return text.trim() === '' ? errorAnswer(message, `Drey gave no answer (HTTP ${status}).`) : text;
+}
+
+/** Straight to this computer: Node's own agent sends the request, key and all, to a proxy the environment names. */
+const direct = new http.Agent({ keepAlive: true });
+
 function forward(message: string): Promise<string> {
   return new Promise((resolve) => {
     const body = Buffer.from(message, 'utf-8');
     const req = http.request(
       {
+        agent: direct,
         host: '127.0.0.1',
         port,
         path: '/mcp',
@@ -118,13 +156,7 @@ function forward(message: string): Promise<string> {
       (res) => {
         const chunks: Buffer[] = [];
         res.on('data', (c: Buffer) => chunks.push(c));
-        res.on('end', () =>
-          resolve(
-            res.statusCode === 401
-              ? errorAnswer(message, 'Drey refused the key. Copy the client configuration from Settings, MCP server again.')
-              : Buffer.concat(chunks).toString('utf-8'),
-          ),
-        );
+        res.on('end', () => resolve(answerOf(message, res.statusCode ?? 0, Buffer.concat(chunks).toString('utf-8'))));
       },
     );
     req.on('error', (err) => {
