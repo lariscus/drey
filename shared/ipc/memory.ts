@@ -2,7 +2,7 @@
  * IPC contract, the Memory page in the settings (ADR-0208; `shared/ipc-api.ts` is the barrel): what Pia remembers about
  * the owner and about the project in front, for him to read, change, delete and bring back.
  */
-import type { MemoryAbout, MemoryItem, MemoryRefusal } from '../../packages/workspace/src/memory/stores/memory-store';
+import type { MemoryAbout, MemoryItem, MemoryRefusal } from '../memory-item';
 
 export interface MemoryPageLine extends MemoryItem {
   /** Only a model that may read private folders gets it. */

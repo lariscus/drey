@@ -1,27 +1,7 @@
 /** What Drey's memory holds, whichever of the two compartments it lies in. Types and one error; no Node module here. */
+import type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords } from '../../../../../shared/memory-item';
 
-/** `owner`: lines about him, for all workspaces. `project`: entries of one workspace. */
-export type MemoryAbout = 'owner' | 'project';
-
-export interface MemoryItem {
-  readonly id: string;
-  readonly about: MemoryAbout;
-  /** One line. */
-  readonly title: string;
-  /** The whole text; for a line about the owner the same as its title. */
-  readonly text: string;
-  /** `YYYY-MM-DD`; '' = a line written by hand names none. */
-  readonly date: string;
-  /** `owner`: his own words. `pia`: hers, which he confirmed. `agents`: a run or a persona of the crew. */
-  readonly by: 'owner' | 'pia' | 'agents';
-  /** Marked *Always*: it never leaves to make room. */
-  readonly always?: true;
-  /** The day it left, for one that did. */
-  readonly left?: string;
-}
-
-/** Whose words are stored: said in a conversation, written on the Memory page, or Pia's, which he confirmed. */
-export type MemoryWords = 'said' | 'written' | 'confirmed';
+export type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords };
 
 /** Why an item left: he deleted it, a newer one took its place, or he took back what was just kept. */
 export type MemoryLeft = 'deleted' | 'replaced' | 'undone';
@@ -39,9 +19,6 @@ export interface MemoryStore {
   remove(id: string, why: MemoryLeft, by?: string): Promise<MemoryItem>;
   restore(id: string): Promise<MemoryItem>;
 }
-
-/** `gone`: not there any more. `unreadable`: the file would lose something. `full`: every line is marked *Always*. `empty`, `long`: the text. */
-export type MemoryRefusal = 'gone' | 'unreadable' | 'full' | 'empty' | 'long';
 
 export class MemoryRefused extends Error {
   constructor(

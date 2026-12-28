@@ -3,7 +3,7 @@
  * main folder. The memory is Drey's. A plugin asks for it here, and the Memory page in the settings shows the same.
  * A run outside Drey reads and writes the same files through the stores in `packages/workspace/src/memory`.
  */
-import type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords } from '../../packages/workspace/src/memory/stores/memory-store';
+import type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords } from '../memory-item';
 
 export type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords };
 
