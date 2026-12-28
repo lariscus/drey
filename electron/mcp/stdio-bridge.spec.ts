@@ -16,11 +16,11 @@ const stdin = new EventEmitter();
 vi.mock('node:readline', () => ({ createInterface: () => stdin }));
 
 /** Hears every file the bridge opens or asks about. */
-const opens = vi.hoisted((): { told: ((file: string) => void) | null } => ({ told: null }));
+const opens = vi.hoisted((): { told: ((file: string, how: 'ask' | 'read') => void) | null } => ({ told: null }));
 vi.mock('node:fs', async (original) => {
   const real = await original<typeof import('node:fs')>();
-  const heard = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A): R => (opens.told?.(String(args[0])), run(...args));
-  return { ...real, statSync: heard(real.statSync), lstatSync: heard(real.lstatSync), readFileSync: heard(real.readFileSync) };
+  const heard = <A extends unknown[], R>(run: (...args: A) => R, how: 'ask' | 'read' = 'ask') => (...args: A): R => (opens.told?.(String(args[0]), how), run(...args));
+  return { ...real, statSync: heard(real.statSync), lstatSync: heard(real.lstatSync), readFileSync: heard(real.readFileSync, 'read') };
 });
 
 const REQUEST = '{"jsonrpc":"2.0","id":7,"method":"tools/list"}';
@@ -172,14 +172,24 @@ describe('the stdio bridge', () => {
     fs.writeFileSync(path.join(target, 'HEAD'), 'ref: refs/heads/elsewhere\n');
     fs.symlinkSync(target, path.join(linked, 'way'), 'junction');
     fs.writeFileSync(path.join(linked, '.git'), 'gitdir: way\n');
+    const deeper = path.join(root, 'deeper');
+    fs.mkdirSync(deeper);
+    fs.mkdirSync(path.join(target, 'x'));
+    fs.writeFileSync(path.join(target, 'x', 'HEAD'), 'ref: refs/heads/elsewhere\n');
+    fs.symlinkSync(target, path.join(deeper, 'sub'), 'junction');
+    fs.writeFileSync(path.join(deeper, '.git'), 'gitdir: sub/x\n');
+    const whole = path.join(root, 'whole');
+    fs.mkdirSync(whole);
+    fs.symlinkSync(target, path.join(whole, '.git'), 'junction');
     const said: { branch: string | null }[] = [];
     server = http.createServer((req, res) => (said.push(placeSaid(req.headers)), res.end('{"jsonrpc":"2.0","id":7,"result":{}}')));
     await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
     const cwd = vi.spyOn(process, 'cwd');
     const opened = new Set<string>();
-    opens.told = (file) => opened.add(file);
+    const read = new Set<string>();
+    opens.told = (file, how) => (opened.add(file), how === 'read' && read.add(file));
     try {
-      for (const folder of [root, linked]) {
+      for (const folder of [root, linked, deeper, whole]) {
         cwd.mockReturnValue(folder);
         await answersTo((server.address() as AddressInfo).port, [REQUEST]);
       }
@@ -190,6 +200,9 @@ describe('the stdio bridge', () => {
     }
     expect([...opened].filter((file) => /^[\\/]{2}/.test(file))).toEqual([]);
     expect([...opened]).toContain(path.join(root, '.git'));
+    const throughLink = [path.join(linked, 'way'), path.join(deeper, 'sub'), path.join(whole, '.git')].map((link) => link + path.sep);
+    expect([...opened].filter((file) => throughLink.some((link) => file.startsWith(link)))).toEqual([]);
+    expect(read.has(path.join(whole, '.git'))).toBe(false);
     expect(said.map(({ branch }) => branch).filter((branch) => branch !== null)).toEqual([]);
   });
 

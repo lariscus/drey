@@ -75,8 +75,10 @@ function branchAt(dir: string): string | null {
 function headOf(repository: string): string | null {
   try {
     const git = path.join(repository, '.git');
-    const isFolder = isHere(git, repository) && fs.lstatSync(git).isDirectory();
-    const dir = isFolder ? git : path.resolve(repository, /^gitdir: (.+)$/m.exec(fs.readFileSync(git, 'utf-8'))?.[1]?.trim() ?? '');
+    if (!isHere(git, repository)) {
+      return null;
+    }
+    const dir = fs.lstatSync(git).isDirectory() ? git : path.resolve(repository, /^gitdir: (.+)$/m.exec(fs.readFileSync(git, 'utf-8'))?.[1]?.trim() ?? '');
     const head = path.join(dir, 'HEAD');
     return isHere(head, repository) ? fs.readFileSync(head, 'utf-8') : null;
   } catch {
@@ -87,7 +89,8 @@ function headOf(repository: string): string | null {
 /**
  * Whether `file` can be opened without asking another computer: Windows offers the login to a share it opens, and what
  * lies in the folder may be from anybody. So a way to a share counts only from a folder on that share, and no link is
- * followed that the way to `repository` does not go through itself.
+ * followed that the way to `repository` does not go through itself: the way is asked from the root on, for what lies
+ * behind a link is not even looked at.
  */
 function isHere(file: string, repository: string): boolean {
   const { root } = path.parse(file);
@@ -95,7 +98,9 @@ function isHere(file: string, repository: string): boolean {
     return false;
   }
   const own = path.join(repository, path.sep).toLowerCase();
-  for (let at = file; at !== path.dirname(at); at = path.dirname(at)) {
+  let at = root;
+  for (const name of file.slice(root.length).split(path.sep)) {
+    at = path.join(at, name);
     if (!own.startsWith(path.join(at, path.sep).toLowerCase()) && fs.lstatSync(at).isSymbolicLink()) {
       return false;
     }
