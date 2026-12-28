@@ -117,7 +117,7 @@ describe('McpClientManager', () => {
   it('connects enabled servers and exposes their tools under the server prefix', async () => {
     const client = fakeClient(['web_search']);
     const { manager } = managerWith([client]);
-    manager.sync([server('brave'), server('off', { enabled: false })]);
+    void manager.sync([server('brave'), server('off', { enabled: false })]);
     expect(manager.status()).toEqual([{ id: 'brave', state: 'connecting', error: null, tools: [] }]);
     await settle();
 
@@ -133,7 +133,7 @@ describe('McpClientManager', () => {
 
   it('keeps a failing server in the list with its error and offers none of its tools', async () => {
     const { manager } = managerWith([fakeClient([], { connectError: 'ECONNREFUSED' })]);
-    manager.sync([server('down')]);
+    void manager.sync([server('down')]);
     await settle();
     expect(manager.status()).toEqual([{ id: 'down', state: 'error', error: 'ECONNREFUSED', tools: [] }]);
     expect(manager.toolSpecs()).toEqual([]);
@@ -142,7 +142,7 @@ describe('McpClientManager', () => {
   it('a call to a failed server retries the connection once', async () => {
     const good = fakeClient(['t']);
     const { manager, created } = managerWith([fakeClient([], { connectError: 'boom' }), good]);
-    manager.sync([server('s')]);
+    void manager.sync([server('s')]);
     await settle();
     expect(await manager.call('mcp__s__t', {})).toBe('ran t');
     expect(created()).toBe(2);
@@ -150,7 +150,7 @@ describe('McpClientManager', () => {
 
   it('a tool failure comes back as text', async () => {
     const { manager } = managerWith([fakeClient(['t'], { callError: 'timed out' })]);
-    manager.sync([server('s')]);
+    void manager.sync([server('s')]);
     await settle();
     expect(await manager.call('mcp__s__t', {})).toBe('Error: timed out');
     expect(await manager.call('mcp__s__other', {})).toMatch(/unknown tool/);
@@ -161,20 +161,20 @@ describe('McpClientManager', () => {
     const first = fakeClient(['t']);
     const second = fakeClient(['t2']);
     const { manager, created } = managerWith([first, second]);
-    manager.sync([server('s')]);
+    void manager.sync([server('s')]);
     await settle();
 
-    manager.sync([server('s', { approval: 'allow' })]);
+    void manager.sync([server('s', { approval: 'allow' })]);
     await settle();
     expect(created()).toBe(1);
     expect(manager.server('s')?.approval).toBe('allow');
 
-    manager.sync([server('s', { transport: { kind: 'http', url: 'https://other/mcp', headers: {} } })]);
+    void manager.sync([server('s', { transport: { kind: 'http', url: 'https://other/mcp', headers: {} } })]);
     await settle();
     expect(first.closed).toBe(true);
     expect(manager.status()[0].tools).toEqual(['t2']);
 
-    manager.sync([]);
+    void manager.sync([]);
     await settle();
     expect(second.closed).toBe(true);
     expect(manager.status()).toEqual([]);
@@ -197,7 +197,7 @@ describe('AssistantToolbox', () => {
     patch(config.tools);
     const client = fakeClient(['web_search']);
     const { manager } = managerWith([client]);
-    manager.sync(config.tools.servers);
+    void manager.sync(config.tools.servers);
     const asked: Array<{ source: string; tool: string }> = [];
     const fetched: unknown[] = [];
     const searched: unknown[] = [];
@@ -296,7 +296,7 @@ describe('AssistantToolbox', () => {
     config.tools.servers = [server('brave')];
     const client = fakeClient(['t']);
     const { manager } = managerWith([client]);
-    manager.sync(config.tools.servers);
+    void manager.sync(config.tools.servers);
     await settle();
     const ran = vi.fn(async () => 'ran');
     const signals: (AbortSignal | undefined)[] = [];
