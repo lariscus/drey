@@ -252,6 +252,7 @@ const plugin: MainPluginModule = {
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
         guides: () => ctx.guides.list(),
+        abilitiesReachWorld: () => ctx.abilities.reachesWorld(),
         abilityStates: async (request) => ctx.abilities.states({ ...request, workspaceId: (await turnWorkspaces()).find(({ active }) => active)?.id ?? null }),
         skills: ctx.skills,
         toolSpecs: (options) => ctx.llm.toolSpecs(sdkChatOptions(options)),

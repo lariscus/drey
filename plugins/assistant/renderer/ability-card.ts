@@ -8,7 +8,7 @@ import type { MessageKey } from '../../../shared/i18n';
 import { ipcErrorMessage } from '../../../shared/ipc-error';
 import type { AbilityThing } from '../../../shared/plugin-api';
 import type { ConversationCard, ConversationCardContext, ConversationCardDrawn, ConversationCardRenderer, DreyPluginApi, ModelTurn } from '../../../shared/plugin-api/renderer';
-import { ABILITY_IPC, THINGS_CHANGED, type CardPressed, type CardRef, type ThingRef } from '../shared/ability-card.js';
+import { ABILITY_IPC, THINGS_CHANGED, type CardPressed, type CardRef, type PressRef, seenOf, type ThingRef } from '../shared/ability-card.js';
 import type { ChatCardEntry } from '../shared/chat-note.js';
 import { cardData } from './card-data.js';
 import { el } from './dom.js';
@@ -132,10 +132,10 @@ export class AbilityCardViews {
     const open = card.state === 'open' && !runs;
     if (open) {
       const says = [
-        t('assistant.ability.from', { source: ask.source }),
+        t('assistant.ability.from', { source: shown(ask.source) }),
         ...(ask.does === 'deletes' ? [t('assistant.ability.deletes')] : []),
         ...(ask.outside === undefined ? [] : [t(ask.outside === 'world' ? 'assistant.ability.world' : 'assistant.ability.model')]),
-        ...(ask.foreign.length === 0 ? [] : [t('assistant.report.foreign', { sources: ask.foreign.join(', ') })]),
+        ...(ask.foreign.length === 0 ? [] : [t('assistant.report.foreign', { sources: shown(ask.foreign.join(', ')) })]),
       ];
       box.append(line(says.join(' ')));
     } else {
@@ -150,7 +150,7 @@ export class AbilityCardViews {
       box.append(said);
     }
     if (open || runs) {
-      box.append(this.buttons(ask.button, ref, runs, context));
+      box.append(this.buttons(ask, ref, runs, context));
     }
     const look = (): void => void this.look(ref, context);
     if (card.state === 'running' && !this.running.has(key) && !this.ended.has(key)) {
@@ -160,7 +160,7 @@ export class AbilityCardViews {
     return { node: box, destroy: () => void this.onScreen.delete(look) };
   }
 
-  private buttons(label: string | undefined, ref: CardRef, runs: boolean, context: ConversationCardContext): HTMLElement {
+  private buttons(ask: ChatCardEntry['ask'], ref: CardRef, runs: boolean, context: ConversationCardContext): HTMLElement {
     const { t } = this.api.i18n;
     const actions = el('div', 'view-card-actions');
     if (runs) {
@@ -178,13 +178,13 @@ export class AbilityCardViews {
         .catch((error: unknown) => void this.problems.set(keyOf(ref), ipcErrorMessage(error)))
         .finally(() => this.reread(context));
     });
-    const run = buttonOf(label === undefined ? t('assistant.ability.run') : shown(label), () => void this.press(ref, context));
+    const run = buttonOf(ask.button === undefined ? t('assistant.ability.run') : shown(ask.button), () => void this.press({ ...ref, seen: seenOf(ask) }, context));
     run.classList.add('primary');
     actions.append(discard, run);
     return actions;
   }
 
-  private async press(ref: CardRef, context: ConversationCardContext): Promise<void> {
+  private async press({ seen, ...ref }: PressRef, context: ConversationCardContext): Promise<void> {
     const key = keyOf(ref);
     if (this.running.has(key)) {
       return;
@@ -193,7 +193,7 @@ export class AbilityCardViews {
     this.problems.delete(key);
     context.rerender();
     try {
-      const pressed = (await this.api.backend.invoke(ABILITY_IPC.press, ref)) as CardPressed;
+      const pressed = (await this.api.backend.invoke(ABILITY_IPC.press, { ...ref, seen })) as CardPressed;
       const problem = this.problemOf(pressed);
       if (problem !== null) {
         this.problems.set(key, problem);

@@ -35,6 +35,7 @@ async function whileThere<T>(owner: RegisteredAbility, stop: AbortSignal, work: 
   if (owner.gone.aborted) {
     throw new AbilityGone();
   }
+  stop.throwIfAborted();
   const signal = AbortSignal.any([stop, owner.gone]);
   try {
     return await raceSignal(new Promise<T>((resolve) => resolve(work(signal))), signal);

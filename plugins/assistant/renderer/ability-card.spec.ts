@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversationCard, DreyPluginApi, ModelTurn } from '../../../shared/plugin-api/renderer';
 import strings from '../strings.en.json';
-import { ABILITY_IPC, THINGS_CHANGED, type CardPressed } from '../shared/ability-card';
+import { ABILITY_IPC, seenOf, THINGS_CHANGED, type CardPressed } from '../shared/ability-card';
 import type { ChatCardEntry, ChatToolEntry } from '../shared/chat-note';
 import { abilityCards, AbilityCardViews } from './ability-card';
 
@@ -43,6 +43,12 @@ describe('the card of a call that waits', () => {
     expect(button('Plant')?.classList.contains('primary')).toBe(true);
   });
 
+  it('writes signs nobody sees out in the names too', () => {
+    world().show(card({}, { source: 'De\u200bmo', foreign: ['Ma\u202eils'] }));
+    expect(words()).toContain('From De[U+200B]mo.');
+    expect(words()).toContain('Ma[U+202E]ils');
+  });
+
   it('runs once on a double click, offers Stop meanwhile, and the chat is read again', async () => {
     let end!: (value: CardPressed) => void;
     const w = world({ [ABILITY_IPC.press]: () => new Promise((resolve) => (end = resolve)) });
@@ -50,7 +56,7 @@ describe('the card of a call that waits', () => {
     const run = button('Do it')!;
     run.click();
     run.click();
-    expect(w.invoke.mock.calls).toEqual([[ABILITY_IPC.press, { chat: 'c.md', id: 'a1' }]]);
+    expect(w.invoke.mock.calls).toEqual([[ABILITY_IPC.press, { chat: 'c.md', id: 'a1', seen: seenOf(card().ask) }]]);
     button('Stop')!.click();
     expect(w.invoke).toHaveBeenLastCalledWith(ABILITY_IPC.stop, { chat: 'c.md', id: 'a1' });
     end({ kind: 'settled' });
@@ -75,7 +81,7 @@ describe('the card of a call that waits', () => {
     expect(said(card({ state: 'done', done: { ability: 'demo', title: 'x', brief: '1 tree', files: [] } }))).toBe('1 tree');
     expect(said(card({ state: 'failed', answer: 'Error: no soil' }))).toBe('This did not work: no soil');
     expect(said(card({ state: 'declined' }))).toBe('Discarded');
-    expect(said(card({ state: 'unsure' }))).toBe('This may have been done. Nobody has said so.');
+    expect(said(card({ state: 'unsure' }))).toBe('Interrupted. This may have been done.');
   });
 
   it('one that runs in the note is looked at: it runs, or the chat is read again', async () => {

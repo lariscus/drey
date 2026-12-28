@@ -56,7 +56,7 @@ export interface AbilityPress {
   readonly private: boolean;
   /** His Stop. */
   readonly signal: AbortSignal;
-  /** Called when all is checked, right before the tool runs. A rejection keeps it from running. */
+  /** Called when all is checked, right before the tool runs. A rejection keeps it from running, and `press` rejects then, and at a Stop before the tool runs. */
   readonly starting: () => Promise<void>;
 }
 
@@ -101,6 +101,8 @@ export interface PluginAbilities {
   /** A thing as it is now; null: it is gone, or its plugin is. */
   thing(ability: string, id: string): Promise<AbilityThing | null>;
   openThing(ability: string, id: string, windowId: number): void;
+  /** Whether a tool is there that reaches the internet, or may: then the Web button has something to open. */
+  reachesWorld(): boolean;
   /** Called when things changed or an ability came or went. */
   onChange(listener: () => void): Unsubscribe;
 }

@@ -8,6 +8,7 @@ import { VaultChatNoteStore } from '../../shared/conversation/vault-store';
 import type { PluginAbility } from '../../shared/plugin-api';
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
 import { AbilityCards } from '../../plugins/assistant/main/ability-cards';
+import { seenOf } from '../../plugins/assistant/shared/ability-card';
 import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
 import { abilityHost, recorded, tool } from '../abilities/ability-double.spec-support';
 import { GuideRegistry } from '../guides';
@@ -59,6 +60,7 @@ function world(ability: Partial<PluginAbility>) {
     templateTools: () => null,
     guides: () => guides.list(),
     toolSpecs: (options) => toolsFor(options).merged,
+    abilitiesReachWorld: () => double.host.reachesWorld(),
     abilityStates: (request) => double.host.states({ ...request, workspaceId: 'w1' }),
   };
   let script: Script = async () => undefined;
@@ -86,8 +88,8 @@ function world(ability: Partial<PluginAbility>) {
     () => ({ tools: true, streaming: false, sessions: false, modelListing: false, imageAttachments: false }),
     ports,
   );
-  const desk = (): AbilityCards =>
-    new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), changed: () => undefined, log: () => undefined });
+  const desk = (own: Partial<Pick<VaultChatNoteStore, 'setCard'>> = {}): AbilityCards =>
+    new AbilityCards({ store: { read: (at) => store.read(at), setCard: (...args) => store.setCard(...args), ...own }, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), changed: () => undefined, log: () => undefined });
   let chat: string | null = null;
   const entries = () => parseChatNote(files.get(chat!)!).turns.flatMap((turn) => turn.tool);
   return {
@@ -104,6 +106,10 @@ function world(ability: Partial<PluginAbility>) {
     },
     entries,
     card: () => entries().find((entry): entry is ChatCardEntry => entry.kind === 'card')!,
+    shown: () => {
+      const { ask } = entries().find((entry): entry is ChatCardEntry => entry.kind === 'card')!;
+      return { chat: chat!, id: ask.id, seen: seenOf(ask) };
+    },
     ref: () => ({ chat: chat!, id: entries().find((entry): entry is ChatCardEntry => entry.kind === 'card')!.ask.id }),
   };
 }
@@ -144,10 +150,10 @@ describe('a plugin with abilities in a chat of the Assistant', () => {
     expect(plant.got).toEqual([]);
     expect(w.card()).toMatchObject({ state: 'open', ask: { args: { what: 'an oak' }, workspaceId: 'w1' } });
     const desk = w.desk();
-    expect((await Promise.all([desk.press(w.ref()), desk.press(w.ref())])).map(({ kind }) => kind)).toEqual(['settled', 'gone']);
+    expect((await Promise.all([desk.press(w.shown()), desk.press(w.shown())])).map(({ kind }) => kind)).toEqual(['settled', 'gone']);
     expect(plant.got).toEqual([{ args: { what: 'an oak' }, call: expect.objectContaining({ from: 'click', workspaceId: 'w1' }) }]);
     expect(w.card()).toMatchObject({ state: 'done', answer: 'done' });
-    expect(await w.desk().press(w.ref())).toEqual({ kind: 'gone' });
+    expect(await w.desk().press(w.shown())).toEqual({ kind: 'gone' });
     expect(plant.got).toHaveLength(1);
     await w.ask(async ({ messages }) => expect(messages).toContain('The owner pressed the card of plant. It ran and answered'));
   });
@@ -159,7 +165,7 @@ describe('a plugin with abilities in a chat of the Assistant', () => {
     await w.store.setCard(w.chat(), { ...w.card(), state: 'running' }, 'open');
     expect(await w.desk().look(w.ref())).toBe(false);
     expect(w.card().state).toBe('unsure');
-    expect(await w.desk().press(w.ref())).toEqual({ kind: 'gone' });
+    expect(await w.desk().press(w.shown())).toEqual({ kind: 'gone' });
     expect(plant.got).toEqual([]);
     await w.ask(async ({ messages }) => expect(messages).toContain('It may have been done'));
   });
@@ -170,7 +176,7 @@ describe('a plugin with abilities in a chat of the Assistant', () => {
     const w = world({ tools: [tool('plant', { does: 'changes', run: () => (started(), new Promise<never>(() => undefined)) })] });
     await w.ask(async ({ call }) => call('plant'));
     const desk = w.desk();
-    const pressed = desk.press(w.ref());
+    const pressed = desk.press(w.shown());
     await runs;
     expect(w.card().state).toBe('running');
     expect(await desk.look(w.ref())).toBe(true);
@@ -179,16 +185,57 @@ describe('a plugin with abilities in a chat of the Assistant', () => {
     expect(w.card().state).toBe('unsure');
   });
 
+  it('a click on a card that another window has renewed meanwhile runs nothing', async () => {
+    let price = '5 euros';
+    const plant = recorded('plant', { does: 'changes', card: async () => ({ title: `Plant for ${price}`, button: 'Plant' }) });
+    const w = world({ tools: [plant.tool] });
+    await w.ask(async ({ call }) => call('plant'));
+    const old = w.shown();
+    price = '9 euros';
+    expect(await w.desk().press(old)).toEqual({ kind: 'changed' });
+    expect(await w.desk().press(old)).toEqual({ kind: 'changed' });
+    expect(plant.got).toEqual([]);
+    expect(await w.desk().press(w.shown())).toEqual({ kind: 'settled' });
+  });
+
+  it('a Stop, or a plugin that goes, before the tool runs leaves the card waiting', async () => {
+    const plant = recorded('plant', { does: 'changes' });
+    const w = world({ tools: [plant.tool] });
+    await w.ask(async ({ call }) => call('plant'));
+    const during = (act: () => void) => {
+      const desk: AbilityCards = w.desk({ setCard: async (chat, card, from) => {
+        const set = await w.store.setCard(chat, card, from);
+        if (card.state === 'running') {
+          act();
+        }
+        return set;
+      } });
+      return desk;
+    };
+    const stopping: AbilityCards = during(() => stopping.stop(w.ref()));
+    expect(await stopping.press(w.shown())).toEqual({ kind: 'gone' });
+    expect(w.card().state).toBe('open');
+    expect(await during(w.off).press(w.shown())).toEqual({ kind: 'refused', why: 'gone' });
+    expect(w.card().state).toBe('open');
+    expect(plant.got).toEqual([]);
+  });
+
+  it('the Web button opens a tool that reaches the internet where nothing else does', async () => {
+    const w = world({ tools: [tool('forecast', { outside: 'world' })] });
+    await w.ask(async ({ offered }) => expect(offered()).not.toContain('forecast'));
+    await w.ask(async ({ offered }) => expect(offered()).toContain('forecast'), { web: true });
+  });
+
   it('a card that would say something else by now is shown again, and nothing runs', async () => {
     let price = '5 euros';
     const plant = recorded('plant', { does: 'changes', card: async () => ({ title: `Plant for ${price}`, button: 'Plant' }) });
     const w = world({ tools: [plant.tool] });
     await w.ask(async ({ call }) => call('plant'));
     price = '9 euros';
-    expect(await w.desk().press(w.ref())).toEqual({ kind: 'changed' });
+    expect(await w.desk().press(w.shown())).toEqual({ kind: 'changed' });
     expect(plant.got).toEqual([]);
     expect(w.card()).toMatchObject({ state: 'open', ask: { title: 'Plant for 9 euros' } });
-    expect(await w.desk().press(w.ref())).toEqual({ kind: 'settled' });
+    expect(await w.desk().press(w.shown())).toEqual({ kind: 'settled' });
     expect(plant.got).toHaveLength(1);
   });
 
@@ -197,24 +244,24 @@ describe('a plugin with abilities in a chat of the Assistant', () => {
     const w = world({ tools: [plant.tool] });
     await w.ask(async ({ call }) => call('plant'));
     w.off();
-    expect(await w.desk().press(w.ref())).toEqual({ kind: 'refused', why: 'gone' });
+    expect(await w.desk().press(w.shown())).toEqual({ kind: 'refused', why: 'gone' });
     expect(w.card().state).toBe('open');
     expect(await w.desk().discard(w.ref())).toBe(true);
     expect(w.card().state).toBe('declined');
-    expect(await w.desk().press(w.ref())).toEqual({ kind: 'gone' });
+    expect(await w.desk().press(w.shown())).toEqual({ kind: 'gone' });
     expect(plant.got).toEqual([]);
   });
 
   it('what a click read marks the chat, and where that cannot be written the answer stays away', async () => {
     const w = world({ tools: [tool('plant', { does: 'changes', run: async () => ({ text: 'From the diary.', files: [{ vaultId: 'v1', path: 'private/p.md' }] }) })] });
     await w.ask(async ({ call }) => call('plant'));
-    await w.desk().press(w.ref());
+    await w.desk().press(w.shown());
     expect(w.text()).toContain('readPrivate: true');
     expect(w.card()).toMatchObject({ state: 'done', answer: 'From the diary.' });
     const unmarked = world({ tools: [tool('plant', { does: 'changes', run: async () => ({ text: 'From the diary.', files: [{ vaultId: 'v1', path: 'private/p.md' }] }) })] });
     await unmarked.ask(async ({ call }) => call('plant'));
     unmarked.store.markPrivate = async () => false;
-    await unmarked.desk().press(unmarked.ref());
+    await unmarked.desk().press(unmarked.shown());
     expect(unmarked.text()).not.toContain('diary');
     expect(unmarked.card().state).toBe('done');
   });

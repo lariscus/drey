@@ -5,7 +5,7 @@
  */
 import type { ChatNoteStore } from '../../../shared/conversation';
 import type { AbilityPressed, FilingReads, PluginAbilities } from '../../../shared/plugin-api';
-import { ABILITY_IPC, type CardPressed, type CardRef, type ThingRef } from '../shared/ability-card.js';
+import { ABILITY_IPC, seenOf, type CardPressed, type CardRef, type PressRef, type ThingRef } from '../shared/ability-card.js';
 import { findCard, type ChatCardEntry, type ChatNoteView } from '../shared/chat-note.js';
 
 export interface AbilityCardsDeps {
@@ -39,7 +39,7 @@ export class AbilityCards {
     return this.running.has(keyOf({ chat, id }));
   }
 
-  async press(ref: CardRef): Promise<CardPressed> {
+  async press({ seen, ...ref }: PressRef): Promise<CardPressed> {
     const key = keyOf(ref);
     if (this.running.has(key)) {
       return { kind: 'gone' };
@@ -47,7 +47,7 @@ export class AbilityCards {
     const stop = new AbortController();
     this.running.set(key, stop);
     try {
-      return await this.pressNow(ref, stop.signal);
+      return await this.pressNow({ ...ref, seen }, stop.signal);
     } finally {
       this.running.delete(key);
       this.deps.changed();
@@ -63,26 +63,39 @@ export class AbilityCards {
     return card !== null && this.deps.store.setCard(chat, { ...card, state: 'declined' }, 'open');
   }
 
-  private async pressNow({ chat, id }: CardRef, signal: AbortSignal): Promise<CardPressed> {
+  private async pressNow({ chat, id, seen }: PressRef, signal: AbortSignal): Promise<CardPressed> {
     const view = await this.deps.store.read(chat);
     const card = findCard(view.turns, id);
     if (card?.state !== 'open') {
       return { kind: 'gone' };
     }
+    if (seenOf(card.ask) !== seen) {
+      return { kind: 'changed' };
+    }
     const { mayReadPrivate, private: isPrivate } = await this.deps.readsOf(chat, view);
-    let taken = true;
+    let started: boolean | null = null;
     const starting = async (): Promise<void> => {
-      taken = await this.deps.store.setCard(chat, { ...card, state: 'running' }, 'open');
-      if (!taken) {
+      started = await this.deps.store.setCard(chat, { ...card, state: 'running' }, 'open');
+      if (!started) {
         throw new Error('the card was settled meanwhile'); // i18n-ignore: caught below
       }
     };
-    const pressed = await this.deps.abilities.press({ ask: card.ask, mayReadPrivate, private: isPrivate, signal, starting }).catch((error: unknown) => {
-      if (!taken || signal.aborted) {
+    // Nothing ran, though the note says so already: the card waits again.
+    const reopen = async (): Promise<void> => {
+      if (started === true) {
+        await this.write(chat, { ...card, state: 'open' });
+      }
+    };
+    const pressed = await this.deps.abilities.press({ ask: card.ask, mayReadPrivate, private: isPrivate, signal, starting }).catch(async (error: unknown) => {
+      await reopen();
+      if (started === false || signal.aborted) {
         return null;
       }
       throw error;
     });
+    if (pressed?.kind === 'refused') {
+      await reopen();
+    }
     return pressed === null ? { kind: 'gone' } : this.settle(chat, card, pressed);
   }
 
@@ -127,7 +140,7 @@ const keyOf = ({ chat, id }: CardRef): string => JSON.stringify([chat, id]);
 /** The window's calls, each with the shape it must have; anything else rejects. */
 export function handleAbilities(handle: (channel: string, run: (payload: unknown, windowId: number) => unknown) => void, cards: AbilityCards, abilities: Pick<PluginAbilities, 'thing' | 'openThing'>): void {
   handle(ABILITY_IPC.look, (payload) => cards.look(cardOf(payload)));
-  handle(ABILITY_IPC.press, (payload) => cards.press(cardOf(payload)));
+  handle(ABILITY_IPC.press, (payload) => cards.press(pressOf(payload)));
   handle(ABILITY_IPC.stop, (payload) => cards.stop(cardOf(payload)));
   handle(ABILITY_IPC.discard, (payload) => cards.discard(cardOf(payload)));
   handle(ABILITY_IPC.thing, (payload) => {
@@ -146,6 +159,14 @@ function cardOf(payload: unknown): CardRef {
     throw new Error('a card is named by its chat and its call'); // i18n-ignore: a fault of the caller
   }
   return { chat, id };
+}
+
+function pressOf(payload: unknown): PressRef {
+  const { seen } = (payload ?? {}) as { readonly seen?: unknown };
+  if (typeof seen !== 'string') {
+    throw new Error('a click says what the card showed'); // i18n-ignore: a fault of the caller
+  }
+  return { ...cardOf(payload), seen };
 }
 
 function thingOf(payload: unknown): ThingRef {

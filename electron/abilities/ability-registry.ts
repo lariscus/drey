@@ -27,6 +27,21 @@ const PART = /^[a-z][a-z0-9-]{0,31}$/;
 
 const isId = (pluginId: string, id: unknown): boolean => id === pluginId || (typeof id === 'string' && id.startsWith(`${pluginId}.`) && PART.test(id.slice(pluginId.length + 1)));
 
+/** What of a tool has not the form of `AbilityTool`: a plugin may be plain JavaScript. */
+function formProblem(tool: Partial<Record<keyof AbilityTool, unknown>> | null | undefined): string | null {
+  if (!TOOL_NAME.test(String(tool?.name))) {
+    return "its name has another form than a tool's";
+  }
+  if (typeof tool?.title !== 'string' || typeof tool.description !== 'string') {
+    return 'it has no title or no description';
+  }
+  const parameters = tool.parameters as { readonly type?: unknown } | null | undefined;
+  if (typeof parameters !== 'object' || parameters?.type !== 'object') {
+    return 'its parameters are no JSON schema of an object';
+  }
+  return typeof tool.run === 'function' ? null : 'it has no run function';
+}
+
 export class AbilityRegistry {
   private entries: readonly RegisteredAbility[] = [];
 
@@ -72,9 +87,9 @@ export class AbilityRegistry {
   private taken(ability: PluginAbility): readonly AbilityTool[] {
     const names = new Set([...this.ports.reserved, ...this.entries.flatMap(({ tools }) => tools.map(({ name }) => name))]);
     return (ability.tools ?? []).filter((tool) => {
-      const problem = !TOOL_NAME.test(String(tool.name)) ? 'its name has another form than a tool\'s' : names.has(tool.name) ? 'another tool has that name, and it stays' : null;
+      const problem = formProblem(tool) ?? (names.has(tool.name) ? 'another tool has that name, and it stays' : null);
       if (problem !== null) {
-        this.ports.log(`the tool "${String(tool.name).slice(0, 80)}" of the ability "${ability.id}" is not offered: ${problem}`);
+        this.ports.log(`the tool "${String(tool?.name).slice(0, 80)}" of the ability "${ability.id}" is not offered: ${problem}`);
         return false;
       }
       names.add(tool.name);

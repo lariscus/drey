@@ -182,6 +182,26 @@ describe('the click on a card', () => {
     expect(await lost.press(lost.ask, { starting: async () => void setTimeout(lost.off, 0) })).toEqual({ kind: 'unsure' });
   });
 
+  it('runs nothing after a Stop that came while the chat recorded the start, or once the plugin went then', async () => {
+    const stopped = await asked();
+    const stop = new AbortController();
+    await expect(stopped.press(stopped.ask, { signal: stop.signal, starting: async () => stop.abort() })).rejects.toThrow();
+    expect(stopped.one.got).toEqual([]);
+    const lost = await asked();
+    expect(await lost.press(lost.ask, { starting: async () => lost.off() })).toEqual({ kind: 'refused', why: 'gone' });
+    expect(lost.one.got).toEqual([]);
+  });
+
+  it('runs nothing where the tool would read the input otherwise by now, and shows it as it would run', async () => {
+    const { press, ask, one, off, register } = await asked();
+    off();
+    register({ tools: [{ ...one.tool, parameters: { type: 'object', properties: { what: { type: 'integer' } } } }] });
+    const pressed = await press({ ...ask, args: { what: '5' } });
+    expect(pressed).toMatchObject({ kind: 'changed', ask: { args: { what: 5 } } });
+    expect(one.got).toEqual([]);
+    expect(await press((pressed as { ask: typeof ask }).ask)).toMatchObject({ kind: 'done' });
+  });
+
   it('runs nothing where the chat could not record the start', async () => {
     const { press, ask, one } = await asked();
     await expect(press(ask, { starting: () => Promise.reject(new Error('disk full')) })).rejects.toThrow('disk full');
@@ -220,6 +240,33 @@ describe('the registry', () => {
     off();
     expect(guides.size).toBe(0);
     expect(chat().calls.specs.map(({ name }) => name)).toEqual(['demo_two']);
+  });
+
+  it('takes no tool that lacks a part', () => {
+    const { register, log, chat } = abilityHost();
+    const broken = [{ parameters: undefined }, { parameters: { type: 'string' } }, { run: undefined }, { title: undefined }].map((more, at) => ({ ...tool(`demo_${at}`), ...more }));
+    register({ tools: [...broken, null, tool('demo_whole')] as never });
+    expect(log).toHaveLength(5);
+    expect(chat().calls.specs.map(({ name }) => name)).toEqual(['demo_whole']);
+  });
+
+  it('takes all of an ability back where its onChange throws', () => {
+    const { register, log, chat, programs, guides } = abilityHost();
+    register({ guide: GUIDE, tools: [tool('demo_one', { mcp: true })], onChange: () => { throw new Error('boom'); } });
+    expect(log).toEqual([expect.stringContaining('boom')]);
+    expect([chat().calls.specs, programs.size, guides.size]).toEqual([[], 0, 0]);
+    register({ tools: [tool('demo_one')] });
+    expect(chat().calls.specs).toHaveLength(1);
+  });
+
+  it('knows whether a tool reaches the internet, or may', () => {
+    const { host, register } = abilityHost();
+    register({ tools: [tool('demo_one', { outside: 'model' })] });
+    expect(host.reachesWorld()).toBe(false);
+    register({ id: 'demo.may', tools: [tool('demo_may', { outside: () => null })] })();
+    expect(host.reachesWorld()).toBe(false);
+    register({ id: 'demo.may', tools: [tool('demo_may', { outside: () => null })] });
+    expect(host.reachesWorld()).toBe(true);
   });
 
   it('tells how things stand, without what fails or takes too long', async () => {

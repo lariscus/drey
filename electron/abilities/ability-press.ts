@@ -2,6 +2,7 @@
  * The owner's click on a card (ADR-0204), maybe days after the call. What the card says is asked of the plugin again
  * first: only where all of it still holds does the tool run, once, with the input the card shows.
  */
+import { deepEqual } from '../../shared/deep-equal';
 import { checkToolArgs } from '../../shared/llm';
 import type { AbilityAsk, AbilityPress, AbilityPressed, AbilityRefused } from '../../shared/plugin-api';
 import { natureOf } from './ability-rule';
@@ -16,11 +17,11 @@ export interface PressPorts extends TextJudge {
 
 const refused = (why: AbilityRefused['why'], text?: string): AbilityRefused => ({ kind: 'refused', why, ...(text === undefined ? {} : { text }) });
 
-/** Whether both cards say the same; `foreign` and the workspace are the first one's in both. */
+/** Whether both cards say the same, the input as it was checked now included; `foreign` and the workspace are the first one's in both. */
 const sameCard = (a: AbilityAsk, b: AbilityAsk): boolean =>
-  a.title === b.title && a.text === b.text && a.button === b.button && a.does === b.does && a.outside === b.outside && a.source === b.source;
+  a.title === b.title && a.text === b.text && a.button === b.button && a.does === b.does && a.outside === b.outside && a.source === b.source && deepEqual(a.args, b.args);
 
-/** Rejects where `starting` does: then nothing ran. */
+/** Rejects where `starting` does, and at a Stop before the tool runs: then nothing ran. */
 export function pressCard(ports: PressPorts, press: AbilityPress): Promise<AbilityPressed> {
   const one = ports.find(press.ask.ability, press.ask.tool);
   if (one === null) {
@@ -50,7 +51,8 @@ async function pressed(ports: PressPorts, one: OwnedTool, { ask, mayReadPrivate,
       return { kind: 'changed', ask: now.ask, private: now.marks.private, foreign: now.marks.foreign };
     }
     await starting();
-    ran = !one.owner.gone.aborted && !stop.aborted;
+    stop.throwIfAborted();
+    ran = !one.owner.gone.aborted;
     const { judged, failed, done } = await runAbility(ports, one, args, { facts, stop, nature });
     return { kind: 'done', text: judged.text, failed, private: judged.private, foreign: judged.foreign, done };
   } catch (error) {

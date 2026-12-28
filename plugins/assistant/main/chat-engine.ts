@@ -292,6 +292,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   toolSpecs?(options: ChatCallOptions): readonly ToolSpec[];
   /** ADR-0175: the guides there are now (`ctx.guides.list`). Absent: none is named. */
   guides?(): readonly GuideEntry[];
+  /** ADR-0204: whether a tool another plugin added reaches the internet, so the Web button counts without any source of its own. */
+  abilitiesReachWorld?(): boolean;
   /** ADR-0204: how things stand with what other plugins added (`ctx.abilities.states`). Absent: nothing did. */
   abilityStates?(request: Omit<AbilityRequest, 'workspaceId'>): Promise<readonly AbilityState[]>;
   /** ADR-0181: the owner's skills (`ctx.skills`). Absent: there are none. */
@@ -806,7 +808,7 @@ export class ChatEngine {
     const externalOn =
       canCall &&
       request.web &&
-      (external.webSearch || external.webFetch || external.servers);
+      (external.webSearch || external.webFetch || external.servers || this.ports.abilitiesReachWorld?.() === true);
     // The tasks tool rides every ask when a task provider exists
     // (SDK 1.11) and its group is on — and the scope does not exclude the
     // active vault (its index reads ONLY the active vault, so a scoped ask
@@ -857,7 +859,7 @@ export class ChatEngine {
     // D-141: the document part names vault_edit, so it rides only a call whose host really offers
     // that tool (`offered`, when the host reports its merged set) — never on the engine's word alone.
     // An external tool likewise: a server that is switched on and not connected offers none, so it is not named.
-    const externalNamed = (offered?: readonly ToolSpec[]): boolean => externalOn && (offered === undefined || Object.values(offeredExternal(offered)).includes(true)) && !boundNow();
+    const externalNamed = (offered?: readonly ToolSpec[]): boolean => externalOn && Object.values(offered === undefined ? external : offeredExternal(offered)).includes(true) && !boundNow();
     const webClosed = (withTools: boolean): WebClosed | null =>
       !withTools ? 'no-tools' : boundNow() ? 'private' : oneNote ? 'note-only' : request.web ? null : 'button';
     const systemInput = (withTools: boolean, offered?: readonly ToolSpec[]): SystemPromptInput => ({

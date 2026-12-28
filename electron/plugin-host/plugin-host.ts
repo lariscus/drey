@@ -294,6 +294,7 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
     press: (press) => abilities?.press(press) ?? Promise.resolve({ kind: 'refused', why: 'gone' }),
     thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
     openThing: (ability, thing, windowId) => abilities?.openThing(ability, thing, windowId),
+    reachesWorld: () => abilities?.reachesWorld() ?? false,
     onChange: (listener) => (abilities === undefined ? () => undefined : track(abilities.onChange(listener))),
   };
 }
@@ -729,6 +730,8 @@ export class PluginHost {
         // UI on it (e.g. the image-attach chip) instead of hardcoding
         // provider ids.
         return this.deps.llm.capabilities();
+      case 'drey.abilities.reachesWorld':
+        return this.deps.abilities?.reachesWorld() ?? false;
       case 'drey.vault.saveAsset': {
         // Binary staging for a plugin (composer image paste/drop): same
         // `attachments/`-beside-the-note convention as the editor's

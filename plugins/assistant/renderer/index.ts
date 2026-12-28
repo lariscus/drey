@@ -34,6 +34,7 @@ import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
 import type { ViewChoice } from './view-card.js';
 import { ReportCards } from './report-card.js';
+import { THINGS_CHANGED } from '../shared/ability-card.js';
 import { refusedNotice, afterWriteLine } from '../../../shared/conversation';
 import { contentHash } from '../../../shared/review/diagram-change';
 
@@ -193,6 +194,8 @@ const plugin: PluginRendererModule = {
     // Calls that were on their way to this window before it started over are answered by nobody: main lets them go.
     void api.backend.invoke('chat:windowStarted');
     void shared.refreshWeb();
+    // An ability that came or went may be the only thing the Web button opens.
+    api.backend.on(THINGS_CHANGED, () => void shared.refreshWeb());
     // Vault writes elsewhere (or our own chat-note appends) stale the
     // picker cache; the lazy cache reloads on the next open. The same
     // round covers registry mutations (add/remove).

@@ -845,7 +845,10 @@ export class PluginApiFactory {
         drop: (key) => this.drafts.keep(pluginId, key, ''),
       },
       appConfig: {
-        get: async () => windowSettingsOf(await window.dreyApi.getConfig(), ((await window.dreyApi.getToolsStatus?.()) ?? []).length > 0),
+        get: async () => {
+          const others = ((await window.dreyApi.getToolsStatus?.()) ?? []).length > 0 || (await invokeBackend('drey.abilities.reachesWorld').catch(() => false)) === true;
+          return windowSettingsOf(await window.dreyApi.getConfig(), others);
+        },
       },
       backend: {
         invoke: (method, payload) => invokeBackend(method, payload),

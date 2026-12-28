@@ -122,7 +122,7 @@
   "assistant.ability.discarded": "Discarded",
   "assistant.ability.failed": "This did not work.",
   "assistant.ability.failed_because": "This did not work: {reason}",
-  "assistant.ability.unsure": "This may have been done. Nobody has said so.",
+  "assistant.ability.unsure": "Interrupted. This may have been done.",
   "assistant.report.title": "New note",
   "assistant.report.folder": "Folder",
   "assistant.report.name": "Name",

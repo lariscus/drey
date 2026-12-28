@@ -39,6 +39,7 @@ module.exports = { activate(ctx) {
         run: async ({ what }) => { fs.appendFileSync(runs, 'plant ' + what + '\\n'); trees++; changed(); return { text: 'Planted.', brief: '1 tree planted', shows: ['garden'], files: [] }; } },
       { name: 'garden_dig', title: 'Dig a hole', description: 'Digs a hole.', parameters: text('where'), does: 'changes',
         run: ({ where }) => { fs.appendFileSync(runs, 'dig ' + where + '\\n'); return new Promise(() => {}); } },
+      { name: 'garden_forecast', title: 'Look at the forecast', description: 'Asks a weather service.', parameters: { type: 'object', properties: {} }, does: 'reads', outside: 'world', run: async () => 'Rain.' },
     ],
   });
 } };`;
@@ -118,6 +119,8 @@ test('a call waits on a card, runs once on his click, and stands after a restart
   expect(done()).toBe('');
   expect(JSON.stringify(model.answersOf('plant')[0]!.messages)).toContain('0 trees stand in the garden.');
   expect(lastOf(model.answersOf('waits')[0]!, 'tool')).toContain('has not run yet');
+  // Nothing else reaches the internet here: the button is there for the forecast.
+  await expect(page.locator('.assistant-panel .composer-meta button[aria-label^="Web: "]')).toBeVisible();
   await plant.scrollIntoViewIfNeeded();
   await picture(page, 'ability-card');
 
@@ -141,7 +144,7 @@ test('a call waits on a card, runs once on his click, and stands after a restart
 
   const third = await again();
   await openChat(third.page);
-  await expect(cardOf(third.page, 'Dig a hole')).toContainText('This may have been done.');
+  await expect(cardOf(third.page, 'Dig a hole')).toContainText('Interrupted. This may have been done.');
   await expect(cardOf(third.page, 'Dig a hole').getByRole('button')).toHaveCount(0);
   await cardOf(third.page, 'Dig a hole').scrollIntoViewIfNeeded();
   await picture(third.page, 'ability-unsure');

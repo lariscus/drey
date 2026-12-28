@@ -160,9 +160,9 @@ flowchart LR
 *A change by a plugin waits for your click. The answer is finished meanwhile.*
 
 1. **The card shows the whole input**, the plugin it is from, whether something leaves the computer and which text from others the chat had read. Signs nobody can see are written out.
-2. **The card outlives the answer.** It stands in the chat note, so the click works days later, in the workspace the call was made in. `AbilityCards` takes the input from the note, never from the window.
+2. **The card outlives the answer.** It stands in the chat note, so the click works days later, in the workspace the call was made in. `AbilityCards` takes the input from the note, never from the window. The window only says what its card showed; if the note's card says something else, nothing runs.
 3. **At the click everything is asked again.** If the plugin would show another card by now, that one is shown and nothing runs. If the chat read something private since, a call that leaves the computer does not run.
-4. **A call runs once.** The note says that it runs before it does. After Stop, or if Drey ended meanwhile, the card says that it may have been done, and it never runs again.
+4. **A call runs once.** The note says that it runs before it does. After Stop, or if Drey ended meanwhile, the card says that it may have been done, and it never runs again. No text of an answer can stand in the note as a card: `withoutOwnMarks` keeps words that look like a record of Drey's from being read as one.
 5. **What a call read marks the chat** before the model gets the answer, by the files the plugin names. A later model gets the answer only if it may read those files.
 
 Abilities go along only where you see the chat: not in an errand, a reply or a review. The tools come in once the model has read the guide of their ability.

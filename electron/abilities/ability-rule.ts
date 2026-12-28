@@ -25,6 +25,9 @@ export function natureOf(tool: AbilityTool, args: AbilityArgs): CallNature {
   };
 }
 
+/** Whether a call of the tool can reach the internet or a service outside. */
+export const mayReachWorld = (tool: AbilityTool): boolean => typeof tool.outside === 'function' || natureOf(tool, {}).outside === 'world';
+
 function said(word: () => unknown): unknown {
   try {
     return word();

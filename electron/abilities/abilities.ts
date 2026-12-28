@@ -8,6 +8,7 @@ import { AbilityRegistry, type RegisteredAbility, type RegistryPorts } from './a
 import { chatCalls, type ChatCallPorts, type ChatCallRequest, type ChatCalls } from './ability-chat-calls';
 import { programTools, type ProgramPorts } from './ability-mcp';
 import { pressCard, type PressPorts } from './ability-press';
+import { mayReachWorld } from './ability-rule';
 import { judgedText } from './judged-text';
 
 /** A line on how things stand comes from memory; without a limit a plugin that hangs would hold back every message. */
@@ -65,6 +66,11 @@ export class Abilities {
     this.registry.find(ability)?.ability.things?.open?.(id, windowId);
   }
 
+  /** Whether a tool is there that reaches the internet, or may. */
+  reachesWorld(): boolean {
+    return this.registry.all().some(({ tools }) => tools.some(mayReachWorld));
+  }
+
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
@@ -80,18 +86,27 @@ export class Abilities {
     }
     const key = `ability#${ability.id}`;
     const onMcp = owner.tools.some(({ mcp }) => mcp !== undefined);
-    if (onMcp) {
-      this.ports.mcp.register(key, programTools(this.ports, owner));
-    }
-    const quiet = ability.onChange?.(this.changed);
-    this.changed();
-    return () => {
+    const takeOff = (): void => {
       off();
-      quiet?.();
       if (onMcp) {
         this.ports.mcp.unregister(key);
       }
+    };
+    let quiet: (() => void) | undefined;
+    try {
+      if (onMcp) {
+        this.ports.mcp.register(key, programTools(this.ports, owner));
+      }
+      quiet = ability.onChange?.(this.changed);
+    } catch (error) {
+      takeOff();
+      throw error;
+    }
+    this.changed();
+    return () => {
+      takeOff();
       this.changed();
+      quiet?.();
     };
   }
 
