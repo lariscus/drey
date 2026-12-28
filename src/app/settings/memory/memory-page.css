@@ -27,6 +27,11 @@
   margin-left: auto;
 }
 
+span.acts {
+  display: flex;
+  gap: var(--space-1);
+}
+
 .text {
   color: var(--text-2);
   white-space: pre-wrap;
