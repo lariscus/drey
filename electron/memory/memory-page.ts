@@ -84,7 +84,8 @@ async function correctionsOf({ store, private: hidden }: MemoryPlace): Promise<r
 async function readOf(place: MemoryPlace): Promise<Read> {
   const shown = (items: readonly MemoryItem[]): readonly MemoryPageLine[] => items.map((item) => ({ ...item, private: place.private }));
   try {
-    return { place, lines: shown(await place.store.list()), removed: shown(await place.store.removed()) };
+    const waiting = new Set(((await place.store.corrections?.()) ?? []).map(({ entry }) => entry.id)); // asked about, not among the lines yet
+    return { place, lines: shown((await place.store.list()).filter(({ id }) => !waiting.has(id))), removed: shown(await place.store.removed()) };
   } catch (error) {
     return { place, lines: [], removed: [], problem: error instanceof Error ? error.message : String(error) };
   }

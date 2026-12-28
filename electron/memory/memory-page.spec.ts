@@ -51,6 +51,7 @@ it('what waits for his word stands in one list, and each kind goes back to where
   expect(waiting).toContainEqual({ kind: 'proposed', id: 'l-1', private: false, title: 'Tests before the interface.', text: '', from: 'Chat with Pia', date: '2026-12-27' });
   expect(waiting).toContainEqual({ kind: 'correction', id: release, private: false, title: 'Release by script', text: 'It does it.', replaces: 'Release by hand', date: '2026-12-28' });
   expect(waiting).toHaveLength(3);
+  expect((await page.list()).flatMap(({ lines }) => lines.map(({ title }) => title)).sort()).toEqual(['Back up by hand', 'Release by hand']);
 
   const correction = { kind: 'correction', private: false } as const;
   expect(await page.settle({ ...correction, id: release }, true)).toEqual({ ok: true });

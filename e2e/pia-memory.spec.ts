@@ -181,6 +181,7 @@ test('what an agent says is wrong waits in the settings for Keep or Drop', async
   await expect(waits).toContainText('Save to memory?');
   await expect(waits).toContainText('So steht es im Protokoll.');
   await expect(waits).toContainText('Replaces “Die Abnahme beim Kunden');
+  await expect(page.locator('app-settings-memory')).toContainText('1 about Cookbook');
   await expect(page.locator('app-settings-profiles .profile')).toHaveCount(4);
   // The entry leads to the card, not to where it stood before the page above it grew.
   const below = (): Promise<number> => page.locator('app-settings-memory').evaluate((card) => card.getBoundingClientRect().top - card.closest('.detail')!.getBoundingClientRect().top);
