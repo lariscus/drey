@@ -1,5 +1,6 @@
 /** What an ability says by itself for one message (ADR-0204): how things stand with it, and what the model should know of one thing. */
-import type { AbilityRequest, AbilityState, AbilityText } from '../../shared/plugin-api';
+import type { AbilityRequest, AbilityState, AbilityText, AbilityThing } from '../../shared/plugin-api';
+import { capResult } from '../../shared/llm';
 import { raceSignal } from '../../shared/vault-tools';
 import type { RegisteredAbility } from './ability-registry';
 import { judgedText, type JudgedText, type TextJudge } from './judged-text';
@@ -31,20 +32,39 @@ export async function toldOf(ports: AbilityTextPorts, owner: RegisteredAbility, 
   return said === null ? { ability: name, text: '', private: false, foreign: [] } : stateFrom(name, said);
 }
 
-const stateFrom = (ability: string, said: JudgedText | 'failed'): AbilityState => (said === 'failed' ? { ability, text: null, private: false, foreign: [] } : { ability, text: said.text, private: said.private, foreign: said.foreign });
+const stateFrom = (ability: string, said: JudgedText | 'failed'): AbilityState => (said === 'failed' ? { ability, text: null, private: false, foreign: [] } : { ability, text: said.text, private: said.private, foreign: said.foreign, ...(said.closed ? { closed: true as const } : {}) });
 
-async function textOf(ports: AbilityTextPorts, owner: RegisteredAbility, request: AbilityRequest, { what, ask }: { readonly what: string; readonly ask: (now: AbilityRequest) => Promise<string | AbilityText | null> }): Promise<Said> {
+/** A thing as its row and its mark show it. Null: it is gone, or was not to be read in time. */
+export async function thingOf(ports: AbilityTextPorts, owner: RegisteredAbility, id: string): Promise<AbilityThing | null> {
+  const { things } = owner.ability;
+  const read = things === undefined ? null : await inTime(ports, owner, { what: `the thing "${id}"`, ask: () => things.read(id) });
+  return read === 'failed' ? null : read;
+}
+
+function textOf(ports: AbilityTextPorts, owner: RegisteredAbility, request: AbilityRequest, { what, ask }: { readonly what: string; readonly ask: (now: AbilityRequest) => Promise<string | AbilityText | null> }): Promise<Said> {
+  return inTime(ports, owner, {
+    what,
+    stop: request.signal,
+    ask: async (signal) => {
+      const said = await ask({ ...request, signal });
+      if (said === null || (typeof said === 'string' ? said : said.text).trim() === '') {
+        return null;
+      }
+      const whole = typeof said === 'string' ? { text: said, files: [] } : said;
+      return judgedText(ports, { ...whole, text: capResult(whole.text) }, request.mayReadPrivate);
+    },
+  });
+}
+
+/** What the plugin answers within the limit, as long as it is there; `failed` is logged. Only `stop` rejects. */
+async function inTime<T>(ports: AbilityTextPorts, owner: RegisteredAbility, { what, ask, stop }: { readonly what: string; readonly ask: (signal: AbortSignal) => Promise<T | null>; readonly stop?: AbortSignal }): Promise<T | 'failed' | null> {
   const over = new AbortController();
   const timer = setTimeout(() => over.abort(), ports.limitMs);
-  const signal = AbortSignal.any([request.signal, owner.gone, over.signal]);
+  const signal = AbortSignal.any([owner.gone, over.signal, ...(stop === undefined ? [] : [stop])]);
   try {
-    const said = await raceSignal(new Promise<string | AbilityText | null>((resolve) => resolve(ask({ ...request, signal }))), signal);
-    if (said === null || (typeof said === 'string' ? said : said.text).trim() === '') {
-      return null;
-    }
-    return await judgedText(ports, typeof said === 'string' ? { text: said, files: [] } : said, request.mayReadPrivate);
+    return (await raceSignal(new Promise<T | null>((resolve) => resolve(ask(signal))), signal)) ?? null;
   } catch (error) {
-    if (request.signal.aborted) {
+    if (stop?.aborted === true) {
       throw error;
     }
     if (owner.gone.aborted) {

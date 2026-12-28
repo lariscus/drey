@@ -25,6 +25,30 @@ describe('a thing of an ability', () => {
     expect(log[0]).toContain('"broken"');
   });
 
+  it('is read for its row only as long as a text is, and until the plugin goes', async () => {
+    const { host, register, log } = abilityHost({ stateLimitMs: 20 });
+    const off = register(things({ read: () => new Promise(() => undefined) }));
+    expect(await host.thing('demo', '1')).toBeNull();
+    expect(log.join()).toContain('nothing within 20 ms');
+    off();
+    const late = abilityHost();
+    const gone = late.register(things({ read: () => new Promise(() => undefined) }));
+    const read = late.host.thing('demo', '1');
+    gone();
+    expect(await read).toBeNull();
+    late.register(things({ read: () => { throw new Error('no'); } }));
+    expect(await late.host.thing('demo', '1')).toBeNull();
+  }, 1_000);
+
+  it('is told about, as things stand is, in no more than one answer of a tool may hold', async () => {
+    const { host, register } = abilityHost();
+    register({ ...things({ tell: async () => 'x'.repeat(5_000_000) }), state: async () => ({ text: 'y'.repeat(30_000), files: [] }) });
+    for (const text of [(await host.told('demo', '1', REQUEST))!.text!, (await host.states(REQUEST))[0]!.text!]) {
+      expect(text.length).toBeLessThanOrEqual(20_000);
+      expect(text).toMatch(/cut after \d+ of \d+ characters/);
+    }
+  });
+
   it('is told about under the rules for the answer of a tool, and by its name where nothing is said', async () => {
     const { host, register } = abilityHost({ stateLimitMs: 20 });
     const file = (path: string) => async () => ({ text: 'Two steps.', files: [{ vaultId: 'v1', path }] });
@@ -38,7 +62,7 @@ describe('a thing of an ability', () => {
     expect(await told(async (id) => `About ${id}.`)).toEqual({ ...plain, text: 'About 1.' });
     expect(await told(file('mails/a.md'))).toEqual({ ...plain, text: 'Two steps.', foreign: ['Mails'] });
     expect(await told(file('private/a.md'))).toEqual({ ...plain, text: 'Two steps.', private: true });
-    expect((await told(file('private/a.md'), false))!.text).toBe('Error: that folder is closed.');
+    expect(await told(file('private/a.md'), false)).toEqual({ ...plain, text: 'Error: that folder is closed.', closed: true });
     expect(await told(undefined)).toEqual({ ...plain, text: '' });
     expect(await told(async () => null)).toEqual({ ...plain, text: '' });
     expect(await told(async () => ' \n')).toEqual({ ...plain, text: '' });

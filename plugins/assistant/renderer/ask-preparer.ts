@@ -39,13 +39,13 @@ export class AskPreparer {
   async prepare(ask: ModelAsk): Promise<{ parts: ModelTurnParts; notice?: string }> {
     const { ports, parts } = this.deps;
     const own = (ask.data ?? {}) as OwnData;
+    const about = this.about(ask, own); // what is marked now, whatever he opens while the files are read
     const carried = this.carried(ask, own);
     const { extraFiles, skipped } = await gatherFiles(ports, carried);
     if (skipped.length > 0 && carried.note === null && extraFiles.length === 0 && carried.images.length === 0) {
       throw new Error('The attached files are no longer in the workspace.');
     }
-    await this.deps.things.ready();
-    const request = this.request(ask, { carried, extraFiles, own });
+    const request = { ...this.request(ask, { carried, extraFiles, own }), ...about };
     if (ask.signal.aborted) {
       throw cancelledError(); // stopped meanwhile: another message may be on its way already
     }
@@ -139,7 +139,6 @@ export class AskPreparer {
       ...(own.goOn === true ? { goOn: true as const } : {}),
       ...(own.errand === undefined ? {} : { errand: own.errand }),
       ...(skills.length > 0 ? { skills } : {}),
-      ...this.about(ask, own),
     };
   }
 

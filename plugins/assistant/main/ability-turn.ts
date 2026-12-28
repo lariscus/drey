@@ -74,9 +74,9 @@ export interface ToldThing {
 const NOT_READ = 'could not be read now.';
 const wordsOf = ({ text, foreign }: AbilityState): string => (text === null ? NOT_READ : foreign.length === 0 ? text : `\n${untrustedBlock('others', foreign.join(', '), text)}`);
 
-/** What the message is about, by the ids the tools of the ability take; `''`: nothing. Prompt text. */
+/** What the message is about, by the ids the tools of the ability take, which can say something too: one held back has none; `''`: nothing. Prompt text. */
 export function thingsBlock(told: readonly ToldThing[]): string {
-  const lines = told.map(({ id, said }) => `${said.ability}, ${JSON.stringify(id)}${said.text === '' ? '' : `: ${wordsOf(said)}`}`);
+  const lines = told.map(({ id, said }) => `${said.ability}${said.closed === true ? '' : `, ${JSON.stringify(id)}`}${said.text === '' ? '' : `: ${wordsOf(said)}`}`);
   return lines.length === 0 ? '' : `\n\nWhat this message is about, as it is now:\n${lines.join('\n')}`;
 }
 

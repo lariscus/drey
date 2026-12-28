@@ -137,6 +137,14 @@ describe('a plugin with abilities in a chat of the Assistant', () => {
     await w.ask(async ({ messages }) => expect(messages).not.toContain('What this message is about'));
   });
 
+  it('a thing whose text is held back goes to the model without its id', async () => {
+    const w = world({ things: { read: async () => ({ title: 'Surprise party' }), tell: async () => ({ text: 'For Mum.', files: [{ vaultId: 'v1', path: 'closed/a.md' }] }) } });
+    await w.ask(async ({ messages }) => {
+      expect(messages).toContain('Error: that folder is closed.');
+      expect(messages).not.toMatch(/surprise|For Mum/i);
+    }, { things: [{ ability: 'demo', id: 'surprise-1' }] });
+  });
+
   it('its tools come in with the reading of its guide, and stay in the chat', async () => {
     const w = world({ guide: GUIDE, tools: [tool('grow'), tool('look', { first: true })] });
     await w.ask(async ({ offered, call }) => {

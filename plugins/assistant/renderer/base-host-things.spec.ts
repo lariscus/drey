@@ -66,6 +66,36 @@ describe('a chat beside a thing of an ability', () => {
     expect(sent(w).about).toBeUndefined();
   });
 
+  it('carries what was marked at Send, whatever he opens or takes off while the message is made', async () => {
+    const w = await start({ open: [TAB] });
+    const release = w.holdFiles();
+    w.attach('notes/plan.md');
+    await w.ask('How far?');
+    expect(w.started).toHaveLength(0);
+    await w.open([doc('demo://2', { kind: 'demo', vaultId: null })]);
+    await release();
+    expect(sent(w)).toMatchObject({ about: 'demo::1', things: [{ ability: 'demo', id: '1' }] });
+    expect(sent(w).things).toHaveLength(1);
+  });
+
+  it('keeps the words of a chat he had not sent when the plugin opens another one', async () => {
+    const w = await start({ notes: { 'chats/a.md': about('Alpha', '2026-12-01T10:00:00', 'demo::1') } });
+    await w.select(null);
+    w.type('Half a thought');
+    await w.push(OPEN_THING_CHAT, { ability: 'demo', id: '1' });
+    expect(w.typed()).toBe('');
+    w.actions.querySelector<HTMLButtonElement>('.chat-back')!.click();
+    await settle();
+    expect(w.typed()).toBe('Half a thought');
+    await w.push(OPEN_THING_CHAT, { ability: 'demo', id: '1' });
+    w.type('About the recipe');
+    await w.push(OPEN_THING_CHAT, { ability: 'demo', id: '2' });
+    expect(w.typed()).toBe('');
+    w.type('About baking');
+    await w.push(OPEN_THING_CHAT, { ability: 'demo', id: '1' });
+    expect(w.typed()).toBe('About the recipe');
+  });
+
   it('marks nothing that is gone, and marks it once it is there', async () => {
     const things: Record<string, { id: string; title?: string }> = { 'demo://1': { id: '1' } };
     const w = await start({ open: [TAB], things });

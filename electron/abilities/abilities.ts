@@ -8,7 +8,7 @@ import { chatCalls, type ChatCallPorts, type ChatCallRequest, type ChatCalls } f
 import { programTools, type ProgramPorts } from './ability-mcp';
 import { pressCard, type PressPorts } from './ability-press';
 import { mayReachWorld } from './ability-rule';
-import { STATE_LIMIT_MS, stateOf, toldOf, type AbilityTextPorts } from './ability-texts';
+import { STATE_LIMIT_MS, stateOf, thingOf, toldOf, type AbilityTextPorts } from './ability-texts';
 import { AbilityWaiting } from './ability-waiting';
 
 /** The plugin that keeps the owner's chats. */
@@ -63,7 +63,8 @@ export class Abilities {
   }
 
   async thing(ability: string, id: string): Promise<AbilityThing | null> {
-    return (await this.registry.find(ability)?.ability.things?.read(id)) ?? null;
+    const owner = this.registry.find(ability);
+    return owner === null ? null : thingOf(this.texts, owner, id);
   }
 
   openThing(ability: string, id: string, windowId: number): void {

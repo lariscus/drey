@@ -17,13 +17,17 @@ export interface ThingMark {
   readonly title: string;
 }
 
+/** How long the chat list waits for titles: long enough for a plugin that has them in memory, too short to be felt as a stop. */
+const MOMENT_MS = 500;
+
 export class ThingMarks {
   private tab: string | null = null;
   private shown: string | null = null;
   /** Null: gone, or not to be read. */
   private readonly titles = new Map<string, string | null>();
   private readonly reading = new Map<string, Promise<void>>();
-  private lookup: Promise<void> = Promise.resolve();
+  /** Read before the last news: read again when asked for. */
+  private readonly stale = new Set<string>();
   private readonly dropped = new Set<string>();
 
   constructor(
@@ -37,8 +41,10 @@ export class ThingMarks {
   follow(tab: string | null): void {
     if (tab !== this.tab) {
       this.tab = tab;
+      if (this.shown !== null && this.shown !== this.own()) {
+        this.dropped.delete(this.shown); // the one of the chat stays off until another chat is opened
+      }
       this.shown = null;
-      this.dropped.clear();
       this.look();
       this.changed();
     }
@@ -79,18 +85,27 @@ export class ThingMarks {
     return this.titles.get(key) ?? null;
   }
 
-  /** Resolves once the titles of these things, and of what is marked, are known. */
-  async ready(keys: readonly string[] = []): Promise<void> {
-    await this.lookup;
-    await Promise.all([...keys, this.own(), this.shown].flatMap((key) => (key === null ? [] : [this.read(key)])));
+  /** Resolves once the titles of these things are known, or after a moment: a plugin that does not answer holds nothing up. */
+  async named(keys: readonly string[]): Promise<void> {
+    for (const key of keys) {
+      if (this.titles.get(key) === null) {
+        this.stale.add(key); // it may be there by now
+      }
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const moment = new Promise<void>((resolve) => (timer = setTimeout(resolve, MOMENT_MS)));
+    await Promise.race([moment, Promise.all(keys.map((key) => this.read(key)))]);
+    clearTimeout(timer);
   }
 
-  /** An ability came, went or has news of its things: everything known is read again. */
+  /** An ability came, went or has news of its things: what is marked is read again now, the rest when it is asked for. */
   refresh(): void {
-    const known = [...this.titles.keys()];
-    this.reading.clear();
+    [...this.titles.keys(), ...this.reading.keys()].forEach((key) => this.stale.add(key));
     this.look();
-    known.forEach((key) => void this.read(key, true));
+    const own = this.own();
+    if (own !== null) {
+      void this.read(own);
+    }
   }
 
   private markOf(key: string): readonly ThingMark[] {
@@ -103,34 +118,35 @@ export class ThingMarks {
   private look(): void {
     const tab = this.tab;
     const asked = tab === null ? Promise.resolve(null) : this.ports.ofTab(tab).catch(() => null);
-    this.lookup = asked.then(async (thing) => {
+    void asked.then(async (thing) => {
       const key = thing === null ? null : keyOfThing(thing);
-      if (key !== null) {
-        await this.read(key);
-      }
       if (tab === this.tab && key !== this.shown) {
         this.shown = key;
         this.changed();
       }
+      if (key !== null) {
+        await this.read(key);
+      }
     });
   }
 
-  private read(key: string, again = false): Promise<void> {
+  private read(key: string): Promise<void> {
     const running = this.reading.get(key);
     const thing = thingOfKey(key);
-    if (running !== undefined || thing === null || (this.titles.has(key) && !again)) {
+    if (running !== undefined || thing === null || (this.titles.has(key) && !this.stale.has(key))) {
       return running ?? Promise.resolve();
     }
+    this.stale.delete(key);
     const read = this.ports
       .titleOf(thing)
       .catch(() => null)
       .then((title) => {
-        if (this.reading.get(key) !== read) {
-          return; // asked again meanwhile
-        }
         this.reading.delete(key);
         const news = this.titles.get(key) !== title;
         this.titles.set(key, title);
+        if (this.stale.has(key) && (key === this.own() || key === this.shown)) {
+          void this.read(key); // news came meanwhile
+        }
         if (news) {
           this.changed();
         }

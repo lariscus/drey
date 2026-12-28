@@ -86,6 +86,8 @@ export interface AbilityState {
   readonly text: string | null;
   readonly private: boolean;
   readonly foreign: readonly string[];
+  /** SDK 1.268: the text of a thing is held back from this reader, so the thing is not named to it either. */
+  readonly closed?: true;
 }
 
 /** SDK 1.268: the chats that belong to things, from the plugin that keeps the chats. */

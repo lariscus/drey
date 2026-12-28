@@ -214,7 +214,7 @@ class ModelChatTarget implements ChatTarget {
         throw new Error(t('assistant.no_chats'));
       }
       const { things } = state;
-      await things.ready(state.chats().flatMap(({ about }) => about ?? []));
+      await things.named(state.chats().flatMap(({ about }) => about ?? []));
       return chatMetas(state.chats(), { document: state.openDocKey(), thing: things.inFront(), titleOf: (key) => shownTitle(things.titleOf(key)) });
     };
     return {

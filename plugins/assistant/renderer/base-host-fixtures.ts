@@ -167,6 +167,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   /** Held: the chat notes are still being read or rewound. */
   let heldNotes: Promise<void> | null = null;
   let heldPlaces: Promise<void> | null = null;
+  let heldFiles: Promise<void> | null = null;
   let unreadable = options.unreadable === true;
 
   const chats: ModelConversationsDeps['chats'] = {
@@ -209,7 +210,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         onChange: (listener: (event: { type: string }) => void) => (docListeners.add(listener), () => docListeners.delete(listener)),
         open: () => Promise.resolve(),
       },
-      vault: { listVaults: () => Promise.resolve(VAULTS), listFiles: () => Promise.resolve([{ name: 'plan.md', relativePath: 'notes/plan.md', type: 'file' }, ...[...files.keys()].map((path) => ({ name: path.slice(path.lastIndexOf('/') + 1), relativePath: path, type: 'file' }))]), onChanged: () => off, readFile: (path: string) => Promise.resolve({ content: files.get(path) ?? 'From disk.' }), writeFile: (path: string, text: string) => Promise.resolve(void files.set(path, text)), saveAsset: () => Promise.resolve('chats/attachments/shot.png') },
+      vault: { listVaults: () => Promise.resolve(VAULTS), listFiles: () => Promise.resolve([{ name: 'plan.md', relativePath: 'notes/plan.md', type: 'file' }, ...[...files.keys()].map((path) => ({ name: path.slice(path.lastIndexOf('/') + 1), relativePath: path, type: 'file' }))]), onChanged: () => off, readFile: (path: string) => (heldFiles ?? Promise.resolve()).then(() => ({ content: files.get(path) ?? 'From disk.' })), writeFile: (path: string, text: string) => Promise.resolve(void files.set(path, text)), saveAsset: () => Promise.resolve('chats/attachments/shot.png') },
       appConfig: { get: () => Promise.resolve({ templates: { promptsDir: 'prompts' }, tools: {}, assistant: { name: '' } }) },
       llm: { enabled: () => true, onCapabilitiesChanged: () => off, cancelTask: () => Promise.resolve(true), listModels: () => Promise.resolve([]) },
       settings: { get: () => Promise.resolve(false), set: () => Promise.resolve() },
@@ -353,6 +354,17 @@ export function assistantWorld(options: WorldOptions = {}) {
         await settle();
       };
     },
+    /** Holds the reading of attached files. */
+    holdFiles: () => {
+      let release = off;
+      heldFiles = new Promise((resolve) => (release = resolve));
+      return async () => {
+        heldFiles = null;
+        release();
+        await settle();
+      };
+    },
+    attach: (path: string) => targets().find(({ id }) => id === 'assistant.chat')!.composer!.attach({ kind: 'file', path }),
     breakChatList: () => (unreadable = true),
     select: async (chat: string | null) => {
       selectListeners.forEach((listener) => listener('assistant.chat', undefined, chat));
