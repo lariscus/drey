@@ -193,6 +193,15 @@ describe('VaultChatNoteStore — create', () => {
     expect(parseChatNote(unbound).frontmatter.note).toBeNull();
   });
 
+  it('writes and lists the thing a chat belongs to', async () => {
+    const vault = fakeVault();
+    const store = new VaultChatNoteStore(vault.ports);
+    const path = await store.create({ text: 'Bound', provider: 'zai-glm', model: null, about: 'demo::T: 1' });
+    expect(vault.files.get(path)).toContain('about: "demo::T: 1"');
+    await store.create({ text: 'Other', provider: 'zai-glm', model: null });
+    expect((await store.list()).map(({ title, about }) => [title, about])).toEqual(expect.arrayContaining([['Bound', 'demo::T: 1'], ['Other', undefined]]));
+  });
+
   it('list surfaces the note binding as the document, newest first', async () => {
     const vault = fakeVault({
       'chats/2026/09/2026-09-13-old.md': '---\nkind: chat\ntitle: Old\nnote: "v1::a.md"\nupdated: "2026-09-13T10:00:00"\n---\n',

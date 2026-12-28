@@ -97,13 +97,14 @@ export class McpClientManager {
 
   constructor(private readonly deps: McpClientManagerDeps) {}
 
-  /** Brings the connections in line with the configured servers. */
-  sync(servers: readonly McpClientServer[]): void {
+  /** Brings the connections in line with the configured servers; resolves when those that are not wanted any more have ended. */
+  async sync(servers: readonly McpClientServer[]): Promise<void> {
+    const ending: Promise<void>[] = [];
     const wanted = new Map(servers.filter((s) => s.enabled).map((s) => [s.id, s]));
     for (const [id, connection] of this.connections) {
       const next = wanted.get(id);
       if (next === undefined || JSON.stringify(next.transport) !== connection.signature) {
-        void this.drop(id);
+        ending.push(this.drop(id));
       } else {
         connection.server = next;
       }
@@ -113,6 +114,7 @@ export class McpClientManager {
         this.open(server);
       }
     }
+    await Promise.all(ending);
   }
 
   /** Drops and re-opens one connection (Settings → "Reconnect"). */

@@ -6,6 +6,8 @@ import type { VaultStatus } from '../../shared/plugin-api/vault-types';
 export interface ProjectPorts {
   activeVaultId(): string | null;
   listVaults(): readonly VaultStatus[];
+  /** The folders of the workspaces that are not open too. */
+  listAllVaults(): readonly VaultStatus[];
   listWorkspaces(): readonly RuledWorkspace[];
 }
 
@@ -28,6 +30,28 @@ export class TurnProject {
   /** Runs a turn, or a part of one, that stays with the project in front now. */
   within<T>(work: () => Promise<T>): Promise<T> {
     return this.turn.getStore() === undefined ? this.turn.run(this.begin(), work) : work();
+  }
+
+  /** Runs `work` in the workspace with that id, whichever is in front; null: it is not there. `id` null: there was none, and there is none now. */
+  in<T>(id: string | null, work: () => Promise<T>): Promise<T> | null {
+    const workspaces = this.inFront.listWorkspaces();
+    const workspace = workspacesUnread(workspaces) ? undefined : workspaces.find((one) => (id === null ? one.active : one.id === id));
+    if (id === null) {
+      return workspace === undefined ? this.turn.run(this.begin(), work) : null;
+    }
+    if (workspace === undefined) {
+      return null;
+    }
+    const main = workspace.sources[0]?.vaultId ?? null;
+    const all = this.inFront.listAllVaults();
+    const vaults = workspace.sources.flatMap(({ vaultId }) => all.filter((vault) => vault.id === vaultId)).map((vault) => ({ ...vault, active: vault.id === main }));
+    return this.turn.run({ activeVaultId: main, vaults, workspace }, work);
+  }
+
+  /** The id of the open workspace; null: none is. */
+  workspaceId(): string | null {
+    const workspaces = this.listWorkspaces();
+    return workspacesUnread(workspaces) ? null : (workspaces.find(({ active }) => active)?.id ?? null);
   }
 
   runs(): boolean {

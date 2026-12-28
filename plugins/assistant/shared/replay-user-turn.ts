@@ -10,6 +10,7 @@
 import type { ChatMessage } from '../../../shared/llm';
 import { namedOnly, ridesAlong } from '../../../shared/conversation';
 import type { ChatNoteTurn, ChatSkillMeta } from './chat-note.js';
+import { timeLine } from './time-line.js';
 
 /** Reads one attachment of the owner's turn `turn` (its index in the note) fresh; `null` = missing/unreadable. */
 export type AttachmentReader = (path: string, turn: number) => Promise<string | null>;
@@ -58,7 +59,9 @@ export async function replayUserTurn(
   const anyClosed = quoteClosed || shut.length > 0 || refusals.some((refusal) => refusal !== null);
   // A message sent with the body of a file now refused is not replayed as sent.
   const sent = anyClosed ? undefined : options.sent?.get(index);
-  let content = sent ?? (quoteClosed ? withoutQuote(turn.text) : turn.text);
+  const time = timeLine(turn.at);
+  const text = quoteClosed ? withoutQuote(turn.text) : turn.text;
+  let content = sent ?? (time === null ? text : appendLine(time, text));
   const open = (turn.meta.skills ?? []).filter(({ vaultId, path }) => !shut.some((one) => one.vaultId === vaultId && one.path === path));
   if (sent === undefined && open.length > 0) {
     content = appendLine(content, `[the owner put a skill on this message: ${open.map(({ name }) => name).join(', ')}. Its text is not repeated here]`);

@@ -2,14 +2,21 @@ import type { ConversationThreadMeta } from '../../../shared/plugin-api/renderer
 import type { ChatSummary } from '../shared/chat-note.js';
 import { noteTitleOf, pathOfDocKey } from './work.js';
 
-/** The chats as the one list draws them: the open document's under its title, the others with the note they are about. */
-export function chatMetas(chats: readonly ChatSummary[], openKey: string | null): ConversationThreadMeta[] {
+/** The open document, the key of the open thing, and what a thing is called; null: it is gone. */
+export interface MetasOpen {
+  readonly document: string | null;
+  readonly thing: string | null;
+  titleOf(thing: string): string | null;
+}
+
+/** The chats as the one list draws them: those of the open document or thing under its title, the others with what they are about. */
+export function chatMetas(chats: readonly ChatSummary[], open: MetasOpen): ConversationThreadMeta[] {
   return chats.map((chat) => {
     const meta = { id: chat.path, title: chat.title, updatedAt: chat.updated ?? '' };
-    if (chat.note === null) {
+    const title = chat.note !== null ? noteTitleOf(pathOfDocKey(chat.note)) : chat.about === undefined ? null : open.titleOf(chat.about);
+    if (title === null) {
       return { ...meta, about: '' };
     }
-    const title = noteTitleOf(pathOfDocKey(chat.note));
-    return chat.note === openKey ? { ...meta, about: '', group: title } : { ...meta, about: title };
+    return (chat.note !== null ? chat.note === open.document : chat.about === open.thing) ? { ...meta, about: '', group: title } : { ...meta, about: title };
   });
 }

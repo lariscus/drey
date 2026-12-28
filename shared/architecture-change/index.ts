@@ -7,7 +7,7 @@ export type { CodeCaller, CodeFacts, CodeReading, ExportedName, KnownDecision } 
 export { comparePage } from './compare-pages';
 export { namedComponents } from './component-names';
 export { isRefused, sentenceOf, type Finding, type FindingKind, type FindingNames, type FindingWeight } from './findings';
-export { withNamedSigns } from './hidden-signs';
+export { hiddenSigns, withNamedSigns } from './hidden-signs';
 export { parseChange } from './parse-change';
 export { isId, memberOf, movedIn, ownerOf } from './planned-change';
 export type { PagePlace, PageStep, PlannedAsk, PlannedChange, PlannedComponent, PlannedDecision, PlannedEdge, PlannedItem } from './planned-change';

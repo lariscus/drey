@@ -46,6 +46,14 @@ describe('the skills as a slash source', () => {
     expect(review).toEqual({ label: 'Review', insert: 'Body of Review' });
   });
 
+  it('names the plugin a skill comes from, and finds it by that', async () => {
+    const { picked, rows } = open([...LIST, view('Tides', { from: 'Harbour', vaultId: 'agent-plugin:harbour' })]);
+    const [tides, ...others] = await rows('harb');
+    expect([tides!.label, tides!.description, others]).toEqual(['Tides', 'Harbour · Tides line', []]);
+    tides!.run!();
+    expect(picked).toMatchObject([{ name: 'Tides', vaultId: 'agent-plugin:harbour' }]);
+  });
+
   it('fills the input of another conversation, and never with a skill of a private folder', async () => {
     const rows = await open().rows('', 'tickets.chat');
     expect(rows.map(({ label, insert }) => [label, insert])).toEqual([['Reports', 'Body of Reports'], ['Minutes', 'Body of Minutes'], ['Review', 'Body of Review']]);

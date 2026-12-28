@@ -9,6 +9,7 @@ import type { ChatNoteTurn } from '../shared/chat-note.js';
 import { CARD_RENDERER, type ContextChipData, type QuestionData, type QuestionSendData, type TaskBlockData, type ViewProposalData, type WrittenData } from './card-renderers.js';
 import type { CardState } from './chat-questions.js';
 import { baseName } from './dom.js';
+import { abilityCards } from './ability-card.js';
 import { leftCards } from './left-card.js';
 import { reportCards, savable, saveCards, SAVE_ACTION } from './report-card.js';
 import { webCard } from './web-card.js';
@@ -112,5 +113,5 @@ function goOnCards({ id, turn, next }: ModelTurn): ConversationCard[] {
 
 /** The Assistant's cards of one answer. */
 export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn, decided: ViewDecided = () => false): ModelTurnCards {
-  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...reportCards(at), ...viewCards(at, decided), ...questionCards(at), ...webCards(at), ...goOnCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
+  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...abilityCards(at), ...reportCards(at), ...viewCards(at, decided), ...questionCards(at), ...webCards(at), ...goOnCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
 }

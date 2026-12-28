@@ -4,9 +4,9 @@
  * tool a chat may be offered how its files are found, or that it holds none (`tool-files.spec.ts` finds one that is
  * missing). Any other tool, such as one of a server the owner connected, is asked for whatever reads like a path.
  */
-import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
-import { isAccessRefusal } from '../../../shared/vault-tools';
-import { ENDING, pathsIn } from './named-files.js';
+import type { AbilityDone } from '../../../shared/plugin-api';
+import type { ChatCardEntry, ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
+import { ENDING, isAccessRefusal, pathsIn } from '../../../shared/vault-tools';
 
 /** A file as the entry names it. */
 export interface ToolFile {
@@ -50,7 +50,7 @@ const EMPTY = /^(Error:|This tool ran, but its answer is left out|$)/;
 
 export function toolSteps(turn: Pick<ChatNoteTurn, 'tool'>): readonly ToolStep[] {
   return turn.tool.flatMap((entry, at) => {
-    const files = entry.kind === 'edit' ? (entry.after === undefined ? [] : [{ path: entry.path }]) : entry.kind === 'call' ? filesOf(entry, answerOf(turn.tool, at, entry.id)) : [];
+    const files = entry.kind === 'edit' ? (entry.after === undefined ? [] : [{ path: entry.path }]) : entry.kind === 'card' ? cardFiles(entry) : entry.kind === 'call' ? filesOf(entry, answerOf(turn.tool, at, entry.id)) : [];
     return files.length === 0 ? [] : [{ at, files }];
   });
 }
@@ -61,13 +61,23 @@ function answerOf(entries: readonly ChatToolEntry[], at: number, id: string): st
   return answer?.kind === 'result' ? answer.content : '';
 }
 
-function filesOf({ name, arguments: raw, vault: worked, folders }: Extract<ChatToolEntry, { kind: 'call' }>, answer: string): readonly ToolFile[] {
+function filesOf({ name, arguments: raw, vault: worked, folders, done }: Extract<ChatToolEntry, { kind: 'call' }>, answer: string): readonly ToolFile[] {
+  if (done !== undefined) {
+    // An error came without a word on its files.
+    return [...pathsIn(raw, ...(answer.startsWith('Error:') ? [answer] : [])).map(guess), ...doneFiles(done)];
+  }
   const args = objectOf(raw);
   const named = worked ?? args['vault'];
   const vault = typeof named === 'string' && named !== '' && named !== 'all' ? { vault: named } : {};
   const finder = FINDERS.get(name);
   return finder === undefined ? pathsIn(raw, answer).map(guess) : finder({ args, answer, vault, ...(folders === undefined ? {} : { folders }) });
 }
+
+/** The files a plugin said the answer of its ability holds. */
+const doneFiles = (done: AbilityDone | undefined): readonly ToolFile[] => (done?.files ?? []).map(({ path, vaultId, of }) => ({ path, vault: vaultId, ...(of === undefined ? {} : { of }) }));
+
+/** The files a card's answer holds; an error came without a word on them. */
+const cardFiles = ({ state, answer = '', done }: ChatCardEntry): readonly ToolFile[] => [...(state === 'failed' ? pathsIn(answer).map(guess) : []), ...doneFiles(done)];
 
 const guess = (path: string): ToolFile => ({ path, of: 'guess', loose: true });
 

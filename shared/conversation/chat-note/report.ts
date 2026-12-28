@@ -7,7 +7,7 @@
 import { normalizeEol } from './frontmatter.js';
 import { parseToolLine } from './lines.js';
 import { parseChatNote } from './parse.js';
-import { turnHeading } from './speaker.js';
+import { withoutOwnMarks } from './own-marks.js';
 import { TOOL_FENCE_TAG, type ChatNoteTurn, type ChatReportEntry, type ChatToolEntry } from './types.js';
 import { toolEntryLine } from './write.js';
 
@@ -69,12 +69,6 @@ export function settleReport(noteText: string, at: ReportAt, outcome: ReportOutc
   return changed === null ? null : normalized.slice(0, start) + changed.join('\n') + normalized.slice(end);
 }
 
-/** A heading of the report that reads as a turn's own (`## User`) goes one level down, or it would cut the answer in two. */
-function asAnswer(text: string): string {
-  const lines = text.split('\n');
-  return lines.map((line, i) => (turnHeading(line, lines[i + 1]) === null ? line : `#${line}`)).join('\n');
-}
-
 /** The turn with the waiting line replaced, and `kept` before the fence it stands in. */
 function withoutText(segment: readonly string[], id: string, lines: readonly string[], kept: string | null): string[] | null {
   const at = segment.findIndex((line) => {
@@ -85,7 +79,7 @@ function withoutText(segment: readonly string[], id: string, lines: readonly str
   if (at < 0 || fence < 0) {
     return null;
   }
-  return [...segment.slice(0, fence), ...(kept === null ? [] : [asAnswer(kept), '']), ...segment.slice(fence, at), ...lines, ...segment.slice(at + 1)];
+  return [...segment.slice(0, fence), ...(kept === null ? [] : [withoutOwnMarks(kept), '']), ...segment.slice(fence, at), ...lines, ...segment.slice(at + 1)];
 }
 
 /** The turn with a fence of its own at the end: an answer may have none. */

@@ -1,6 +1,8 @@
 import type { ChangeStep, StepRange } from '../shared/change-steps';
 import type { AcceptOutcome, AcceptRequest } from '../shared/ipc/change-steps';
 import type { ConfigChange } from '../shared/config/config-change';
+import type { ToolApprovalMode } from '../shared/config/schema';
+import type { AgentPluginOutcome, AgentPluginPick, AgentPluginView } from '../shared/ipc/agent-plugins';
 import { contextBridge, ipcRenderer, IpcRendererEvent, webUtils } from 'electron';
 import {
   AppConfig,
@@ -521,6 +523,18 @@ const dreyApi: DreyApi = {
   skillInTab: (at: SkillPlace): Promise<SkillInTab | null> => ipcRenderer.invoke(IPC_CHANNELS.skillsInTab, at),
   useSkillVersion: (at: SkillPlace, seen: string): Promise<SkillPressOutcome> => ipcRenderer.invoke(IPC_CHANNELS.skillsUse, at, seen),
   setSkillByItself: (at: SkillPlace, byItself: boolean): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.skillsByItself, at, byItself),
+  // The folders he connected. His agreement comes on this channel and no other way.
+  pickAgentPlugin: (title: string): Promise<AgentPluginPick> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsPick, title),
+  listAgentPlugins: (): Promise<readonly AgentPluginView[]> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsList),
+  agreeToAgentPlugin: (folder: string, seen: string): Promise<AgentPluginOutcome> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsAgree, folder, seen),
+  setAgentPluginEnabled: (name: string, enabled: boolean): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsEnabled, name, enabled),
+  setAgentPluginApproval: (name: string, server: string, approval: ToolApprovalMode): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsApproval, name, server, approval),
+  removeAgentPlugin: (name: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsRemove, name),
+  onAgentPluginsChanged: (listener: () => void): (() => void) => {
+    const wrapped = (): void => listener();
+    ipcRenderer.on(IPC_CHANNELS.agentPluginsChanged, wrapped);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.agentPluginsChanged, wrapped);
+  },
   onSkillsChanged: (listener: () => void): (() => void) => {
     const wrapped = (): void => listener();
     ipcRenderer.on(IPC_CHANNELS.skillsChanged, wrapped);

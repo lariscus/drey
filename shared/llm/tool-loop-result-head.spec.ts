@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { ToolCallEvent } from './llm';
+import type { ToolCallEvent, ToolSpec } from './llm';
 import { resultHeadOf, runToolLoop, type ToolLoopPort } from './tool-loop';
+
+describe('the tools of a loop', () => {
+  it('can grow while it runs: one that comes with an answer is called in the next round', async () => {
+    const spec = (name: string): ToolSpec => ({ name, description: '.', parameters: { type: 'object', properties: {} } });
+    const tools = [spec('guide')];
+    const order = ['guide', 'later'];
+    const ran: string[] = [];
+    const port: ToolLoopPort = {
+      request: async () => ({ text: '', toolCalls: order.length === 0 ? [] : [{ id: order[0]!, type: 'function', function: { name: order.shift()!, arguments: '{}' } }], truncated: false }),
+      emptyReply: () => new Error('done'),
+    };
+    await runToolLoop([{ role: 'user', content: 'go' }], { tools, onToolCall: async (name) => (ran.push(name), name === 'guide' && tools.push(spec('later')), 'ok') }, port).catch(() => undefined);
+    expect(ran).toEqual(['guide', 'later']);
+  });
+});
 
 /** req-777: the loop's `end` event carries the head of the result exactly as the model received it. */
 describe('the head of a tool result (req-777)', () => {

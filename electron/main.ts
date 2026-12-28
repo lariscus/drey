@@ -487,6 +487,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       noteHistory: built.noteHistory,
       changeSteps: built.changeSteps,
       skills: built.skills,
+      agentPlugins: built.agentPlugins,
       vaultManager,
       workspaces: built.workspaces,
       dailyNotes,
@@ -511,7 +512,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       blockedSites,
       toolApprovalBridge,
       openDocsBridge,
-      syncMcpClients: () => mcpClients.sync(appConfig.get().tools.servers),
+      syncMcpClients: () => void built.syncToolServers(),
       exitBridge,
       externalFiles,
       stdioBridgePath,
@@ -604,7 +605,8 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     // bundle fetches.
 
     await syncMcpHttpTransport(mcpHttp, appConfig);
-    mcpClients.sync(appConfig.get().tools.servers);
+    await built.agentPlugins.ready;
+    void built.syncToolServers();
     // Start watching if the stored config enables it (ADR-0045).
     await vaultWatcher.syncFromConfig();
     startupMark('MCP transport + vault watcher synced');

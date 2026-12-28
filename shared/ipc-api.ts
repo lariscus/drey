@@ -49,6 +49,7 @@ import type { ServiceIpc } from './ipc/service';
 import type { ConversationIpc } from './ipc/conversation';
 import type { ChangeStepsIpc } from './ipc/change-steps';
 import type { SkillsIpc } from './ipc/skills';
+import type { AgentPluginsIpc } from './ipc/agent-plugins';
 import type { NotesIpc } from './ipc/notes';
 import type { PluginProjectsIpc } from './ipc/plugin-projects';
 import type { PluginsIpc } from './ipc/plugins';
@@ -68,6 +69,7 @@ export type * from './ipc/vault';
 export type * from './ipc/notes';
 export type * from './ipc/change-steps';
 export type * from './ipc/skills';
+export type * from './ipc/agent-plugins';
 export type * from './ipc/llm';
 export type * from './ipc/tags';
 export type * from './ipc/topic-page';
@@ -103,6 +105,7 @@ export interface DreyApi
     NotesIpc,
     ChangeStepsIpc,
     SkillsIpc,
+    AgentPluginsIpc,
     LlmIpc,
     TagsIpc,
     TopicIpc,

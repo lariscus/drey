@@ -19,6 +19,7 @@ export {
   type DiscoveryInput,
 } from './plugin-discovery';
 export { PluginConfigStore } from './plugin-config-store';
+export { DREY_TOOL_NAMES } from './drey-tool-names';
 export { judgeRead, type JudgeReadDeps } from './judge-read';
 export { assistantVaultOptions, buildLlmContext } from './plugin-context';
 /** For the owner's own versions (`electron/own-versions/`). */

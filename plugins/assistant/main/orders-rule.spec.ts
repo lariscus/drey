@@ -4,7 +4,7 @@ import { ordersRule } from './orders-rule';
 import { systemLayers, type SystemPromptInput } from './system-prompt';
 
 /** What the prompt says of a message with orders in it, and that no other part of it says the opposite. */
-const BASE: SystemPromptInput = { mode: 'ask', tools: { vault: { write: 'confirm' } }, document: { path: 'trips/2030.md' }, vaults: [], scopeVaultIds: null, now: new Date(2030, 0, 1) };
+const BASE: SystemPromptInput = { mode: 'ask', tools: { vault: { write: 'confirm' } }, document: { path: 'trips/2030.md' }, vaults: [], scopeVaultIds: null };
 const prompt = (over: Partial<SystemPromptInput> = {}): string => systemLayers({ ...BASE, ...over }).map(({ text }) => text).join('\n\n');
 const RULE = 'Questions and orders:';
 const INTO_THAT_FILE = 'is an order to write it into that file, also when another document is open';

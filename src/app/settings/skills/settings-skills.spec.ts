@@ -33,6 +33,12 @@ describe('Settings, Assistant, Skills', () => {
     expect(list.setByItself).toHaveBeenCalledWith(expect.objectContaining({ name: 'Reports' }), false);
   });
 
+  it('names the plugin a skill comes from, which switches it and takes it away', () => {
+    const { rows, versions, switches } = draw([skill('Tides', { state: 'in-use', pressedAt: day, from: 'Harbour' })]);
+    expect(versions).toEqual(['From the plugin Harbour']);
+    expect([switches[0]!.checked, switches[0]!.disabled, rows[0]!.querySelector<HTMLElement>('.switch')!.title, rows[0]!.querySelectorAll('button').length]).toEqual([true, true, 'Switched with its plugin', 0]);
+  });
+
   it('tells why one that is switched on does not go along', () => {
     const { versions } = draw([skill('Reports', { state: 'in-use', pressedAt: day, left: 'no-room' })]);
     expect(versions[0]).toBe('In use since Dec 27 Not offered: too many skills. Switch one off or shorten its line.');

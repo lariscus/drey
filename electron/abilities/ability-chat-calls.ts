@@ -1,0 +1,163 @@
+/**
+ * The abilities' tools in one answer of a chat (ADR-0204): which the model is offered, and the way of a call: it runs,
+ * it waits on a card, or it does not run, and the model hears why.
+ */
+import { randomUUID } from 'node:crypto';
+import type { AbilityArgs, AbilityConversation } from '../../shared/plugin-api';
+import type { ToolSpec } from '../../shared/llm';
+import { OWN_TABS_SOURCE } from '../../shared/vault-tools';
+import type { RegisteredAbility } from './ability-registry';
+import { natureOf, ruleInChat, type CallNature, type ChatStands } from './ability-rule';
+import { AbilityGone, cardOf, runAbility, specOf, type CallFacts, type OwnedTool } from './ability-run';
+import type { TextJudge } from './judged-text';
+
+/** Asks about one call that reaches the world, unless the owner chose *Always allow* for the tool. */
+export interface WorldQuestion {
+  readonly ability: string;
+  readonly source: string;
+  readonly tool: string;
+  readonly title: string;
+  readonly args: AbilityArgs;
+  /** Asked in any case: the chat read one of his own tabs. */
+  readonly once: boolean;
+  readonly foreign: readonly string[];
+}
+
+export interface ChatCallPorts extends TextJudge {
+  readonly abilities: () => readonly RegisteredAbility[];
+  readonly askWorld: (question: WorldQuestion, signal: AbortSignal) => Promise<boolean>;
+  readonly log: (message: string) => void;
+}
+
+export interface ChatCallRequest {
+  readonly conversation: AbilityConversation;
+  /** The names the answer's other tools have. */
+  readonly taken: ReadonlySet<string>;
+  /** The model can read guides in this answer. */
+  readonly guides: boolean;
+  readonly web: boolean;
+  /** Whether the chat read something private, now. */
+  readonly bound: () => boolean;
+  /** The sources of text from others it read, now. */
+  readonly foreign: () => readonly string[];
+  readonly vaultIds: readonly string[];
+  readonly workspaceId: string | null;
+  readonly mayReadPrivate: boolean;
+}
+
+/** What a call answers, with the marks its chat gets before the model reads it. */
+export interface ChatCallResult {
+  readonly text: string;
+  readonly private?: true;
+  readonly foreign?: readonly string[];
+}
+
+export interface ChatCalls {
+  /** What the model is offered from the start. */
+  readonly specs: readonly ToolSpec[];
+  /** What comes once it read the guide `id`; each tool once. */
+  afterGuide(id: string): readonly ToolSpec[];
+  has(name: string): boolean;
+  run(name: string, args: AbilityArgs, signal: AbortSignal): Promise<ChatCallResult>;
+}
+
+const PRIVATE = 'Error: this chat read something private, and this call would hand words of it on. It does not run here. Tell the user what you would have done instead.';
+const NO_WEB = 'Error: this call reaches the internet, and the Web button is off. Nothing was sent. Tell the user that it needs the Web button.';
+const waits = (button: string | undefined): string =>
+  `The user has to agree. A card with exactly this input stands under your answer, and it runs when he presses ${button === undefined ? 'its button' : `"${button}"`}. It has not run yet, so do not say that it is done, and do not call it again for the same thing.`;
+const WAITS_ALREADY = 'Error: a card for exactly this call stands under your answer already. No second one was made.';
+
+export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatCalls {
+  const { conversation } = request;
+  const stands = (): ChatStands => ({ private: request.bound(), pointed: conversation.pointed, web: request.web });
+  const offered = new Map<string, OwnedTool>();
+  const asked = new Set<string>();
+  const add = (owner: RegisteredAbility, which: (tool: OwnedTool['tool']) => boolean): readonly ToolSpec[] =>
+    owner.tools.filter(which).flatMap((tool) => {
+      if (offered.has(tool.name) || neverHere(tool, stands())) {
+        return [];
+      }
+      if (request.taken.has(tool.name)) {
+        ports.log(`the tool "${tool.name}" of the ability "${owner.ability.id}" is not offered: another tool of the call has that name`);
+        return [];
+      }
+      offered.set(tool.name, { owner, tool });
+      return [specOf(tool)];
+    });
+  const read = new Set(conversation.guidesRead);
+  const specs = ports.abilities().flatMap((owner) => {
+    const all = !owner.guided || !request.guides || read.has(owner.ability.guide?.id ?? '');
+    return add(owner, (tool) => all || tool.first !== undefined);
+  });
+  const facts = (): CallFacts => ({
+    id: randomUUID(),
+    from: 'chat',
+    foreign: request.foreign(),
+    workspaceId: request.workspaceId,
+    vaultIds: request.vaultIds,
+    mayReadPrivate: request.mayReadPrivate,
+  });
+  const waitFor = async (one: OwnedTool, args: AbilityArgs, nature: CallNature, stop: AbortSignal): Promise<ChatCallResult> => {
+    const key = JSON.stringify([one.tool.name, args]);
+    if (asked.has(key)) {
+      return { text: WAITS_ALREADY };
+    }
+    const made = await cardOf(ports, one, args, { facts: facts(), stop, nature });
+    if (!('ask' in made)) {
+      return { ...marksOf(made.marks), text: made.said.startsWith('Error:') ? made.said : `Error: ${made.said}` };
+    }
+    asked.add(key);
+    conversation.onAsk(made.ask);
+    return { ...marksOf(made.marks), text: waits(made.ask.button) };
+  };
+  const run = async (one: OwnedTool, args: AbilityArgs, stop: AbortSignal): Promise<ChatCallResult> => {
+    const nature = natureOf(one.tool, args);
+    const rule = ruleInChat(nature, stands());
+    if (rule === 'private' || rule === 'no-web') {
+      return { text: rule === 'private' ? PRIVATE : NO_WEB };
+    }
+    if (rule === 'card') {
+      return waitFor(one, args, nature, stop);
+    }
+    const { ability } = one.owner;
+    const foreign = request.foreign();
+    if (nature.outside === 'world' && !(await ports.askWorld({ ability: ability.id, source: ability.name, tool: one.tool.name, title: one.tool.title, args, once: foreign.includes(OWN_TABS_SOURCE), foreign }, stop))) {
+      return { text: 'The user declined this call.' };
+    }
+    const { judged, done } = await runAbility(ports, one, args, { facts: facts(), stop, nature });
+    conversation.onDone(done);
+    return { ...marksOf(judged), text: judged.text };
+  };
+  return {
+    specs,
+    afterGuide: (id) => ports.abilities().flatMap((owner) => (owner.guided && owner.ability.guide?.id === id ? add(owner, () => true) : [])),
+    has: (name) => offered.has(name),
+    run: async (name, args, signal) => {
+      const one = offered.get(name);
+      if (one === undefined) {
+        return { text: `Error: there is no tool "${name}" in this call.` };
+      }
+      try {
+        return await run(one, args, signal);
+      } catch (error) {
+        if (error instanceof AbilityGone) {
+          return { text: goneText(one.owner.ability.name) };
+        }
+        throw error;
+      }
+    },
+  };
+}
+
+/** A tool that says for all its calls that they cannot run in this chat is not offered. */
+function neverHere(tool: OwnedTool['tool'], stands: ChatStands): boolean {
+  const rule = typeof tool.outside === 'function' ? 'runs' : ruleInChat(natureOf(tool, {}), stands);
+  return rule === 'private' || rule === 'no-web';
+}
+
+const marksOf = (marks: { readonly private: boolean; readonly foreign: readonly string[] }): Omit<ChatCallResult, 'text'> => ({
+  ...(marks.private ? { private: true as const } : {}),
+  ...(marks.foreign.length === 0 ? {} : { foreign: marks.foreign }),
+});
+
+const goneText = (name: string): string => `Error: ${name} was switched off, so there is no answer. A call that was running may have been done. Say so, and do not try again.`;

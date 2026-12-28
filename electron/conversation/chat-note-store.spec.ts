@@ -32,7 +32,7 @@ function harness(inFront?: { id: string }) {
       [...files.keys()].filter((p) => under === undefined || p.startsWith(`${under}/`)),
   } as unknown as ChatNoteStoreDeps['vaultManager'];
   const log = vi.fn();
-  const home = inFront === undefined ? undefined : new TurnProject({ activeVaultId: () => inFront.id, listVaults: () => [], listWorkspaces: () => [] });
+  const home = inFront === undefined ? undefined : new TurnProject({ activeVaultId: () => inFront.id, listVaults: () => [], listAllVaults: () => [], listWorkspaces: () => [] });
   const store = createChatNoteStore({
     vaultManager,
     ...(home === undefined ? {} : { project: home }),

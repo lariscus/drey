@@ -97,6 +97,27 @@ function reportNote(entry: ChatToolEntry, open: UserTurnOptions['filedOpen']): s
     : [`[The report you handed over waits under this answer; the owner has not said yet where it goes, so it is no note. Its text:\n${entry.text ?? ''}\n]`];
 }
 
+/** What the model knows of a call that waited for the owner's click. */
+function cardNote(entry: ChatToolEntry, closed: boolean, whole: boolean): string[] {
+  if (entry.kind !== 'card') {
+    return [];
+  }
+  const { tool } = entry.ask;
+  switch (entry.state) {
+    case 'open':
+      return [`[The card of ${tool} waits under this answer; the owner has not pressed it, so it has not run.]`];
+    case 'declined':
+      return [`[The owner discarded the card of ${tool}, so it did not run.]`];
+    case 'running':
+    case 'unsure':
+      return [`[The owner pressed the card of ${tool}, and no answer of it is here. It may have been done: look before you say so, and do not call it again without asking him.]`];
+    default: {
+      const answer = closed ? FILE_LEFT_OUT : whole ? (entry.answer ?? '') : replayedResult(entry.answer ?? '');
+      return [`[The owner pressed the card of ${tool}. It ran and answered:\n${answer}\n]`];
+    }
+  }
+}
+
 export interface ReplayResult {
   messages: ChatMessage[];
   /** Human-readable lines about degraded pieces (missing attachments). */
@@ -174,7 +195,7 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
     return;
   }
 
-  const reports = turn.tool.flatMap((entry) => reportNote(entry, filedOpen));
+  const reports = turn.tool.flatMap((entry, at) => [...reportNote(entry, filedOpen), ...cardNote(entry, closedAt.has(at), wholeResults === true)]);
   const madeToolCalls = turn.tool.some((entry) => entry.kind === 'call');
   let pendingCalls: ChatToolCall[] = [];
   const flushCalls = (): void => {

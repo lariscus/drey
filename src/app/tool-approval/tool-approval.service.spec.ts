@@ -56,6 +56,12 @@ describe('ToolApprovalService', () => {
     delete (window as { dreyApi?: unknown }).dreyApi;
   });
 
+  it('keeps the name he read with Always allow for a tool of a plugin', async () => {
+    service.enqueue({ ...request(1, 'ability:garden/garden_look'), sourceName: 'Garden: Look at the beds' });
+    await service.answer('always');
+    expect(stored.tools.abilities).toEqual({ 'garden/garden_look': { approval: 'allow', name: 'Garden: Look at the beds' } });
+  });
+
   it('asks one call at a time, in order', async () => {
     service.enqueue(request(1, 'brave'));
     service.enqueue(request(2, 'web'));

@@ -67,14 +67,14 @@ export class PluginMcpTools {
   }
 
   /** Runs one plugin tool by wire name; a refused name is `isError` text. */
-  async call(name: string, args: Readonly<Record<string, unknown>>): Promise<McpToolResult> {
+  async call(name: string, args: Readonly<Record<string, unknown>>, foreign: readonly string[] = []): Promise<McpToolResult> {
     const owner = this.ownerOf(name);
     const provider = owner === null ? undefined : this.providers.get(owner);
     if (provider === undefined) {
       return fail(`unknown tool "${name}" — see tools/list`);
     }
     try {
-      const result = await provider.call(name, args);
+      const result = await provider.call(name, args, foreign);
       return { content: [{ type: 'text', text: result.text }], ...(result.isError ? { isError: true } : {}), ...(result.foreign === undefined ? {} : { foreign: result.foreign }) };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);

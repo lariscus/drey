@@ -5,8 +5,11 @@ export function dayOfChat(id: string): string | null {
   return /^(\d{4}-\d{2}-\d{2})/u.exec(id.split('/').pop() ?? '')?.[1] ?? null;
 }
 
-/** The chats of a document or begun on a day, in the list's order. */
+/** The chats of a document, of a thing, or begun on a day, in the list's order. */
 export function chatsAt(chats: readonly ConversationMeta[], place: ModelChatPlace): readonly ConversationMeta[] {
+  if ('about' in place) {
+    return chats.filter(({ about }) => about === place.about);
+  }
   return chats.filter((chat) => ('document' in place ? chat.document === place.document : dayOfChat(chat.id) === place.day));
 }
 

@@ -11,6 +11,7 @@
  * re-exported from `shared/app-config.ts`.
  */
 import type { MainAppSettings, WebSearchSettings } from '../plugin-api/app-settings';
+import { normalizeAbilityApprovals } from './ability-approval';
 import { normalizeAssistant } from './assistant-name';
 import { isLocalEndpoint } from './local-endpoint';
 import { normalizeMcpKeys } from './mcp-keys';
@@ -408,6 +409,7 @@ function normalizeTools(raw: unknown, mcp: McpConfig): ToolsConfig {
     },
     webSearch: normalizeWebSearch(source['webSearch'], fallback.webSearch),
     servers: normalizeMcpServers(source['servers']),
+    abilities: normalizeAbilityApprovals(source['abilities']),
     maxRounds: normalizeToolRounds(source['maxRounds']),
   };
 }

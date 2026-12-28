@@ -21,3 +21,13 @@ export function guideReadSpec(list?: string): ToolSpec {
     },
   };
 }
+
+/** The guide a call of the tool asks for; empty: its arguments name none. */
+export function guideAsked(argsJson: string): string {
+  try {
+    const { id } = JSON.parse(argsJson || '{}') as { id?: unknown };
+    return typeof id === 'string' ? id.trim().toLowerCase() : '';
+  } catch {
+    return '';
+  }
+}

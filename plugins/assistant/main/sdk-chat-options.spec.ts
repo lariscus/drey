@@ -23,6 +23,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   finalTools: ['build'],
   toolGroups: ['writes'],
   guides: true,
+  abilities: { guidesRead: [], pointed: false, onAsk: noop, onDone: noop },
   sessionRef: 's-1',
   attachments: [],
   onDelta: noop,

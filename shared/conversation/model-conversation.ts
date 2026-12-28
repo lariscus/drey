@@ -19,6 +19,8 @@ export interface ModelAsk {
   readonly text: string;
   /** The document (doc key) a new chat binds to; null = none. */
   readonly document: string | null;
+  /** SDK 1.268: the thing a new chat belongs to; absent: none. */
+  readonly about?: string;
   /** The turn the base host handed over whole; absent = the conversation asks by itself (a Retry, an opening). */
   readonly turn?: TurnRequest;
   /** What the caller of `ask` gave for the responder alone. */
@@ -68,8 +70,8 @@ export interface StreamingTurn {
   readonly tools: readonly RunningTool[];
 }
 
-/** What a chat is placed on: a document (its bound chats; a new one binds to it) or a day (the chats begun then, unbound). */
-export type ModelChatPlace = { readonly document: string } | { readonly day: string };
+/** What a chat is placed on: a document or a thing of an ability (its chats; a new one binds to it), or a day (the chats begun then, unbound). */
+export type ModelChatPlace = { readonly document: string } | { readonly about: string } | { readonly day: string };
 
 export interface ModelAskOptions {
   /** The base host's whole turn: its parts ride instead of the responder's own. */

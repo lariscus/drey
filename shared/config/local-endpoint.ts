@@ -20,6 +20,12 @@ const LOOPBACK = new Set(['localhost', 'localhost.', '127.0.0.1', '[::1]', '::1'
 const LOOPBACK_V4 = /^127\.\d+\.\d+\.\d+$/;
 const LOOPBACK_MAPPED = /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/;
 
+/** Whether a URL's host is this computer. */
+export function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return LOOPBACK.has(host) || LOOPBACK_V4.test(host) || LOOPBACK_MAPPED.test(host);
+}
+
 export function isLocalEndpoint(provider: string | undefined | null, baseUrl: string | undefined | null, model: string | null | undefined): boolean {
   if ((provider !== 'lmstudio' && provider !== 'openai-compat') || CLOUD_MODEL_ID.test(model ?? '')) {
     return false;
@@ -27,8 +33,7 @@ export function isLocalEndpoint(provider: string | undefined | null, baseUrl: st
   try {
     // A URL without an http(s) scheme stays hosted (`localhost:1234` parses as the scheme `localhost:`).
     const url = new URL(baseUrl ?? '');
-    const host = url.hostname.toLowerCase();
-    return (url.protocol === 'http:' || url.protocol === 'https:') && (LOOPBACK.has(host) || LOOPBACK_V4.test(host) || LOOPBACK_MAPPED.test(host));
+    return (url.protocol === 'http:' || url.protocol === 'https:') && isLoopbackHost(url.hostname);
   } catch {
     return false;
   }

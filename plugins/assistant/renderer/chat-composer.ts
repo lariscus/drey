@@ -6,6 +6,7 @@
  * off; in another's it goes with the message that carried it.
  */
 import type { ComposerAttachSection, ConversationComposer, ConversationTarget, DreyPluginApi, TurnAttachment } from '../../../shared/plugin-api/renderer';
+import { withNamedSigns } from '../../../shared/architecture-change/hidden-signs';
 import { attachSections } from './attach-menu.js';
 import { fileMentions } from './composer-seams.js';
 import { createFileStager } from './composer-staging.js';
@@ -100,12 +101,14 @@ export function createChatComposer(deps: ChatComposerDeps): ConversationComposer
       return text === null ? null : { text, ...(file === null ? {} : { file }) };
     },
     dropSelection: () => state.parts.dropSelection(),
-    leads: () =>
-      state.parts.skills.all().map((chip) => ({
+    leads: () => [
+      ...state.things.all().map(({ key, title }) => ({ label: withNamedSigns(title), dropTitle: api.i18n.t('assistant.thing.remove'), drop: () => state.things.drop(key) })),
+      ...state.parts.skills.all().map((chip) => ({
         label: chip.draft === true ? api.i18n.t('assistant.skill.chip_draft', { name: chip.name }) : chip.name,
         dropTitle: api.i18n.t('assistant.skill.chip_remove'),
         drop: () => state.parts.skills.drop(chip),
       })),
+    ],
     // What the Web chip stands for is switched in Settings, and nothing tells a plugin: look again when he comes.
     visited: () => void shared.refreshWeb(),
   };
