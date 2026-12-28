@@ -4,6 +4,7 @@
  */
 import type { ChatMessage } from '../../llm';
 import { normalizeEol } from './frontmatter.js';
+import { fenceAround, withoutOwnMarks } from './own-marks.js';
 import { parseChatNote } from './parse.js';
 import { isKnownSpeaker, speakerOf } from './speaker.js';
 import {
@@ -143,13 +144,12 @@ export function serializeTurn(turn: ChatNoteTurn, name?: string): string {
     // A page's title may hold what ends a comment; written as an escape it reads back the same.
     out.push(`<!-- drey: ${JSON.stringify(Object.fromEntries(metaEntries)).replace(/-->/g, '--\\u003e')} -->`);
   }
-  // FOUR backticks (like the `document` fence): thinking tends to carry
-  // code fences of its own, and they must not close this one early.
   if (turn.thinking !== undefined && turn.thinking !== '') {
-    out.push('', '````' + THINKING_FENCE_TAG, turn.thinking, '````');
+    const fence = fenceAround(turn.thinking);
+    out.push('', fence + THINKING_FENCE_TAG, turn.thinking, fence);
   }
   if (turn.text !== '') {
-    out.push('', turn.text);
+    out.push('', withoutOwnMarks(turn.text));
   }
   if (turn.attachments.length > 0) {
     out.push('', ...turn.attachments.map(attachmentLine));

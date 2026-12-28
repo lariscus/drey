@@ -7,6 +7,7 @@
 import { normalizeEol } from './frontmatter.js';
 import { parseToolLine } from './lines.js';
 import { parseChatNote } from './parse.js';
+import { withoutOwnMarks } from './own-marks.js';
 import { turnHeading } from './speaker.js';
 import { TOOL_FENCE_TAG, type ChatNoteTurn, type ChatReportEntry, type ChatToolEntry } from './types.js';
 import { toolEntryLine } from './write.js';
@@ -69,10 +70,10 @@ export function settleReport(noteText: string, at: ReportAt, outcome: ReportOutc
   return changed === null ? null : normalized.slice(0, start) + changed.join('\n') + normalized.slice(end);
 }
 
-/** A heading of the report that reads as a turn's own (`## User`) goes one level down, or it would cut the answer in two. */
+/** A heading of the report that reads as a turn's own (`## User`) goes one level down, or it would cut the answer in two; nothing in it reads as a record of Drey's. */
 function asAnswer(text: string): string {
   const lines = text.split('\n');
-  return lines.map((line, i) => (turnHeading(line, lines[i + 1]) === null ? line : `#${line}`)).join('\n');
+  return withoutOwnMarks(lines.map((line, i) => (turnHeading(line, lines[i + 1]) === null ? line : `#${line}`)).join('\n'));
 }
 
 /** The turn with the waiting line replaced, and `kept` before the fence it stands in. */
