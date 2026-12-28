@@ -4,6 +4,9 @@ import { I18nPipe } from '../i18n';
 import { SettingsDefaultPrompts } from './default-prompts/settings-default-prompts';
 import { SettingsAssistantName } from './assistant-name/settings-assistant-name';
 import { SettingsLlm } from './llm/settings-llm';
+import { MemoryPage } from './memory/memory-page';
+import { MemorySettings } from './memory/memory-settings.service';
+import { SettingsMemory } from './memory/settings-memory';
 import { PluginFolderPage } from './plugin-folders/plugin-folder-page';
 import { PluginFolders } from './plugin-folders/plugin-folders.service';
 import { SettingsPluginFolders } from './plugin-folders/settings-plugin-folders';
@@ -14,30 +17,16 @@ import { SettingsTools } from './tools/settings-tools';
 /**
  * Settings → Assistant (req-491): the former LLM and Assistant tools pages on
  * one page -- its name, the model connection, then the tools, the web and the MCP
- * servers, the plugin folders (ADR-0204), the owner's skills (ADR-0181), then the default prompts (req-847). Each part keeps its own component; this one only frames them.
- * A page of a plugin folder takes its place while he reads it.
+ * servers, the plugin folders (ADR-0204), the memory (ADR-0208), the owner's skills (ADR-0181), then the default prompts (req-847). Each part keeps its own component; this one only frames them.
+ * A page of a plugin folder, or of the memory, takes its place while he reads it.
  */
 @Component({
   selector: 'app-settings-assistant',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, PluginFolderPage, SettingsAssistantName, SettingsDefaultPrompts, SettingsLlm, SettingsPane, SettingsPluginFolders, SettingsSkills, SettingsTools],
-  template: `
-    @if (folders.page(); as page) {
-      <app-plugin-folder-page [page]="page" />
-    } @else {
-      <app-settings-pane
-        [title]="'settings.assistant.title' | t"
-      >
-        <app-settings-assistant-name />
-        <app-settings-llm />
-        <app-settings-tools />
-        <app-settings-plugin-folders />
-        <app-settings-skills />
-        <app-settings-default-prompts />
-      </app-settings-pane>
-    }
-  `,
+  imports: [I18nPipe, MemoryPage, PluginFolderPage, SettingsAssistantName, SettingsDefaultPrompts, SettingsLlm, SettingsMemory, SettingsPane, SettingsPluginFolders, SettingsSkills, SettingsTools],
+  templateUrl: './settings-assistant.html',
 })
 export class SettingsAssistant {
   protected readonly folders = inject(PluginFolders);
+  protected readonly memory = inject(MemorySettings);
 }

@@ -136,7 +136,7 @@ export class TargetSender {
     const attachments = options.attachments ?? [];
     const parts = whole ? wholeParts(options) : { ...(blocks.length === 0 ? {} : { blocks: [...blocks] }), ...(attachments.length === 0 ? {} : { attachments: [...attachments] }) };
     sentIn.sent = true;
-    const handle = this.api.conversations.startTurn(target.id, { turnId: uid(), conversation, text, vaults, ...parts });
+    const handle = this.api.conversations.startTurn(target.id, { turnId: uid(), conversation, text, vaults, ...(options.typed === undefined ? {} : { typed: options.typed }), ...parts });
     state.turns.set(target.id, handle);
     if (whole) {
       state.working.set(target.id, ''); // the conversation runs the turn now: its `live()` holds his words too

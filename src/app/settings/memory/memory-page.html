@@ -1,0 +1,80 @@
+<!-- i18n: catalog -->
+<app-settings-pane [title]="'settings.memory.title' | t">
+  <h2 paneTitle class="crumbs">
+    <button type="button" class="icon-btn" data-action="back" [title]="'settings.memory.back' | t" [attr.aria-label]="'settings.memory.back' | t" (click)="memory.back($event.currentTarget)">
+      <app-icon name="arrow-left" />
+    </button>
+    <span class="from">{{ 'settings.assistant.title' | t }} /</span>
+    <span>{{ 'settings.memory.title' | t }}</span>
+  </h2>
+  @if (memory.fault() && draft() === null) {
+    <p class="status-error" role="alert">{{ memory.fault() }}</p>
+  }
+  @for (part of parts(); track part.about) {
+    <app-set-card [title]="part.name" [attr.data-memory]="part.about">
+      @if (part.problem) {
+        <div class="sc-block"><p class="sc-desc status-error" role="alert">{{ 'settings.memory.problem' | t: { reason: part.problem } }}</p></div>
+      }
+      @for (one of part.lines; track one.key) {
+        <div class="sc-block" [attr.data-line]="one.line.id">
+          @if (draft()?.key === one.key) {
+            @if (part.about === 'project') {
+              <input type="text" [attr.aria-label]="'settings.memory.line_title' | t" [value]="draft()!.title" (input)="type({ title: $any($event.target).value })" />
+            }
+            <textarea [rows]="part.about === 'project' ? 6 : 3" [attr.aria-label]="'settings.memory.line_text' | t" [value]="draft()!.text" (input)="type({ text: $any($event.target).value })"></textarea>
+            @if (memory.fault(); as fault) {
+              <p class="sc-desc status-error" role="alert">{{ fault }}</p>
+            }
+            <div class="answer">
+              <button type="button" class="ghost" data-action="cancel" (click)="draft.set(null)">{{ 'settings.memory.cancel' | t }}</button>
+              <button type="button" class="primary" data-action="save" (click)="save(one.line)">{{ 'settings.memory.save' | t }}</button>
+            </div>
+          } @else {
+            <div class="line">
+              <div class="sc-text">
+                <p class="sc-name">{{ one.title }}</p>
+                @if (one.text) {
+                  <p class="text">{{ one.text }}</p>
+                }
+                @if (one.meta) {
+                  <p class="sc-desc">{{ one.meta }}</p>
+                }
+              </div>
+              <span class="acts">
+                <button type="button" class="icon-btn" data-action="change" [title]="'settings.memory.change' | t" [attr.aria-label]="'settings.memory.change' | t" (click)="edit(one.line)"><app-icon name="pencil" /></button>
+                <button type="button" class="icon-btn" data-action="delete" [title]="'settings.memory.delete' | t" [attr.aria-label]="'settings.memory.delete' | t" (click)="memory.remove(one.line)"><app-icon name="trash" /></button>
+              </span>
+            </div>
+          }
+        </div>
+      } @empty {
+        @if (!part.problem) {
+          <div class="sc-block"><p class="sc-desc">{{ 'settings.memory.none' | t }}</p></div>
+        }
+      }
+      @if (part.removed.length > 0) {
+        <div class="sc-block">
+          <button type="button" class="fold" data-action="show-deleted" [attr.aria-expanded]="part.unfolded" (click)="fold(part.about)">
+            <app-icon [name]="part.unfolded ? 'chevron-down' : 'chevron-right'" />{{ 'settings.memory.deleted' | t: { n: part.removed.length } }}
+          </button>
+          @if (part.unfolded) {
+            @for (one of part.removed; track one.key) {
+              <div class="line" [attr.data-deleted]="one.line.id">
+                <div class="sc-text">
+                  <p class="sc-name">{{ one.title }}</p>
+                  @if (one.text) {
+                    <p class="text">{{ one.text }}</p>
+                  }
+                  @if (one.meta) {
+                    <p class="sc-desc">{{ one.meta }}</p>
+                  }
+                </div>
+                <button type="button" class="ghost acts" data-action="bring-back" (click)="memory.restore(one.line)">{{ 'settings.memory.bring_back' | t }}</button>
+              </div>
+            }
+          }
+        </div>
+      }
+    </app-set-card>
+  }
+</app-settings-pane>

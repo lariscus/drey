@@ -69,6 +69,8 @@ export interface AskOptions {
   readonly again?: true;
   /** On from an answer whose tool rounds were used up (`AskRequest.goOn`). */
   readonly goOn?: true;
+  /** What of it he typed himself, for a question that is asked once more (`AskRequest.typed`). */
+  readonly typed?: true | string;
   /** Not written in the composer: the skills and the selection that wait there are no part of it. */
   readonly apart?: true;
   /** The errand of a note this question starts (ADR-0176). */
@@ -88,6 +90,8 @@ export class AssistantState {
   private readonly conversation: ModelConversation;
   private readonly preparer: AskPreparer;
   private readonly listeners = new Set<() => void>();
+  /** The question that was taken out of the chat last, and what of it he typed. */
+  private taken: { readonly question: string; readonly typed?: true | string } | null = null;
   private readonly offs: (() => void)[];
   private bound: PanelWork | null = null;
   /** The errands started in this window, by the chat and the message each stands in: a Retry starts the errand again. */
@@ -277,7 +281,9 @@ export class AssistantState {
 
   /** Sends a question; false when it was not sent (so the composer can keep the text). */
   async ask(question: string, options: AskOptions = {}): Promise<boolean> {
-    const { turn, signal, ...data } = options;
+    const { turn, signal, ...own } = options;
+    const typed = this.taken?.question === question ? this.taken.typed : undefined;
+    const data = { ...own, ...(typed === undefined ? {} : { typed }) };
     // A card's answer is of the chat it stands in; a Retry asks for the chat it cut.
     const sent = await this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true || options.goOn === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
     this.preparer.ended(sent);
@@ -304,6 +310,7 @@ export class AssistantState {
         this.parts.addFile(attachment.path);
       }
     }
+    this.taken = removed === null ? null : { question: removed.text, ...(removed.meta.typed === undefined ? {} : { typed: removed.meta.typed }) };
     this.parts.skills.giveBack(removed?.meta.skills ?? []);
     return removed?.text ?? null;
   }

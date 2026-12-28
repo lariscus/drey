@@ -21,3 +21,4 @@ export * from './chat-lesson';
 export * from './chat-skill';
 export * from './report';
 export * from './card';
+export * from './memory';

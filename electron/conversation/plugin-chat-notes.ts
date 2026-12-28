@@ -28,6 +28,7 @@ function refusingChatNotes(pluginId: string): ChatNoteStore {
     markForeign: refuse,
     settleReport: refuse,
     setCard: refuse,
+    setMemory: refuse,
     setTitle: refuse,
   };
 }

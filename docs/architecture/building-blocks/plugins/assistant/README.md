@@ -47,7 +47,8 @@ This page opens the block *Assistant* of [Drey](../../../README.md#5-building-bl
 | [Plugin host](../../plugin-host/README.md) | Model calls with tools, vault access, workspaces, registries |
 | [Read point](../../read-point/README.md) | Verdict on each file that a turn carries or replays |
 | [Tasks](../tasks/README.md) | The task list behind its task tool |
-| Crew | Pia's **layers** (parts of the instructions: who she is, what she remembers), building, and the sentence for a request about tickets (`editor.workAnswer`) |
+| `PiaMemory` of the core | What stands in [the memory](../../../capabilities/pias-memory.md), and keeping, replacing and forgetting a line |
+| Crew | Pia's **layers** (parts of the instructions: who she is), building, and the sentence for a request about tickets (`editor.workAnswer`) |
 
 A turn starts in one of three ways: a question or order in the chat panel, an answer in a comment thread, or a review of a concept note. All three go through the same `ChatEngine`. The **Build** button of a note does not start a turn: it hands the note to Crew and leaves one line in the open chat, or in a new one, without asking a model.
 

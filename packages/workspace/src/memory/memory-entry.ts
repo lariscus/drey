@@ -35,7 +35,7 @@ export const MEMORY_INDEX_MAX_LINES = MEMORY_CAP;
 export const MEMORY_INDEX_MAX_CHARS = 6_000;
 /** An insight younger than this many days is new: it leads the index until sessions had a chance to use it. */
 export const MEMORY_FRESH_DAYS = 7;
-/** An insight neither used nor created for this many days, and never rated useful, is no longer used. */
+/** No rule reads it: age alone moves no entry (`memory-rank.ts`). Kept for the callers that still name it. */
 export const MEMORY_UNUSED_DAYS = 30;
 /** A dream is due after this many new insights since the last one (or when the memory is over its cap). */
 export const MEMORY_DREAM_NEW_ENTRIES = 5;

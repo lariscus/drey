@@ -70,6 +70,7 @@ import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
 import { createAbilities } from './abilities';
+import { createMemory, type MemoryPage } from './memory';
 import { createGuides } from './guides';
 import { atomicWriteFile } from './safe-file';
 import { deskDistDir } from './app-paths';
@@ -106,6 +107,8 @@ export interface AppServices {
   readonly skills: SkillShelf;
   /** The folders in the Agent Plugins form he connected (ADR-0204). */
   readonly agentPlugins: AgentPlugins;
+  /** What Pia remembers, for the settings (ADR-0208). */
+  readonly memoryPage: MemoryPage;
   /** Brings the tool servers in line with the settings and the connected folders. */
   readonly syncToolServers: () => Promise<void>;
   /** The save lock (ADR-0060), one per note across Drey and Drey Service. */
@@ -518,6 +521,16 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     reserved: DREY_TOOL_NAMES,
     log: (message) => consoleLog(message, 'warn'),
   });
+  // ADR-0208: what Pia remembers, in the owner's own files. Crew writes the same ones and takes the same locks.
+  const { memory, page: memoryPage } = createMemory({
+    newWorkspacesIn: () => (workspaces.isEnabled() ? workspaces.state().newWorkspacesIn : null),
+    workspaces: () => turnProject.listWorkspaces(),
+    readPoint,
+    serviceHome: serviceHomeOf(),
+    gitProgram,
+    changed: () => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.memoryChanged),
+    log: (message) => consoleLog(message, 'warn'),
+  });
   // Only where an installer replaces the folder of a running Drey, and where it was tried: on Linux the service runs from Drey's files.
   const installedOnWindows = app.isPackaged && process.platform === 'win32';
   const pluginsFolder = path.join(app.getPath('userData'), 'plugins');
@@ -601,6 +614,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTools,
     guides,
     abilities,
+    memory,
     skills: skills.reader,
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     packagedServers: () => agentPlugins.servers(),
@@ -691,6 +705,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     changeSteps,
     skills: skills.shelf,
     agentPlugins,
+    memoryPage,
     syncToolServers,
     noteLocks,
     vaultManager,

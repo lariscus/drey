@@ -16,6 +16,7 @@ import type { ConversationCard, ConversationCardContext, ConversationCardDrawn, 
 import type { ChatNoteTurn } from '../shared/chat-note.js';
 import { cardData } from './card-data.js';
 import { ABILITY_RENDERER, AbilityCardViews, THING_RENDERER } from './ability-card.js';
+import { MEMORY_RENDERER, MemoryRows } from './memory-row.js';
 import { pageCardRenderer, PAGE_RENDERER } from './page-card.js';
 import { PICTURE_RENDERER, pictureCardRenderer } from './picture-card.js';
 import { createCardRows } from './card-rows.js';
@@ -50,6 +51,7 @@ export const CARD_RENDERER = {
   report: REPORT_RENDERER,
   ability: ABILITY_RENDERER,
   thing: THING_RENDERER,
+  memory: MEMORY_RENDERER,
 } as const;
 
 /**
@@ -202,5 +204,6 @@ export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch, repor
     leftCardRenderer(api, DRAWN_TARGETS),
     reports.renderer(DRAWN_TARGETS),
     ...new AbilityCardViews(api).renderers(DRAWN_TARGETS),
+    new MemoryRows(api).renderer(DRAWN_TARGETS),
   ];
 }

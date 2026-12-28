@@ -43,6 +43,10 @@ export function toolEntryLine(entry: ChatToolEntry): string {
       const { kind: _kind, ...card } = entry;
       return JSON.stringify({ card });
     }
+    case 'memory': {
+      const { kind: _kind, ...memory } = entry;
+      return JSON.stringify({ memory });
+    }
     case 'report': {
       const { kind: _kind, ...report } = entry;
       return JSON.stringify({ report });

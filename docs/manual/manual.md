@@ -119,7 +119,7 @@ Settings → [Workspace](#settings-workspace):
 | `chats/` | chats with the Assistant, one Markdown note each |
 | `attachments/` | pictures and files you paste or drop into a note; the folder is beside that note |
 | `.drafts/` | hidden: untitled tabs that were unsaved when Drey closed |
-| `.drey/` | the workspace's own file and settings |
+| `.drey/` | the workspace's own file and settings, and what the Assistant [remembers](#memory) |
 
 Everything about the program itself (theme, shortcuts, connections) is kept in
 your user data folder, not beside your notes. See
@@ -865,6 +865,30 @@ off the list.
 A long chat does not fit into the model's memory forever: when it gets too long,
 the oldest messages are no longer sent. They stay in the note. A line in the chat
 shows from where on it still reads.
+
+### What it remembers {#memory}
+
+Say something that will still hold next week, about yourself or about the project: *I never work on
+Fridays*, *the acceptance is on 15 January*. The Assistant keeps it for later chats, also when you do not
+ask for it. A row under the answer shows your sentence word for word, and **Undo** takes it back.
+
+- **Corrections.** Say what holds now: *the acceptance is on 29 January now*. The new line is kept, and
+  a card shows **Old** and **New**: press **Replace** or **Keep both**. After *Replace*, **Undo** brings the old
+  line back.
+- **Forgetting.** Say *forget that about the test device*. A card shows the line, and it goes when you press
+  **Forget**, again with **Undo**.
+- **When you are asked.** If you did not type the words yourself, for example a mail you pasted or a prompt from the `/` menu, or the chat read a web page or another
+  [text from others](#access), nothing is kept until you press **Keep** on the card.
+- **Private.** What you say in a chat that read a private folder is marked *Private*. Only a model that may
+  read private folders gets it.
+
+What is about you goes along in every chat, in every workspace. Of the project the Assistant sees the
+titles and looks up the rest when it needs it. Lines do not run out: an old one stays until you
+correct or delete it. Only when a project holds more than 50, the ones that were used least may make room, and
+never one in your own words.
+
+Settings → Assistant → **Memory** lists everything, about you and about the open project. There you
+change a line, delete it, and bring back what was deleted or replaced.
 
 ### Having answers read aloud {#voice}
 
@@ -2212,6 +2236,8 @@ and Settings → *Keyboard shortcuts* changes them.
 | Notes, templates, chats, attachments | in your workspace's folders, as ordinary files |
 | Comments on a note | beside it, `<note>.md.review.yaml` |
 | The description of a workspace | `.drey/workspace.md` in its main folder |
+| What the Assistant remembers about you | `.drey/pia/` in the folder for new workspaces |
+| What it remembers about a project | `.drey/memory/` in its main folder; in a git repository each change is a commit |
 | Program settings and encrypted API keys | `app-config.json` in the user data folder |
 | The list of your workspaces and folders | `workspace-config.json` and `vault-config.json` in the user data folder |
 | Earlier versions of notes | `history/` in the user data folder |

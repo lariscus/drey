@@ -897,6 +897,17 @@ describe('assistant plugin state — restart from a turn', () => {
     expect(baseOf(h.state).view()?.turns).toHaveLength(2);
   });
 
+  it('a Retry still knows what of the question he pasted', async () => {
+    const h = setup();
+    const path = 'chats/2026/12/paste.md';
+    h.chatNotes.set(path, '---\nkind: chat\n---\n\n## User — 2026-12-28T10:00:00\n<!-- drey: {"typed":"\uFFFC"} -->\n\naus der Mail\n\n## Assistant — 2026-12-28T10:00:01\n\nGut.\n');
+    await h.state.openChat(path);
+    const question = await h.state.restartFrom(`${path}#t1.a`);
+    await h.state.ask(question!);
+    await h.state.ask('und weiter');
+    expect(h.asks.map(({ question: asked, typed }) => [asked, typed])).toEqual([['aus der Mail', '\uFFFC'], ['und weiter', undefined]]);
+  });
+
   it('an answer names the question it replied to (a Retry); a message of another chat names none', async () => {
     const h = setup();
     const path = await chatWithTurns(h);

@@ -7,7 +7,7 @@
 import type { ConversationStore, SetTitleOptions } from './conversation-store';
 import type { NewConversation, StoredConversation } from './conversation';
 // eslint-disable-next-line drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs)
-import type { ChatCardEntry, ChatNoteTurn, ChatNoteView } from './chat-note/types';
+import type { ChatCardEntry, ChatMemoryEntry, ChatNoteTurn, ChatNoteView } from './chat-note/types';
 // eslint-disable-next-line drey/module-barrel -- as above
 import type { ReportAt, ReportOutcome } from './chat-note/report';
 
@@ -96,6 +96,8 @@ export interface ChatNoteStore extends ConversationStore<ChatNoteTurn, NewChatNo
    * where it is not: another click came first, or the card is gone.
    */
   setCard(id: string, card: ChatCardEntry, from: ChatCardEntry['state']): Promise<boolean>;
+  /** The same for a line of the memory (ADR-0208). */
+  setMemory(id: string, entry: ChatMemoryEntry, from: ChatMemoryEntry['state']): Promise<boolean>;
   /** Renames the chat and bumps `updated:`, so lists re-sort; `ifTitle` as the port says (req-874). */
   setTitle(id: string, title: string, options?: SetTitleOptions): Promise<boolean>;
 }

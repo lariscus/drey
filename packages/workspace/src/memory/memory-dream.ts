@@ -5,7 +5,8 @@
  * cap. Whether the slot is free and no other dream runs is the engine's to judge. Pure but for the YAML.
  */
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { MEMORY_CAP, MEMORY_DREAM_NEW_ENTRIES, type MemoryEntry } from './memory-entry';
+import { MEMORY_DREAM_NEW_ENTRIES, type MemoryEntry } from './memory-entry';
+import { overCapMemory } from './memory-rank';
 import { frontmatterBlock } from '../../../../shared/frontmatter-end';
 
 /** Why an insight went into the archive. */
@@ -98,5 +99,5 @@ export function dreamDue(entries: readonly MemoryEntry[], log: readonly MemoryDr
   if (last !== undefined && last.date >= today) {
     return false;
   }
-  return entries.length > MEMORY_CAP || newSinceDream(entries, last) >= MEMORY_DREAM_NEW_ENTRIES;
+  return overCapMemory(entries, today).length > 0 || newSinceDream(entries, last) >= MEMORY_DREAM_NEW_ENTRIES;
 }

@@ -44,6 +44,8 @@ export type { WaitingPicture } from '../conversation/responder';
 export type { AskForPicture, WebPictureQuestion } from './web-pictures';
 export type { GuideCall, GuideEntry, GuideRequest, PluginGuide } from './guides';
 export type { FilingFolder, FilingPlace, FilingReads, FilingResult, FilingState, FilingStep, NoteFilingApi } from './note-filing';
+// SDK 1.270 (ADR-0208): what Pia remembers.
+export type { MemoryAbout, MemoryChange, MemoryDone, MemoryItem, MemoryKeep, MemoryLine, MemoryOlder, MemoryReader, MemoryRefusal, MemoryReply, MemoryStanding, MemoryWords, PluginMemory } from './memory';
 export type { GivenSkill, PluginSkills, SkillReader } from './skills';
 
 // SDK 1.228 (ADR-0158): what the owner says about an element of a web page.

@@ -118,6 +118,28 @@ function cardNote(entry: ChatToolEntry, closed: boolean, whole: boolean): string
   }
 }
 
+/** What the model knows of a line of its memory whose state its own call does not tell. */
+function memoryNote(entry: ChatToolEntry): string[] {
+  if (entry.kind !== 'memory') {
+    return [];
+  }
+  const what = `"${entry.text ?? entry.old?.text ?? ''}"`;
+  const goes = entry.text === undefined;
+  switch (entry.state) {
+    case 'open':
+      if (entry.change !== undefined) {
+        return [`[You remember ${what} and "${entry.old?.text ?? ''}". The card that asks whether the first replaces the second waits under this answer; the owner has not pressed it.]`];
+      }
+      return [`[The card that asks whether to ${goes ? 'forget' : 'keep'} ${what} waits under this answer; the owner has not pressed it.]`];
+    case 'declined':
+      return [`[The owner discarded the card, so ${what} was not ${goes ? 'forgotten' : 'kept'}.]`];
+    case 'undone':
+      return [goes ? `[The owner took that back: you remember ${what} again.]` : `[The owner took ${what} out of your memory again${entry.old === undefined ? '' : `; "${entry.old.text}" holds as before`}. Do not keep it again unless he asks.]`];
+    case 'kept':
+      return entry.pressed === true ? [`[The owner pressed the card: ${what} is ${goes ? 'forgotten' : 'in your memory'}.]`] : [];
+  }
+}
+
 export interface ReplayResult {
   messages: ChatMessage[];
   /** Human-readable lines about degraded pieces (missing attachments). */
@@ -195,7 +217,7 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
     return;
   }
 
-  const reports = turn.tool.flatMap((entry, at) => [...reportNote(entry, filedOpen), ...cardNote(entry, closedAt.has(at), wholeResults === true)]);
+  const reports = turn.tool.flatMap((entry, at) => [...reportNote(entry, filedOpen), ...cardNote(entry, closedAt.has(at), wholeResults === true), ...memoryNote(entry)]);
   const madeToolCalls = turn.tool.some((entry) => entry.kind === 'call');
   let pendingCalls: ChatToolCall[] = [];
   const flushCalls = (): void => {

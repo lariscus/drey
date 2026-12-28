@@ -48,7 +48,8 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `owner_skill_read` | reads the text of one of your [skills](#skills) in use, three at most for one answer | in the chat panel and in an errand, while a skill is in use |
 | `skill_draft` | makes the draft of a new skill and opens it | in the chat panel, unless writing is switched off |
 | `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
-| Pia's own: her journal, a proposal for her memory | see Crew's own document | Crew offers her |
+| `memory_search`, `remember`, `forget` | find, keep, correct and drop what is [remembered](../../../../capabilities/pias-memory.md) for later chats | in the chat panel, while there is a place for the memory |
+| Pia's own: her journal | see Crew's own document | Crew offers her |
 
 Other plugins can add [abilities](#abilities), and groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.
 
@@ -56,7 +57,7 @@ Other plugins can add [abilities](#abilities), and groups of tools (`Conversatio
 
 **A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them changes or makes a drawing. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
 
-Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
+Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and no tool for Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
 
 **An errand gets less too.** It reads notes, code and your skills in use, searches the web if the **Web** button is on, and writes at its one place. A change anywhere else waits as a suggestion, a new note is asked. It gets nothing that moves, deletes or comments, no templates, no cards, no connected servers and nothing of Crew.
 
@@ -257,7 +258,7 @@ How the text before is kept, and how suggestions are stored and accepted, is des
 What the model has read, it can write somewhere else. So a bound chat gets less, starting with the very next call of the same turn:
 
 - The web and other servers are closed, because a search word could carry the text outside.
-- Nothing is handed to Crew, and nothing is proposed for Pia's memory, because both are read by other models too.
+- Nothing is handed to Crew, because it is read by other models too. What is remembered stays [private](../../../../capabilities/pias-memory.md#rules-for-changes).
 - Every change outside your private folders is asked, a suggestion and a comment too, even if you have switched the asking off. The same goes for every move.
 - A file that would leave a private folder is asked about in any chat, bound or not.
 
@@ -271,7 +272,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 |---|---|---|
 | **A vault tool keeps its name.** A tool of a plugin under the name of a vault tool is not offered, and the log says so. | It would answer past the check of the private folders. | `plugin-context.spec.ts` |
 | **Only what was offered runs.** Every call goes through `callTools`. | A model that guesses a name could write, although writing is off. | `plugin-context.spec.ts`, `tool-loop.spec.ts` |
-| **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web and Pia's memory, `chat-engine-leak.spec.ts` for `build`, `plugin-context.spec.ts` for groups of other plugins |
+| **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web, `chat-engine-leak.spec.ts` for `build`, `plugin-context.spec.ts` for groups of other plugins |
 | **A bound chat asks before it writes outside private folders.** | The text would lie open in another note. | `write-asks.spec.ts` for notes, `template-tools.spec.ts` for templates |
 | **A chat that read text from others asks before every change.** | A page could change your notes. | `foreign-text.spec.ts` for the note tools and groups, `foreign-reads.spec.ts` for the chat and templates |
 | **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts`, `template-tools.spec.ts` |

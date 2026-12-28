@@ -34,6 +34,7 @@ export {
   type ChatNoteTurn,
   type ChatNoteView,
   type ChatCardEntry,
+  type ChatMemoryEntry,
   type ChatToolEntry,
   type ChatTurnUsage,
   EDIT_PROPOSAL_MARKER,

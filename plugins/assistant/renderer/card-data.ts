@@ -11,6 +11,7 @@ import type { ChatAnswerMeta, ChatContextEntry, ChatContextStatus, ChatQuestionM
 import type { CardState } from './chat-questions.js';
 import type { LeftBeside } from './comment-count.js';
 import type { AbilityCardData } from './ability-card.js';
+import type { MemoryRowData } from './memory-row.js';
 import type { ThingRef } from '../shared/ability-card.js';
 import type { ReportCardData } from './report-card.js';
 
@@ -114,6 +115,8 @@ const CHECKS = {
   ability: (d: Fields): d is Fields & AbilityCardData =>
     isString(d['chat']) && isObject(d['card']) && isString(d['card']['state']) && isObject(d['card']['ask']) && isString(d['card']['ask']['id']) && isString(d['card']['ask']['title']) && isString(d['card']['ask']['source']) && isObject(d['card']['ask']['args']) && isStrings(d['card']['ask']['foreign']),
   thing: (d: Fields): d is Fields & ThingRef => isString(d['ability']) && isString(d['id']),
+  memory: (d: Fields): d is Fields & MemoryRowData =>
+    isString(d['chat']) && isObject(d['entry']) && isString(d['entry']['id']) && isString(d['entry']['state']) && isTextOrNone(d['entry']['text']) && (d['entry']['old'] === undefined || (isObject(d['entry']['old']) && isString(d['entry']['old']['text']))),
   send: (d: Fields): d is Fields & QuestionSendData => isString(d['group']) && listOf(d['questions'], isQuestion) && (d['questions'] as unknown[]).length > 0,
 } as const;
 
@@ -133,6 +136,7 @@ type DataOf = {
   report: ReportCardData;
   ability: AbilityCardData;
   thing: ThingRef;
+  memory: MemoryRowData;
 };
 
 /** The card's data as renderer `kind` draws it; throws where it is not that shape (the host then shows the text). */

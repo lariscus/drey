@@ -160,6 +160,11 @@ const viewed: Finder = ({ args }) => pathsIn(args['layout']).map(guess);
 /** A tool that holds nothing of the vaults' files, or what is judged elsewhere. */
 const none: Finder = () => [];
 
+/** The project whose memory it told of, when it did. */
+function memoryFolder({ vault, folders }: AnsweredCall): readonly ToolFile[] {
+  return (folders ?? []).map((path) => ({ path, ...vault, of: 'folder' }));
+}
+
 /** Every tool a chat may be offered by name. */
 export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['vault_read', reads],
@@ -208,8 +213,11 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['needs_web', none],
   ['crew_request', none],
   ['journal_read', ({ answer }) => (answer.startsWith('Journal of ') ? [{ path: '', daily: true, of: 'folder' }] : [])],
-  // A line for Pia's own memory, which is no file of a vault.
   ['propose', none],
+  // Lines about the owner lie in no vault, and a chat that read a private one is private itself. The call names the folder of a project's.
+  ['memory_search', memoryFolder],
+  ['remember', memoryFolder],
+  ['forget', memoryFolder],
 ]);
 
 /** The lines with an indented one below them: a search and a listing put a file's name over what they show of it. */

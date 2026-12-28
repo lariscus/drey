@@ -23,6 +23,7 @@ import {
 import { ChatEngine } from './chat-engine';
 import { fromOthers } from './errand-turn';
 import { OPEN_THING_CHAT, THINGS_CHANGED } from '../shared/ability-card.js';
+import { MemoryCards, handleMemory } from './memory-cards';
 import { AbilityCards, handleAbilities } from './ability-cards';
 import { ThingChats } from './thing-chats';
 import { handleReports, ReportFiling } from './report-filing';
@@ -195,6 +196,9 @@ const plugin: MainPluginModule = {
     ctx.vault.onChanged((event) => void thingChats.changed(event));
     ctx.abilities.holdChats(thingChats);
 
+    const memoryCards = new MemoryCards({ store: chatStore, memory: ctx.memory, readsOf: (chat, view) => chatEngine.readsOf(chat, view), log: (message) => ctx.log(message, 'warn') });
+    handleMemory((channel, run) => ctx.ipc.handle(channel, run), memoryCards);
+
     if (ctx.vault.filing !== undefined) {
       const reports = new ReportFiling({
         store: chatStore,
@@ -327,6 +331,7 @@ const plugin: MainPluginModule = {
             responder.step(taskId, step);
           }
         },
+        memory: { of: ctx.memory, project: turnWorkspace },
         filing: () => ctx.vault.filing,
         tasksTool: (access, onPrivate, ownVaults, foreign) => {
           // Live at call time: the tasks plugin can (de)activate between

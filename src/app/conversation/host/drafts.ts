@@ -10,12 +10,15 @@
 import { DRAFT_MAX_CHARS, readDrafts, type DraftDisk } from './draft-disk';
 import { DraftKeeper } from './draft-keeper';
 import { holderOf, isNewKey, openingOf, workOf } from './draft-key';
+import { TypedWords } from './typed-words';
 
 export { conversationKeyOf, landedKey } from './draft-key';
 
 const joined = (...parts: readonly string[]): string => parts.filter((part) => part.trim() !== '').join('\n\n');
 
 export class DraftStore {
+  /** What he typed of the words these drafts hold, or a field held. */
+  readonly words = new TypedWords();
   private readonly texts: Map<string, string>;
   private readonly listeners = new Set<() => void>();
   /** The drafts as the disk held them, not changed in this run. */

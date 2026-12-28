@@ -20,7 +20,7 @@ export interface ThingChatsDeps {
 /** Whether something in the chat waits for his answer: a card, a report without a place, a question nothing followed. */
 export function waitsForOwner(turns: readonly Pick<ChatNoteTurn, 'role' | 'tool' | 'meta'>[]): boolean {
   const last = turns.at(-1);
-  return turns.some(({ tool }) => tool.some((entry) => (entry.kind === 'card' || entry.kind === 'report') && entry.state === 'open')) || (last?.role === 'assistant' && (last.meta.questions ?? []).length > 0);
+  return turns.some(({ tool }) => tool.some((entry) => (entry.kind === 'card' || entry.kind === 'report' || entry.kind === 'memory') && entry.state === 'open')) || (last?.role === 'assistant' && (last.meta.questions ?? []).length > 0);
 }
 
 /** A chat's note, a folder of chats, or a folder the chats lie in. */

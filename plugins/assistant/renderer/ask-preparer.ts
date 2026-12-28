@@ -13,7 +13,7 @@ import { askSkillsOf, type SkillChip } from './skill-chips.js';
 import type { ThingMarks } from './thing-marks.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
 
-type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'goOn' | 'apart' | 'errand'>;
+type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'goOn' | 'apart' | 'errand' | 'typed'>;
 
 export interface AskPreparerDeps {
   readonly ports: AssistantPorts;
@@ -121,6 +121,7 @@ export class AskPreparer {
     const { ports, shared, chat, parts } = this.deps;
     const effort = ports.effort?.waiting(this.chatRef());
     const skills = own.errand === undefined ? askSkillsOf(own.apart === true ? parts.skills.tried() : parts.skills.all()) : [];
+    const typed = ask.turn === undefined ? own.typed : ask.turn.typed;
     const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
     return {
       question: ask.text,
@@ -137,6 +138,7 @@ export class AskPreparer {
       ...(carried.selection !== null ? { selection: carried.selection, ...(carried.selectionIn === null ? {} : { selectionIn: carried.selectionIn }) } : {}),
       // req-810: what he answered from Pia's cards rides his turn; the message above is composed from it.
       ...(own.answers !== undefined && own.answers.length > 0 ? { answers: [...own.answers] } : {}),
+      ...(typed === undefined ? {} : { typed }),
       ...(own.again === true ? { again: true as const } : {}),
       ...(own.goOn === true ? { goOn: true as const } : {}),
       ...(own.errand === undefined ? {} : { errand: own.errand }),

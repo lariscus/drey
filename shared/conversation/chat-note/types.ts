@@ -3,7 +3,7 @@
  * read by `parse.ts` and written by `write.ts`. Owned by the base since req-877 (ADR-0133).
  */
 import type { ManifestView } from '../../llm';
-import type { AbilityAsk, AbilityDone, ViewPlan } from '../../plugin-api';
+import type { AbilityAsk, AbilityDone, MemoryAbout, MemoryChange, MemoryWords, ViewPlan } from '../../plugin-api';
 import type { WebTabPage } from '../../plugin-api/web-tabs';
 import type { TurnUsage } from '../conversation';
 import type { ChatLessonMeta } from './chat-lesson.js';
@@ -73,6 +73,8 @@ export interface ChatTurnMeta {
    * M-a (review round 3): `'none'` stamps a new owner's turn that quotes no selection; absent = a turn from before.
    */
   selection?: ChatSelectionMeta | 'none';
+  /** On the owner's turn: what of it he typed himself (`TurnRequest.typed`); absent = not known. */
+  typed?: true | string;
 }
 
 /** The file of a quoted selection: its vault-relative path and vault id; both absent = not known. */
@@ -133,7 +135,8 @@ export type ChatToolEntry =
    */
   | { kind: 'written'; path: string; sections: string[]; vault?: string; step?: string; record?: string; places?: number; created?: true; name?: string }
   | ChatReportEntry
-  | ChatCardEntry;
+  | ChatCardEntry
+  | ChatMemoryEntry;
 
 /**
  * An ASSISTANT turn: a report the owner decides the place of (`report.ts`). `open`: it waits, and `text` holds it;
@@ -159,6 +162,30 @@ export interface ChatCardEntry {
   readonly state: 'open' | 'running' | 'done' | 'failed' | 'unsure' | 'declined';
   readonly answer?: string;
   readonly done?: AbilityDone;
+}
+
+/**
+ * An ASSISTANT turn: something Pia keeps, or no longer keeps, in her memory (`memory.ts`, ADR-0208). `kept`: it is done
+ * and `change` takes it back; `undone`: he took it back; `open`: it waits for his click; `declined`: he let it go.
+ */
+export interface ChatMemoryEntry {
+  readonly kind: 'memory';
+  readonly id: string;
+  readonly state: 'kept' | 'undone' | 'open' | 'declined';
+  readonly about: MemoryAbout;
+  /** The new line; absent = the old one goes and nothing takes its place. */
+  readonly text?: string;
+  /** Whose words the new line is. */
+  readonly words: MemoryWords;
+  /** The line that left, or would leave. */
+  readonly old?: { readonly id: string; readonly text: string };
+  /** It came about by his click on the card. */
+  readonly pressed?: true;
+  readonly private?: true;
+  /** With `kept`. */
+  readonly change?: MemoryChange;
+  /** With `open`: the workspace it was said in. */
+  readonly project?: string;
 }
 
 /** One turn: `## User`, or an answer under the assistant's name (`speaker.ts`). Identity is the turn INDEX in the note. */

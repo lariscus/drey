@@ -275,6 +275,9 @@ export class ComposerListening {
       const text = this.deps.drafts.text(key);
       const made = change(text);
       if (made !== null) {
+        if (this.deps.drafts.words.of(text) === true) {
+          this.deps.drafts.words.add(changed(text, made));
+        }
         this.deps.drafts.set(key, changed(text, made));
       }
       return;

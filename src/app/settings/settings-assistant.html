@@ -1,0 +1,18 @@
+<!-- i18n: catalog -->
+@if (folders.page(); as page) {
+  <app-plugin-folder-page [page]="page" />
+} @else if (memory.page()) {
+  <app-memory-page />
+} @else {
+  <app-settings-pane
+    [title]="'settings.assistant.title' | t"
+  >
+    <app-settings-assistant-name />
+    <app-settings-llm />
+    <app-settings-tools />
+    <app-settings-plugin-folders />
+    <app-settings-memory />
+    <app-settings-skills />
+    <app-settings-default-prompts />
+  </app-settings-pane>
+}
