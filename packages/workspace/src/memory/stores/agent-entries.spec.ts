@@ -50,6 +50,12 @@ it('an agent’s correction takes the place of an agent’s entry and stands bes
   expect(file('a-his.md')).toContain('Text of a-his.');
 });
 
+it('a title he wrote may say it all', async () => {
+  const { entry: stored } = await memory().store({ word: 'pressed', title: 'Reviews first', body: '', roles: ['planner'] });
+  expect(await memory().change(stored.id, { title: 'Reviews before all', text: '' })).toMatchObject({ title: 'Reviews before all', text: 'Reviews before all' });
+  await expect(memory().change(stored.id, { text: ' ' })).rejects.toMatchObject({ why: 'empty' });
+});
+
 it.each([['replace', ['New'], ['a-run']], ['both', ['New', 'a-run'], []]] as const)('what Pia corrects in a chat waits for his word: %s', async (how, stand, left) => {
   entry('a-run', 'run');
   const { entry: stored, stays } = await memory().store({ word: 'agent', by: 'pia', title: 'New', body: 'It is so.', replaces: 'a-run' });

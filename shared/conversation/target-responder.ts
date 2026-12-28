@@ -22,7 +22,7 @@ export interface AdaptedTarget {
   readonly label: string;
   readonly icon?: string;
   readonly stops?: boolean;
-  send(text: string, options?: { readonly conversation?: ConversationRef; readonly context?: string; readonly vaults?: readonly string[]; readonly signal?: AbortSignal }): Promise<{ readonly messages: readonly { readonly role: string; readonly text: string }[] }>;
+  send(text: string, options?: { readonly conversation?: ConversationRef; readonly context?: string; readonly vaults?: readonly string[]; readonly signal?: AbortSignal; readonly typed?: true | string }): Promise<{ readonly messages: readonly { readonly role: string; readonly text: string }[] }>;
   /** SDK 1.174 (req-945): takes the whole turn and runs it on its responder in main; `send` is then not called. */
   sendTurn?(turn: TurnRequest, signal: AbortSignal): Promise<{ readonly messages: readonly { readonly role: string; readonly text: string }[] }>;
   models?(): ConversationModels | null;
@@ -152,6 +152,7 @@ export async function runTargetTurn(target: AdaptedTarget, request: TurnRequest,
     conversation: turn.conversation, // D-293: the chat it was sent in, which may not be the open one by now
     ...(context === '' ? {} : { context }),
     ...(turn.vaults === undefined ? {} : { vaults: turn.vaults }),
+    ...(turn.typed === undefined ? {} : { typed: turn.typed }),
     ...(target.stops === true ? { signal } : {}),
   };
   // Milestone 857's third later change: Stop pressed before the send (while main admitted the attachments) sends nothing.

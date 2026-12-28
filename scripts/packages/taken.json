@@ -170,7 +170,7 @@
   {"to":"packages/workspace/src/memory/stores/folder-files.ts","names":["FolderFiles"],"runtime":true,"test":false},
   {"to":"packages/workspace/src/memory/stores/memory-store.ts","names":["MemoryAlone","MemoryFiles","MemoryItem","MemoryRefused","MemoryStore"],"runtime":true,"test":false},
   {"to":"packages/workspace/src/memory/stores/owner-line.ts","names":["OWNER_LINE_MAX","OWNER_PIN_MARKER","OwnerEntryText","OwnerLine","ownerEntriesOf","parseOwnerLine","saidOwnerText"],"runtime":true,"test":false},
-  {"to":"packages/workspace/src/memory/stores/owner-memory.ts","names":["OWNER_MEMORY_DIR","OWNER_MEMORY_LOCK","OwnerMemory"],"runtime":true,"test":false},
+  {"to":"packages/workspace/src/memory/stores/owner-memory.ts","names":["OWNER_MEMORY_DIR","OWNER_MEMORY_LOCK","OwnerMemory","ownerLineId"],"runtime":true,"test":false},
   {"to":"packages/workspace/src/memory/stores/owner-text.ts","names":["OWNER_MEMORY_CAP","OwnerText"],"runtime":true,"test":false},
   {"to":"packages/workspace/src/memory/stores/project-memory.ts","names":["EntryRead","ProjectMemory","projectMemoryLock"],"runtime":true,"test":false},
   {"to":"packages/workspace/src/memory/stores/removed-lines.ts","names":["REMOVED_LINES_MAX","RemovedLine","RemovedRow","parseRemovedLines","serializeRemovedLines"],"runtime":true,"test":false},

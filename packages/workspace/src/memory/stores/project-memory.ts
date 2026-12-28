@@ -96,8 +96,9 @@ export class ProjectMemory implements MemoryStore {
   change(id: string, words: { readonly title?: string; readonly text: string }): Promise<MemoryItem> {
     return this.at.step(async (entries, date) => {
       const entry = foundIn(entries, id);
-      const body = fitting(words.text);
-      const title = memoryLine(words.title ?? '', MEMORY_TITLE_MAX) || memoryLine(body, TITLE_SHOWN);
+      const named = memoryLine(words.title ?? '', MEMORY_TITLE_MAX);
+      const body = fitting(words.text, named);
+      const title = named || memoryLine(body, TITLE_SHOWN);
       const changed: MemoryEntry = { ...entry, title, body, source: { ...entry.source, kind: 'owner' }, updated: date };
       await this.at.refuseBroken(id);
       if (title !== entry.title || body !== entry.body) {
@@ -209,7 +210,7 @@ export class ProjectMemory implements MemoryStore {
     const id = await this.at.freeId(title, date);
     const roles = draft.roles === undefined ? {} : { roles: rolesInOrder(draft.word === 'pressed' ? draft.roles : making(draft.roles)) };
     if (draft.word === 'pressed') {
-      return { ...entryOfDraft(id, { title, body: fitting(draft.body), ...roles, source: { kind: 'owner', date } }) };
+      return { ...entryOfDraft(id, { title, body: fitting(draft.body, title), ...roles, source: { kind: 'owner', date } }) };
     }
     const { by, ticket, run } = draft;
     const source = { kind: by, ...(ticket === undefined ? {} : { ticket }), ...(run === undefined ? {} : { run }), date };
@@ -243,9 +244,10 @@ export class ProjectMemory implements MemoryStore {
 /** The type says it, and a caller over IPC has no types. */
 const making = (roles: RolesChange['roles']): RolesChange['roles'] => roles.filter((role) => !isJudgingRole(role));
 
-function fitting(text: string): string {
+/** His text as the file holds it. A title may say it all. */
+function fitting(text: string, title = ''): string {
   const body = memoryText(text);
-  if (body === '') {
+  if (body === '' && title === '') {
     throw new MemoryRefused('empty', 'an entry needs a text');
   }
   if (body.length > MEMORY_BODY_MAX) {
