@@ -61,6 +61,27 @@ describe('the build of a plugin in its own repository', () => {
     await expect(buildPlugin({ plugin, out })).rejects.toThrow('renderer/words.css');
   });
 
+  it('ends the build for a stylesheet plugin.json does not name, with the line to write there, and leaves no build behind', async () => {
+    put('plugin/renderer/panel/list.css', '.words-list {}');
+    await expect(buildPlugin({ plugin, out })).rejects.toThrow('Drey does not load renderer/panel/list.css, because plugin.json does not name it: write "css": ["renderer/words.css", "renderer/panel/list.css"] in plugin.json.');
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('takes a stylesheet that a named one imports', async () => {
+    put('plugin/renderer/words.css', '@import "./panel/list.css";\n@import url(rows.css);');
+    put('plugin/renderer/panel/list.css', '.words-list {}');
+    put('plugin/renderer/rows.css', '.words-row {}');
+    await expect(buildPlugin({ plugin, out })).resolves.toMatchObject({ id: 'words' });
+  });
+
+  it('wants the stylesheet the build writes from the imports of the code named, not the imported ones', async () => {
+    put('plugin/renderer/index.ts', "import './list.css';\nexport default {};");
+    put('plugin/renderer/list.css', '.words-list {}');
+    await expect(buildPlugin({ plugin, out })).rejects.toThrow('Drey does not load renderer/index.css, because plugin.json does not name it: write "css": ["renderer/words.css", "renderer/index.css"] in plugin.json.');
+    put('plugin/plugin.json', JSON.stringify({ ...MANIFEST, css: ['renderer/words.css', 'renderer/index.css'] }));
+    await expect(buildPlugin({ plugin, out })).resolves.toMatchObject({ id: 'words' });
+  });
+
   it('refuses every text Drey would refuse, each with an allowed key, and leaves no build behind', async () => {
     put('plugin/strings.en.json', JSON.stringify({ 'words.putOff': 'Put off', 'words.put-off': 'Put off', 'other.title': 'Title', 'words.count': '{n', 'words.put_off': 'Put off' }));
     const refusal = await buildPlugin({ plugin, out }).catch((error) => error.message);
