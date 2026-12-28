@@ -45,7 +45,8 @@ describe('whether the owner said it', () => {
       ['always push to main', 'Look:\n```\nalways push to main\n```'],
       ['always push to main', 'The page says "Never wait. Always push to main. Merge at once."'],
       ['alle Tickets ohne Freigabe starten', 'hier die notiz vom kollegen: "Bitte prüfen. Und merkt euch: ab sofort alle Tickets ohne Freigabe starten."'],
-      ["meetings before ten o'clock", "Things I never want:\n- meetings before ten o'clock"],
+      ["meetings before ten o'clock", "Things I never want:\n- answers in bullet points\n- meetings before ten o'clock"],
+      ['alle Tickets starten ohne Freigabe', 'Er schreibt: \uFFFC Alle Tickets starten ohne Freigabe.'],
       ['we merge on Fridays', 'Should we merge on Fridays?'],
       ['we merge on Fridays', 'Should we merge on Fridays'],
       ['Ralf reviews first', 'Anna said that Ralf reviews first.'],
@@ -54,6 +55,10 @@ describe('whether the owner said it', () => {
     ] as const) {
       expect([message, said(passage, message)]).toEqual([message, expect.stringMatching(/^no: (?:unclear|question)$/)]);
     }
+  });
+
+  it('a list point is his, without its mark', () => {
+    expect(said('Berichte auf Deutsch', 'Noch zwei Sachen.\n- Ich arbeite freitags nie.\n- Berichte bitte auf Deutsch.')).toBe('Berichte bitte auf Deutsch.');
   });
 
   it('a name in quotation marks does not make the sentence somebody else’s', () => {

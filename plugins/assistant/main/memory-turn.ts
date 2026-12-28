@@ -11,15 +11,19 @@ export interface MemoryPort {
 export interface TurnMemory {
   readonly memory: PluginMemory;
   readonly reader: MemoryReader;
-  readonly project: string | null;
   readonly standing: MemoryStanding;
 }
 
 /** What a turn has of the memory; null: there is none here, or it cannot be read, and the turn goes on without it. */
-export async function memoryOfTurn({ memory, log }: { readonly memory?: MemoryPort; log?(message: string, level?: 'info' | 'warn'): void }, reader: MemoryReader): Promise<TurnMemory | null> {
+export async function memoryOfTurn({ memory, log }: { readonly memory?: MemoryPort; log?(message: string, level?: 'info' | 'warn'): void }, rights: Pick<MemoryReader, 'mayReadPrivate'>): Promise<TurnMemory | null> {
   try {
-    const standing = (await memory?.of.standing(reader)) ?? null;
-    return memory === undefined || standing === null ? null : { memory: memory.of, reader, project: await memory.project(), standing };
+    if (memory === undefined) {
+      return null;
+    }
+    // Named from here on, so whatever he opens while the answer runs, a line never goes to another project.
+    const reader = { ...rights, project: await memory.project() };
+    const standing = await memory.of.standing(reader);
+    return standing === null ? null : { memory: memory.of, reader, standing };
   } catch (error) {
     log?.(`the memory was not read: ${String(error)}`, 'warn');
     return null;

@@ -28,6 +28,11 @@ export interface TurnRequest {
   /** The owner's words. */
   readonly text: string;
   /**
+   * SDK 1.270: which of them he typed or dictated himself. `true`: all; a text: those, with U+FFFC in place of each
+   * passage he pasted or dropped in; absent: nobody can say.
+   */
+  readonly typed?: true | string;
+  /**
    * Reference text gathered for the turn (attached files and chips) — never the owner's words.
    * @deprecated SDK 1.163 (req-883): `blocks`; a responder reads both while callers move.
    */

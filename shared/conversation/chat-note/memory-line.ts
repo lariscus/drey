@@ -13,8 +13,8 @@ function changeOf(raw: unknown): MemoryChange | undefined {
   if (!isObject(raw)) {
     return undefined;
   }
-  const { project, kept, left } = raw;
-  return { ...(isText(project) ? { project } : {}), ...(isText(kept) ? { kept } : {}), ...(isText(left) ? { left } : {}) };
+  const { project, kept, seal, left } = raw;
+  return { ...(isText(project) ? { project } : {}), ...(isText(kept) ? { kept } : {}), ...(isText(seal) ? { seal } : {}), ...(isText(left) ? { left } : {}) };
 }
 
 /** What a line says of the memory; null for anything mangled, for the line says what a click does. */

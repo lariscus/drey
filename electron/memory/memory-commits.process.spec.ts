@@ -17,7 +17,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 function store() {
   const said: string[] = [];
   const commits = new MemoryCommits(async () => 'git', (message) => said.push(message));
-  const project = { id: 'w1', name: 'Cookbook', folder: root, right: 'open' as const };
+  const project = { id: 'w1', name: 'Cookbook', folder: root, vaultId: 'v1', right: 'open' as const };
   const places = new MemoryPlaces({ root: () => null, project: () => project, alone: (_name, task) => task(), now: () => new Date('2026-12-28T10:00:00Z'), commits });
   return { said, memory: places.of(project)[0]!.store };
 }

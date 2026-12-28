@@ -158,6 +158,8 @@ export interface AskRequest {
    * answers under each question, whatever wrote it. Absent when he typed freely.
    */
   answers?: ChatAnswerMeta[];
+  /** What of the question he typed himself (`TurnRequest.typed`): only that counts as his words for the memory. */
+  typed?: true | string;
   /** ADR-0181: the skills he put on this message; their text goes along with it. */
   skills?: AskSkill[];
   /** The question of the last answer once more, now with the web, while that answer stays: what it did must not be done twice. */
@@ -312,6 +314,7 @@ export function parseAskPayload(payload: unknown): {
       ...(typeof model === 'string' && model.trim() !== '' ? { model: model.trim() } : {}),
       ...(foreign.length > 0 ? { foreign } : {}),
       ...(answers !== undefined ? { answers } : {}),
+      ...(shape['typed'] === true || typeof shape['typed'] === 'string' ? { typed: shape['typed'] } : {}),
       ...(shape['again'] === true ? { again: true as const } : {}),
       ...(shape['goOn'] === true ? { goOn: true as const } : {}),
       ...(views !== undefined ? { views } : {}),

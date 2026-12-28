@@ -11,13 +11,15 @@ export type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords };
 export interface MemoryReader {
   /** Whether the model may read private folders. What is private is neither given nor named to one that may not. */
   readonly mayReadPrivate: boolean;
-  /** The workspace meant, by its id; absent = the one the running turn belongs to, else the one in front. */
-  readonly project?: string;
+  /** The workspace meant, by its id; absent = the one the running turn belongs to, else the one in front; null = none. */
+  readonly project?: string | null;
 }
 
 export interface MemoryLine extends MemoryItem {
   /** Kept in a chat that read something private, or about a private project: whoever gets it has read something private. */
   readonly private: boolean;
+  /** The vault in whose folder `.drey/memory` it stands, for an entry of a project; whoever kept the text asks for that folder's rules again. */
+  readonly vaultId?: string;
 }
 
 /** What travels along in every chat: short, and nothing private. */
@@ -38,6 +40,8 @@ export interface MemoryChange {
   readonly project?: string;
   /** The line that is new. */
   readonly kept?: string;
+  /** Marks its text, so Undo sees whether it was changed since. */
+  readonly seal?: string;
   /** The line that left, or whose place the new one took. */
   readonly left?: string;
 }
@@ -63,15 +67,24 @@ export interface MemoryKeep {
   readonly private: boolean;
 }
 
+export interface MemoryOlder {
+  /** The one line the sentence seems to put right. */
+  readonly replaced: MemoryLine | null;
+  /** It clearly says the same with another value; otherwise only the owner says whether it takes that line's place. */
+  readonly clear: boolean;
+  /** Others about the same. */
+  readonly near: readonly MemoryLine[];
+}
+
 export interface PluginMemory {
   /** Null: there is no place for a memory on this device yet. */
   standing(reader: MemoryReader): Promise<MemoryStanding | null>;
   /** Words in any order, or an id. Nothing asked for: everything. */
   search(query: string, reader: MemoryReader): Promise<readonly MemoryLine[]>;
-  /** The line `sentence` puts right, found by the program; `named`: an id or some words of it, '' = none. `near`: others about the same. */
-  older(sentence: string, named: string, reader: MemoryReader): Promise<{ readonly replaced: MemoryLine | null; readonly near: readonly MemoryLine[] }>;
+  /** The line `sentence` puts right, found by the program; `named`: an id or some words of it, '' = none. */
+  older(sentence: string, named: string, reader: MemoryReader): Promise<MemoryOlder>;
   keep(line: MemoryKeep, reader: MemoryReader): Promise<MemoryReply>;
   forget(id: string, reader: MemoryReader): Promise<MemoryReply>;
-  /** Takes a change back: the old line stands again, the new one is gone. */
-  undo(change: MemoryChange): Promise<MemoryReply>;
+  /** Takes a change back: the old line stands again, the new one is gone. `gone`, and nothing is done, when one of them was changed since. */
+  undo(change: MemoryChange, reader: MemoryReader): Promise<MemoryReply>;
 }

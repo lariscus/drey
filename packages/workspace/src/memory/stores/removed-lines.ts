@@ -5,7 +5,7 @@
  *
  * `deleted` and `edited` are the owner's own doing, `dropped` is a line he let go on the memory card, `full` one the
  * memory's length pushed out. The part after the first ` · ` is the line as it stood. Oldest first; the newest
- * {@link REMOVED_LINES_MAX} stay. Pure.
+ * {@link REMOVED_LINES_MAX} stay. A row in no such form stays where it stands. Pure.
  */
 export type RemovedReason = 'deleted' | 'edited' | 'dropped' | 'full';
 
@@ -16,20 +16,27 @@ export interface RemovedLine {
   readonly line: string;
 }
 
+/** A row of the file: a line that left, or text this version does not read. */
+export type RemovedRow = RemovedLine | string;
+
 export const REMOVED_LINES_MAX = 200;
 
 const HEADER = '# Lines that left the memory';
 const ROW = /^- (\d{4}-\d{2}-\d{2}) (deleted|edited|dropped|full) · (.+)$/;
 
-export function parseRemovedLines(text: string | null): readonly RemovedLine[] {
+export function parseRemovedLines(text: string | null): readonly RemovedRow[] {
   return (text ?? '')
     .split(/\r?\n/)
-    .map((row) => ROW.exec(row.trimEnd()))
-    .filter((match): match is RegExpExecArray => match !== null)
-    .map((match) => ({ date: match[1]!, reason: match[2] as RemovedReason, line: match[3]! }));
+    .map((row) => row.trimEnd())
+    .filter((row) => row !== '' && row !== HEADER)
+    .map((row): RemovedRow => {
+      const match = ROW.exec(row);
+      return match === null ? row : { date: match[1]!, reason: match[2] as RemovedReason, line: match[3]! };
+    });
 }
 
-export function serializeRemovedLines(lines: readonly RemovedLine[]): string {
-  const rows = lines.slice(-REMOVED_LINES_MAX).map(({ date, reason, line }) => `- ${date} ${reason} · ${line}`);
-  return `${[HEADER, '', ...rows].join('\n')}\n`;
+export function serializeRemovedLines(rows: readonly RemovedRow[]): string {
+  let over = rows.filter((row) => typeof row !== 'string').length - REMOVED_LINES_MAX;
+  const kept = rows.filter((row) => typeof row === 'string' || over-- <= 0);
+  return `${[HEADER, '', ...kept.map((row) => (typeof row === 'string' ? row : `- ${row.date} ${row.reason} · ${row.line}`))].join('\n')}\n`;
 }

@@ -73,6 +73,8 @@ export interface ChatTurnMeta {
    * M-a (review round 3): `'none'` stamps a new owner's turn that quotes no selection; absent = a turn from before.
    */
   selection?: ChatSelectionMeta | 'none';
+  /** On the owner's turn: what of it he typed himself (`TurnRequest.typed`); absent = not known. */
+  typed?: true | string;
 }
 
 /** The file of a quoted selection: its vault-relative path and vault id; both absent = not known. */

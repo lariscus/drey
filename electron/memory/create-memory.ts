@@ -42,5 +42,5 @@ function projectOf({ workspaces, readPoint }: CreateMemoryDeps, id: string | und
     return null;
   }
   const right = decideAccess(readPoint.access(false), main.vaultId, MEMORY_DIR);
-  return { id: found.id, name: found.name, folder: main.path, right: right === 'none' ? 'closed' : right === 'local' ? 'private' : 'open' };
+  return { id: found.id, name: found.name, folder: main.path, vaultId: main.vaultId, right: right === 'none' ? 'closed' : right === 'local' ? 'private' : 'open' };
 }

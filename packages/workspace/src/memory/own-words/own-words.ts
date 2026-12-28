@@ -3,10 +3,10 @@
  * the code finds the sentence in his messages and answers HIS words, never the model's, so a passage that leaves out
  * his "never" still keeps the "never". Lower case, telegram style and typing errors count: the passage is compared
  * word by word, with room for a slip in each. What he quotes, asks, reports or takes back is no statement of his, and
- * goes on the card he presses. Pure.
+ * goes on the card he presses. A sentence that holds a pasted passage is not his alone. Pure.
  */
 import { OWNER_LINE_MAX } from '../stores/owner-line';
-import { flat, paragraphsOf } from './own-paragraphs';
+import { PASTED, flat, paragraphsOf } from './own-paragraphs';
 import { sentencesOf } from './sentences';
 import { alike, wordsIn } from './word-match';
 
@@ -83,7 +83,7 @@ function judged(sentences: readonly string[], i: number, next: string, max: numb
   }
   const answersHimself = small.length < FRAGMENT && sentences[i - 1]?.includes('?') === true;
   const statement = answersHimself ? null : whole(sentences, i);
-  if (statement === null || statement.includes('?') || notMeant(sentence, sentences[i + 1] ?? next, small)) {
+  if (statement === null || statement.includes(PASTED) || statement.includes('?') || notMeant(sentence, sentences[i + 1] ?? next, small)) {
     return { ok: false, why: 'unclear' };
   }
   return statement.length > max ? { ok: false, why: 'long' } : { ok: true, statement };
@@ -108,7 +108,7 @@ function placeOf(sentences: readonly string[], wanted: readonly string[]): { rea
   return { joined, at: from, held: heldIn(wanted, joined[from] ?? '') };
 }
 
-/** `messages`: his own, oldest first; the newest that holds the passage counts. `max`: what the place it goes to takes. */
+/** `messages`: what he typed, oldest first, each pasted passage as {@link PASTED}; the newest that holds the passage counts. `max`: what the place it goes to takes. */
 export function saidByOwner(messages: readonly string[], passage: string, max: number = OWNER_LINE_MAX): SaidReply {
   const wanted = wordsIn(flat(passage));
   if (wanted.length === 0) {

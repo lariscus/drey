@@ -190,6 +190,9 @@ export function parseChatNote(noteText: string): ChatNoteView {
           if (selection !== undefined) {
             turn.meta.selection = selection;
           }
+          if (meta['typed'] === true || typeof meta['typed'] === 'string') {
+            turn.meta.typed = meta['typed'];
+          }
         } catch {
           // Hand-mangled meta — ignore.
         }

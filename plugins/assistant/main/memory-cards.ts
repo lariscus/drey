@@ -3,13 +3,13 @@
  * What a click does is read from the chat's note, never from the window.
  */
 import type { ChatNoteStore } from '../../../shared/conversation';
-import type { FilingReads, MemoryReply, PluginMemory } from '../../../shared/plugin-api';
+import type { FilingReads, MemoryReader, MemoryReply, PluginMemory } from '../../../shared/plugin-api';
 import { findMemory, type ChatMemoryEntry, type ChatNoteView } from '../shared/chat-note.js';
 import { MEMORY_IPC, type MemoryPressed, type MemoryRowRef } from '../shared/memory-card.js';
 
 export interface MemoryCardsDeps {
   readonly store: Pick<ChatNoteStore, 'read' | 'setMemory'>;
-  readonly memory: Pick<PluginMemory, 'keep' | 'forget' | 'undo'>;
+  readonly memory: Pick<PluginMemory, 'search' | 'keep' | 'forget' | 'undo'>;
   readonly readsOf: (chat: string, view: ChatNoteView) => Promise<FilingReads>;
   readonly log: (message: string) => void;
 }
@@ -21,7 +21,7 @@ export class MemoryCards {
 
   undo(ref: MemoryRowRef): Promise<MemoryPressed> {
     return this.once(ref, 'kept', async (entry) => {
-      const reply = await this.deps.memory.undo(entry.change ?? {});
+      const reply = await this.deps.memory.undo(entry.change ?? {}, { mayReadPrivate: true });
       return settled(reply, { ...entry, state: 'undone' });
     });
   }
@@ -30,21 +30,35 @@ export class MemoryCards {
     return this.once(ref, 'open', async (entry, view) => {
       const reads = await this.deps.readsOf(ref.chat, view);
       // His own click, so what is private is within reach; whether the line is private goes by what the chat read.
-      const reader = { mayReadPrivate: true, ...(entry.project === undefined ? {} : { project: entry.project }) };
-      const { text, about, words, old } = entry;
-      const reply = text === undefined ? await this.deps.memory.forget(old?.id ?? '', reader) : await this.deps.memory.keep({ text, about, words, private: reads.private, ...(old === undefined ? {} : { replaces: old.id }) }, reader);
+      const reader = { mayReadPrivate: true, project: entry.project ?? null };
+      const { text, about, words, old, change } = entry;
+      if (!(await this.stands(old, reader)) || !(await this.stands(change?.kept === undefined || text === undefined ? undefined : { id: change.kept, text }, reader))) {
+        return { kind: 'gone' };
+      }
+      // Kept already: only the old line goes.
+      const goes = text === undefined || change !== undefined;
+      const reply = goes ? await this.deps.memory.forget(old?.id ?? '', reader) : await this.deps.memory.keep({ text, about, words, private: reads.private, ...(old === undefined ? {} : { replaces: old.id }) }, reader);
       if (!reply.ok) {
         return settled(reply, entry);
       }
       const hidden = reply.line?.private === true || reply.old?.private === true;
       const left = reply.old === undefined || reply.change.left === undefined ? {} : { old: { id: reply.change.left, text: reply.old.text } };
       const { old: _old, project: _project, ...rest } = entry;
-      return settled(reply, { ...rest, state: 'kept', pressed: true, change: reply.change, ...left, ...(hidden ? { private: true } : {}) });
+      return settled(reply, { ...rest, state: 'kept', pressed: true, change: { ...change, ...reply.change }, ...left, ...(hidden ? { private: true } : {}) });
     });
   }
 
+  /** On a card that asks whether a kept line replaces another: both stay. */
   discard(ref: MemoryRowRef): Promise<MemoryPressed> {
-    return this.once(ref, 'open', async (entry) => ({ ...entry, state: 'declined' }));
+    return this.once(ref, 'open', async (entry) => {
+      const { old: _old, project: _project, ...both } = entry;
+      return entry.change === undefined ? { ...entry, state: 'declined' } : { ...both, state: 'kept' };
+    });
+  }
+
+  /** The line still says what the card shows. */
+  private async stands(line: { readonly id: string; readonly text: string } | undefined, reader: MemoryReader): Promise<boolean> {
+    return line === undefined || (await this.deps.memory.search(line.id, reader)).some(({ id, text }) => id === line.id && text === line.text);
   }
 
   /** One click at a time. `work` answers the line as it stands now, or why nothing was changed. */

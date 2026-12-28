@@ -42,6 +42,14 @@ describe('the lines about the owner', () => {
     expect(await memory().removed()).toEqual([]);
   });
 
+  it('keeps the rows of the lines that left it does not know', async () => {
+    put('memory.md', OLD);
+    put('memory-removed.md', '# Lines that left the memory\n\n- 2026-11-01 merged · a row of a later Drey\n- 2026-11-02 deleted · 2026-10-01 · you · old\n');
+    await memory().remove((await memory().list())[1]!.id, 'replaced');
+    expect(file('memory-removed.md')).toBe('# Lines that left the memory\n\n- 2026-11-01 merged · a row of a later Drey\n- 2026-11-02 deleted · 2026-10-01 · you · old\n- 2026-12-28 edited · 2026-11-09 · T-0102 · ben/sonnet · run the own script\n');
+    expect(await memory().removed()).toHaveLength(2);
+  });
+
   it('writes nothing over a file that is no UTF-8', async () => {
     writeFileSync(path.join(folder, 'memory.md'), Buffer.from([0x2d, 0x20, 0xfc, 0x0a]));
     await expect(memory().keep('Something new here.', 'said')).rejects.toMatchObject({ why: 'unreadable' });
@@ -63,6 +71,16 @@ describe('the entries of a project', () => {
     expect(file('archive/2026-12-01-abnahme.md')).toContain(`merged-into: ${item.id}`);
     await memory().restore(old.id);
     expect(file('2026-12-01-abnahme.md')).toBe(RUN);
+    expect(await memory().removed()).toEqual([]);
+  });
+
+  it('keeps the old text of an entry he changes, and both come to stand when it is brought back', async () => {
+    put('2026-12-01-abnahme.md', RUN);
+    await memory().change('2026-12-01-abnahme', { title: 'Abnahme', text: 'Die Abnahme ist am 29. Januar.' });
+    const [old] = await memory().removed();
+    expect(old).toMatchObject({ text: 'Die Abnahme ist am 15. Januar.', left: '2026-12-28' });
+    await memory().restore(old!.id);
+    expect((await memory().list()).map(({ text }) => text).sort()).toEqual(['Die Abnahme ist am 15. Januar.', 'Die Abnahme ist am 29. Januar.']);
     expect(await memory().removed()).toEqual([]);
   });
 

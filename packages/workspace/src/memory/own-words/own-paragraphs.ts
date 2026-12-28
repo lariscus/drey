@@ -1,8 +1,10 @@
 /**
- * A message of the owner cut into paragraphs, each with whether it can be his own statement at all. What he quotes or
- * pastes as code, a list point, and what stands right under a lead-in ("Things I never want:") cannot: the words are
- * somebody else's, or their meaning lies in the text around them. Pure.
+ * What the owner typed, cut into paragraphs, each with whether it is a whole statement of his. What he quotes or sets
+ * as code is somebody else's, and a list right under a lead-in ("Things I never want:") says nothing without it. Pure.
  */
+
+/** Stands in his text for a passage he pasted or dropped in: the program saw that, so nobody guesses from the layout. */
+export const PASTED = '\uFFFC';
 
 export interface OwnParagraph {
   readonly text: string;
@@ -11,14 +13,14 @@ export interface OwnParagraph {
 
 interface Block {
   text: string;
-  /** Quoted, code, a list point, a table, a heading, or a line set in like code. */
+  /** Quoted, or code. */
   readonly foreign: boolean;
+  readonly point: boolean;
 }
 
 const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
 const QUOTE = /^\s*>/;
 const POINT = /^\s*(?:[-*+\u2022\u2013\u2014]|\(?\d+[.)]|\(?[a-z]\))\s+/i;
-const SET_APART = /^(?:\s*(?:#{1,6}\s|\|)| {4}|\t)/;
 const HEADING = /^\s*#{1,6}\s/;
 
 /** Quotation marks of any kind, code marks, struck-out text; an apostrophe inside a word is none. */
@@ -31,15 +33,14 @@ export const flat = (text: string): string => text.replace(/[\u2018\u2019]/g, "'
 /** Closed by the same mark, at least as long, with nothing after it. */
 const closesFence = (mark: RegExpExecArray | null, fence: string): boolean => mark !== null && mark[1]!.startsWith(fence) && mark[2]!.trim() === '';
 
-/** The blocks of a message; a blank line, and every change between his text and something set apart, starts one. */
+/** The blocks of a message; a blank line, a list point, and every change between his text and a quote starts one. */
 function blocksOf(message: string): readonly Block[] {
   const blocks: Block[] = [];
   let open: Block | null = null;
   let fence: string | null = null;
-  let quoted = false;
-  const put = (line: string, foreign: boolean, starts = false): void => {
-    if (open === null || starts || open.foreign !== foreign) {
-      open = { text: line, foreign };
+  const put = (line: string, foreign: boolean, point = false): void => {
+    if (open === null || point || open.foreign !== foreign) {
+      open = { text: line, foreign, point };
       blocks.push(open);
     } else {
       open.text += `\n${line}`;
@@ -52,26 +53,23 @@ function blocksOf(message: string): readonly Block[] {
       put(line, true);
     } else if (line.trim() === '') {
       open = null;
-      quoted = false;
+    } else if (QUOTE.test(line)) {
+      put(line, true);
     } else {
-      quoted ||= QUOTE.test(line);
-      const point = POINT.test(line);
-      // A line after a list point belongs to the point, one after a quoted line to the quote.
-      put(line, quoted || point || SET_APART.test(line) || (open as Block | null)?.foreign === true, point);
+      put(line.replace(POINT, ''), false, POINT.test(line));
     }
   }
   return blocks;
 }
 
-const leadsIn = (block: Block | undefined): boolean => block !== undefined && (HEADING.test(block.text) || (!block.foreign && flat(block.text).endsWith(':')));
-
 export function paragraphsOf(message: string): readonly OwnParagraph[] {
-  const blocks = blocksOf(message);
-  let marked = false;
-  return blocks.map((block, i) => {
-    // A quotation may open in one paragraph and close in a later one: from the first mark on nothing is surely his.
-    marked ||= !block.foreign && MARKS.test(block.text.replace(NAMED, ''));
-    const text = flat(block.text);
-    return { text, his: !block.foreign && !marked && !leadsIn(blocks[i - 1]) && !text.endsWith(':') };
+  /** The line before leads into what follows; it holds for every point of a list. */
+  let led = false;
+  return blocksOf(message).map(({ text: raw, foreign, point }) => {
+    const text = flat(raw);
+    const leads = !foreign && (HEADING.test(raw) || text.endsWith(':'));
+    const his = !foreign && !leads && !led && !MARKS.test(raw.replace(NAMED, ''));
+    led = leads || (led && point);
+    return { text, his };
   });
 }

@@ -71,6 +71,9 @@ export class ProjectMemory implements MemoryStore {
       const title = memoryLine(words.title ?? '', MEMORY_TITLE_MAX) || memoryLine(body, TITLE_SHOWN);
       const changed: MemoryEntry = { ...entry, title, body, source: { ...entry.source, kind: 'owner' }, updated: date };
       await this.refuseBroken(id);
+      if (title !== entry.title || body !== entry.body) {
+        await this.archive(entry, 'replaced', date);
+      }
       await this.put(changed);
       return itemOf(changed);
     }, () => `edit ${id}`);
@@ -80,13 +83,7 @@ export class ProjectMemory implements MemoryStore {
     return this.step(async (entries, date) => {
       const entry = this.found(entries, id);
       await this.refuseBroken(id);
-      const taken = new Set(await this.ids(MEMORY_ARCHIVE_DIR));
-      let free = id;
-      for (let n = 2; taken.has(free); n += 1) {
-        free = `${id}-${n}`;
-      }
-      const left = { ...archivedMemory(entry, WHY[why], date, by), id: free };
-      await this.files.write(archived(free), serializeMemoryEntry(left));
+      const left = await this.archive(entry, why, date, by);
       await this.files.remove(`${id}.md`);
       return itemOf(left);
     }, () => (by === undefined ? `delete ${id}` : `correct ${id} with ${by}`));
@@ -168,6 +165,18 @@ export class ProjectMemory implements MemoryStore {
       throw new MemoryRefused('unreadable', problem);
     }
     await this.files.write(`${entry.id}.md`, serializeMemoryEntry(entry));
+  }
+
+  /** A copy under a name that is free there. */
+  private async archive(entry: MemoryEntry, why: MemoryLeft, date: string, by?: string): Promise<MemoryEntry> {
+    const taken = new Set(await this.ids(MEMORY_ARCHIVE_DIR));
+    let free = entry.id;
+    for (let n = 2; taken.has(free); n += 1) {
+      free = `${entry.id}-${n}`;
+    }
+    const left = { ...archivedMemory(entry, WHY[why], date, by), id: free };
+    await this.files.write(archived(free), serializeMemoryEntry(left));
+    return left;
   }
 
   private async problemOf(id: string, sub?: string): Promise<string | null> {

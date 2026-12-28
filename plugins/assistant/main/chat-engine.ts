@@ -41,6 +41,7 @@ import { SKILL_DRAFT_TOOL, type SkillDraftTool } from './skill-draft-tool.js';
 import { SKILL_READ_TOOL, TurnSkills, isSkillNote, pickedSkills, skillsBlock, skillsOfLastQuestion } from './turn-skills.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { typedMessages, withoutTabTexts } from './own-tabs-turn.js';
+import { ownWords, typedOf } from './own-words-turn.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { foreignOf, judgeOne, nameJudge, type ReadJudge } from './replay-access.js';
 import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
@@ -720,11 +721,12 @@ export class ChatEngine {
     // D-313's reviews: the engine's own cut of a failed turn names what it appended — as the note reads it back, its
     // trailing link lines moved to the attachments — so a write meanwhile wins and its own turn is always cut.
     const question = request.selection !== undefined ? quoteSelection(request.selection, request.question) : request.question;
+    const typed = typedOf(view.turns, request);
     const userTurn: ChatNoteTurn = {
       role: 'user',
       at: formatDateTime(new Date()),
       // req-810: what he answered from Pia's cards, so the cards show it; nothing when he typed freely.
-      meta: { ...(request.answers !== undefined && request.answers.length > 0 ? { answers: request.answers } : {}), ...skills.meta(), selection, ...lessonsToRecord(view.turns, lessons?.given ?? []) },
+      meta: { ...(request.answers !== undefined && request.answers.length > 0 ? { answers: request.answers } : {}), ...skills.meta(), selection, ...(typed === undefined ? {} : { typed }), ...lessonsToRecord(view.turns, lessons?.given ?? []) },
       text: question,
       attachments,
       tool: [],
@@ -862,7 +864,7 @@ export class ChatEngine {
     const memory =
       remembered === null || action !== 'ask' || !canCall || oneNote
         ? null
-        : new MemoryDesk({ ...remembered, messages: () => typedMessages(view.turns, request), private: boundNow, notePrivate, foreign: foreign.sources, turn: `m${Date.now().toString(36)}` });
+        : new MemoryDesk({ ...remembered, messages: () => ownWords([...view.turns, userTurn]), workedIn: callVaults.workedIn, private: boundNow, notePrivate, foreign: foreign.sources, turn: `m${Date.now().toString(36)}` });
     // A chat turn that cannot search the web can say that it would have had to. Never in a private conversation: no press opens the web there.
     const webMissing = (): boolean => canCall && !oneNote && !(request.web && external.webSearch) && !boundNow();
     let needsWeb = false;

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { MemoryRefused, today, type MemoryAlone, type MemoryFiles, type MemoryItem, type MemoryLeft, type MemoryStore, type MemoryWords } from './memory-store';
 import { OWNER_LINE_MAX, OWNER_PIN_MARKER, confirmedOwnerText, parseOwnerLine, saidOwnerText, writtenOwnerText } from './owner-line';
 import { OWNER_MEMORY_CAP, OwnerText } from './owner-text';
-import { REMOVED_LINES_MAX, parseRemovedLines, serializeRemovedLines, type RemovedLine, type RemovedReason } from './removed-lines';
+import { parseRemovedLines, serializeRemovedLines, type RemovedLine, type RemovedReason, type RemovedRow } from './removed-lines';
 
 /** The memory's folder, relative to the folder new workspaces are made in. */
 export const OWNER_MEMORY_DIR = '.drey/pia';
@@ -14,7 +14,7 @@ export const OWNER_MEMORY_LOCK = 'pia-files';
 
 interface Held {
   readonly memory: OwnerText;
-  readonly removed: readonly RemovedLine[];
+  readonly removed: readonly RemovedRow[];
 }
 
 const REASON: Readonly<Record<MemoryLeft, RemovedReason>> = { deleted: 'deleted', replaced: 'edited', undone: 'dropped' };
@@ -52,7 +52,7 @@ export class OwnerMemory implements MemoryStore {
   }
 
   async removed(): Promise<readonly MemoryItem[]> {
-    return [...(await this.held()).removed].reverse().map(({ line, date }) => itemOf(line, date));
+    return [...(await this.held()).removed].reverse().flatMap((row) => (typeof row === 'string' ? [] : [itemOf(row.line, row.date)]));
   }
 
   keep(text: string, words: MemoryWords): Promise<{ readonly item: MemoryItem; readonly already: boolean }> {
@@ -95,11 +95,12 @@ export class OwnerMemory implements MemoryStore {
 
   restore(id: string): Promise<MemoryItem> {
     return this.step(async (held) => {
-      const at = held.removed.map(({ line }) => idOf(line)).lastIndexOf(id);
-      const line = held.removed[at]?.line;
-      if (line === undefined) {
+      const at = held.removed.map((row) => (typeof row === 'string' ? '' : idOf(row.line))).lastIndexOf(id);
+      const row = held.removed[at];
+      if (row === undefined || typeof row === 'string') {
         throw gone(id);
       }
+      const { line } = row;
       const stands = held.memory.entries.some((entry) => idOf(entry.text) === id);
       if (!stands && held.memory.entries.length >= OWNER_MEMORY_CAP) {
         throw new MemoryRefused('full', `the memory is full: ${OWNER_MEMORY_CAP} lines`);
@@ -123,7 +124,7 @@ export class OwnerMemory implements MemoryStore {
 
   private async write(next: Held, before: Held): Promise<void> {
     if (next.removed !== before.removed) {
-      await this.files.write(REMOVED_FILE, serializeRemovedLines(next.removed.slice(-REMOVED_LINES_MAX)));
+      await this.files.write(REMOVED_FILE, serializeRemovedLines(next.removed));
     }
     await this.files.write(MEMORY_FILE, next.memory.toString());
   }
@@ -151,6 +152,6 @@ function refOf(memory: OwnerText, id: string): { readonly index: number; readonl
   return { index, text: memory.entries[index]!.text };
 }
 
-function noted(held: Held, memory: OwnerText, reason: RemovedReason, date: string): readonly RemovedLine[] {
+function noted(held: Held, memory: OwnerText, reason: RemovedReason, date: string): readonly RemovedRow[] {
   return [...held.removed, ...memory.lostFrom(held.memory).map((line): RemovedLine => ({ date, reason, line }))];
 }

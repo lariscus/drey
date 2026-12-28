@@ -11,6 +11,8 @@ export interface MemoryProject {
   readonly id: string;
   readonly name: string;
   readonly folder: string;
+  /** The vault that folder is. */
+  readonly vaultId: string;
   /** What the owner's rules say about its memory folder: `private` for models that may read private things, `closed` for none. */
   readonly right: 'open' | 'private' | 'closed';
 }
@@ -22,6 +24,10 @@ export interface MemoryPlace {
   /** Closed to every model; the owner's own page still shows it. */
   readonly closed: boolean;
   readonly folder: string;
+  /** What the ids of its lines begin with outside; '' in an open place. */
+  readonly mark: string;
+  /** The vault it lies in, for a project's own folder. */
+  readonly vaultId?: string;
   readonly store: MemoryStore;
 }
 
@@ -41,13 +47,16 @@ export interface PlacesDeps {
  * there, so what a chat learned from something private would reach every model.
  */
 const PRIVATE_DIR = 'private';
+/** No id of a store holds a colon. */
+export const PRIVATE_MARK = 'private:';
 
 /** Where the memory lies: his lines beside the workspaces, a project's entries in its main folder. */
 export class MemoryPlaces {
   constructor(private readonly deps: PlacesDeps) {}
 
-  project(id?: string): MemoryProject | null {
-    return this.deps.project(id);
+  /** Null asked: none. */
+  project(id?: string | null): MemoryProject | null {
+    return id === null ? null : this.deps.project(id);
   }
 
   /** The open places first. A project that is private as a whole keeps everything in its own folder. */
@@ -64,17 +73,17 @@ export class MemoryPlaces {
   }
 
   private owner(folder: string, isPrivate: boolean): MemoryPlace {
-    return { about: 'owner', private: isPrivate, closed: false, folder, store: new OwnerMemory(new FolderFiles(folder), this.deps.alone, this.deps.now) };
+    return { about: 'owner', private: isPrivate, closed: false, folder, mark: isPrivate ? PRIVATE_MARK : '', store: new OwnerMemory(new FolderFiles(folder), this.deps.alone, this.deps.now) };
   }
 
   /** The entries in the project's main folder, which its agents read too. */
-  private shared({ folder: main, right }: MemoryProject): MemoryPlace {
+  private shared({ folder: main, right, vaultId }: MemoryProject): MemoryPlace {
     const folder = path.join(main, ...MEMORY_DIR.split('/'));
     const store = new ProjectMemory(new FolderFiles(folder), this.deps.alone, this.deps.now, async (what) => this.deps.commits?.commit(main, what));
-    return { about: 'project', private: right === 'private', closed: right === 'closed', folder, store };
+    return { about: 'project', private: right === 'private', closed: right === 'closed', folder, mark: '', vaultId, store };
   }
 
   private hidden(folder: string): MemoryPlace {
-    return { about: 'project', private: true, closed: false, folder, store: new ProjectMemory(new FolderFiles(folder), this.deps.alone, this.deps.now) };
+    return { about: 'project', private: true, closed: false, folder, mark: PRIVATE_MARK, store: new ProjectMemory(new FolderFiles(folder), this.deps.alone, this.deps.now) };
   }
 }

@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { olderOf, searchItems } from '../../packages/workspace/src/memory/memory-match';
 import { MemoryRefused, type MemoryItem } from '../../packages/workspace/src/memory/stores/memory-store';
 import { ProjectMemory } from '../../packages/workspace/src/memory/stores/project-memory';
-import type { MemoryChange, MemoryDone, MemoryKeep, MemoryLine, MemoryReader, MemoryReply, MemoryStanding, PluginMemory } from '../../shared/plugin-api/memory';
-import type { MemoryPlace, MemoryPlaces, MemoryProject } from './memory-places';
+import type { MemoryChange, MemoryDone, MemoryKeep, MemoryLine, MemoryOlder, MemoryReader, MemoryReply, MemoryStanding, PluginMemory } from '../../shared/plugin-api/memory';
+import { PRIVATE_MARK, type MemoryPlace, type MemoryPlaces, type MemoryProject } from './memory-places';
 
 /** Every call of the model carries these again, so the start of a chat stays short; a search finds the rest. */
 const OWNER_CHARS = 3000;
@@ -17,10 +18,20 @@ export interface PiaMemoryDeps {
   readonly log: (message: string) => void;
 }
 
-const lineOf = (place: MemoryPlace, item: MemoryItem): MemoryLine => ({ ...item, private: place.private });
+/** The id of a private line says that it is one, so it is never that of the same sentence kept open. */
+const lineOf = (place: MemoryPlace, item: MemoryItem): MemoryLine => ({ ...item, id: `${place.mark}${item.id}`, private: place.private, ...(place.vaultId === undefined ? {} : { vaultId: place.vaultId }) });
+/** The id in the place itself; null: the line is of another place. */
+const ownId = (place: MemoryPlace, id: string): string | null => (id.startsWith(PRIVATE_MARK) === (place.mark !== '') ? id.slice(place.mark.length) : null);
+const sealOf = ({ title, text }: MemoryItem): string => createHash('sha256').update(JSON.stringify([title, text])).digest('hex').slice(0, 12);
 const may = (place: MemoryPlace, { mayReadPrivate }: MemoryReader): boolean => !place.closed && (mayReadPrivate || !place.private);
 
 class NoPlace extends Error {}
+
+interface Found {
+  readonly place: MemoryPlace;
+  readonly item: MemoryItem;
+  readonly line: MemoryLine;
+}
 
 /** Pia's memory as a chat uses it (ADR-0208). Both compartments, the private part of each only for who may read it. */
 export class PiaMemory implements PluginMemory {
@@ -48,13 +59,15 @@ export class PiaMemory implements PluginMemory {
   async search(query: string, reader: MemoryReader): Promise<readonly MemoryLine[]> {
     const places = this.readable(reader);
     const found = searchItems(await this.listed(places), query);
-    await this.count(places, found.slice(0, COUNTED));
+    if (query.trim() !== '') {
+      await this.count(places, found.slice(0, COUNTED));
+    }
     return found;
   }
 
-  async older(sentence: string, named: string, reader: MemoryReader): Promise<{ readonly replaced: MemoryLine | null; readonly near: readonly MemoryLine[] }> {
-    const { replaced, near } = olderOf(await this.listed(this.readable(reader)), sentence, named);
-    return { replaced, near: near.filter((line) => !line.private) };
+  async older(sentence: string, named: string, reader: MemoryReader): Promise<MemoryOlder> {
+    const { near, ...found } = olderOf(await this.listed(this.readable(reader)), sentence, named);
+    return { ...found, near: near.filter((line) => !line.private) };
   }
 
   keep(line: MemoryKeep, reader: MemoryReader): Promise<MemoryReply> {
@@ -66,11 +79,12 @@ export class PiaMemory implements PluginMemory {
       const hidden = line.private || old?.place.private === true;
       const place = placeFor(places, about, hidden, project);
       const { item, already } = await place.store.keep(line.text, line.words);
-      const left = old === null || old.item.id === item.id ? null : await old.place.store.remove(old.item.id, 'replaced', item.id);
+      const kept = lineOf(place, item);
+      const left = old === null || old.line.id === kept.id ? null : lineOf(old.place, await old.place.store.remove(old.item.id, 'replaced', old.place.folder === place.folder ? item.id : undefined));
       return {
-        change: { ...(project === null ? {} : { project: project.id }), ...(already ? {} : { kept: item.id }), ...(left === null ? {} : { left: left.id }) },
-        line: lineOf(place, item),
-        ...(left === null || old === null ? {} : { old: lineOf(old.place, left) }),
+        change: { ...(project === null ? {} : { project: project.id }), ...(already ? {} : { kept: kept.id, seal: sealOf(item) }), ...(left === null ? {} : { left: left.id }) },
+        line: kept,
+        ...(left === null ? {} : { old: left }),
         already: already && left === null,
       };
     });
@@ -83,22 +97,24 @@ export class PiaMemory implements PluginMemory {
       if (found === null) {
         throw new MemoryRefused('gone', `nothing with the id "${id}" is there`);
       }
-      const left = await found.place.store.remove(id, 'deleted');
-      return { change: { ...(project === null ? {} : { project: project.id }), left: left.id }, old: lineOf(found.place, left), already: false };
+      const left = lineOf(found.place, await found.place.store.remove(found.item.id, 'deleted'));
+      return { change: { ...(project === null ? {} : { project: project.id }), left: left.id }, old: left, already: false };
     });
   }
 
-  /** The old line comes back first: whatever breaks in between, nothing he said is lost. */
-  undo(change: MemoryChange): Promise<MemoryReply> {
+  /** Nothing is done when one of its lines was changed since. The old line comes back first: whatever breaks in between, nothing he said is lost. */
+  undo(change: MemoryChange, reader: MemoryReader): Promise<MemoryReply> {
     return this.done(async () => {
-      const places = this.deps.places.of(change.project === undefined ? null : this.deps.places.project(change.project));
-      const old = change.left === undefined ? null : await this.restored(places, change.left);
+      const places = this.readable({ ...reader, project: change.project ?? null });
+      const left = change.left === undefined ? null : await this.leftIn(places, change.left);
       const kept = change.kept === undefined ? null : await this.find(places, change.kept);
+      const same = kept === null ? change.kept === undefined : change.seal === undefined || change.seal === sealOf(kept.item);
+      if (!same || (left === null && (kept === null || change.left !== undefined))) {
+        throw new MemoryRefused('gone', 'the line was changed since');
+      }
+      const old = left === null ? null : lineOf(left.place, await left.place.store.restore(left.item.id));
       if (kept !== null) {
         await kept.place.store.remove(kept.item.id, 'undone');
-      }
-      if (old === null && kept === null) {
-        throw new MemoryRefused('gone', 'the line was changed since');
       }
       return { change, ...(old === null ? {} : { line: old }), already: false };
     });
@@ -108,20 +124,22 @@ export class PiaMemory implements PluginMemory {
     return this.deps.places.of(this.deps.places.project(reader.project)).filter((place) => may(place, reader));
   }
 
-  private async restored(places: readonly MemoryPlace[], id: string): Promise<MemoryLine | null> {
-    for (const place of places) {
-      if ((await place.store.removed()).some((item) => item.id === id)) {
-        return lineOf(place, await place.store.restore(id));
-      }
-    }
-    return null;
+  /** A line among those that left; null too when it stands again. */
+  private async leftIn(places: readonly MemoryPlace[], id: string): Promise<Found | null> {
+    const left = await this.found(places, id, (store) => store.removed());
+    return left === null || (await this.find([left.place], id)) !== null ? null : left;
   }
 
-  private async find(places: readonly MemoryPlace[], id: string): Promise<{ readonly place: MemoryPlace; readonly item: MemoryItem } | null> {
+  private find(places: readonly MemoryPlace[], id: string): Promise<Found | null> {
+    return this.found(places, id, (store) => store.list());
+  }
+
+  private async found(places: readonly MemoryPlace[], id: string, items: (store: MemoryPlace['store']) => Promise<readonly MemoryItem[]>): Promise<Found | null> {
     for (const place of places) {
-      const item = (await place.store.list()).find((one) => one.id === id);
+      const own = ownId(place, id);
+      const item = own === null ? undefined : (await items(place.store)).find((one) => one.id === own);
       if (item !== undefined) {
-        return { place, item };
+        return { place, item, line: lineOf(place, item) };
       }
     }
     return null;
@@ -143,8 +161,9 @@ export class PiaMemory implements PluginMemory {
   }
 
   private async count(places: readonly MemoryPlace[], found: readonly MemoryLine[]): Promise<void> {
-    const ids = found.map(({ id }) => id);
-    for (const { store, folder } of places) {
+    for (const place of places) {
+      const { store, folder } = place;
+      const ids = found.flatMap(({ id }) => ownId(place, id) ?? []);
       if (store instanceof ProjectMemory && ids.length > 0) {
         await store.used(ids).catch((error: unknown) => this.deps.log(`[memory] ${folder}: ${String(error)}`));
       }
