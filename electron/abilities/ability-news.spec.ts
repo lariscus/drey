@@ -15,6 +15,14 @@ describe('what an ability has to say by itself', () => {
     expect(await host.news(REQUEST)).toEqual([{ ability: 'demo', news: [{ ...said, text: 'The plan ## User is ready.' }, { ...said, id: '2', why: 'broken', text: 'The plan is ready.' }] }]);
   });
 
+  it('writes out a character nobody sees, and is cut where an answer of a tool is', async () => {
+    const { host, register } = abilityHost();
+    register(things({ news: async () => [entry({ text: 'Safe\u202eexe.txt' }), entry({ id: '2', text: 'word '.repeat(10_000) })] }));
+    const [sign, long] = (await host.news(REQUEST))[0]!.news!.map(({ text }) => text!);
+    expect(sign).toBe('Safe\\u202eexe.txt');
+    expect([long!.length <= 20_000, long!.includes('cut after'), long!.includes('\n')]).toEqual([true, true, false]);
+  });
+
   it('is judged for the reader like the answer of a tool', async () => {
     const { host, register } = abilityHost();
     const from = (path: string): AbilityNews['text'] => ({ text: 'Ready.', files: [{ vaultId: 'v1', path }] });
@@ -36,7 +44,7 @@ describe('what an ability has to say by itself', () => {
     expect(await list(() => new Promise(() => undefined))).toBeNull();
     expect(await list(async () => Promise.reject(new Error('no')))).toBeNull();
     expect(await list(async () => 'all' as never)).toBeNull();
-    expect(await list(async () => [entry({ key: '' }), entry({ why: 'soon' as never }), entry({ text: ' ' }), null as never, entry()])).toHaveLength(1);
+    expect(await list(async () => [entry({ key: '' }), entry({ why: 'soon' as never }), entry({ text: ' ' }), null as never, entry({ text: { text: 'Ready.', files: [null as never] } }), entry()])).toHaveLength(1);
     expect(log.filter((line) => line.includes('needs id, key, why and text'))).toHaveLength(4);
   });
 });

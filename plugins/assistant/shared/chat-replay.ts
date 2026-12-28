@@ -28,13 +28,14 @@
  */
 import { cutText, type ChatMessage, type ChatToolCall } from '../../../shared/llm';
 import {
-  type ChatNewsMeta,
+  newsSaid,
   ChatNoteTurn,
   ChatSkillMeta,
   EDIT_PROPOSAL_MARKER,
   ChatToolEntry,
 } from './chat-note.js';
 import { nameKey } from '../../../shared/skills';
+import { thingNamed, wordsFrom } from './told-words.js';
 import { compactContextLine } from './vault-context.js';
 import { appendLine, FILE_LEFT_OUT, replayUserTurn, SKILL_LEFT_OUT, type AttachmentReader, type UserTurnOptions } from './replay-user-turn.js';
 
@@ -207,16 +208,22 @@ interface AssistantTurnOptions extends ReplayOptions {
   readonly leftOut: ReadonlyMap<string, string>;
 }
 
-/** Why the words after it stand there though nobody asked. */
-function newsNote(news: readonly ChatNewsMeta[]): string {
-  const things = news.map(({ ability, id, why, closed }) => `${closed === true ? `something of ${ability}` : `${ability}: ${id}`} ${why === 'broken' ? 'is broken' : 'waits for the owner'}`);
-  return `[Not from the owner. The app reported by itself: ${things.join('; ')}. It put the next words into the chat for you; nothing was started.]`;
+/** What the app put into the chat by itself: why it stands there though nobody asked, with the words of others fenced, and then its own words as hers. */
+function replayNews({ text, meta }: ChatNoteTurn): ChatMessage[] {
+  const news = meta.news ?? [];
+  const said = newsSaid(text, news.length);
+  const told = said.length === news.length;
+  const things = news.map(({ ability, id, why, closed, foreign = [] }, at) => `- ${thingNamed(ability, closed === true ? null : id)} ${why === 'broken' ? 'is broken' : 'waits for the owner'}${told && foreign.length > 0 ? `: ${wordsFrom(said[at]!, foreign)}` : ''}`);
+  const others = told ? [] : [...new Set(news.flatMap(({ foreign }) => foreign ?? []))];
+  const own = told ? said.filter((_, at) => (news[at]?.foreign ?? []).length === 0) : others.length === 0 ? said : [];
+  const note = ['Not from the owner: the app reported this by itself and told him in the chat. Nothing was started.', ...things, ...(others.length === 0 ? [] : [wordsFrom(said.join('\n\n'), others)])];
+  return [{ role: 'user', content: note.join('\n') }, { role: 'assistant', content: own.length === 0 ? 'I told the owner.' : own.join('\n\n') }];
 }
 
 /** Maps one persisted assistant turn onto messages, in the provider loop's order. */
 function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen, closedAt, leftOut, wholeResults }: AssistantTurnOptions): void {
   if (turn.meta.news !== undefined) {
-    out.push({ role: 'user', content: newsNote(turn.meta.news) }, { role: 'assistant', content: turn.text });
+    out.push(...replayNews(turn));
     return;
   }
   if (turn.tool.length === 0) {

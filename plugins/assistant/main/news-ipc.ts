@@ -8,4 +8,5 @@ export function handleNews(handle: Handle, news: PluginNews): void {
   handle(NEWS_IPC.unread, () => news.unread());
   handle(NEWS_IPC.seen, withChat((chat) => news.seen(chat)));
   handle(NEWS_IPC.typing, withChat((chat) => news.typing(chat)));
+  handle(NEWS_IPC.cut, withChat((chat) => news.cut(chat)));
 }

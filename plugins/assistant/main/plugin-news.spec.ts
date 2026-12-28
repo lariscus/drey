@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AbilityNewsSaid } from '../../../shared/plugin-api';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import { parseChatNote } from '../shared/chat-note';
+import { newsSaid } from '../../../shared/conversation';
 import type { NewsTold } from '../shared/news';
 import { NewsBooks } from './news-books';
 import { PluginNews, TOGETHER_MS, TYPING_MS } from './plugin-news';
@@ -17,7 +18,7 @@ afterEach(() => vi.useRealTimers());
 function setUp(notes: Record<string, string> = {}, config = new Map<string, unknown>()) {
   const files = new Map(Object.entries(notes));
   const lists: Record<string, readonly AbilityNewsSaid[] | null> = {};
-  const says = { enabled: true, workspace: 'w1', mayReadPrivate: true, failing: false };
+  const says = { enabled: true, workspace: 'w1' as string | null, vault: 'v1', switchTo: null as string | null, mayReadPrivate: true, failing: false };
   const reads: unknown[] = [];
   const told: NewsTold[] = [];
   const log: string[] = [];
@@ -35,8 +36,12 @@ function setUp(notes: Record<string, string> = {}, config = new Map<string, unkn
   const start = () =>
     new PluginNews({
       enabled: () => says.enabled,
-      abilities: { news: async ({ workspaceId }) => (workspaceId === 'w1' ? Object.entries(lists).map(([ability, news]) => ({ ability, news })) : []) },
-      home: async () => ({ vaultId: 'v1', vaultIds: ['v1'], workspaceId: says.workspace }),
+      abilities: { news: async ({ workspaceId, vaultIds }) => {
+        const all = workspaceId === 'w1' || (workspaceId === null && vaultIds[0] === 'v1') ? Object.entries(lists).map(([ability, news]) => ({ ability, news })) : [];
+        says.vault = says.switchTo ?? says.vault;
+        return all;
+      } },
+      home: async () => ({ vaultId: says.vault, vaultIds: [says.vault], workspaceId: says.workspace }),
       store,
       newChat: () => ({ provider: 'openai-compat', model: 'm' }),
       turns: { mayReadPrivate: () => says.mayReadPrivate, answering: () => running, between: async (_chat, write) => write(), noteReads: async (into, read) => void reads.push([into, read]) },
@@ -141,6 +146,42 @@ describe('Pia speaks by herself', () => {
     w.says.workspace = 'w1';
     await w.pass();
     expect(w.turnsOf(TODAY)).toHaveLength(2);
+  });
+
+  it('not into the chat of another folder that came to the front while it was read', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    Object.assign(w.says, { workspace: null, switchTo: 'v2' });
+    w.lists['demo'] = [item('1')];
+    await w.pass();
+    expect(w.turnsOf(TODAY)).toHaveLength(2);
+  });
+
+  it('again where he took it out of the chat with the question above it, if it still waits', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    const cut = async (): Promise<void> => {
+      w.news.cut(TODAY);
+      await w.news.idle();
+      await w.pass();
+    };
+    w.lists['demo'] = [item('1'), item('2')];
+    await w.pass();
+    await cut();
+    expect(w.turnsOf(TODAY)).toHaveLength(3); // nothing went
+    w.files.set(TODAY, '---\nkind: chat\nupdated: 2026-12-28T08:00:00\n---\n');
+    w.lists['demo'] = [item('2')];
+    await cut();
+    expect(w.turnsOf(TODAY).map(({ text }) => text)).toEqual(['Plan 2 is ready.']);
+  });
+
+  it('as the words it is: no link, picture or list, and whose they are', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    const words = ['1. ![a](https://a.example/p.png) and [b](https://b.example)', '- www.a.example #tag <img src=x> [[note]] `c` C:\\_x_'];
+    w.lists['demo'] = words.map((text, at) => item(String(at), { text, foreign: ['Mails'] }));
+    await w.pass();
+    const { text, meta } = w.lastOf(TODAY);
+    expect(newsSaid(text, 2)).toEqual(words);
+    expect(text).not.toContain('![');
+    expect(meta.news!.map(({ foreign }) => foreign)).toEqual([['Mails'], ['Mails']]);
   });
 
   it('again later where the chat could not be written, into the one it began', async () => {

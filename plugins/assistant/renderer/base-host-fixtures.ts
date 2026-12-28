@@ -224,7 +224,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         if (channel === NEWS_IPC.unread) {
           return [...unread];
         }
-        if (channel === NEWS_IPC.seen || channel === NEWS_IPC.typing) {
+        if (channel === NEWS_IPC.seen || channel === NEWS_IPC.typing || channel === NEWS_IPC.cut) {
           told.push([channel, payload]);
           unread.delete(payload as string);
         }

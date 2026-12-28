@@ -132,6 +132,8 @@ export type TranscriptEntry =
       readonly kind: 'reply';
       readonly key: string;
       readonly markdown: string;
+      /** SDK 1.275: `markdown` is no Markdown and is drawn as it stands. */
+      readonly plain?: true;
       /** Still streaming: the working mark follows the last block. */
       readonly live?: boolean;
       /**

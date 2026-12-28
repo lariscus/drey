@@ -47,12 +47,12 @@ A message nobody asked for is delicate. It can come while he writes or she answe
 Option C.
 
 1. **The plugin answers one question**: `AbilityThings.news` (SDK 1.275), all that waits now or is broken. Each entry names the thing, `waits` or `broken`, the occasion and the sentence. Drey asks at the start and when the plugin says that something changed. An empty list says that nothing waits. *I do not know yet* is another answer, and nothing follows from it.
-2. **An occasion is said once** for as long as it is on the list, over a restart too. If it was off the list and comes back, it is said again.
-3. **No model runs.** The plugin's sentence goes into the chat as it is. So nothing can be started, offered or searched, and there is nothing to ask again.
+2. **An occasion is said once** for as long as it is on the list, over a restart too. If it was off the list and comes back, it is said again. The same holds if it still waits and he takes it out of the chat with a question above it.
+3. **No model runs.** The plugin's sentence goes into the chat as it is. It is no Markdown: a link or a picture in it shows as the characters it is written with, and a character nobody sees is written out. So nothing can be started, offered or searched, and there is nothing to ask again.
 4. **It goes into the newest chat of the thing**, else into the newest general chat of the day, else into a new one. What comes within two seconds is one message for each chat, a row and a sentence for each entry. The row shows the thing as it is now and leads there.
 5. **It waits while he writes there or she answers.** He counts as writing until ten seconds after his last key: a draft he left for days must not silence her. Drey then reads the list again, so what is settled by now is not said.
 6. **The sentence is judged like the answer of a tool.** Something private marks the chat. Where the model in use may not have it, the chat says only that something waits or is broken, and a model never gets the id.
-7. **The chat note says that nobody asked** (`news` in the comment of the turn). A question before it stays open, and an answer before it stays the last one. A model hears that the app spoke and of which thing.
+7. **The chat note says that nobody asked** (`news` in the comment of the turn). A question before it stays open, and an answer before it stays the last one. A model hears that the app spoke and of which thing. The id is quoted, and what others wrote is fenced like the answer of a tool, never her own words.
 8. **What he has not seen lights the panel's icon** while it is closed, and counts as open in the list of chats. It is kept over a restart. No chat is opened for it, with one exception: he sits before the empty chat of the day and has written nothing.
 9. **With language models or the Assistant off, nothing is asked and nothing is written.** What still waits then is said once they are on again.
 
@@ -62,6 +62,7 @@ A chat whose thing cannot be found says so in the line under the thread and goes
 
 - He finds in the chat what waits, and can go on talking about it there.
 - A plugin that lists what does not need him makes Pia talkative. Drey believes it, as it believes the rest ([ADR-0044](0044-runtime-plugin-system.md)).
+- If Drey ends between the chat and the note that something was said, he reads it twice. Losing it would be worse.
 - She cannot sum up or advise by herself. For that he asks her.
 - A plugin that is switched on for the first time says at once all that waits, in one message for each chat.
 - While the panel is open on another chat, only the list of chats shows that something new came.

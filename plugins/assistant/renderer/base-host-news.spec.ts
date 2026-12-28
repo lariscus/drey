@@ -66,6 +66,19 @@ describe('what she says by herself', () => {
     expect(w.attention()).toBe(false);
   });
 
+  it('is drawn as the words it is, and main hears where a question and all after it went out', async () => {
+    const w = await start({ notes: { [TODAY]: chatNote('Today', '2026-12-28T08:00:00') } });
+    await w.speak(TODAY);
+    w.notes.set(TODAY, w.notes.get(TODAY)!.replace('The plan is ready.', '\\[\\[note\\]\\] \\*\\*now\\*\\*'));
+    await w.select(TODAY);
+    expect(w.shows('[[note]] **now**')).toBe(true);
+    const target = w.targets().find(({ id }) => id === 'assistant.chat')!;
+    const answer = (await target.thread()).messages.find(({ actions }) => actions?.some(({ id }) => id === 'retry'))!;
+    void target.actOnMessage!(answer.id, 'retry');
+    await settle();
+    expect(w.told).toContainEqual([NEWS_IPC.cut, TODAY]);
+  });
+
   it('lights nothing for a chat that is gone', async () => {
     const w = await start({ unread: ['chats/gone.md'] });
     expect(w.attention()).toBe(false);

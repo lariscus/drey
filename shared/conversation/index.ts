@@ -32,6 +32,8 @@ export {
   type ChatPageMeta,
   type ChatSkillMeta,
   type ChatNewsMeta,
+  newsSaid,
+  newsText,
   dayOfChat,
   isUnasked,
   type ChatNoteTurn,

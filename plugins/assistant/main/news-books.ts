@@ -23,6 +23,11 @@ export class NewsBooks {
     return (await this.books())[book][key] ?? [];
   }
 
+  /** The keys of a book that hold something. */
+  async keys(book: keyof Books): Promise<readonly string[]> {
+    return Object.keys((await this.books())[book]);
+  }
+
   /** Holds in memory at once; rejects where the file did not take it. */
   async set(book: keyof Books, key: string, list: readonly string[]): Promise<void> {
     const books = await this.books();

@@ -47,6 +47,8 @@ const RENDERER = `export default { activate(api) {
 const LIST = { id: '1', title: 'Sort the list by shelf', state: 'Accept the plan', why: 'waits', key: 'plan-1', text: 'The plan is ready. It has two parts and five points for you to confirm.' };
 const OVEN = { id: '2', title: 'Compare the ovens', state: 'Stopped', why: 'broken', key: 'stop-1', text: 'The work stopped: the page with the prices cannot be reached.' };
 
+const RAW = 'Read [the prices](https://a.example) ![now](https://a.example/p.png)';
+
 const test = base.extend<{ orders: string; theme: 'dark' | 'light' }>({
   theme: ['dark', { option: true }],
   orders: async ({}, use, testInfo) => use(testInfo.outputPath('orders.json')),
@@ -138,6 +140,17 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('.assistant-panel')).toContainText('What this chat was about cannot be found now.');
       await expect(thread(page)).toContainText('300 degrees');
       await picture('thing-gone');
+
+      // Its words are no Markdown, and a Retry above them does not take them away for good.
+      await tell([LIST, { ...OVEN, key: 'stop-2', text: RAW }]);
+      await expect(thread(page)).toContainText(RAW, { timeout: 20_000 });
+      await expect(thread(page).locator('a, img')).toHaveCount(0);
+      const answer = thread(page).locator('.tx-answer', { hasText: '300 degrees' });
+      await answer.hover();
+      await answer.getByRole('button', { name: 'Retry' }).click();
+      await expect(thread(page)).not.toContainText(RAW);
+      await expect(thread(page)).toContainText(RAW, { timeout: 20_000 });
+      await expect(thread(page)).not.toContainText(OVEN.text);
 
       const notes = notesOf(vaultDirOf(testInfo));
       expect(notes).toHaveLength(2);

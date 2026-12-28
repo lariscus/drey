@@ -41,6 +41,7 @@ describe("the Assistant's cards of a turn", () => {
     const asked = chatTurn('assistant', 'Hello.', { meta: { questions: [{ q: 'Platform?', options: ['A', 'B'] }] } });
     const [, first, said, second, saidToo, ...more] = messagesOf(asked, chatTurn('assistant', 'The plan is ready.\n\nIt stopped.', { meta: { news } }));
     expect([first, second].map((message) => message?.cards?.map(({ render }) => render))).toEqual([[{ renderer: THING_RENDERER, data: news[0] }], [{ renderer: THING_RENDERER, data: news[1] }]]);
+    expect([said?.plain, saidToo?.plain]).toEqual([true, true]);
     expect([said, saidToo].map((message) => [message?.text, message?.actions?.map(({ id }) => id)])).toEqual([['The plan is ready.', ['copy']], ['It stopped.', ['copy']]]);
     expect(more).toEqual([]);
     expect(messagesOf(asked, chatTurn('assistant', 'Ready.', { meta: { news: news.slice(0, 1) } }))[0]!.cards!.some(({ asks }) => asks !== false)).toBe(true);
