@@ -24,9 +24,9 @@ describe('the manual as a guide', () => {
 
   it('says what there is when a name fits nothing or several parts', async () => {
     expect(await read('teleport')).toMatch(/^Error: the manual has no chapter "teleport"\.\n\n[\s\S]*1\. First steps/);
-    expect(await read('the assistant can')).toMatch(/^### What the Assistant can read/);
+    expect(await read('pia can')).toMatch(/^### What Pia can read/);
     expect(await read('settings and')).toMatch(/^Error/);
-    expect(await read('assistant')).toMatch(/^Error: several parts/);
+    expect(await read('folder')).toMatch(/^Error: several parts/);
   });
 
   it('gives of a chapter too long for one reading the beginning and its sections, each of which can be read', async () => {
