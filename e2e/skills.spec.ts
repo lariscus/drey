@@ -46,7 +46,7 @@ async function settings(page: Page): Promise<Locator> {
   await page.keyboard.press('Control+,');
   const entry = page.locator('app-settings .section-entry', { hasText: 'Skills' });
   if (!(await entry.isVisible())) {
-    await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
+    await page.locator('app-settings .category', { hasText: 'Pia' }).click();
   }
   await entry.click();
   return page.locator('app-settings-skills');

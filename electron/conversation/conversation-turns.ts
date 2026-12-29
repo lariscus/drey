@@ -44,6 +44,8 @@ export class ConversationTurns {
   private readonly owners = new Map<string, string>();
   private readonly running = new Map<string, AbortController>();
   private readonly early: string[] = [];
+  /** Every turn of a window and of a page, from its start to its end, by its id. */
+  private readonly turns = new Map<string, { readonly responder: string; readonly over: Promise<unknown> }>();
   /** The turns whose files are still being judged and read, by their id. */
   private readonly gathering = new Map<string, AbortController>();
 
@@ -113,7 +115,7 @@ export class ConversationTurns {
    */
   runDesk(responderId: string, turn: TurnRequest, sink: TurnSink, caller?: string): Promise<TurnResult> {
     // Before anything is awaited: what the turn carries is judged in the project it was sent from.
-    return this.within(() => this.admitAndRun(responderId, turn, sink, caller));
+    return this.tracked(responderId, turn, () => this.within(() => this.admitAndRun(responderId, turn, sink, caller)));
   }
 
   private async admitAndRun(responderId: string, turn: TurnRequest, sink: TurnSink, caller?: string): Promise<TurnResult> {
@@ -226,7 +228,17 @@ export class ConversationTurns {
       return Promise.resolve({ text: '', error: `"${responderId}" takes no remote turn (D-253): it does not declare that it serves one.` });
     }
     const remote = remoteTurn(turn);
-    return this.withProfile(responderId, remote, () => this.run(responderId, remote, sink));
+    return this.tracked(responderId, remote, () => this.withProfile(responderId, remote, () => this.run(responderId, remote, sink)));
+  }
+
+  private async tracked(responder: string, { turnId }: TurnRequest, work: () => Promise<TurnResult>): Promise<TurnResult> {
+    const over = work();
+    this.turns.set(turnId, { responder, over: over.catch(() => undefined) });
+    try {
+      return await over;
+    } finally {
+      this.turns.delete(turnId);
+    }
   }
 
   private async withProfile(responderId: string, turn: TurnRequest, work: () => Promise<TurnResult>): Promise<TurnResult> {
@@ -304,6 +316,13 @@ export class ConversationTurns {
         this.running.delete(turn.turnId);
       }
     }
+  }
+
+  /** Stops what runs on the responders of a plugin, and waits until it is over. */
+  async stopOf(owner: string): Promise<void> {
+    const own = [...this.turns].filter(([, { responder }]) => this.owners.get(responder) === owner);
+    own.forEach(([turnId]) => this.cancel(turnId));
+    await Promise.all(own.map(([, { over }]) => over));
   }
 
   /** How many answers are being written. */

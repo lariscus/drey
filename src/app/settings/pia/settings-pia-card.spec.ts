@@ -5,14 +5,14 @@ import type { DreyApi } from '../../../../shared/ipc-api';
 import { I18nService } from '../../i18n';
 import { CommentAuthorService } from '../../services/comment-author.service';
 import { SettingsService } from '../../services/settings.service';
-import { SettingsAssistantName } from './settings-assistant-name';
+import { SettingsPiaCard } from './settings-pia-card';
 
-describe('Settings, Assistant, Name', () => {
-  let fixture: ComponentFixture<SettingsAssistantName>;
+describe('Settings, Pia, her card', () => {
+  let fixture: ComponentFixture<SettingsPiaCard>;
   let settings: SettingsService;
   let disk: AppConfig;
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const input = (): HTMLInputElement => root().querySelector('input')!;
+  const input = (): HTMLInputElement => root().querySelector<HTMLInputElement>('#assistant-name')!;
 
   beforeEach(async () => {
     localStorage.clear();
@@ -29,7 +29,7 @@ describe('Settings, Assistant, Name', () => {
     await settings.load();
     settings.openScreen();
     await TestBed.inject(CommentAuthorService).ready;
-    fixture = TestBed.createComponent(SettingsAssistantName);
+    fixture = TestBed.createComponent(SettingsPiaCard);
     fixture.detectChanges();
   });
 
@@ -44,6 +44,14 @@ describe('Settings, Assistant, Name', () => {
     input().dispatchEvent(new Event('change'));
     fixture.detectChanges();
   }
+
+  it('has her switch and *Speaks by herself*', async () => {
+    const press = (id: string): void => root().querySelector<HTMLInputElement>(id)!.click();
+    press('#pia-speaks-up');
+    press('#pia-on');
+    await settings.flush();
+    expect([disk.assistant.speaksUp, disk.plugins.disabled]).toEqual([false, ['assistant']]);
+  });
 
   it('stores a name when the field is left', async () => {
     expect(input().value).toBe('Fennek');

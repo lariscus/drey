@@ -177,7 +177,7 @@ describe('PiaTurnHost: the outer loop for pictures', () => {
         return Promise.resolve(`${name} done; the picture is attached to the next message.`);
       },
       changed: () => undefined,
-      text: (key) => (key === 'name' ? 'Assistant' : key),
+      text: (key) => (key === 'name' ? 'Pia' : key),
       connection: () => ({ provider: 'anthropic', model: 'm', local: false }),
       offered: () => [],
       keep: async () => undefined,
@@ -195,7 +195,7 @@ describe('PiaTurnHost: the outer loop for pictures', () => {
     expect(offered(0)).toEqual(BLENDER_TOOLS.map((t) => t.name).filter((name) => name !== TOOL.makeTicket));
     // Drey's own assistant answers here too, and it is told of no crew.
     expect(calls[0].messages[0]!.content).toContain(SEED_IDENTITY);
-    expect(calls[0].messages[0]!.content).not.toMatch(/\bPia\b|crew|ticket/i);
+    expect(calls[0].messages[0]!.content).not.toMatch(/crew|ticket/i);
     await host.send('Hand it over.', undefined, true);
     expect(offered(2)).toContain(TOOL.makeTicket);
     calls.length = 2;

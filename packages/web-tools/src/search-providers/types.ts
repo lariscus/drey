@@ -29,7 +29,7 @@ export interface SearchProvider {
 /** A failed response as a message; the usual key and limit cases worded once. */
 export function statusError(label: string, response: Response): Error {
   if (response.status === 401 || response.status === 403) {
-    return new Error(`${label} rejected the API key (${response.status}). Check it in Settings → Assistant.`);
+    return new Error(`${label} rejected the API key (${response.status}). Check it in Settings → Pia → Web.`);
   }
   if (response.status === 429) {
     return new Error(`${label} is rate-limiting requests (429). Try again later.`);

@@ -214,6 +214,7 @@ const plugin: MainPluginModule = {
 
     const news = new PluginNews({
       enabled: () => ctx.appConfig.get().llm.enabled,
+      speaksUp: () => ctx.appConfig.get().assistant.speaksUp !== false,
       abilities: ctx.abilities,
       home: async () => {
         const vaults = await vaultInfos();

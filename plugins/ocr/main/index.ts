@@ -53,7 +53,7 @@ async function pictureOf(ctx: MainPluginContext, file: string, { imageVaultPath,
 export async function runOcr(ctx: MainPluginContext, request: OcrRequest): Promise<OcrOutcome> {
   const { imageVaultPath, taskId } = request;
   if (!ctx.llm.enabled()) {
-    throw new Error('Language models are off (Settings → Assistant).');
+    throw new Error('Language models are off (Settings → AI model).');
   }
   if (!ctx.llm.capabilities().imageAttachments) {
     throw new Error('The chosen model cannot see pictures.');
@@ -104,7 +104,7 @@ export async function runOcr(ctx: MainPluginContext, request: OcrRequest): Promi
       // undici's opaque transport failure — the endpoint is unreachable.
       throw new Error(
         `Could not reach the model provider. Is its server running? ` +
-          `(Settings → Assistant; ${String(err)})`,
+          `(Settings → AI model; ${String(err)})`,
       );
     }
     throw err;

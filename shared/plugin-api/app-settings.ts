@@ -7,7 +7,7 @@ import type { ProfileInForce, ProfileSettings } from './profiles';
 export interface AppSettings {
   /** SDK 1.278. In the order they were made; `default` is the id of one of them. */
   readonly profiles?: { readonly default: string; readonly all: readonly ProfileSettings[] };
-  /** The Assistant's connection. */
+  /** Pia's connection. */
   readonly llm: {
     readonly enabled: boolean;
     /** Null until one is chosen. `llm.chooseModel` changes it. */
@@ -17,7 +17,7 @@ export interface AppSettings {
     /** SDK 1.278. Where the models of the provider come from now: what is chosen of them is chosen there. */
     readonly connection?: { readonly provider: string; readonly baseUrl: string };
   };
-  /** SDK 1.245. The name the owner chose for the Assistant, also while a companion answers; empty: none. */
+  /** SDK 1.245. The name the owner chose for Pia, also while a companion answers; empty: none. */
   readonly assistant: { readonly name: string };
   readonly templates: TemplateFolders;
   readonly tools: {
@@ -60,8 +60,12 @@ export interface MainAppSettings {
     /** SDK 1.273. The use of a plugin's model stays on this computer. */
     readonly local?: true;
   };
-  /** SDK 1.245. The name the owner chose for the Assistant, also while a companion answers; empty: none. */
-  readonly assistant: { readonly name: string };
+  /** SDK 1.245. The name the owner chose for Pia, also while a companion answers; empty: none. */
+  readonly assistant: {
+    readonly name: string;
+    /** SDK 1.280. Whether Pia says by herself what a plugin lists as waiting or broken. Absent: she does. */
+    readonly speaksUp?: boolean;
+  };
   readonly templates: TemplateFolders;
   /** The folder of the daily notes, relative to the vault. */
   readonly daily: { readonly dir: string };

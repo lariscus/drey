@@ -4,6 +4,8 @@ The Assistant answers the turns of chats about the owner's notes and decides wha
 
 This page opens the block *Assistant* of [Drey](../../../README.md#5-building-block-view), inside [Plugins](../README.md#the-plugins).
 
+On screen the Assistant is called **Pia**, or by the name the owner gave her. The folder, the id and the stored keys say `assistant`. Her switch in *Settings > Pia* is the switch of this plugin, and it [holds at once](../../plugin-host/the-life-of-a-plugin.md#switched-off-and-on).
+
 ## Context and scope
 
 ### Responsibility

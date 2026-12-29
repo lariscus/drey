@@ -34,7 +34,7 @@ test.describe('Assistant plugin', () => {
 
     const panel = page.locator('app-panel-frame', { has: page.locator('.assistant-panel') });
     // req-697: the head names who answers and no work; the open note is the composer's chip.
-    await expect(panel.locator('.head .title-slot .assistant-head-speaker')).toHaveText('Assistant');
+    await expect(panel.locator('.head .title-slot .assistant-head-speaker')).toHaveText('Pia');
     await expect(panel.locator('.composer-chips .chip.note .chip-name')).toHaveText('notiz.md');
     // The head's chat label names the conversation (chat-first since
     // ADR-0048; the frame-header status() went away in milestone 57 -- it
@@ -221,12 +221,10 @@ test.describe('Assistant plugin (disabled)', () => {
     appConfig: { plugins: { disabled: ['sample', 'assistant'] } },
   });
 
-  test('without the plugin the panel is still there and says no conversation is', async ({ page }) => {
+  test('there is no panel and no icon of one', async ({ page }) => {
     await openNote(page);
-    // req-945 B2: the panel is the base's; the Assistant only brings its chat. No tickets vault here, so nobody answers.
-    await expect(page.locator('.assistant-panel .conversation-host-none')).toHaveCount(1);
-    await expect(page.locator('.assistant-panel .assistant-door')).toHaveCount(0);
     // Milestone 270 (req-297): Outline and Backlinks live in the right dock too.
     await expect(page.getByRole('button', { name: /^(Show|Hide) Outline$/ })).toHaveCount(1);
+    await expect(page.locator('.assistant-panel, [data-widget="assistant"]')).toHaveCount(0);
   });
 });

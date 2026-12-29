@@ -68,7 +68,7 @@ async function piaAlone(page: Page): Promise<void> {
     localStorage.setItem('drey.dock', JSON.stringify(saved));
   });
   await reloadApp(page);
-  await showDockPanel(page, 'assistant', 'Assistant');
+  await showDockPanel(page, 'assistant', 'Pia');
   await expect(panelOf(page).getByText('What exists already for Chestnut?')).toBeVisible({ timeout: 30_000 });
 }
 

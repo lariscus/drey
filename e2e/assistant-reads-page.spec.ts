@@ -135,9 +135,9 @@ test('a page without text is read in a tab, with a sign, and named under the ans
   site.holds = true;
   await askForTheFare(page, electronApp);
 
-  await expect(sign(page)).toHaveText('Assistant is reading');
+  await expect(sign(page)).toHaveText('Pia is reading');
   await expect(page.locator('.favicon[data-tone="working"]').filter({ visible: true })).toHaveCount(1);
-  await expect(bar(page, 'Stop the Assistant')).toBeEnabled();
+  await expect(bar(page, 'Stop Pia')).toBeEnabled();
   await expect(bar(page, 'Back')).toBeDisabled();
   // The tab came to the front, and the message field kept the keyboard.
   await expect(panelOf(page).locator('.composer-input .cm-content')).toBeFocused();
@@ -148,7 +148,7 @@ test('a page without text is read in a tab, with a sign, and named under the ans
   site.letGo();
 
   await expect(rowsOf(page)).toContainText('112 euros', { timeout: 30_000 });
-  await expect(sign(page)).toHaveText('Read by the Assistant');
+  await expect(sign(page)).toHaveText('Read by Pia');
   await expect(bar(page, 'Back')).toBeDisabled();
   await expect(rowsOf(page)).toContainText(/Norderwiek Ferries · read /);
   expect(lastToolResult()).toContain('Child, 4 to 14 years');
@@ -157,7 +157,7 @@ test('a page without text is read in a tab, with a sign, and named under the ans
   // Nothing of Drey stays attached to the page.
   expect(await electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().some((one) => one.debugger.isAttached()))).toBe(false);
   await shoot(electronApp, 'read-in-tab-done');
-  await narrow(page, electronApp, 'Read by the Assistant', 'read-in-tab-done-narrow');
+  await narrow(page, electronApp, 'Read by Pia', 'read-in-tab-done-narrow');
 });
 
 test('a page that asks for a person waits for the owner and goes on when he says so', async ({ page, electronApp }) => {
@@ -170,7 +170,7 @@ test('a page that asks for a person waits for the owner and goes on when he says
   await openSteps(page);
   await expect(rowsOf(page)).toContainText('asks for a check');
   await expect(sign(page)).toHaveText('This page needs you');
-  await expect(bar(page, 'Done, let the Assistant continue')).toBeEnabled();
+  await expect(bar(page, 'Done, let Pia continue')).toBeEnabled();
   expect(await electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().some((one) => one.debugger.isAttached()))).toBe(false);
   await shoot(electronApp, 'read-in-tab-needs-you');
   await narrow(page, electronApp, 'This page needs you', 'read-in-tab-needs-you-narrow');
@@ -192,7 +192,7 @@ test('a page that asks for a person waits for the owner and goes on when he says
   await page.locator('.chat-new').filter({ visible: true }).click();
   await panelOf(page).locator('.composer-meta button[aria-label^="Web: "][aria-pressed="false"]').click({ timeout: 3000 }).catch(() => undefined);
   await sendFromComposer(panelOf(page), QUESTION, model);
-  await expect(card).toContainText('May the Assistant use this site?', { timeout: 30_000 });
+  await expect(card).toContainText('May Pia use this site?', { timeout: 30_000 });
   await shoot(electronApp, 'read-in-tab-signed-in');
   expect(site.asked.filter((one) => one.includes('visitor='))).toEqual([]);
   await card.getByRole('button', { name: 'Continue' }).click();
@@ -207,15 +207,15 @@ test('he goes on without a page, and stops the reading of one', async ({ page, e
   await openSteps(page);
   await expect(rowsOf(page)).toContainText('left out');
   expect(lastToolResult()).toContain('the owner went on without this page');
-  await expect(sign(page)).toHaveText('Read by the Assistant');
+  await expect(sign(page)).toHaveText('Read by Pia');
 
   site.asks = false;
   site.holds = true;
   model.requests.length = 0;
   await panelOf(page).locator('.composer-meta button[aria-label^="Web: "][aria-pressed="false"]').click({ timeout: 3000 }).catch(() => undefined);
   await sendFromComposer(panelOf(page), `${QUESTION} Please look again.`, model);
-  await expect(sign(page)).toHaveText('Assistant is reading', { timeout: 30_000 });
-  await bar(page, 'Stop the Assistant').click();
+  await expect(sign(page)).toHaveText('Pia is reading', { timeout: 30_000 });
+  await bar(page, 'Stop Pia').click();
   await expect(rowsOf(page).getByText(SKIPPED)).toHaveCount(2, { timeout: 30_000 });
   expect(lastToolResult()).toContain('the owner stopped the reading of this page');
 });
@@ -223,11 +223,11 @@ test('he goes on without a page, and stops the reading of one', async ({ page, e
 test('a click of his in the page while the Assistant reads takes the page over', async ({ page, electronApp }) => {
   site.holds = true;
   await askForTheFare(page, electronApp);
-  await expect(sign(page)).toHaveText('Assistant is reading');
+  await expect(sign(page)).toHaveText('Pia is reading');
   await expect.poll(() => inTab(electronApp, 'document.querySelector("h1")?.textContent')).toBe('Fares');
   await press(electronApp, 'h1');
   await expect(rowsOf(page).locator('.page-needs-you')).toContainText('You are using it yourself.');
   site.letGo();
-  await bar(page, 'Done, let the Assistant continue').click();
+  await bar(page, 'Done, let Pia continue').click();
   await expect(rowsOf(page)).toContainText('112 euros', { timeout: 30_000 });
 });

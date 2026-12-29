@@ -125,7 +125,7 @@ test('on a foreign site it opens a page after his release, and asks before it fi
   await start(page, electronApp);
   await openPage(page, electronApp, TRIP, 'My trip');
   await ask(page, CHANGE);
-  await expect(cardOf(page)).toContainText('Let the Assistant use this tab?', { timeout: 30_000 });
+  await expect(cardOf(page)).toContainText('Let Pia use this tab?', { timeout: 30_000 });
   await expect(cardOf(page).locator('dd')).toHaveText(['My trip', 'I have to open "Change booking" and choose 15:00.', 'Opens pages of this site', 'Before it fills in or presses', 'When the tab leaves this site or closes, with Stop, and with this chat']);
   await expect(sign(page)).toHaveCount(0);
   await openSteps(page);
@@ -141,7 +141,7 @@ test('on a foreign site it opens a page after his release, and asks before it fi
 
   await expect(rowsOf(page)).toContainText('You leave at 15:00 now.', { timeout: 30_000 });
   expect((await sent(electronApp)).filter((one) => /change/.test(one))).toEqual(['GET /change?trip=1', 'POST /changed at=15%3A00']);
-  await expect(sign(page)).toHaveText('Assistant may use this tab');
+  await expect(sign(page)).toHaveText('Pia may use this tab');
   await expect(rowsOf(page)).toContainText(/May use this tab\s*ferries\.example\s*allowed by you, \d\d:\d\d/);
   await expect(rowsOf(page)).toContainText(/Opened\s*Change booking/);
   await page.locator('.drey-browser-toolbar').getByRole('button', { name: 'End the release of this tab' }).click();
@@ -152,7 +152,7 @@ test('in an app of his own it does everything after one release', async ({ page,
   await start(page, electronApp);
   await openPage(page, electronApp, app.address, 'Packing planner');
   await ask(page, TRY);
-  await expect(cardOf(page)).toContainText('Let the Assistant do everything in this app?', { timeout: 30_000 });
+  await expect(cardOf(page)).toContainText('Let Pia do everything in this app?', { timeout: 30_000 });
   await expect(cardOf(page)).toContainText(`This computer, port ${app.port}`);
   await shoot(electronApp, 'use-tab-own-app');
   expect(app.posted).toEqual([]);
@@ -163,7 +163,7 @@ test('in an app of his own it does everything after one release', async ({ page,
   await expect(rowsOf(page)).toContainText(/May use this app\s*localhost:\d+\s*allowed by you/);
   await expect(rowsOf(page)).toContainText(/Filled in\s*Item Binoculars/);
   await expect(rowsOf(page)).toContainText(/Pressed\s*Delete, Bicycle lock/);
-  await expect(sign(page)).toHaveText('Assistant may use this tab');
+  await expect(sign(page)).toHaveText('Pia may use this tab');
   await shoot(electronApp, 'use-tab-own-app-done');
 });
 
@@ -186,7 +186,7 @@ test('an address in his network is a foreign site, unless he ticks that it is hi
   await answerLan(electronApp);
   await openPage(page, electronApp, app.address.replace('localhost', LAN), 'Packing planner');
   await ask(page, TRY);
-  await expect(cardOf(page)).toContainText('Let the Assistant use this tab?', { timeout: 30_000 });
+  await expect(cardOf(page)).toContainText('Let Pia use this tab?', { timeout: 30_000 });
   await expect(cardOf(page).locator('dd').first()).toHaveText('Your network');
   await shoot(electronApp, 'use-tab-network');
   await press(page, 'Allow');

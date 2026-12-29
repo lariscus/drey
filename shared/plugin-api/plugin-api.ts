@@ -2964,6 +2964,13 @@ export interface DreyPluginApi {
      */
     select(targetId: string, topic?: string, chat?: string | null): void;
     /**
+     * SDK 1.280 (ADR-0219): whether Pia is switched on. Off, there is no panel `assistant`, and nobody answers in it: a plugin
+     * hides what leads there, or greys it with the reason.
+     */
+    piaOn(): boolean;
+    /** SDK 1.280: Pia was switched on or off. Unregistered with the plugin. */
+    onPiaChange(listener: () => void): Unsubscribe;
+    /**
      * SDK 1.174 (req-945 B2): a line above every conversation on screen. Unregistered with the plugin.
      * SDK 1.234: `place` puts it into the composer's tool row instead.
      */

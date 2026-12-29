@@ -17,6 +17,9 @@ import { OverlayGuardService } from '../services/overlay-guard.service';
 import { PluginCatalogService } from '../services/plugin-catalog.service';
 import { UnsavedTabsService } from '../services/unsaved-tabs.service';
 import { WidgetRegistryService } from '../dock';
+import { PiaSwitch } from './pia-switch';
+import { PiaPresence } from '../services/pia-presence.service';
+import { PIA_PLUGIN } from '../../../shared/pia-switch';
 import { PluginApiFactory } from './plugin-api-impl';
 import { ConversationPartsService, type ConversationHostParts, type DraftDisk } from '../conversation';
 import { ConversationTargetsService } from './conversation-targets.service';
@@ -92,6 +95,15 @@ export class PluginHostService {
   private readonly activated = new Map<string, ActivatedRendererPlugin>();
   private readonly panelWiring = inject(PanelWiringService);
   private appVersion = '';
+  private readonly presence = inject(PiaPresence);
+  private readonly pia = new PiaSwitch({
+    runs: (id) => this.activated.has(id),
+    listed: () => this.listAnew(),
+    start: (descriptor) => this.startLater(descriptor),
+    startPanel: () => this.startConversationHost(),
+    end: (id) => this.deactivate(id),
+    failed: (error) => this.log.record('error', `Pia could not be switched: ${String(error)}`),
+  });
 
   constructor() {
     // The single subscription to the fixed push channel, fanned out per
@@ -106,6 +118,12 @@ export class PluginHostService {
 
     this.synthesizeDocumentEvents();
     this.synthesizeVisibilityEvents();
+    effect(() => {
+      const on = this.presence.on();
+      if (this.loaded()) {
+        untracked(() => this.pia.follow(on));
+      }
+    });
   }
 
   /** What only the base's conversation host gets, never a plugin (review of req-945 B2). */
@@ -165,8 +183,10 @@ export class PluginHostService {
     }
     // Before the conversation host, whose panel is titled with the name in force.
     this.i18n.settleNames((id) => this.activated.has(id));
-    // req-945 B2: the base's conversation host always runs, after the plugins whose conversations it draws.
-    await this.activate(CONVERSATION_HOST_DESCRIPTOR, { imported: { default: conversationHostModule(this.panelWiring, this.hostParts(), this.draftDisk()) } });
+    // req-945 B2: the base's conversation host runs unless Pia is switched off, after the plugins whose conversations it draws.
+    if (descriptors.find(({ id }) => id === PIA_PLUGIN)?.status !== 'disabled') {
+      await this.startConversationHost();
+    }
     this.loaded.set(true);
     void this.settingsPages.lookForService(); // its page is there only while a plugin gives the service work
     this.log.record(
@@ -175,6 +195,36 @@ export class PluginHostService {
         performance.now() - started,
       )}ms (${Math.round(performance.now())}ms since navigation start)`,
     );
+  }
+
+  /** Resolves once the window is as Pia's switch says. */
+  piaSettled(): Promise<void> {
+    return this.pia.settled();
+  }
+
+  private startConversationHost(): Promise<void> {
+    return this.activate(CONVERSATION_HOST_DESCRIPTOR, { imported: { default: conversationHostModule(this.panelWiring, this.hostParts(), this.draftDisk()) } });
+  }
+
+  /** The plugins as main has them now. */
+  private async listAnew(): Promise<readonly PluginDescriptorForRenderer[]> {
+    const listed = await window.dreyApi.listPlugins();
+    this.plugins.set(listed);
+    return listed;
+  }
+
+  /** One plugin that main started while the window was open. */
+  private async startLater(descriptor: PluginDescriptorForRenderer): Promise<void> {
+    if (descriptor.messages !== undefined) {
+      this.i18n.facade.registerCatalog(descriptor.id, descriptor.messages);
+    }
+    if (descriptor.rendererUrl === undefined) {
+      return;
+    }
+    await this.activate(descriptor, await this.fetchCode(descriptor.rendererUrl));
+    if (this.activated.has(descriptor.id)) {
+      this.injectStyles(descriptor);
+    }
   }
 
   /** Loads one plugin's code and notes how much of its start limit that took. */

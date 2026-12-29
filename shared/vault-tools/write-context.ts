@@ -82,7 +82,7 @@ export function raceSignal<T>(wait: Promise<T>, signal: AbortSignal | undefined)
 }
 
 export const WRITES_OFF =
-  'Error: changing files is switched off for the assistant (Settings → Assistant). Tell the user what you would have changed instead.';
+  'Error: changing files is switched off for Pia (Settings → Pia → Tools). Tell the user what you would have changed instead.';
 
 export function refuseProtected(path: string): McpToolResult {
   return refuse(protectedRefusal(path));

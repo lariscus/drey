@@ -25,7 +25,7 @@ export type MessageParams = Readonly<Record<string, string | number | boolean | 
 export type StandingNames = Readonly<Record<string, string | null | undefined>>;
 
 /** The standing names every runtime starts with. */
-export const DEFAULT_STANDING_NAMES: Readonly<Record<string, string>> = { pia: 'Assistant' };
+export const DEFAULT_STANDING_NAMES: Readonly<Record<string, string>> = { pia: 'Pia' };
 
 /** Called once per key the first time a message is missing or fails to format. */
 export type MissingKeyReporter = (key: string, error?: unknown) => void;

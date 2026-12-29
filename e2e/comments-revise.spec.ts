@@ -167,7 +167,7 @@ test('a reply in a thread goes to the Assistant once sent; its answer lands in t
   // The open card read the sidecar again: the reply is a bubble in it.
   await expect(card).toContainText(REPLY, { timeout: 20_000 });
   // A reply's author stands in its own head (`.rp .rh`); `.who` is the head of the thread's root.
-  await expect(card.locator('.rp .rh b', { hasText: 'Assistant' })).toBeVisible();
+  await expect(card.locator('.rp .rh b', { hasText: 'Pia' })).toBeVisible();
 
   if (process.env['DREY_FIDELITY_SHOTS']) {
     ensureOut();

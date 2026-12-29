@@ -246,6 +246,16 @@ describe('the day and a work arriving (req-585, SDK 1.97)', () => {
     };
   }
 
+  it('starts on Pia’s own chats, whatever other target keeps a day', () => {
+    const targets = [dayTarget(), { ...dayTarget(), id: 'assistant.chat', dayTopic: undefined }];
+    const api = {
+      documents: { onChange: () => () => undefined, active: () => null },
+      backend: { invoke: () => Promise.resolve({}) },
+      conversations: { targets: () => targets, onTargetsChange: () => () => undefined },
+    } as unknown as ConversationPanelApi;
+    expect(createTargetController(api, hostParts(api)).dayHolder()).toBe('assistant.chat');
+  });
+
   it('names the target that keeps the day, turns it to its day topic, and a fresh select turns it again', async () => {
     const day = dayTarget();
     const api = {

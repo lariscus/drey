@@ -21,7 +21,7 @@ export const TITLE_MAX_LENGTH = 60;
 export function buildTitleUserMessage(question: string, answer: string): string {
   const parts = [`User: ${question.slice(0, 400)}`];
   if (answer !== '') {
-    parts.push(`Assistant: ${answer.slice(0, 600)}`);
+    parts.push(`Pia: ${answer.slice(0, 600)}`);
   }
   return parts.join('\n');
 }

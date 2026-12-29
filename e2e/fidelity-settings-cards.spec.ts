@@ -107,14 +107,14 @@ test('req-491: Settings pages are cards of rows, the nav splits Core and Plugins
   await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(OUT, 'settings-cards.small-plugins.png') });
 
-  // LLM and Assistant tools are one page.
-  await openPage(page, 'Assistant');
-  await expect(page.locator('app-settings-assistant .sc-head > span').first()).toHaveText('Name');
+  // Pia's page: her switch, name and parts. The model has a page of its own.
+  await openPage(page, 'Pia');
+  await expect(page.locator('app-settings-assistant .sc-head > span').first()).toHaveText('Pia');
   await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(OUT, 'settings-cards.assistant.png') });
 
   // An old id still opens where its settings live now.
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.locator('app-settings .search').fill('LLM');
-  await expect(page.locator('app-settings .result').first()).toContainText('Assistant');
+  await expect(page.locator('app-settings .result').first()).toContainText('AI model');
 });

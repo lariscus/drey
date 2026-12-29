@@ -1,12 +1,12 @@
 /**
  * Who a turn's heading names (`## User`, `## Assistant`). An answer is headed with the assistant's name in force: the
- * shipped "Assistant", or the name of the companion a plugin brings. "Assistant" and "Pia" are read by themselves: every
+ * shipped "Pia", or the name of the companion a plugin brings. "Assistant" and "Pia" are read by themselves: every
  * file written so far holds one of them, or both. Any other name counts only where the turn's own `drey:` line names it
  * (`"by":"Juno"`), so that a heading inside an answer never becomes a turn.
  */
-export const DEFAULT_SPEAKER = 'Assistant';
+export const DEFAULT_SPEAKER = 'Pia';
 
-const KNOWN: ReadonlySet<string> = new Set([DEFAULT_SPEAKER, 'Pia']);
+const KNOWN: ReadonlySet<string> = new Set([DEFAULT_SPEAKER, 'Assistant']);
 
 /** What a heading can carry and still be read back: letters, digits, spaces and a little punctuation. */
 const PLAIN = /^[\p{L}\p{N}](?:[\p{L}\p{N} .'’-]{0,38}[\p{L}\p{N}.])?$/u;

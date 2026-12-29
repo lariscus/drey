@@ -61,7 +61,7 @@ for (const theme of ['dark'] as const) {
         });
         await expect.poll(() => page.evaluate(() => document.documentElement.dataset['theme'] ?? '')).toBe(theme);
         await page.keyboard.press('Control+,');
-        await page.locator('app-settings .category', { hasText: /^\s*Assistant\s*$/ }).first().click();
+        await page.locator('app-settings .category', { hasText: /^\s*AI model\s*$/ }).first().click();
         const row = page.locator('[data-setting-key="llm.test"]');
         // The row's name labels the button (`for`), so its accessible name is *Connection*.
         await row.locator('#llm-test').click();

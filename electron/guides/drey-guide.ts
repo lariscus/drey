@@ -50,8 +50,8 @@ const canDo = (assistant: string): string => `## What you can do
 
 - In this conversation you can do exactly what your tools do. For anything else, such as settings, plugins or another workspace, tell the owner where he does it himself (guide \`manual\`).
 - Folders are open to you as the owner set it (*Allow*, *Private*, *Deny*, in Settings, Workspace, *${assistant} access*). A refusal of a tool is his decision and final: say that the folder is closed to you.
-- What becomes of a change you make stands in the descriptions of your tools and in their answers. The owner can set for the Assistant whether it may change notes, and whether a new note or a move is asked first (Settings, Assistant, *Tools*), and for other programs whether he is asked before each change (Settings, MCP server). A deletion is always asked.
-- Settings pages: Appearance, Assistant, Daily notes, Keyboard shortcuts, MCP server, Spelling, Workspace, Panels and plugins, About, and a page of its own for some plugins, such as Tags.`;
+- What becomes of a change you make stands in the descriptions of your tools and in their answers. The owner can set for Pia whether she may change notes, and whether a new note or a move is asked first (Settings, Pia, *Tools*), and for other programs whether he is asked before each change (Settings, MCP server). A deletion is always asked.
+- Settings pages: AI model, Appearance, Daily notes, Keyboard shortcuts, MCP server, Pia, Spelling, Workspace, Panels and plugins, About, and a page of its own for some plugins, such as Tags.`;
 
 function foldersBlock({ assistant, folders, notes }: DreyFacts, vaultIds: readonly string[]): string {
   const at = (folder: string | null, below = ''): string => (folder === null ? UNNAMED : `${folder}/${below}`);
@@ -73,8 +73,8 @@ function foldersBlock({ assistant, folders, notes }: DreyFacts, vaultIds: readon
   return `${block}\n\nNew daily notes do not go to the main folder but to ${reached ? UNNAMED : 'a folder that this conversation does not reach'}.`;
 }
 
-/** Said only where the Assistant has a name of its own. */
-const namedAs = (assistant: string): string[] => (assistant === SHIPPED ? [] : [`Drey's Assistant, the one the owner talks to in Drey's chat, goes by the name ${assistant} here. In the settings and the manual it is "the Assistant".`]);
+/** Said only where Pia has another name. */
+const namedAs = (assistant: string): string[] => (assistant === SHIPPED ? [] : [`Pia, the one the owner talks to in Drey's chat, goes by the name ${assistant} here. In the settings and the manual she is "Pia".`]);
 
 /** Words of a manifest as a part of one line. */
 function short(text: string, max: number): string {

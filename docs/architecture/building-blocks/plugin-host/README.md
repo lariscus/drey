@@ -248,7 +248,7 @@ A plugin may say that something of its own runs or waits in a workspace (`ui.rep
 
 **Window parts are activated before the first screen.** Stored layouts and tabs name what plugins register, so the registries have to be complete first. The price is that each plugin's start delays the window. ([ADR-0044](../../../09_architecture_decisions/0044-runtime-plugin-system.md), [ADR-0061](../../../09_architecture_decisions/0061-window-first-startup.md))
 
-**Installing, removing and switching on need a restart.** Discovery and activation run once at start, and a live round would touch each registry for a rare action. Switching off takes the window part away at once, while the main part runs until the next start. ([ADR-0044](../../../09_architecture_decisions/0044-runtime-plugin-system.md))
+**Installing, removing and switching on need a restart.** Discovery and activation run once at start, and a live round would touch each registry for a rare action. Switching off takes the window part away at once, while the main part runs until the next start. ([ADR-0044](../../../09_architecture_decisions/0044-runtime-plugin-system.md)) Pia is the exception: her switch holds at once in both processes. ([ADR-0219](../../../09_architecture_decisions/0219-pia-is-switched-by-the-switch-of-her-plugin-at-once.md))
 
 **A plugin may ask for an installation, and only the owner says yes.** A plugin that writes plugins would else send him to look for a file at each try. The price is a question that names a package but cannot say what its code does. ([ADR-0197](../../../09_architecture_decisions/0197-drey-makes-a-plugin-project-and-a-plugin-may-ask-for-an-installation.md))
 

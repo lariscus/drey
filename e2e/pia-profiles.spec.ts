@@ -52,7 +52,7 @@ async function openProfiles(page: Page): Promise<void> {
   await expect(async () => {
     // A second click on the category folds it again.
     if (!(await entry.isVisible())) {
-      await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
+      await page.locator('app-settings .category', { hasText: 'Pia' }).click();
     }
     await entry.click({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });

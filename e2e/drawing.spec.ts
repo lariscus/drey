@@ -137,7 +137,7 @@ test.describe('drawings', () => {
     await expect(panel(page).locator('.chip.note .chip-name')).toHaveText('what-decides.drawio.svg');
     await sendFromComposer(panel(page), ASK, model);
     const view = page.locator('app-diagram-change');
-    await expect(view.locator('.who')).toHaveText('Assistant changed this diagram', { timeout: 60_000 });
+    await expect(view.locator('.who')).toHaveText('Pia changed this diagram', { timeout: 60_000 });
     await expect(view.locator('.part.changed')).toHaveText(/^\s*Keep the\s*radiators\s*$/);
     await expect(view.locator('.part.added')).toHaveText('Buffer tank');
     await expect(view.locator('.arrow.added')).toHaveCount(1);

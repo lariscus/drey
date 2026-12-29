@@ -61,6 +61,7 @@ import type { AssistantToolbox } from '../mcp-client';
 import type { ClientCertificateDoor } from '../client-certificates';
 import type { WebTabs } from '../web-tabs/web-tabs';
 import type { RepoRef, RepoTools } from '../../shared/repo-tools';
+import { LiveSwitch } from './live-switch';
 import { releasedRepoTools } from './released-repo-tools';
 import type { VaultManager } from '../vault-manager';
 import type { VaultChangeAnnouncer } from '../vault-change-announcer';
@@ -248,7 +249,7 @@ export interface PluginHostDeps {
   /** req-874 (ADR-0133): the base's title service, handed to every plugin as `ctx.conversations.titles`. */
   readonly conversationTitles: ConversationTitles;
   /** req-878 (ADR-0133): the base's responder registry behind `ctx.conversations.registerResponder`; absent in specs. */
-  readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'registerTargetReader' | 'privacy' | 'runRemote' | 'cancel'>;
+  readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'registerTargetReader' | 'privacy' | 'runRemote' | 'cancel' | 'stopOf'>;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
   /** The settings with the profile of the running turn over them; absent in specs. */
   readonly turnProfiles?: Pick<TurnProfiles, 'get' | 'as' | 'within' | 'mayUse' | 'lost'>;
@@ -351,6 +352,13 @@ export class PluginHost {
   private companionProvider: CompanionLayersProvider | null = null;
   /** The plugin it came from. */
   private companionOf: string | null = null;
+  private readonly liveSwitch = new LiveSwitch({
+    config: () => this.deps.appConfig.get(),
+    runs: (id) => (this.ending || !['active', 'disabled'].includes(this.discovered.get(id)?.status ?? '') ? null : this.activated.has(id)),
+    turnOn: (id) => this.turnOn(id),
+    turnOff: (id) => this.turnOff(id),
+    failed: (error) => this.deps.log(`Pia could not be switched: ${String(error)}`, 'error'),
+  });
   private readonly dialogs = new PluginDialogs(() => this.deps.getMainWindow());
   /** SDK 1.177: the one command runner (the terminal plugin's). */
   private readonly commandRunners = new CommandRunnerSlot((message) => this.deps.log(message, 'warn'));
@@ -514,6 +522,7 @@ export class PluginHost {
     if (this.activationDonePromise !== null) {
       await this.activationDonePromise;
     }
+    await this.liveSwitch.settled();
   }
 
   /** Scans the roots, then imports + activates every main entry that may load. */
@@ -522,6 +531,10 @@ export class PluginHost {
     // window, so every gated IPC handler finds the promise in place.
     if (this.activationDonePromise === null) {
       this.activationDonePromise = this.runDiscoveryAndActivation();
+      // A switch pressed while the plugins started counts as soon as they are up.
+      const follow = (): void => void this.activationDonePromise?.then(() => this.liveSwitch.look(), () => undefined);
+      this.deps.appConfig.onChange?.(follow);
+      follow();
     }
     await this.activationDonePromise;
   }
@@ -1066,6 +1079,38 @@ export class PluginHost {
       }
       this.deps.log(`plugin "${id}" failed to activate: ${String(error)}`, 'error');
       return false;
+    }
+  }
+
+  /** Its answers end first and are written as stopped ones; then all it registered goes, as at the quit. */
+  private async turnOff(id: string): Promise<void> {
+    const plugin = this.activated.get(id);
+    if (plugin === undefined) {
+      return;
+    }
+    const stopped = async (): Promise<void> => this.deps.conversationTurns?.stopOf(id);
+    const late = await endInTime(new Map([[id, stopped]]), this.deps.limits?.endMs ?? PLUGIN_END_LIMIT_MS);
+    this.activated.delete(id);
+    plugin.registrations.end();
+    const hanging = await endInTime(new Map([[id, () => this.runDeactivate(plugin)]]), this.deps.limits?.endMs ?? PLUGIN_END_LIMIT_MS);
+    this.dropGuards(plugin);
+    this.discovered.set(id, { ...plugin.discovered, status: 'disabled' });
+    this.deps.log(`plugin "${id}" switched off${late.length + hanging.length === 0 ? '' : '; its end was not waited for any longer'}`, 'info');
+  }
+
+  private async turnOn(id: string): Promise<void> {
+    const off = this.discovered.get(id);
+    if (off === undefined) {
+      return;
+    }
+    const plugin: DiscoveredPlugin = { ...off, status: 'active' };
+    this.discovered.set(id, plugin);
+    if (!this.catalogs.has(id)) {
+      const all = [...this.discovered.values()];
+      await this.loadCatalog(plugin, new TextAreas([shipped(all), installed(all.filter(({ status }) => status === 'active'))]));
+    }
+    if (this.discovered.get(id)?.status === 'active') {
+      await this.activate(plugin);
     }
   }
 

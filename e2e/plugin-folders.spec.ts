@@ -58,7 +58,7 @@ const pick = (app: ElectronApplication, folder: string): Promise<void> =>
 async function section(page: Page, name: string): Promise<void> {
   const entry = page.locator('app-settings .section-entry', { hasText: name });
   if (!(await entry.isVisible())) {
-    await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
+    await page.locator('app-settings .category', { hasText: 'Pia' }).click();
   }
   await entry.click();
 }

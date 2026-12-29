@@ -2,7 +2,7 @@
   "id": "voice",
   "name": "Voice",
   "version": "1.0.0",
-  "requires": { "sdk": "1.254" },
+  "requires": { "sdk": "1.280" },
   "description": "Reads answers aloud and writes down what you say, on this computer.",
   "author": "Drey",
   "main": "main/index.js",

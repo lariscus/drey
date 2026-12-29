@@ -12,19 +12,19 @@ describe('the names a plugin sets hold while it runs', () => {
 
   it('is the shipped name again once the plugin ended, and a name that comes late changes nothing', () => {
     const { i18n, plugin, own } = rig();
-    expect(own.lookup('a.who')).toBe('Assistant');
-    own.setNames({ pia: 'Pia' });
-    expect(i18n.lookup('a.who')).toBe('Pia');
+    expect(own.lookup('a.who')).toBe('Pia');
+    own.setNames({ pia: 'Mara' });
+    expect(i18n.lookup('a.who')).toBe('Mara');
     plugin.end();
-    expect(i18n.lookup('a.who')).toBe('Assistant');
-    own.setNames({ pia: 'Pia' });
-    expect(i18n.lookup('a.who')).toBe('Assistant');
+    expect(i18n.lookup('a.who')).toBe('Pia');
+    own.setNames({ pia: 'Mara' });
+    expect(i18n.lookup('a.who')).toBe('Pia');
   });
 
   it('takes no name from a plugin that sets its first one after its end', () => {
     const { i18n, plugin, own } = rig();
     plugin.end();
-    own.setNames({ pia: 'Pia' });
-    expect(i18n.names()).toEqual({ pia: 'Assistant' });
+    own.setNames({ pia: 'Mara' });
+    expect(i18n.names()).toEqual({ pia: 'Pia' });
   });
 });

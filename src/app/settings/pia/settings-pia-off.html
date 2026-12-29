@@ -1,0 +1,17 @@
+<!-- i18n: catalog -->
+<app-set-card [title]="'settings.assistant.title' | t">
+  <app-set-row key="assistant.on" for="pia-on" [label]="'settings.assistant.title' | t" [description]="'settings.pia.off_hint' | t">
+    <input id="pia-on" type="checkbox" role="switch" class="sc-switch" [checked]="false" (change)="settings.setPiaOn($any($event.target).checked)" />
+  </app-set-row>
+  <app-set-row [label]="'settings.pia.chats' | t" [description]="fault() || ('settings.pia.chats_hint' | t: { folder: chatsDir() })">
+    <button type="button" class="ghost" data-action="open-chats" [disabled]="vault.activeVaultId() === null" [title]="vault.activeVaultId() === null ? ('settings.pia.no_folder' | t) : ''" [attr.aria-label]="'settings.memory.open_of' | t: { name: 'settings.pia.chats' | t }" (click)="openChats()">{{ 'settings.memory.open' | t }}</button>
+  </app-set-row>
+  <app-set-row [label]="'settings.memory.title' | t" [description]="memory.counts()">
+    <button type="button" class="ghost" data-action="open-memory" [attr.aria-label]="'settings.memory.open_of' | t: { name: 'settings.memory.title' | t }" (click)="memory.open($event.currentTarget)">{{ 'settings.memory.open' | t }}</button>
+  </app-set-row>
+</app-set-card>
+<app-set-card [title]="'settings.pia.others' | t">
+  <app-set-row [label]="'settings.mcp.title' | t" [description]="(mcpOn() ? 'settings.pia.mcp_on' : 'settings.pia.mcp_off') | t">
+    <button type="button" class="ghost" data-action="open-mcp" [attr.aria-label]="'settings.memory.open_of' | t: { name: 'settings.mcp.title' | t }" (click)="settings.openCategory.set('mcp')">{{ 'settings.memory.open' | t }}</button>
+  </app-set-row>
+</app-set-card>

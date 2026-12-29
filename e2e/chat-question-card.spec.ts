@@ -132,7 +132,7 @@ async function piaAlone(page: Page): Promise<Locator> {
     localStorage.setItem('drey.dock', JSON.stringify(saved));
   });
   await reloadApp(page);
-  await showDockPanel(page, 'assistant', 'Assistant');
+  await showDockPanel(page, 'assistant', 'Pia');
   const panel = panelOf(page);
   await expect(panel.locator('.assistant-thread .qc').first()).toBeVisible({ timeout: 30_000 });
   return panel;

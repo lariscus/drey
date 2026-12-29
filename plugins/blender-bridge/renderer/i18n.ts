@@ -11,7 +11,7 @@ export function fill(template: string, params?: Readonly<Record<string, string |
 }
 
 /** req-724: the catalog names who answers as `{pia}`; a host that lacks the key lacks the name too. */
-const FALLBACK_NAMES = { pia: 'Assistant' };
+const FALLBACK_NAMES = { pia: 'Pia' };
 
 export function makeTranslate(api: DreyPluginApi): Translate {
   return (key, params) => (api.i18n.has(key) ? api.i18n.lookup(key, params) : fill(FALLBACK[key], { ...FALLBACK_NAMES, ...params }));

@@ -93,11 +93,11 @@ describe('chat-note grammar — parse/serialize round-trip', () => {
     expect(withoutStart(parseChatNote(body).turns)).toEqual(withoutStart(view.turns));
   });
 
-  it('a new answer is headed `## Assistant`, or with the name in force; what stands in the note is never rewritten', () => {
+  it('a new answer is headed `## Pia`, or with the name in force; what stands in the note is never rewritten', () => {
     expect(note).toContain('## Assistant');
     const next = appendTurn(note, { ...parseChatNote(note).turns[1]!, at: '2026-09-13T14:41:00' });
     expect(next.startsWith(note)).toBe(true);
-    expect(next.slice(note.length)).toMatch(/^\r?\n?## Assistant — 2026-09-13T14:41:00\r?\n/);
+    expect(next.slice(note.length)).toMatch(/^\r?\n?## Pia — 2026-09-13T14:41:00\r?\n/);
     const turns = parseChatNote(next).turns;
     expect(turns.map((turn) => turn.role)).toEqual(['user', 'assistant', 'assistant']);
     expect(turns[2]!.text).toBe(turns[1]!.text);
@@ -115,7 +115,7 @@ describe('chat-note grammar — parse/serialize round-trip', () => {
     expect(parseChatNote(appendTurn('', answer('## Juno — 1\n\nA section.'))).turns).toHaveLength(1);
     // A name that would read as something else is not written.
     for (const name of ['User', 'A\nB', '--> x', '', ' ']) {
-      expect(appendTurn('', answer('x'), name)).toContain('\n## Assistant');
+      expect(appendTurn('', answer('x'), name)).toContain('\n## Pia');
     }
   });
 
@@ -386,7 +386,7 @@ describe('chat-note grammar — small helpers', () => {
     });
     expect(text).toBe(
       [
-        '## Assistant — 2026-09-13T14:32:09',
+        '## Pia — 2026-09-13T14:32:09',
         '<!-- drey: {"durationMs":100} -->',
         '',
         'Answer.',

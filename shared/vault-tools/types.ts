@@ -377,7 +377,7 @@ export interface VaultCallOptions {
   origin?: 'mcp' | 'assistant';
   /**
    * The name a comment reply is signed with (ADR-0113: the persona's).
-   * Absent: the name its `suggest` session signs with, else "Assistant" for the built-in assistant and
+   * Absent: the name its `suggest` session signs with, else "Pia" for the built-in assistant and
    * "MCP client" for every other caller.
    */
   author?: string;

@@ -171,14 +171,14 @@ describe('no provider: Drey’s own assistant answers', () => {
     const h = harness();
     await h.engine.ask(ASK);
     const sent = h.calls[0]!.messages.map((message) => message.content ?? '').join('\n');
-    expect(sent).toContain("say in one or two sentences that you are Drey's assistant");
-    expect(sent).not.toMatch(/\bPia\b|squirrel|headset|crew|ticket|journal|your memory|\bshe\b/i);
+    expect(sent).toContain("say in one or two sentences that you are Pia, Drey's assistant");
+    expect(sent).not.toMatch(/squirrel|headset|crew|ticket|journal|your memory|\bshe\b/i);
   });
 
   it('says the name the owner chose', async () => {
     const h = harness({ assistantName: () => 'Fennek' });
     await h.engine.ask(ASK);
-    expect(h.calls[0]!.messages[0]!.content).toContain('You are Fennek, the Assistant in Drey');
+    expect(h.calls[0]!.messages[0]!.content).toContain('You are Fennek, the assistant in Drey');
   });
 
   it('runs on the seed with no memory, journal or focus, and a follow-up replays the first turn as it was sent', async () => {
@@ -244,8 +244,8 @@ describe('who answers', () => {
       const system = await systemOf(request, companion);
       expect(system.startsWith(identity)).toBe(true);
       expect(IDENTITIES.filter((text) => system.includes(text))).toEqual([identity]);
-      if (identity !== '## Who Pia is') {
-        expect(system).not.toMatch(/\bPia\b/);
+      if (identity !== '## Who Pia is' && identity !== SEED_IDENTITY) {
+        expect(system).not.toMatch(/(?<!Settings → )\bPia\b/);
       }
       if (companion !== null) {
         expect(system.split(OWNER).length - 1, "the owner's own instructions reach every role once").toBe(1);

@@ -13,9 +13,9 @@ export const BLOCKED_SITES_FILE = 'blocked-sites.txt';
 const MADE_FILE = 'blocked-sites.made';
 
 const FIRST_TEXT = [
-  '# Sites the Assistant never reads, one per line, for example: ferries.example',
+  '# Sites Pia never reads, one per line, for example: ferries.example',
   '# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.',
-  '# Comments alone block no site. Without the file, or with an empty one, the Assistant reads nothing.',
+  '# Comments alone block no site. Without the file, or with an empty one, Pia reads nothing.',
   '',
   '',
 ].join('\n');
@@ -24,7 +24,7 @@ const FIRST_TEXT = [
 const AGAIN_TEXT = [
   FIRST_TEXT.trimEnd(),
   '#',
-  '# The file was gone. Until you delete the next line, the Assistant reads nothing.',
+  '# The file was gone. Until you delete the next line, Pia reads nothing.',
   'enter your sites again and delete this line',
   '',
 ].join('\n');

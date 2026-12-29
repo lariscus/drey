@@ -175,7 +175,7 @@ test('what an agent says is wrong waits in the settings for Keep or Drop', async
   fs.writeFileSync(path.join(folder, 'abnahme-neu.md'), text);
 
   await page.keyboard.press('Control+,');
-  await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
+  await page.locator('app-settings .category', { hasText: 'Pia' }).click();
   await page.locator('app-settings .section-entry', { hasText: 'Memory' }).click();
   const waits = page.locator('app-settings-memory [data-waiting]');
   await expect(waits).toContainText('Save to memory?');
@@ -203,7 +203,7 @@ test('the page in the settings reads, changes, deletes and brings back', async (
 
   await page.keyboard.press('Control+,');
   const entry = page.locator('app-settings .section-entry', { hasText: 'Memory' });
-  await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
+  await page.locator('app-settings .category', { hasText: 'Pia' }).click();
   await entry.click();
   await expect(page.locator('app-settings-memory')).toContainText('about Cookbook');
   await shot(page, 'settings');

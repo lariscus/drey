@@ -113,8 +113,8 @@ describe('the name of the assistant', () => {
     for (const name of ['Fennek', '  Juno  ', 'Fennek', '']) {
       store.change({ fields: { assistant: { name } } });
     }
-    expect(store.change({ fields: { assistant: { name: 'Mara', formerNames: [] } } }).assistant).toEqual({ name: 'Mara', formerNames: ['Juno', 'Fennek'] });
-    expect(new AppConfigStore(fakeCipher()).get().assistant).toEqual({ name: 'Mara', formerNames: ['Juno', 'Fennek'] });
+    expect(store.change({ fields: { assistant: { name: 'Mara', formerNames: [] } } }).assistant).toEqual({ name: 'Mara', formerNames: ['Juno', 'Fennek'], speaksUp: true });
+    expect(new AppConfigStore(fakeCipher()).get().assistant).toEqual({ name: 'Mara', formerNames: ['Juno', 'Fennek'], speaksUp: true });
   });
 });
 

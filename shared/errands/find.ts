@@ -26,12 +26,12 @@ export interface FoundErrand {
   readonly cell: boolean;
 }
 
-/** The word that always works, whatever name was chosen. */
-const SHIPPED = 'assistant';
+/** The words that always work, whatever name was chosen. */
+const SHIPPED = ['pia', 'assistant'];
 
-/** The names an errand can call, longest first: the shipped word, the name in force and the one the owner chose. */
+/** The names an errand can call, longest first: the shipped words, the name in force and the one the owner chose. */
 export function errandNames(inForce: string, chosen: string): readonly string[] {
-  const names = [SHIPPED, inForce, chosen]
+  const names = [...SHIPPED, inForce, chosen]
     .map((name) => name.replace(/\s+/g, ''))
     // A letter that is another one in small stays as it is, or the name in the text would not be found.
     .map((name) => (new RegExp(`^${literal(name.toLowerCase())}$`, 'iu').test(name) ? name.toLowerCase() : name))

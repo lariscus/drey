@@ -1,0 +1,26 @@
+<!-- i18n: catalog -->
+<app-set-card section="name" [title]="'settings.assistant.title' | t">
+  <app-set-row key="assistant.on" for="pia-on" [label]="'settings.assistant.title' | t" [description]="'settings.pia.on_hint' | t">
+    <input id="pia-on" type="checkbox" role="switch" class="sc-switch" [checked]="true" (change)="settings.setPiaOn($any($event.target).checked)" />
+  </app-set-row>
+  <app-set-row key="assistant.name" for="assistant-name" [label]="'settings.assistant.section.name' | t" [description]="description()">
+    <input
+      id="assistant-name"
+      type="text"
+      spellcheck="false"
+      autocomplete="off"
+      [placeholder]="shipped"
+      [value]="shown()"
+      [disabled]="byPlugin()"
+      [title]="byPlugin() ? description() : ''"
+      [attr.aria-invalid]="problem() !== null || null"
+      (change)="take($any($event.target).value)"
+    />
+    @if (problem(); as reason) {
+      <p sc-desc class="sc-desc status-error" role="alert">{{ reason | t }}</p>
+    }
+  </app-set-row>
+  <app-set-row key="assistant.speaks-up" for="pia-speaks-up" [label]="'settings.pia.speaks_up' | t" [description]="'settings.pia.speaks_up_hint' | t">
+    <input id="pia-speaks-up" type="checkbox" role="switch" class="sc-switch" [checked]="speaksUp()" (change)="settings.setPiaSpeaksUp($any($event.target).checked)" />
+  </app-set-row>
+</app-set-card>

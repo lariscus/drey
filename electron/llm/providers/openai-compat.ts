@@ -249,7 +249,7 @@ export class OpenAiCompatProvider implements LlmClient {
       // (D-108): name that instead of a bare "no content".
       const hint =
         assembled.reasoning !== ''
-          ? ` The reply carried ${assembled.reasoning.length} characters of the model's thinking instead: the output limit most likely cut it before the answer began. Raise the output limit in Settings → Assistant.`
+          ? ` The reply carried ${assembled.reasoning.length} characters of the model's thinking instead: the output limit most likely cut it before the answer began. Raise the output limit in Settings → AI model.`
           : '';
       throw new LlmError('bad-reply', `The endpoint returned no message content.${hint}`);
     }

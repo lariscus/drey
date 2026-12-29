@@ -20,6 +20,7 @@ class LongPage {
 
 const fakeService = {
   draft: signal({}),
+  config: () => null,
   openCategory: signal<string | null>(null),
   screenOpen: signal(true),
   editingText: signal(false),

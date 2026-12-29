@@ -30,6 +30,7 @@ import {
   type ProfilesConfig,
   profileInForce,
 } from '../../../shared/app-config';
+import { PIA_PLUGIN } from '../../../shared/pia-switch';
 import type { AbilityNames } from '../../../shared/config/ability-approval';
 import { changedFields, withConfigChange, type ConfigChange } from '../../../shared/config/config-change';
 import { deepEqual } from '../../../shared/deep-equal';
@@ -461,6 +462,17 @@ export class SettingsService {
   setAssistantName(name: string): void {
     this.mutate((config) => {
       config.assistant = { ...config.assistant, name };
+    });
+  }
+
+  /** Pia's switch: that of the plugin that is her (ADR-0219). */
+  setPiaOn(on: boolean): void {
+    this.setPluginEnabled(PIA_PLUGIN, on);
+  }
+
+  setPiaSpeaksUp(speaksUp: boolean): void {
+    this.mutate((config) => {
+      config.assistant = { ...config.assistant, speaksUp };
     });
   }
 

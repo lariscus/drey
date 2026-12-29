@@ -91,7 +91,7 @@ async function assistantAlone(page: Page): Promise<Locator> {
     localStorage.setItem('drey.dock', JSON.stringify(saved));
   });
   await reloadApp(page);
-  await showDockPanel(page, 'assistant', 'Assistant');
+  await showDockPanel(page, 'assistant', 'Pia');
   const panel = page.locator('app-panel-frame', { has: page.locator('.assistant-panel') });
   await expect(panel.locator('.assistant-thread .tx-reply').first()).toBeVisible({ timeout: 30_000 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });

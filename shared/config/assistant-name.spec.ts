@@ -10,14 +10,14 @@ describe('the name of the assistant', () => {
   });
 
   it('is stored tidied, and empty for the shipped one or one that cannot be', () => {
-    expect(['  Mr   Fennek ', 'Assistant', 'User', 7].map(assistantNameOf)).toEqual(['Mr Fennek', '', '', '']);
-    expect(normalizeAssistant({ name: 'Juno', formerNames: ['Fennek', 'Fennek', '*', 3] })).toEqual({ name: 'Juno', formerNames: ['Fennek'] });
-    expect(normalizeAssistant(undefined)).toEqual({ name: '', formerNames: [] });
+    expect(['  Mr   Fennek ', 'Pia', 'User', 7].map(assistantNameOf)).toEqual(['Mr Fennek', '', '', '']);
+    expect(normalizeAssistant({ name: 'Juno', formerNames: ['Fennek', 'Fennek', '*', 3] })).toEqual({ name: 'Juno', formerNames: ['Fennek'], speaksUp: true });
+    expect(normalizeAssistant(undefined)).toEqual({ name: '', formerNames: [], speaksUp: true });
   });
 
   it('is told to the model, and the shipped one leaves the prompt as it is', () => {
-    expect(seedIdentity('Assistant')).toBe(SEED_IDENTITY);
-    expect(seedIdentity('Fennek')).toContain('You are Fennek, the Assistant in Drey,');
+    expect(seedIdentity('Pia')).toBe(SEED_IDENTITY);
+    expect(seedIdentity('Fennek')).toContain('You are Fennek, the assistant in Drey,');
     expect(seedIdentity('Fennek')).toContain("you are Fennek, Drey's assistant, and");
   });
 });

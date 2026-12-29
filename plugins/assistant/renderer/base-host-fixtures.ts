@@ -390,6 +390,11 @@ export function assistantWorld(options: WorldOptions = {}) {
       selectListeners.forEach((listener) => listener('assistant.chat', undefined, chat));
       await settle();
     },
+    /** Another plugin's conversation is led to (`conversations.select`). */
+    lead: async (target: string) => {
+      selectListeners.forEach((listener) => listener(target));
+      await settle();
+    },
     startTurn: (turn: TurnRequest) => turns.start('assistant.chat', turn, {}, { targets: targets() }).result,
     /** The Assistant switched off while the app runs (`PluginHostService.stop`). */
     disable: async () => {

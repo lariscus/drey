@@ -96,13 +96,13 @@ describe('createI18n', () => {
 
   it('req-724: fills the standing names without the call passing them; a blank name returns to its default', () => {
     const { i18n, onMissing } = make({ 'a.say': 'Message {pia}…', 'a.count': "{n, plural, one {# line in {pia}'s memory} other {# lines in {pia}'s memory}}" });
-    expect(i18n.lookup('a.say')).toBe('Message Assistant…');
+    expect(i18n.lookup('a.say')).toBe('Message Pia…');
     i18n.setNames({ pia: '  Juno ' });
     expect(i18n.lookup('a.say')).toBe('Message Juno…');
     expect(i18n.lookup('a.count', { n: 2 })).toBe("2 lines in Juno's memory");
     expect(i18n.lookup('a.say', { pia: 'Mara' })).toBe('Message Mara…');
     i18n.setNames({ pia: '' });
-    expect(i18n.names()).toEqual({ pia: 'Assistant' });
+    expect(i18n.names()).toEqual({ pia: 'Pia' });
     expect(onMissing).not.toHaveBeenCalled();
   });
 
@@ -116,14 +116,15 @@ describe('createI18n', () => {
     i18n.setNames({ pia: null });
     expect(i18n.lookup('a.say')).toBe('Message Mara…');
     i18n.setDefaultNames({ pia: '' });
-    expect(i18n.names()).toEqual({ pia: 'Assistant' });
+    expect(i18n.names()).toEqual({ pia: 'Pia' });
   });
 
   it('req-724: no shipped message names the companion in letters — every one says {pia}', () => {
-    for (const [key, text] of Object.entries(loadCatalog('en'))) {
-      expect(text, key).not.toMatch(/\bPia\b/);
-    }
-    expect(i18n.t('conversation.title')).toBe('Assistant');
+    // The page of the settings keeps one name, so that every line that leads there is right.
+    const page = ['settings.assistant.title', 'settings.assistant.name.hint', 'settings.memory.back'];
+    const named = Object.entries(loadCatalog('en')).filter(([, text]) => /\bPia\b(?! →)/.test(text)).map(([key]) => key);
+    expect(named).toEqual(page);
+    expect(i18n.t('conversation.title')).toBe('Pia');
   });
 
   it('exports a shared English instance over the shipped catalog', () => {

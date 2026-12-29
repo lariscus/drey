@@ -218,7 +218,7 @@ test('a note goes into the chat that is open', async ({ page, electronApp, vault
   await expect(page.getByRole('button', { name: 'Stop pointing' })).toHaveAttribute('aria-pressed', 'true');
   await mouse(electronApp, 'main > p', ['mouseMove', 'mouseDown', 'mouseUp']);
   const to = page.locator('.drey-browser-note-receiver');
-  await expect(to.locator('option')).toHaveText([/^This chat: \S/, 'Assistant, in a new chat']);
+  await expect(to.locator('option')).toHaveText([/^This chat: \S/, 'Pia, in a new chat']);
   await expect(to).toHaveValue('assistant.open-chat');
   await page.getByLabel('What should change?').fill('Can this say that we open earlier now?');
   await shoot(electronApp, 'point-into-this-chat-note');
