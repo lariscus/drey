@@ -30,15 +30,14 @@ describe('byLastChange', () => {
   });
 });
 
-const ticketChat: ConversationThreadMeta = { id: 'tickets/_meta/chat/pia/T-0012/a.md', title: 'T-0012 · Add the parser', updatedAt: '2026-11-25T16:00:00.000Z', topic: 'T-0012', pending: 1 };
+const ticketChat: ConversationThreadMeta = { id: 'tickets/_meta/chat/pia/T-0012/a.md', title: 'T-0012 · Add the parser', updatedAt: '2026-11-25T16:00:00.000Z', pending: 1 };
 const dayChat: ConversationThreadMeta = { id: 'tickets/_meta/chat/pia/general/b.md', title: 'Pia', updatedAt: '2026-11-25T10:00:00.000Z' };
 
-function mount(listed: readonly ConversationThreadMeta[] | null, open: { readonly topic: string | null; readonly thread: string | null } | null = null, beside: readonly unknown[] = []) {
+function mount(listed: readonly ConversationThreadMeta[] | null, open: { readonly thread: string | null } | null = null, beside: readonly unknown[] = []) {
   const target = { id: 't.pia', label: 'Pia' };
   const openChat = vi.fn();
   const targets = {
     activeId: () => (open === null ? 'model' : 't.pia'),
-    topic: () => open?.topic ?? null,
     thread: () => (open?.thread == null ? null : { id: open.thread }),
     chats: async () => [...(listed === null ? [{ target, chats: [], failed: true }] : [{ target, chats: listed }]), ...beside],
   } as unknown as TargetController;
@@ -71,11 +70,11 @@ describe('the base host’s chat list (req-938 copy)', () => {
     expect(f.list.node.querySelector('.assistant-chatlist-group')).toBeNull();
   });
 
-  it('marks the chat that is open: the target is the active one, on that topic and that thread', async () => {
-    const f = mount([ticketChat, dayChat], { topic: 'T-0012', thread: ticketChat.id });
+  it('marks the chat that is open: the target is the active one, on that thread', async () => {
+    const f = mount([ticketChat, dayChat], { thread: ticketChat.id });
     await f.settled();
     expect(f.rows().map((r) => r[2])).toEqual(['current', '']);
-    const other = mount([ticketChat, dayChat], { topic: 'T-0012', thread: 'another.md' });
+    const other = mount([ticketChat, dayChat], { thread: 'another.md' });
     await other.settled();
     expect(other.rows().map((r) => r[2])).toEqual(['', '']);
   });
@@ -85,12 +84,12 @@ describe('the base host’s chat list (req-938 copy)', () => {
     await f.settled();
     const [ticket, day] = Array.from(f.list.node.querySelectorAll<HTMLButtonElement>('.assistant-chatlist-row'));
     ticket!.click();
-    expect(f.openChat).toHaveBeenCalledWith({ holder: 't.pia', topic: 'T-0012', chat: 'tickets/_meta/chat/pia/T-0012/a.md' });
+    expect(f.openChat).toHaveBeenCalledWith({ holder: 't.pia', chat: 'tickets/_meta/chat/pia/T-0012/a.md' });
     expect(f.list.isOpen()).toBe(false);
     f.list.open();
     await f.settled();
     Array.from(f.list.node.querySelectorAll<HTMLButtonElement>('.assistant-chatlist-row'))[1]!.click();
-    expect(f.openChat).toHaveBeenLastCalledWith({ holder: 't.pia', topic: undefined, chat: 'tickets/_meta/chat/pia/general/b.md' });
+    expect(f.openChat).toHaveBeenLastCalledWith({ holder: 't.pia', chat: 'tickets/_meta/chat/pia/general/b.md' });
     expect(day).toBeDefined();
   });
 

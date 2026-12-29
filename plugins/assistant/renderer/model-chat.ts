@@ -14,6 +14,7 @@ import { LEFT_CARD } from './left-card.js';
 import { WEB_CARD } from './web-card.js';
 import { NEWS_IPC } from '../shared/news.js';
 import { GO_ON_CARD } from './go-on-card.js';
+import { carries } from './chat-composer.js';
 import type { PanelWork } from './work.js';
 
 /** The chat's id in its own controller (`card-renderers.ts`, whose renderers name it): never the switcher's model id. */
@@ -29,17 +30,18 @@ export interface ModelThread {
 /** `unplaced`: the chats could not be read, so no open chat does not mean a new one (D-293). */
 export function createModelThread(api: DreyPluginApi, state: AssistantState, unplaced: () => boolean = () => false): ModelThread {
   const t = api.i18n.t.bind(api.i18n);
-  const empty = (): string => (api.llm.enabled() ? t('assistant.thread.empty') : t('assistant.thread.empty_off'));
+  const empty = (): string | undefined => (!api.llm.enabled() ? t('assistant.thread.empty_off') : carries(state) ? undefined : t('assistant.thread.empty'));
   const kept = (): ConversationThread => {
     const notice = state.notice();
     const error = state.error();
     const newChat = state.newChatToken();
+    const hint = empty();
     return {
       id: state.activeChatPath(),
       ...(newChat === null ? {} : { newChat, ...(unplaced() ? { unread: true } : {}), ...boundTo(state.work()) }),
       title: '',
       messages: state.messages(),
-      empty: empty(),
+      ...(hint === undefined ? {} : { empty: hint }),
       ...(notice !== null ? { notice } : {}),
       ...(error !== null ? { error: { title: error, lines: [] } } : {}),
     };

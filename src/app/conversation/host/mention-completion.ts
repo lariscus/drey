@@ -7,7 +7,7 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
 import { foldedRange, foldText } from '../../../../shared/section-search';
-import type { ComposerContext, MentionItem, TurnAttachment } from '../../../../shared/plugin-api/renderer';
+import type { ComposerContext, TurnAttachment } from '../../../../shared/plugin-api/renderer';
 import type { ConversationPanelApi } from '../panel-api';
 
 /** The CodeMirror source for the `@` rows; `attach` takes a pick. */
@@ -15,7 +15,6 @@ export function mentionCompletion(
   api: Pick<ConversationPanelApi, 'conversations'>,
   context: () => ComposerContext,
   attach: (attachment: TurnAttachment) => void,
-  more: (query: string) => Promise<readonly MentionItem[]> = () => Promise.resolve([]),
 ): (completion: CompletionContext) => Promise<CompletionResult | null> {
   return async (completion) => {
     const token = completion.matchBefore(/@[^\s@]*/);
@@ -23,7 +22,7 @@ export function mentionCompletion(
       return null;
     }
     const query = token.text.slice(1);
-    const items = (await Promise.all([api.conversations.mentions(query, context()), more(query).catch(() => [])])).flat();
+    const items = await api.conversations.mentions(query, context());
     if (items.length === 0) {
       return null;
     }

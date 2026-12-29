@@ -1,8 +1,8 @@
 # Conversations with models
 
-You type a sentence into the panel on the right, press Enter, and somebody answers. Sometimes it is an assistant that knows your notes, sometimes the companion of a team of agents, sometimes an agent in the middle of its work. Why does all this look the same, and where is it different?
+You type a sentence into the panel on the right, press Enter, and somebody answers. Sometimes it is Pia, the assistant that knows your notes, sometimes an agent in the middle of its work, sometimes a plugin that works in another program. Why does all this look the same, and where is it different?
 
-Say you work on Nutty Maps, the map for squirrels. With `Winter mode.md` open you ask the Assistant: "Which questions are still open here?" Then you switch to Pia and ask why ticket 2 is not running. On the ticket itself you tell the agent that is building it to use a darker grey. Three conversations, one input field.
+Say you work on Nutty Maps, the map for squirrels. With `Winter mode.md` open you ask Pia: "Which questions are still open here?" and then why ticket 2 is not running. On the ticket itself you tell the agent that is building it to use a darker grey. Two conversations, one input field.
 
 - **The core owns the conversation, a plugin only answers.** The input field, the list of chats, the drafts, the queue, the check of attached files and Stop exist once. Whoever answers does not have to build them again, and you do not have to learn them again.
 - **A chat is a file.** You can read it, search it, edit it, put it under git and take it along to another program. There is no database of chats.
@@ -13,12 +13,10 @@ Say you work on Nutty Maps, the map for squirrels. With `Winter mode.md` open yo
 flowchart LR
     Y["You type"] --> P["Conversation panel<br/>chats, drafts, queue"]
     P --> G["The core checks<br/>which files may go along"]
-    G --> A["Assistant"]
-    G --> PI["Pia (Crew)"]
+    G --> A["Pia,<br/>the Assistant"]
     G --> B["Blender"]
     P --> W["Agent of a<br/>running ticket"]
     A --> N[("Note in<br/>your vault")]
-    PI --> T[("File in the<br/>tickets vault")]
     B --> M[("Memory<br/>only")]
     W --> R[("Record<br/>of the run")]
     classDef you fill:#ffe2b8,stroke:#b86e00,color:#222
@@ -31,16 +29,16 @@ One question with its answer is called a **turn**. Whoever answers it is a **par
 
 ## Whom you talk to
 
-| | Assistant | Pia | Agent of a ticket | Blender |
-|---|---|---|---|---|
-| What it is for | your notes: search, explain, change, review | the board: explain, propose tickets and orders | the work it is doing now | the scene in the 3D program |
-| Where the answer is made | Drey's main process | Drey's main process. Crew's part in Drey Service, the background process, keeps the chat | the run of the agent | Drey's main process |
-| Stored as | a note for each chat | a file for each chat in the tickets vault | the record of the run | not stored |
-| What it remembers | the whole chat, as far as it fits | the last 20 messages, or the session of an agent program | the session of the run | the present thread, as far as it fits |
-| **Stop** in the panel | yes | yes, also from the phone | no, the run has buttons of its own | no. *New thread* ends the running answer |
-| From the phone or Mission Control, Crew's page for the browser | no | yes | through Crew's own views | no |
+| | Pia, the Assistant | Agent of a ticket | Blender |
+|---|---|---|---|
+| What it is for | your notes and your project: search, explain, change, review, propose tickets | the work it is doing now | the scene in the 3D program |
+| Where the answer is made | Drey's main process | the run of the agent | Drey's main process |
+| Stored as | a note for each chat | the record of the run | not stored |
+| What it remembers | the whole chat, as far as it fits | the session of the run | the present thread, as far as it fits |
+| **Stop** in the panel | yes, also from the phone | no, the run has buttons of its own | no. *New thread* ends the running answer |
+| From the phone or Mission Control, Crew's page for the browser | yes | through Crew's own views | no |
 
-**Target:** every partner is a responder. **Today:** only the Assistant is one. Pia and Blender are conversation targets. Other plugins can bring partners of their own.
+**Target:** every partner is a responder. **Today:** only the Assistant is one. Blender is a conversation target. Other plugins can bring partners of their own.
 
 ## The parts
 
@@ -51,13 +49,13 @@ One question with its answer is called a **turn**. Whoever answers it is a **par
 | **Remembering** | What does the model get of the earlier conversation, and what happens when it gets too long? | [What the model remembers](conversations/what-the-model-remembers.md) |
 | **Drafts** | You have typed something and not sent it. Where is it? | [Drafts](conversations/drafts.md) |
 
-What a partner does with a question is told on its own pages: [the Assistant](../building-blocks/plugins/assistant/capabilities/a-turn.md), [Blender](../building-blocks/plugins/blender-bridge/capabilities/conversation.md). Pia and an agent at work are told by Crew.
+What a partner does with a question is told on its own pages: [the Assistant](../building-blocks/plugins/assistant/capabilities/a-turn.md), [Blender](../building-blocks/plugins/blender-bridge/capabilities/conversation.md). An agent at work is told by Crew.
 
 ## Which model answers
 
 The Assistant uses the one connection from Settings (provider, address and key) for all its chats. The model menu in the input area changes the same setting, so picking a model in one chat changes it for every chat. A chat note says which model answered last, but it does not hold on to it.
 
-Pia takes the connection of the Assistant with a model of her own, or an agent program, as her profile says. An agent keeps what its run was started with.
+An agent keeps what its run was started with.
 
 If you change the connection while the Assistant is preparing an answer, the turn ends with an error. What goes along was judged for the old connection, and Drey does not send it to another.
 
@@ -65,20 +63,17 @@ Not every connection can do everything. One without tools gets instructions that
 
 ## A ticket's chat
 
-The chat of a ticket shows its runs as well: what the agent says and does, what it asks, and which permissions it wants. As long as a run is live, what you type goes to the agent and not to Pia. If no run is live, **Talk** reopens the newest one, if its agent program can do that.
+The chat of a ticket shows its runs: what the agent says and does, what it asks, and which permissions it wants. As long as a run is live, what you type goes to the agent. If no run is live, **Talk** reopens the newest one, if its agent program can do that.
 
 ## The phone
 
-The phone and Mission Control reach Pia through Drey Service. Her model is still called by Drey, so Drey must be open on your computer. Otherwise she answers with one sentence that says so. A message from there looks up no notes and no code, but it can read her journal, the tickets and her memory. You see the running turn on both devices and can stop it on both.
-
-The Assistant does not answer from the phone. **Target:** a message from the phone continues one of its chat notes. **Today:** it is refused, because each of its turns reads and writes a note in your vault.
+The phone and Mission Control show the same chats with Pia. Drey Service passes on what you write, and Drey answers, so Drey must be open on your computer. Otherwise the page says so. A message from there looks up no notes and no code, but it can read the memory and what the plugins offer for such a page. You see the running turn on both devices and can stop it on both.
 
 ## What lies where
 
 | What | Where | Whose |
 |---|---|---|
-| Chats with the Assistant | in the active vault, in the chats folder by year and month | yours, plain notes |
-| Chats with Pia | in the tickets vault, `tickets/_meta/chat/` | yours, plain files |
+| Chats with Pia | in the active vault, in the chats folder by year and month | yours, plain notes |
 | What a turn of the Assistant was made of, and your note as the model last saw it | `assistant/` in the user data folder | Drey's, not synced |
 | Drafts | the storage of the window | Drey's |
 | Messages as they were sent, for the last 24 chats of the Assistant | memory | Drey's |
@@ -90,9 +85,8 @@ On Windows and Linux, closing the main window ends Drey. Drey Service can go on.
 
 | | Drey ends or crashes | Drey Service starts anew |
 |---|---|---|
-| Chats with the Assistant and with Pia | kept | kept |
-| A running answer of the Assistant | lost. Your question stays in the note without an answer | not affected |
-| A running answer of Pia | lost. Your message stays in the file, and the chat says that Drey was closed | lost. Your message stays, and you can send it again |
+| Chats with Pia | kept | kept |
+| A running answer of Pia | lost. Your question stays in the note without an answer | not affected |
 | The thread with Blender | lost | not affected |
 | Drafts | kept, with [some exceptions](conversations/drafts.md#what-is-not-kept) | kept |
 | A message in the queue, files attached to a message not sent yet | lost | not affected |

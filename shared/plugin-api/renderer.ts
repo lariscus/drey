@@ -7,7 +7,7 @@
  * Main-process code must not import this file — see the note in `index.ts`.
  */
 export type { PluginStatus } from './versions';
-export type { ComposerAttachSection, ComposerPartsProvider, ConversationComposer, ConversationScreen, ConversationStrip, ConversationStripPlace, DictationEnd, DictationListener, DictationSource, ScreenAnswer, ScreenState, ScreenTalk, Talk, TalkListener, TalkLook, ConversationCardContext, ConversationCardDrawn, ConversationCardRender, ConversationCardRenderer, ConversationStepEntry } from './plugin-api';
+export type { ComposerAttachSection, ConversationComposer, ConversationScreen, ConversationStrip, ConversationStripPlace, DictationEnd, DictationListener, DictationSource, ScreenAnswer, ScreenState, ScreenTalk, Talk, TalkListener, TalkLook, ConversationCardContext, ConversationCardDrawn, ConversationCardRender, ConversationCardRenderer, ConversationStepEntry } from './plugin-api';
 export { PLUGIN_API_VERSION } from './versions';
 
 export type { ManifestValidation, PluginManifest } from './manifest';
@@ -181,12 +181,6 @@ export type {
   MermaidBlock,
   ToolbarButtonContrib,
   ConversationCard,
-  ConversationCardAction,
-  ConversationCardLine,
-  ConversationCardRow,
-  ConversationCardTrackedPart,
-  ConversationCardTrackedBlock,
-  ConversationCardTrackedRow,
   ConversationActionNeed,
   ConversationImage,
   ConversationMessage,
@@ -207,10 +201,8 @@ export type {
   CommentSuggestRefusal,
   CommentSuggestResult,
   CommentThreadInfo,
-  ConversationCommand,
   ConversationTarget,
   ConversationTargetProvider,
-  ConversationTopic,
   ConversationThread,
   ConversationThreadMeta,
   PresetViewSpec,

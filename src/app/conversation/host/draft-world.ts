@@ -15,18 +15,15 @@ export const settle = (): Promise<void> => new Promise((resolve) => setTimeout(r
 export const chatThread = (id: string | null, more: Partial<ConversationThread> = {}): ConversationThread => ({ id, title: '', messages: [], ...more });
 
 export function world(states: Record<string, ConversationPrivacy> = {}, storage: DraftStorage & { items: Map<string, string> } = memoryStorage()) {
-  const reads: { topic: string; resolve(thread: ConversationThread): void; reject(): void }[] = [];
+  const reads: { resolve(thread: ConversationThread): void; reject(): void }[] = [];
   const changed = new Set<() => void>();
   /** What the next new chat is bound to. */
   const fresh: { boundTo?: string } = {};
-  let topic = 'day';
-  const read = (): Promise<ConversationThread> => new Promise((resolve, reject) => reads.push({ topic, resolve, reject: () => reject(new Error('engine away')) })); // i18n-ignore: spec data, never on screen
+  const read = (): Promise<ConversationThread> => new Promise((resolve, reject) => reads.push({ resolve, reject: () => reject(new Error('engine away')) })); // i18n-ignore: spec data, never on screen
   const target = {
     id: 't.p',
     label: 'Pia', // i18n-ignore: spec data, never on screen
     thread: read,
-    topic: () => topic,
-    setTopic: (id: string) => ((topic = id), read()),
     open: read,
     newThread: () => Promise.resolve(chatThread(null, fresh.boundTo === undefined ? {} : { boundTo: fresh.boundTo })),
     send: read,

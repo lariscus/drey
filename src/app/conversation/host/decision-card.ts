@@ -2,17 +2,13 @@
 /**
  * The decision card above the composer (boards 7a, 7c, 7d): a question,
  * radio options (the recommended one first selected), "Or write your own
- * answer below" and one Send button that names the pick. Two sources:
- * the answer card of the active target's last message (a pick is sent as
- * the owner's next message), and a review that a plugin announces: "Send
- * back with N comments", offered on every target, the Model's too, since
- * it asks the plugin and not the model. The announcement brings what the
- * two answers do, so the card knows no plugin (`plugins/authoring/conversations.md`).
+ * answer below" and one Send button that names the pick. Its source is a
+ * review that a plugin announces: "Send back with N comments", offered in
+ * every chat, since it asks the plugin and not the model. The announcement
+ * brings what the two answers do, so the card knows no plugin (`plugins/authoring/conversations.md`).
  */
 import type { DreyPluginApi } from '../../../../shared/plugin-api/renderer';
 import { el } from './dom';
-import type { TargetController } from './targets';
-import { MODEL_TARGET } from './targets-model';
 
 /** The document event by which a plugin announces a review that waits for an answer. */
 const REVIEW_PENDING = 'drey:review-pending';
@@ -67,7 +63,7 @@ function questionNode(text: string): HTMLElement {
  * Review of req-943 (later change): whether the tray may show is its owner's rule (`shown`, the panel's: not over the open
  * chat list); every redraw, its own included, reads it, so none of them brings the tray back.
  */
-export function createDecisionCard(api: DreyPluginApi, targets: TargetController, shown: () => boolean = () => true): DecisionCard {
+export function createDecisionCard(api: DreyPluginApi, shown: () => boolean = () => true): DecisionCard {
   const node = el('div', 'target-tray');
   node.hidden = true;
   let selected: { key: string; index: number } | null = null;
@@ -85,18 +81,6 @@ export function createDecisionCard(api: DreyPluginApi, targets: TargetController
   document.addEventListener(REVIEW_PENDING, onReview);
 
   const current = (): Decision | null => {
-    const answer = targets.activeId() === MODEL_TARGET ? null : targets.choices();
-    if (answer !== null && (answer.choices ?? []).length > 0 && !targets.busy()) {
-      return {
-        key: answer.id,
-        question: answer.text,
-        options: (answer.choices ?? []).map((choice) => ({
-          label: choice.label,
-          recommended: choice.recommended === true,
-          run: () => targets.send(choice.label),
-        })),
-      };
-    }
     if (review !== null) {
       const { id, count, sendBack, accept } = review;
       return {
@@ -186,7 +170,7 @@ export function createDecisionCard(api: DreyPluginApi, targets: TargetController
     foot.appendChild(el('span', 'decision-own', api.i18n.t('conversation.decision.own_answer')));
     const send = el('button', 'decision-send', api.i18n.t('conversation.decision.send', { label: pick.label })) as HTMLButtonElement;
     send.type = 'button';
-    send.disabled = sending || targets.busy();
+    send.disabled = sending;
     send.addEventListener('click', () => {
       send.disabled = true;
       void answer(decision, pick);

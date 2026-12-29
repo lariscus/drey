@@ -1,6 +1,6 @@
 /**
  * The chips above a composer's input (SDK 1.169, req-944): each one a quiet pill with its name and, where the owner
- * may leave it out, a ×. Moved from the Assistant's composer (its `chipNode`, `queuedChip`, `referenceChip` and
+ * may leave it out, a ×. Moved from the Assistant's composer (its `chipNode`, `queuedChip` and
  * `selection-chip.ts`), drawn the same; the words come from the base's catalog.
  */
 import type { ComposerLeadChip } from '../panel-api';
@@ -36,15 +36,11 @@ function dropButton(title: string, run: () => void): HTMLButtonElement {
   return remove;
 }
 
-/** A chip the composer leads with (a target's loaded item, a *Revise* reference). */
+/** A chip the composer leads with (a thing, a skill). */
 export function leadChipNode(lead: ComposerLeadChip): HTMLElement {
-  const chip = el('span', `chip ${lead.look}`);
-  if (lead.drop === undefined) {
-    chip.textContent = lead.label;
-    return chip;
-  }
+  const chip = el('span', 'chip lead'); // i18n-ignore: class names
   chip.appendChild(el('span', 'chip-name', lead.label));
-  chip.appendChild(dropButton(lead.drop.title, () => lead.drop?.run()));
+  chip.appendChild(dropButton(lead.drop.title, () => lead.drop.run()));
   return chip;
 }
 

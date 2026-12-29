@@ -45,7 +45,7 @@ export interface ConversationIpc {
    * folder, on the deny list or out of the vault is left out). A turn on a target runs in the window and asks first.
    * SDK 1.189 (ADR-0141): `targetId` names the target, so main admits for the reader its plugin registered.
    */
-  conversationAdmit(attachments: readonly TurnAttachment[], selections?: readonly TurnSelectionFile[], targetId?: string): Promise<AdmittedAttachments>;
+  conversationAdmit(attachments: readonly TurnAttachment[], selections?: readonly TurnSelectionFile[]): Promise<AdmittedAttachments>;
   /**
    * D-293 (ADR-0141): whether chat `chatId` of the target `targetId` has read *Private* content, as its owner registered
    * it (SDK 1.199). Never rejects: `unknown` where nobody can say.

@@ -181,17 +181,13 @@ export function registerConversationHandlers({ conversationTurns, conversationCh
       .then((result) => deliverable(parseRefused.length === 0 ? result : { ...result, refused: [...parseRefused, ...(result.refused ?? [])] }));
   });
   // req-944: a turn on a target runs in the window, so it asks here which of its attachments may ride, read by main.
-  ipcMain.handle(IPC_CHANNELS.conversationAdmit, async (_event, value: unknown, rawSelections: unknown, targetId: unknown): Promise<AdmittedAttachments> => {
-    // Only a target's turn asks here (it runs in the window); its model is its own. SDK 1.189 (ADR-0141): the reader its
-    // plugin registered for it says whether that connection may read *Private*; none, or an unnamed target, may not.
+  ipcMain.handle(IPC_CHANNELS.conversationAdmit, async (_event, value: unknown, rawSelections: unknown): Promise<AdmittedAttachments> => {
+    // Only a target's turn asks here (it runs in the window); its model is its own and may not read *Private*.
     const parsed = sortTurnAttachments(value);
-    const targetReadsPrivate = await conversationTurns.targetReadsPrivate(isId(targetId) ? targetId : null);
-    const admitted = await conversationTurns.admit(parsed.kept, { target: true, targetReadsPrivate });
+    const admitted = await conversationTurns.admit(parsed.kept, { target: true });
     // Milestone 937: a selection of a file rides a target only as that file would.
-    let selectedPrivate = false;
-    const selections = await conversationTurns.refusedSelections(selectionFilesOf(rawSelections), { targetReadsPrivate, onPrivate: () => (selectedPrivate = true) });
-    const bound = admitted.private === true || selectedPrivate ? { private: true as const } : {};
-    return { ...admitted, ...bound, refused: [...parsed.refused, ...admitted.refused], ...(selections.length === 0 ? {} : { selections }) };
+    const selections = await conversationTurns.refusedSelections(selectionFilesOf(rawSelections));
+    return { ...admitted, refused: [...parsed.refused, ...admitted.refused], ...(selections.length === 0 ? {} : { selections }) };
   });
   // D-293: whether a chat has read *Private* content, as the plugin that owns its target answers.
   ipcMain.handle(IPC_CHANNELS.conversationPrivacy, (_event, targetId: unknown, chatId: unknown): Promise<ConversationPrivacy> =>

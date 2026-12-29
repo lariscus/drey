@@ -22,7 +22,6 @@ Not every change can wait like this. A new file, a moved one, a picture or a dia
 | The Assistant in a review, in an answer to a comment, or for something it found by itself | a suggested change |
 | Another plugin that lets a model work with Drey's tools for notes | a suggested change, unless it asks for direct writing |
 | A model without tools that answers with the rewritten note | a suggested change, also when the note is open in no tab. If it is no saved Markdown note, or its comment file cannot be read, a sentence says so |
-| Crew's Pia, who adds a requirement to a concept note after you confirmed her card | a suggested change. Refused where an open change stands |
 | A program on Drey's MCP server | written directly. Drey asks you first, unless you switched the asking off |
 | A coding agent of Crew | written directly, in the vaults it may write to |
 | Text recognition of an image in the note | written directly, after you have seen it |
@@ -193,7 +192,7 @@ The record is written before the diagram, and taken back if the diagram cannot b
 | Who reads the note | What it gets |
 |---|---|
 | A model in Drey, or a program on Drey's MCP server | the text of the open tab, with your unsaved edits and accepted changes, without the open ones |
-| A coding agent, or Crew's Pia | the saved file |
+| A coding agent | the saved file |
 
 The text does not hold the open changes, so the model is told of them. `waitingProposals` puts a short list beside the text when a model reads the note with `vault_read` and when the note goes along with your question: how many wait, for which passage, and the old and the new words, marked as data. The answers of an open question are listed the same way. The list is capped, and it is judged like the comment file itself: who may not read that hears nothing.
 

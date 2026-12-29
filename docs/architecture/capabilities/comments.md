@@ -25,7 +25,7 @@ flowchart LR
 
 Why a second file? If proposed words stood in the note, the search, the indexes, a git commit and every other program would read them as true, although nobody has approved them. A word processor keeps such changes inside the document and has its own program to read it. A note is plain Markdown that any program may read. The price is that two files belong together, and Drey has to keep them together.
 
-The Assistant signs its comments with the name it has in the window: **Assistant**, the name you gave it in Settings, or the name of the companion while Crew runs, which is Pia. A file can hold several of them. Drey keeps the names you gave it before (`rememberCompanionNames`) and reads all of them as one author (`sameAuthor`), so an old change signed Pia is still the Assistant's own. The name of your account is never one of them: Settings refuse it as a name (`assistantNameProblem`), or your own comments would count as the Assistant's. On these pages *Crew's Pia* is the companion where she writes by a way of her own.
+The Assistant signs its comments with the name it has in the window: **Pia**, or the name you gave her in Settings. A file can hold several of them. Drey keeps the names you gave it before (`rememberCompanionNames`) and reads all of them as one author (`sameAuthor`), so an old change signed Pia is still the Assistant's own. The name of your account is never one of them: Settings refuse it as a name (`assistantNameProblem`), or your own comments would count as the Assistant's.
 
 ## The parts
 
@@ -47,7 +47,7 @@ A suggested change stands in the text itself, old and new together, with its rea
 | Who writes | Signed as |
 |---|---|
 | You | the name of your account on this computer |
-| The Assistant | the name in force: `Assistant`, with Crew `Pia` |
+| The Assistant | the name in force: `Pia`, or yours for her |
 | A review | the name of its review profile, for example *Architect review* |
 | A program on Drey's MCP server | the name of its key; without a key `MCP client` |
 | A coding agent of Crew | the name of its persona, otherwise `Crew` |

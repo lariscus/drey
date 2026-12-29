@@ -10,8 +10,6 @@ This has a consequence that you should know. **The note is the conversation.** W
 
 And it brings a difficulty. A chat note has several writers: the Assistant adds turns, a small model call writes a title, you correct a line in its tab, and a sync client brings it from your laptop. So one class, `VaultChatNoteStore`, writes all chat notes. It lets one change after another into each note, and it never writes over a text that it has not read.
 
-Pia's chats are files too, but in the tickets vault, because they belong to the board and not to your notes. Drey Service writes them, so the phone can go on where the desk stopped.
-
 ## Who takes part
 
 ```mermaid
@@ -39,7 +37,7 @@ flowchart TB
 
 - **The place** is the chats folder of the active vault, by year and month. An answer that is still being written when you open another project is stored in the project it began in. The workspace names this folder. Without a name it is `chats`. The name belongs to the workspace and not to this computer, so your laptop looks in the same place. If you change it, existing chats stay where they are and no longer appear in the list.
 - **The header** says `kind: chat`, the title, the provider and model that answered last, and the note the chat is about. If a private folder was read, it says `readPrivate: true`, and this never goes away again.
-- **Each turn** is a heading with its text: `## User`, or the name of who answered, `## Assistant` or with Crew `## Pia`. One chat may hold both, and older chats do. Another name is read only where the line below the heading repeats it (`turnHeading`), so a heading inside an answer stays text. Attachments are links. On a concept note your question also keeps what earlier work had taught, in the wording the model got (`lessonsToRecord`). It is written again only when it changed. Tool calls with their results and the thinking of the model are in blocks of code, so that any Markdown program shows them.
+- **Each turn** is a heading with its text: `## User`, or the name of who answered, `## Assistant` or `## Pia`. One chat may hold both. Another name is read only where the line below the heading repeats it (`turnHeading`), so a heading inside an answer stays text. Attachments are links. On a concept note your question also keeps what earlier work had taught, in the wording the model got (`lessonsToRecord`). It is written again only when it changed. Tool calls with their results and the thinking of the model are in blocks of code, so that any Markdown program shows them.
 - **What is not in it:** the text of the attached files and of your note. The chat has only their paths.
 
 A line that `parseChatNote` does not understand is skipped. A file in the chats folder without `kind: chat` is a note of yours. It does not appear in the list, and nothing is ever written into it.
@@ -68,7 +66,7 @@ sequenceDiagram
 
 **2. Each change is read, made and written in one go.** If somebody has written in between, the store reads again and repeats the change on the new text. After a few rounds it gives up with an error. It never writes over something it has not read.
 
-**3. The title** comes from a small extra call to the active model, while you are already reading. If you have named the chat yourself meanwhile, your name stays. A chat that has read something private keeps your first words, because titles stand in lists that other models may see. Chats with Pia get their title in the same way, also those begun on the phone: their first turn runs in Drey like any other.
+**3. The title** comes from a small extra call to the active model, while you are already reading. If you have named the chat yourself meanwhile, your name stays. A chat that has read something private keeps your first words, because titles stand in lists that other models may see. A chat begun on the phone gets its title in the same way, because its first turn runs in Drey like any other.
 
 **4. *Replay from here* and *Retry* cut the note** at this turn. The store compares first whether the note from there on is still what you see on screen. If not, it cuts nothing and shows you the present state. The session of Claude Code is forgotten with the cut, because it still contains what you removed.
 
@@ -86,10 +84,6 @@ Two things about a chat are not for your vault. They lie in `assistant/` in the 
 | `DocumentSeenStore`: your note as the model saw it last | the next question can say what you have changed since | one text for each chat, replaced after each turn. Without it, the next question simply does not say it |
 
 Both go with the chat when you delete it, or the folder it lies in, in Drey, or when the watcher or git reports the deletion. They move along when you rename or move the chat in Drey, alone or with its folder (`ChatSideFiles`). A rename by another program reaches Drey as a deletion at most, so they do not follow it.
-
-## Pia's chats
-
-They are in `tickets/_meta/chat/<partner>/<topic>/`. A topic is a ticket or `general`. Each workspace counts its tickets from T-0001, so the folder of a ticket can have the mark of its ticket store behind the number, as in `T-0001-3fa9c1d2`. Where the data lives tells when it has one. You go on with a chat about a ticket only in the workspace of that ticket (`chatRefusal`). Each line is an event: your message, her answer, a step, a card and what became of it. `ChatService` in Drey Service is the only writer. If the tickets vault is under git, each write is a commit. Her thinking and the details of a turn stay out of it. The format is described with Crew.
 
 ## Blender
 
@@ -119,4 +113,3 @@ There is one thread (`PiaThread`), and it is in memory. It ends with Drey or wit
 - [Chats as notes](../../../09_architecture_decisions/0048-chats-as-vault-notes.md)
 - [Lessons for the architect and the reviewers](../../../09_architecture_decisions/0166-the-architect-gets-lessons-through-one-named-block.md)
 - [One conversation core](../../../09_architecture_decisions/0133-one-conversation-core-in-the-base.md)
-- [One chat per person and topic](../../../09_architecture_decisions/0111-one-chat-per-person-and-topic.md)

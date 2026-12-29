@@ -156,7 +156,6 @@ addLook({
       '.tx-diag-body',
     ],
     'src/app/workspace/new-workspace-dialog.css': ['.hint.error small'], // the git error's raw text
-    'src/app/conversation/host/conversation-host.css': ['.target-card-diff'],
     'plugins/architecture/renderer/architecture.css': ['.architecture code', '.architecture-path'], // names of methods and channels, the path of a source file
     'plugins/architecture/renderer/picture.css': ['.architecture-sub.is-file'], // the name of a source file
     'plugins/architecture/renderer/function-picture.css': ['.function-box-file.is-code', '.function-label-name', '.function-member-line', '.function-shape'], // the place of a component or a member, the name of a method or a channel, the fields of a type

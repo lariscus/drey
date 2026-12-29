@@ -10,7 +10,7 @@
  * there and which is needed. An older minor runs; `minor` tells a plugin whether an optional surface is there.
  *
  * Removals under a minor in the list below (1.26, 1.175, 1.185, 1.188, 1.192, 1.193, 1.203) are older than this rule.
- * 1.210 is the last one: every plugin that called what it removes was in this repository.
+ * So are those of 1.210. 1.281 removes too: only Crew called what it takes away, and Crew is changed with it.
  * 1.142 (req-830): `CommentPlaceInfo`, `CommentThreadInfo.suggestion.places`, `CommentSuggestRequest.why`.
  * 1.143 (req-848): transcript `tool.step` / `fold.steps` (the turn's line), `notice.since`, `reply.metaNode`, `ConversationCard.line`.
  * 1.144 (req-849): `CommentReviseRequest.send` — the owner's comments go to Pia on his word, many threads at once; `reply` deprecated.
@@ -156,8 +156,9 @@
  * 1.278 (ADR-0204): the profiles of Pia. `appConfig.get` names them in the window, and in the main process takes a `TurnProfileRequest` and says which is in force; `ctx.conversations.withProfile` runs a turn with one, and `mayUse` asks its rights. `ConversationModels.profiles` with a `ModelChoice` of a profile, `profile` and `pickedModel` of a chat note, `ChatTurnMeta.profile`, `ResponderImpl.profileOf`, `AbilityRequest.profile`, `ConversationMessage.by` with the notice tone `name`, `editor.workPlugin`. `ChosenModel` names a model with its provider, `AppSettings.llm.connection` the one of now, `MainAppSettings.allProfiles` all profiles. For a page outside Drey: `OwnerChatView.model`, `profiles` and `refused`, `OwnerChatsState.profiles`, `OwnerChatMessage.profile` for his pick, `OwnerChatTurn.profile`.
  * 1.279 (ADR-0208): `CompanionLayersProvider.proposed` (`ProposedMemories`): lines about the owner that wait for his yes in a plugin stand in Settings, Assistant, *Memory*, and his press goes back to the plugin. `ctx.companion.memoryChanged` says that this page is to be read anew.
  * 1.280 (ADR-0219): Pia's switch holds at once. `conversations.piaOn` and `onPiaChange` say in the window whether she is on; in the main process `ctx.chats.state` does. `MainAppSettings.assistant.speaksUp`: *Speaks by herself*.
+ * 1.281 (ADR-0219): one Pia, in Drey, so what only a second one needed is gone. `ConversationTarget`: `topics`, `topic`, `setTopic`, `dayTopic`, `models`, `setModel`, `setEffort`, `commands`, `runCommand`, `readsFiles`, `guestParts`; `readPrivate` of `send`; `registerComposerParts`, `ctx.conversations.registerTargetReader` and the topic of `select`; of a thread `working`, `workingSince`, `attached` and `reference`; of a message `via`, `progress` and the fields of a `line` but its time; of a card its rows, buttons, question and plan (a card is a renderer's, or a line); of a composer `sent`, `taken`, `reference` and `mentions`.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 280 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 281 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

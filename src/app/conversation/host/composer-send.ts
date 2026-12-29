@@ -75,7 +75,7 @@ export class ComposerSender {
     this.slot = slotFor(host.key());
   }
 
-  /** The parts the conversation on screen keeps itself, or a guest's; null = this composer keeps its attachments. */
+  /** The parts the conversation on screen keeps itself; null = this composer keeps its attachments. */
   side(): ConversationComposer | null {
     return this.host.targets.side();
   }
@@ -155,7 +155,6 @@ export class ComposerSender {
     } else {
       this.sendNow(this.slot, message);
     }
-    this.side()?.sent?.();
   }
 
   /** Stop, one step at a time: what waits comes back first and the turn runs on; with nothing waiting the turn ends. */
@@ -208,7 +207,6 @@ export class ComposerSender {
         flight.landed = chatId;
       },
       ...(own === null ? {} : { selection: selection === null ? null : { text: selection.text, path: own.note(), ...selection.file } }),
-      ...(own?.reference === undefined ? {} : { reference: own.reference() }),
     };
     void this.host.targets
       .send(message, options)
@@ -284,8 +282,6 @@ export class ComposerSender {
   private takeOff(key: string, sent: Sent): void {
     if (sent.own === null) {
       this.attachedByKey.set(key, (this.attachedByKey.get(key) ?? []).filter((one) => !sent.attachments.includes(one)));
-    } else {
-      sent.own.taken?.(sent.attachments);
     }
   }
 

@@ -52,7 +52,7 @@ In the code, `DenyList` holds both, and `ReadGate` refuses the files on it.
 
 **Marks belong to a workspace.** This is the set of folders you opened for one area of work. As long as you have no workspace at all, there are no marks, and models read everything except secret files. As soon as you have one, every notes folder in Drey belongs to a workspace. If a request then names a notes folder that no workspace knows, it is an old name, and what it stands for may be closed. So nobody reads by it.
 
-**Two workspaces can hold the same folder.** For the Assistant, for Pia and for connected programs, the workspace that you have open decides. A folder that only the other one marks Private is open meanwhile. The same is true if one workspace lies inside a folder of the other: a model that comes through the outer one does not meet the marks of the inner one. For Crew's agents, the lists of all workspaces are added up. *Never read* is added up for every reader: for the note tools, for attached files and for the tools that read code. It does not matter whether the other workspace holds the same folder, one around it or one inside it, or reaches it through a link. And if the lists of the other workspace cannot be read, everything it shares is closed.
+**Two workspaces can hold the same folder.** For the Assistant and for connected programs, the workspace that you have open decides. A folder that only the other one marks Private is open meanwhile. The same is true if one workspace lies inside a folder of the other: a model that comes through the outer one does not meet the marks of the inner one. For Crew's agents, the lists of all workspaces are added up. *Never read* is added up for every reader: for the note tools, for attached files and for the tools that read code. It does not matter whether the other workspace holds the same folder, one around it or one inside it, or reaches it through a link. And if the lists of the other workspace cannot be read, everything it shares is closed.
 
 ## Which connections may read Private
 
@@ -61,7 +61,6 @@ A **connection** is one configured way to a model: provider, address and key. Yo
 - The switch is off for a new connection. It goes off again when the provider, the address or the key changes, because that is another connection (`withPrivateReset`, applied when the settings are saved). It stays on when only the model or the spelling of the address changes.
 - A connection that was stored before this switch existed got its first value from its address: on for a model on your own computer, off for every other one.
 - A model whose name ends in `:cloud` or `-cloud` never reads Private. A local server such as Ollama only passes it on to the internet.
-- Pia can also run through an agent program such as Claude Code. Then a switch of her own counts, for exactly one combination of model, account and program. If another account takes over, the turn reads nothing private.
 - Crew's agents and programs that are connected to Drey's MCP server are never trusted. The **MCP server** is the door through which other AI programs use Drey's note tools.
 
 ## Where the decision is made
@@ -72,8 +71,6 @@ The read point consists of pure rules and a small object in the main process tha
 |---|---|---|
 | Assistant | its connection with the model chosen there | [its tools](../building-blocks/plugins/assistant/capabilities/tools.md) |
 | Assistant through Claude Code | the same, for what Drey sends. The program itself starts without tools, tool servers or settings, in an empty folder | [providers](../building-blocks/plugins/assistant/capabilities/providers.md#claude-code) |
-| Pia | the connection or the agent program of this turn. From the phone she reads no notes and no code | Crew's own document |
-| Pia's journal | each note for the reader of the turn. Nothing is written into a closed folder | Crew's own document |
 | Text recognition, Blender | the Assistant's connection | [OCR](../building-blocks/plugins/ocr/README.md#what-private-means-here), [Blender](../building-blocks/plugins/blender-bridge/capabilities/conversation.md#private-folders) |
 | Programs on the MCP server | never trusted | [judging a read](private-folders/judging-a-read.md) |
 | Crew's agents | never trusted, all workspaces added up | Crew's own document |

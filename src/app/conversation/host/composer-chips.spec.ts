@@ -45,7 +45,7 @@ function fixture(options: { chips?: { chip: ComposerChip; state: { on: boolean; 
     detach: (attachment) => calls.push(`detach:${attachment.kind}`),
     queued: () => 'later please',
     dropQueued: () => calls.push('queued'),
-    lead: () => [{ label: 'T-1', look: 'target-attached' }, { label: 'Card', look: 'reference', drop: { title: 'Drop the reference', run: () => calls.push('reference') } }],
+    lead: () => [{ label: 'Card', drop: { title: 'Leave it out', run: () => calls.push('lead') } }],
     tools: () => tools,
   };
   return { api, host, calls, listeners, toggled, hideTools: () => (tools = false) };
@@ -69,13 +69,13 @@ describe("the base's chip row of a composer (req-944, SDK 1.169)", () => {
     const chips = createComposerChips(f.api, f.host);
     chips.render();
     const row = [...chips.row.children] as HTMLElement[];
-    expect(row.map((chip) => chip.className)).toEqual(['chip target-attached', 'chip reference', 'chip queued', 'chip selection', 'chip note', 'chip', 'chip scratch', 'chip image']);
-    expect(row.map((chip) => chip.querySelector('.chip-name')?.textContent ?? chip.textContent)).toEqual(['T-1', 'Card', 'later please', 'Selection · 2 lines', 'T-1 Plan', 'a.md', 'Untitled 1', 'p.png']);
+    expect(row.map((chip) => chip.className)).toEqual(['chip lead', 'chip queued', 'chip selection', 'chip note', 'chip', 'chip scratch', 'chip image']);
+    expect(row.map((chip) => chip.querySelector('.chip-name')?.textContent ?? chip.textContent)).toEqual(['Card', 'later please', 'Selection · 2 lines', 'T-1 Plan', 'a.md', 'Untitled 1', 'p.png']);
     for (const chip of row) {
       chip.querySelector<HTMLButtonElement>('.chip-x')?.click();
     }
-    expect(f.calls).toEqual(['reference', 'queued', 'selection', 'note', 'detach:file', 'detach:scratch', 'detach:image']);
-    expect(row[6]?.title).toBe('Unsaved tab: Untitled 1, attached via a .drafts/ snapshot at send time');
+    expect(f.calls).toEqual(['lead', 'queued', 'selection', 'note', 'detach:file', 'detach:scratch', 'detach:image']);
+    expect(row[5]?.title).toBe('Unsaved tab: Untitled 1, attached via a .drafts/ snapshot at send time');
   });
 
   it("draws the plugins' chips in the tool row with their words and state; a click toggles in the conversation on screen", () => {

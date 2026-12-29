@@ -5,8 +5,6 @@
  * gets its parts named, and main reads and judges them. What it keeps: `target-state.ts`; the targets' own changes: `target-watch.ts`; a message: `target-send.ts`.
  */
 import type {
-  ConversationCard,
-  ConversationCommand,
   ConversationComposer,
   ConversationTarget,
   ConversationThread,
@@ -25,18 +23,11 @@ import { MODEL_TARGET, PIA_TARGET } from './targets-model';
 export type { TargetSendOptions } from './send-parts';
 export type { ListedChats, TargetController } from './target-controller';
 
-/** What the controller reads beside the plugin API: the targets, and the composer parts of one. */
-type TargetParts = Pick<ConversationHostParts, 'targets' | 'partsOf'>;
+/** What the controller reads beside the plugin API: the targets. */
+type TargetParts = Pick<ConversationHostParts, 'targets'>;
 
 export function createTargetController(api: ConversationPanelApi, parts: TargetParts): TargetController {
   return new HostTargets(api, parts);
-}
-
-const ignored = (): void => undefined;
-
-/** The call that turns `target` to `topic`; null where it is on it, or takes none. */
-function turnOf(target: ConversationTarget, topic: string | undefined): (() => Promise<ConversationThread>) | null {
-  return topic !== undefined && target.setTopic !== undefined && target.topic?.() !== topic ? target.setTopic.bind(target, topic) : null;
 }
 
 class HostTargets implements TargetController {
@@ -65,38 +56,28 @@ class HostTargets implements TargetController {
     return this.state.onScreen();
   }
 
-  select(id: string, wantedTopic?: string, fresh = false): void {
+  select(id: string): void {
     const { state } = this;
-    const target = id === MODEL_TARGET ? null : state.byId(id);
-    if (id !== MODEL_TARGET && target === null) {
+    if (id !== MODEL_TARGET && state.byId(id) === null) {
       return;
     }
     this.wanted.forget();
     state.active = id;
-    const topic = wantedTopic ?? target?.dayTopic;
-    if (topic !== undefined && target?.setTopic !== undefined && (fresh || target.topic?.() !== topic)) {
-      void state.turnTo(id, topic, target.setTopic.bind(target, topic));
-    } else {
-      state.load(id);
-    }
+    state.load(id);
     state.notify();
   }
 
-  request(id: string, topic?: string, fresh = false): void {
+  request(id: string): void {
     if (id === MODEL_TARGET || this.state.byId(id) !== null) {
-      this.select(id, topic, fresh);
+      this.select(id);
     } else {
-      this.wanted.wait({ id, fresh, ...(topic === undefined ? {} : { topic }) });
+      this.wanted.wait(id);
     }
-  }
-
-  topic(): string | null {
-    return this.active()?.topic?.() ?? null;
   }
 
   dayHolder(): string | null {
     const all = this.state.all();
-    return (all.find(({ id }) => id === PIA_TARGET) ?? all.find((target) => target.responder !== undefined) ?? all.find((target) => target.dayTopic !== undefined))?.id ?? null;
+    return (all.find(({ id }) => id === PIA_TARGET) ?? all.find((target) => target.responder !== undefined))?.id ?? null;
   }
 
   anyAttention(): boolean {
@@ -159,12 +140,7 @@ class HostTargets implements TargetController {
   }
 
   side(): ConversationComposer | null {
-    const target = this.active();
-    return target === null ? null : this.parts.partsOf(target);
-  }
-
-  choices(): ConversationCard | null {
-    return this.state.threads.get(this.state.active)?.messages.at(-1)?.cards?.find((card) => card.kind === 'choices') ?? null;
+    return this.active()?.composer ?? null;
   }
 
   send(text: string, options?: TargetSendOptions): Promise<boolean> {
@@ -187,45 +163,27 @@ class HostTargets implements TargetController {
     }
   }
 
-  async openLine(id: string): Promise<void> {
-    await this.active()?.act(id, 'open').catch(() => undefined); // a view that could not open has nothing to tell the thread
-  }
-
   async newThread(): Promise<void> {
     if (this.state.active !== MODEL_TARGET) {
       await this.openNew(this.state.active);
     }
   }
 
-  async openNew(id: string, topic?: string): Promise<void> {
+  async openNew(id: string): Promise<void> {
     const { state } = this;
     const target = state.byId(id);
     if (target === null || (target.responder !== undefined && state.isRunning(id))) {
       return;
     }
     this.show(id);
-    const turn = turnOf(target, topic);
-    const opening = state.move(id, 'new', topic);
-    const begin = (): Promise<void> => state.run(id, (one) => one.newThread(), opening, true);
-    const there = turn === null ? begin() : turn().then(ignored, ignored).then(() => (state.openings.isCurrent(opening) ? begin() : undefined));
-    const arrived = opening.arrive(there);
+    const opening = state.move(id, 'new');
+    const arrived = opening.arrive(state.run(id, (one) => one.newThread(), opening, true));
     state.notify();
     await arrived;
   }
 
   chat = (): ChatAt => this.state.openings.at(this.state.active);
   opened = (no: number): ChatAt | null => this.state.openings.byNumber(no);
-
-  commands(): readonly ConversationCommand[] {
-    return (this.busy() ? null : this.active())?.commands?.() ?? [];
-  }
-
-  async runCommand(commandId: string): Promise<void> {
-    const target = this.active();
-    if (target?.runCommand !== undefined) {
-      await this.state.exclusive(target.id, (t) => t.runCommand!(commandId));
-    }
-  }
 
   async history(): Promise<readonly ConversationThreadMeta[]> {
     return (await this.active()?.history?.()) ?? [];
@@ -242,14 +200,11 @@ class HostTargets implements TargetController {
   }
 
   async openThread(threadId: string): Promise<void> {
-    await this.openChat(this.state.active, undefined, threadId);
+    await this.openChat(this.state.active, threadId);
   }
 
-  /**
-   * req-693: a target's chat from the one chat list. A topic the target is not on is turned to first, then the one
-   * session is opened; awaited in order, so the topic's newest never replaces the one asked for, nor is it drawn.
-   */
-  async openChat(id: string, topic: string | undefined, threadId: string | null): Promise<void> {
+  /** The chat `chat` is the one on screen from here on (D-293). */
+  async openChat(id: string, chat: string): Promise<void> {
     const { state } = this;
     const target = id === MODEL_TARGET ? null : state.byId(id);
     if (target === null) {
@@ -260,17 +215,15 @@ class HostTargets implements TargetController {
       state.notify(); // a general chat stays where its turn runs (SDK 1.174)
       return;
     }
-    const turn = turnOf(target, topic);
-    if (threadId !== null && target.open !== undefined) {
-      await this.openNamed(target, threadId, turn);
-    } else if (turn !== null) {
-      const turned = state.turnTo(id, topic!, turn);
-      state.notify();
-      await turned;
-    } else {
+    if (target.open === undefined) {
       state.load(id);
       state.notify();
+      return;
     }
+    const opening = state.move(id, { chat });
+    const arrived = opening.arrive(state.run(id, target.open.bind(target, chat), opening));
+    state.notify();
+    await arrived;
   }
 
   subscribe(listener: () => void): () => void {
@@ -281,23 +234,6 @@ class HostTargets implements TargetController {
     this.offTargets();
     this.watch.destroy();
     this.state.clear();
-  }
-
-  /** The chat `chat` is the one on screen from here on (D-293), whatever the topic turned to first would show. */
-  private async openNamed(target: ConversationTarget, chat: string, turn: (() => Promise<ConversationThread>) | null): Promise<void> {
-    const { state } = this;
-    const opening = state.move(target.id, { chat });
-    const turned = turn?.().catch(() => undefined);
-    const there = async (): Promise<void> => {
-      await turned;
-      if (state.openings.isCurrent(opening)) {
-        // Else he went on meanwhile, and the target with him: opening this one now would take it back.
-        await state.run(target.id, target.open!.bind(target, chat), opening);
-      }
-    };
-    const arrived = opening.arrive(there());
-    state.notify();
-    await arrived;
   }
 
   /** On purpose: what was waited for and what was refused before are over. */
@@ -316,7 +252,7 @@ class HostTargets implements TargetController {
     }
     const wanted = this.wanted.take((id) => state.byId(id) !== null);
     if (wanted !== null) {
-      this.select(wanted.id, wanted.topic, wanted.fresh);
+      this.select(wanted);
     }
     state.notify();
   }

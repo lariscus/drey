@@ -14,10 +14,12 @@
  */
 import type { ConversationCard, ConversationCardContext, ConversationCardDrawn, ConversationCardRenderer, TranscriptEntry } from '../../../../shared/plugin-api/renderer';
 import type { ConversationPanelApi } from '../panel-api';
-import { proposalNode, type CardActions } from './target-card';
+import { plainCard } from './target-card';
 
-/** What the cards act on: the host's card actions, and the target whose cards these are. */
-export interface RenderedCardHost extends CardActions {
+/** What the cards act on, and the target whose cards these are. */
+export interface RenderedCardHost {
+  busy(): boolean;
+  act(cardId: string, actionId: string, text?: string): Promise<void>;
   activeId(): string;
 }
 
@@ -112,8 +114,8 @@ export function createRenderedCards(api: Pick<ConversationPanelApi, 'conversatio
   const text = (key: string, card: ConversationCard, target: string, version: string): TranscriptEntry => ({
     kind: 'custom',
     key,
-    version: `text|${host.busy() ? 1 : 0}|${version}`,
-    render: () => keep(key, { node: proposalNode(host, { ...card, render: undefined }) }, null, target),
+    version: `text|${version}`,
+    render: () => keep(key, { node: plainCard(card) }, null, target),
   });
   const drawWith = (renderer: ConversationCardRenderer, card: ConversationCard): ConversationCardDrawn | null => {
     try {
@@ -150,7 +152,7 @@ export function createRenderedCards(api: Pick<ConversationPanelApi, 'conversatio
         key,
         version: `${renderer.id}|${host.busy() ? 1 : 0}|${own}|${version}`,
         render: () => {
-          const drawn = drawWith(renderer, card) ?? { node: proposalNode(host, { ...card, render: undefined }) };
+          const drawn = drawWith(renderer, card) ?? { node: plainCard(card) };
           return keep(key, drawn, renderer, target);
         },
       };

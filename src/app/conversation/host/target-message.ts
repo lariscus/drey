@@ -1,14 +1,13 @@
 /**
  * A message of a target's thread as transcript entries (E13-5; split from `target-view.ts` in the review of req-942):
  * his words with their images, the author line, the thinking, the turn's steps, the answer with its buttons and its
- * Details, and the cards under it: the worker's questions, a plugin's own cards (req-942), every other card.
+ * Details, and the cards under it.
  */
 import type {} from '../../../../shared/ipc-api'; // declares window.dreyApi
 import type { ConversationActionNeed, ConversationMessage, ConversationStepEntry, ConversationSteps, DreyPluginApi, TranscriptAction, TranscriptEntry, TranscriptImage } from '../../../../shared/plugin-api/renderer';
 import { el } from './dom';
-import { proposalNode } from './target-card';
+import { plainCard } from './target-card';
 import type { RenderedCards } from './rendered-card';
-import type { TargetQuestions } from './target-question';
 import { detailsButton, detailsVersion, isLive } from './target-usage';
 import type { TargetController } from './targets';
 
@@ -101,9 +100,8 @@ function messageImages(api: DreyPluginApi, message: ConversationMessage): Transc
   });
 }
 
-/** The cards a thread keeps state for across redraws: the worker's questions, and the cards a plugin draws (req-942). */
+/** The cards a thread keeps state for across redraws: those a plugin draws (req-942). */
 export interface ThreadCards {
-  readonly questions: TargetQuestions;
   readonly rendered: RenderedCards;
 }
 
@@ -136,11 +134,6 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
   const key = `m:${message.id}`;
   // req-528: the message's stamp rides on its entries, for the transcript's day labels.
   const stamp = message.at !== undefined ? { at: message.at } : {};
-  // An open question lives in the decision card above the composer, not twice (board 7a).
-  const open = message.cards?.find((card) => card.kind === 'choices');
-  if (open !== undefined && open.text === message.text && !targets.busy() && (open.choices ?? []).length > 0) {
-    return [];
-  }
   if (message.error !== undefined) {
     return [{ kind: 'error', key, label: message.error.title, text: message.error.lines.join('\n') }];
   }
@@ -158,9 +151,8 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
   if (message.by !== undefined) {
     out.push({ kind: 'notice', key: `${key}.by`, tone: 'name', text: message.by, ...stamp });
   }
-  if (message.author !== undefined || message.via !== undefined) {
-    // "Paul via Mission Control": plain words above the answer (board 7a).
-    out.push({ kind: 'notice', key: `${key}.who`, tone: 'quiet', text: [message.author, message.via].filter((part) => part !== undefined && part !== '').join(' · '), ...stamp });
+  if (message.author !== undefined && message.author !== '') {
+    out.push({ kind: 'notice', key: `${key}.who`, tone: 'quiet', text: message.author, ...stamp });
   }
   if (message.thought !== undefined && message.thought !== '') {
     out.push({ kind: 'thinking', key: `${key}.think`, text: message.thought, ...(live ? { live: true } : {}), ...span(api, message.thinkingMs), ...stamp });
@@ -181,10 +173,6 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
       entries: stepEntries(api, cards, key, steps),
     });
   }
-  if (message.progress !== undefined && message.progress !== '') {
-    // SDK 1.66: one quiet line while the answer is written but not yet shown.
-    out.push({ kind: 'notice', key: `${key}.progress`, tone: 'quiet', text: message.progress });
-  }
   // Under an answer stand its buttons; time, model, duration and tokens are behind its Details button.
   const details = detailsVersion(api, message);
   const button = (): HTMLElement => detailsButton(api, message) ?? el('span');
@@ -203,25 +191,12 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
     });
   }
   (message.cards ?? []).forEach((card, index) => {
-    // req-899 (SDK 1.157): a card that asks him is the one question card, with its own Send.
-    if (card.question !== undefined) {
-      out.push(cards.questions.entry(`${key}.card${index}`, { ...card, question: card.question }));
-      return;
-    }
     if (card.render !== undefined) {
       // req-942 (SDK 1.167): a card a plugin draws; its text where none does.
       out.push(cards.rendered.entry(`${key}.card${index}`, card));
       return;
     }
-    // Answer cards live above the composer, not in the thread.
-    if (card.kind !== 'choices') {
-      out.push({
-        kind: 'custom',
-        key: `${key}.card${index}`,
-        version: `${targets.busy() ? 1 : 0}|${JSON.stringify(card)}`,
-        render: () => proposalNode(targets, card),
-      });
-    }
+    out.push({ kind: 'custom', key: `${key}.card${index}`, version: JSON.stringify(card), render: () => plainCard(card) });
   });
   // An answer without words has no action row; what it reported still has its button.
   if (message.text === '' && (message.usage !== undefined || message.skillFiles !== undefined) && details !== null) {

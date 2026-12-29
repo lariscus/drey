@@ -23,7 +23,7 @@ flowchart TB
 
 *Each question looks at the name and at the real place. The first no ends it.*
 
-**Saved chats are a case of their own.** They quote what a model has read, and they do not lie in the private folder. So while any folder is Private, all chat notes and Pia's session files count as private. The same is true while the lists of a workspace cannot be read, because a private folder may stand in them. Drey recognises a saved chat by the folder it lies in (`isConversationRecord`), not by its content. If you move a chat note to another folder, Drey treats it as an ordinary note, and it is no longer protected in this way.
+**Saved chats are a case of their own.** They quote what a model has read, and they do not lie in the private folder. So while any folder is Private, all chat notes and the files under `tickets/_meta/chat/` count as private. The same is true while the lists of a workspace cannot be read, because a private folder may stand in them. Drey recognises a saved chat by the folder it lies in (`isConversationRecord`), not by its content. If you move a chat note to another folder, Drey treats it as an ordinary note, and it is no longer protected in this way.
 
 **A file with two names is not read.** A *hard link* gives one file a second name, and the system does not tell where the first one is. Drey cannot judge what it cannot see, so its readers for models refuse such a file (`LinkedFileRefusal`). You can still open it yourself, but the text of its tab goes with no message, and a search leaves the tab out.
 
@@ -86,7 +86,7 @@ sequenceDiagram
 *The file is not opened before the answer is known.*
 
 1. **The reader is fixed when the request starts.** `ReadPoint.route` takes the connection and the model of this request, not whatever the settings say later. If you switch the connection in the middle of an answer, `RequestRoute` stops the request before its next step. Otherwise the text read so far would go to a connection it was never judged for.
-2. **The lists and the vaults are taken at the same moment.** `ReadPoint` asks for the workspaces, and this looks whether a workspace file has changed since. The Assistant's note and code tools then keep these lists until the answer is finished. Pia's tools and the MCP server ask again for every call.
+2. **The lists and the vaults are taken at the same moment.** `ReadPoint` asks for the workspaces, and this looks whether a workspace file has changed since. The Assistant's note and code tools then keep these lists until the answer is finished. The MCP server asks again for every call.
 3. **Each call is judged** by `ToolScope.readRefusal`, in the order of the first picture.
 4. **A list or a search judges every hit.** Closed files are missing from the result, and the last line names the closed folders (`gatedSummary`). The task list does the same with every task (`gatedTasks`). It names them whether or not something in them fits the words or the pattern. If it did so only with a hit, a model could try one word after the other and learn what stands in a closed file. If something could not be read, the answer gives a number and no names, and closed places are left out of that number (`openGaps`). A single private file name in a result binds the conversation, because a name can be a secret too.
 5. **If something private was let through**, the result says so, and the caller hears it through `vaultToolsReadPrivate`. What follows is on [Private content in a conversation](private-in-a-conversation.md).

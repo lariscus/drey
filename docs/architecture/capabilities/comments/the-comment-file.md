@@ -175,7 +175,6 @@ Two panes with the same note share one `ReviewDoc`, so they always show the same
 |---|---|
 | A comment tool of a model in Drey, or a coding agent | at once |
 | Another program, a sync client, git outside Drey | with the file watcher at once. The watcher is off by default. Otherwise after *Refresh*, after you open the tab again, or after your own next change |
-| Crew's Pia, who adds a requirement to a concept note | **Target:** at once. **Today:** like another program |
 
 You and your laptop do not share a lock. The sync client brings the comment file like any other file. Drey asks no question about it, because each change concerns one comment only. Two cases need you: a git merge conflict leaves a file that cannot be read, and Drey shows a warning. And if the sync client puts a second copy under another name, Drey does not read it.
 

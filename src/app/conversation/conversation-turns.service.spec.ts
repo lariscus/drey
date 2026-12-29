@@ -44,7 +44,7 @@ const pia = (sent: string[]): ConversationTarget => ({
 });
 
 describe('ConversationTurnsService (req-878)', () => {
-  it("reads and sets the model menu of a named responder or of a target (req-880)", async () => {
+  it("reads and sets the model menu of a named responder; a target has none (req-880)", async () => {
     const service = new ConversationTurnsService();
     const chosen: unknown[] = [];
     service.register({
@@ -53,15 +53,12 @@ describe('ConversationTurnsService (req-878)', () => {
       models: async (_conversation, options) => ({ options: [], selected: options?.fresh === true ? 'fresh' : 'kept' }),
       choose: async (_conversation, choice) => void chosen.push(choice),
     });
-    const persona: ConversationTarget = { ...pia([]), models: () => ({ default: { label: 'opus' }, options: [], selected: null }), setModel: async (id) => void chosen.push(`target ${id}`) };
-    expect((await service.models('assistant', { id: 'c.md' }, {}, [persona]))?.selected).toBe('kept');
-    expect((await service.models('assistant', { id: 'c.md' }, { fresh: true }, [persona]))?.selected).toBe('fresh');
-    expect((await service.models('tickets.mc', { id: null }, {}, [persona]))?.default).toEqual({ label: 'opus' });
+    expect((await service.models('assistant', { id: 'c.md' }, {}, [pia([])]))?.selected).toBe('kept');
+    expect((await service.models('assistant', { id: 'c.md' }, { fresh: true }, [pia([])]))?.selected).toBe('fresh');
     expect(await service.models('tickets.mc', { id: null }, {}, [pia([])])).toBeNull();
     expect(await service.models('nobody', { id: null }, {}, [])).toBeNull();
     await service.choose('assistant', { id: 'c.md' }, { model: 'qwen3' }, []);
-    await service.choose('tickets.mc', { id: null }, { model: 'sonnet' }, [persona]);
-    expect(chosen).toEqual([{ model: 'qwen3' }, 'target sonnet']);
+    expect(chosen).toEqual([{ model: 'qwen3' }]);
     await expect(service.choose('nobody', { id: null }, { model: null }, [])).rejects.toThrow(/no model menu/);
   });
 
@@ -319,9 +316,9 @@ describe("a tab's text as the editor holds it (milestone 857's second later chan
   it("a plugin's block about a file rides only where a reader without the flag may read that file", async () => {
     const service = new ConversationTurnsService();
     const fake = fakeBackend();
-    const readers: (string | undefined)[] = [];
+    let asked = 0;
     const admit = fake.backend.conversationAdmit;
-    fake.backend.conversationAdmit = (attachments, selections, targetId) => (attachments.length > 0 && readers.push(targetId), admit(attachments, selections));
+    fake.backend.conversationAdmit = (attachments, selections) => (attachments.length > 0 && (asked += 1), admit(attachments, selections));
     service.useBackend(fake.backend);
     const seen: string[] = [];
     const target: ConversationTarget = { ...pia([]), send: async (_text, options) => (seen.push(options?.context ?? ''), empty) };
@@ -329,6 +326,6 @@ describe("a tab's text as the editor holds it (milestone 857's second later chan
     const result = await service.start('tickets.mc', { ...turn('t20'), blocks: [chats('chats/a.md'), chats('../closed.md')] }, {}, { targets: [target] }).result;
     expect(seen).toEqual(['CHATS chats/a.md']);
     expect(result.refused).toBeUndefined();
-    expect(readers).toEqual([undefined, undefined]);
+    expect(asked).toBe(2);
   });
 });

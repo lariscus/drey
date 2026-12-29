@@ -4,7 +4,6 @@ import { i18n } from '../../../../shared/i18n';
 import type { ConversationMessage, ConversationThread, TranscriptEntry } from '../../../../shared/plugin-api/renderer';
 import type { ConversationPanelApi } from '../panel-api';
 import { createTargetThread, type ThreadVisibility } from './target-view';
-import { WORKING_TICK_MS } from './working-line';
 import type { TargetController } from './targets';
 
 /**
@@ -314,47 +313,22 @@ describe('the editor is listened to only while the view stands, and only for whi
 });
 
 describe("the thread's visibility has one owner (review of req-943, later change)", () => {
-  it('stays hidden over the open chat list when its working tick, a renderer or a document change redraws it', () => {
+  it('stays hidden over the open chat list when a renderer or a document change redraws it', () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date('2026-12-14T10:00:00Z'));
       let listOpen = false;
-      const f = fixture([], { working: 'Reading the ticket', workingSince: '2026-12-14T09:59:50Z' }, { thread: () => !listOpen, tray: () => !listOpen });
+      const f = fixture([], {}, { thread: () => !listOpen, tray: () => !listOpen });
       f.view.render();
       expect(f.view.node.hidden).toBe(false);
       listOpen = true;
       f.view.render();
-      vi.advanceTimersByTime(WORKING_TICK_MS * 2);
       f.renderersChanged();
       f.docEvent('active-changed');
       expect([f.view.node.hidden, f.view.tray.hidden]).toEqual([true, true]);
       listOpen = false;
       f.view.render();
       expect(f.view.node.hidden).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('stops its working tick while hidden, and lets its listeners go on destroy', () => {
-    vi.useFakeTimers();
-    try {
-      vi.setSystemTime(new Date('2026-12-14T10:00:00Z'));
-      let shown = true;
-      const f = fixture([], { working: 'Reading the ticket', workingSince: '2026-12-14T09:59:50Z' }, { thread: () => shown });
-      f.view.render();
-      shown = false;
-      f.view.render();
-      const before = f.renders();
-      vi.advanceTimersByTime(WORKING_TICK_MS * 3);
-      expect(f.renders()).toBe(before);
-      shown = true;
-      f.view.render();
-      f.view.destroy();
-      const after = f.renders();
-      vi.advanceTimersByTime(WORKING_TICK_MS * 3);
-      f.renderersChanged();
-      expect(f.renders()).toBe(after);
     } finally {
       vi.useRealTimers();
     }

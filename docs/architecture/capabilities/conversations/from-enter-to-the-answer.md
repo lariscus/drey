@@ -20,7 +20,7 @@ flowchart TB
         CS["ComposerSender<br/>sends, queues, gives back"]
         TV["TurnVaultsService<br/>which vaults?"]
         TS["ConversationTurnsService<br/>where is it answered?"]
-        TG["Conversation target<br/>Pia, Blender"]
+        TG["Conversation target<br/>Blender"]
         CS --> TV
         CS --> TS
         TS -->|"a target"| TG
@@ -81,7 +81,7 @@ sequenceDiagram
 
 ### On a conversation target
 
-Pia and Blender receive the message in the window. `ConversationTurnsService` asks the main process for the same check and then hands over one text: your words, and the admitted files as a block. The name of the open document is checked too, and so are the names of the chats on it, because a name can already say something private. If the partner says that its model reads files itself (`readsFiles`), a long attached file is only named, with its size, and a short one goes along as text (`ridesAlong`). A file with unsaved changes always keeps its text, because the partner's tools may read the file on the disk. It knows no pictures, so an image is only a path. For Pia, this block may take about a quarter of her model's window. When it was cut, the block says so, names the line at which she can read on, and lists the files that did not go along at all (`boundedContext`).
+Blender receives the message in the window. `ConversationTurnsService` asks the main process for the same check and then hands over one text: your words, and the admitted files as a block. The name of the open document is checked too, and so are the names of the chats on it, because a name can already say something private. A file of a private folder is left out. It knows no pictures, so an image is only a path.
 
 If the check cannot be made at all, the message goes out without its files, and says so.
 
@@ -89,11 +89,11 @@ The Assistant is shown in the panel through a target as well. But this target ta
 
 ### The model calls tools
 
-The Assistant, Pia over a model connection and Blender share one loop, `runToolLoop`. (Claude Code runs its own loop, inside its own program.) It works like this: the model asks for a tool, Drey runs it, the result goes back, and the model goes on until it answers. Only tools that were offered for this turn run, one after the other. An error comes back to the model as text, so it can try something else. If a model has worked with tools and then says nothing, it is asked once for its answer. You can limit the rounds of the Assistant in Settings. After the last one it has to answer with what it has, and *Continue* under the answer goes on. Pia has no such limit. Drey only refuses a call that has already brought the same result twice.
+The Assistant and Blender share one loop, `runToolLoop`. (Claude Code runs its own loop, inside its own program.) It works like this: the model asks for a tool, Drey runs it, the result goes back, and the model goes on until it answers. Only tools that were offered for this turn run, one after the other. An error comes back to the model as text, so it can try something else. If a model has worked with tools and then says nothing, it is asked once for its answer. You can limit the rounds of the Assistant in Settings. After the last one it has to answer with what it has, and *Continue* under the answer goes on. Drey refuses a call that has already brought the same result twice.
 
 ## You type on, or press Stop
 
-`ComposerSender` keeps one queue for the chat on screen. (While Pia answers in a chat, Drey Service refuses a second message there, with few exceptions. Because the queue waits, you normally do not notice.) Several messages in it become one, with an empty line between them (`QueuedMessage`).
+`ComposerSender` keeps one queue for the chat on screen. Several messages in it become one, with an empty line between them (`QueuedMessage`).
 
 ```mermaid
 stateDiagram-v2
@@ -113,18 +113,18 @@ A Stop can arrive before its turn has started, because Drey is still checking fi
 
 Stop does not undo what a tool has done.
 
-| How it ends | The Assistant | Pia |
-|---|---|---|
-| Answered | question and answer are in the note, the queue goes out | the same, in her file |
-| Failed or stopped | the question is taken out of the note again and is back in the input. If somebody changed the note meanwhile, it stays there | your message stays in the file. The panel shows the reason. Sending the same words again answers the message that stands there |
-| Drey ends | the question stays in the note. It is left out of the next prompt as long as nothing follows it | your message stays |
-| The answer is written, a later step fails | the answer, and a line with the reason | the same |
+| How it ends | What is kept |
+|---|---|
+| Answered | question and answer are in the note, the queue goes out |
+| Failed or stopped | the question is taken out of the note again and is back in the input. If somebody changed the note meanwhile, it stays there |
+| Drey ends | the question stays in the note. It is left out of the next prompt as long as nothing follows it |
+| The answer is written, a later step fails | the answer, and a line with the reason |
 
 ## You go to another chat meanwhile
 
 The Assistant stays on its chat while it answers. Opening another one or starting a new one does nothing until the turn is over.
 
-Pia lets you go. Her answer lands in the chat where you asked and does not pull you back. If you typed on before you left, the queue does not go out in the new chat. It becomes the draft of the old one. If you come back while she is still answering, everything is as you left it.
+A partner in the window lets you go. Its answer lands in the chat where you asked and does not pull you back. If you typed on before you left, the queue does not go out in the new chat. It becomes the draft of the old one.
 
 A **new chat** has no name yet when you send its first message. So the panel gives each opening of a chat a number (`Opening`). When the first answer tells under which name the chat was stored, everything that waits moves there: queue, attachments, draft.
 
@@ -132,7 +132,7 @@ A **new chat** has no name yet when you send its first message. So the panel giv
 
 A plugin may start a turn in its own chats and may begin a new one with another partner. In an existing chat of another plugin it may write only if the partner names it as a guest. Otherwise any plugin could put words into your chat with the Assistant.
 
-A turn from the phone is marked by the main process, never by a window. `scopedTurn` then removes everything that comes from the vault. Today no part of Drey sends such a turn through the core, because Pia's messages from the phone take the way through Drey Service, which has a check of its own.
+A turn from the phone is marked by the main process, never by a window. `scopedTurn` then removes everything that comes from the vault.
 
 ## Rules for changes
 
@@ -141,9 +141,9 @@ A turn from the phone is marked by the main process, never by a window. `scopedT
 | **The main process reads the files. A text that a plugin sends along is dropped.** | A closed file would go out under another name. | `attachment-gate.spec.ts`, `conversation-turns.service.spec.ts` |
 | **A path is judged where it really lies.** | A link in an open folder could lead into a closed one. | `attachment-gate-linked.spec.ts`, `attachment-gate-places.spec.ts` |
 | **A name is checked like a text.** The open document reaches a partner in the window only after the check. | The title of a private note says something too. | `conversation-turns.service.spec.ts`, `conversation-admit.spec.ts` |
-| **What is left out is named.** | You would think the model had read it. | `conversation-turns.spec.ts`; for the files that Pia gets `attached-files.spec.ts` |
+| **What is left out is named.** | You would think the model had read it. | `conversation-turns.spec.ts` |
 | **Words that were not taken come back**, into the input or the draft of their chat. | They would be gone. | `composer-queue.spec.ts`, `queued-message.spec.ts` |
-| **A message goes only into the chat it was written in.** | You would tell Pia what was meant for another ticket. | `composer-queue.spec.ts`, `target-send-chat.spec.ts` |
+| **A message goes only into the chat it was written in.** | An answer would know nothing of what it is asked about. | `composer-queue.spec.ts`, `target-send-chat.spec.ts` |
 | **Only Stop ends a turn early.** | A good answer of a local model can take many minutes. | Stop: `conversation-turns.spec.ts`. That there is no time limit: *nothing* |
 | **The partner lets only one turn at a time into a chat.** | Two answers would be mixed. | The core does not do it. For the Assistant: `chat-engine-turns.spec.ts` |
 
@@ -157,8 +157,7 @@ A turn from the phone is marked by the main process, never by a window. `scopedT
 
 ## What is not good yet
 
-- **Pia's block of files is cut without a word.** Neither she nor you can see it.
-- **Two ways for one thing.** As long as Pia and Blender are conversation targets, every rule for a turn exists on both sides.
+- **Two ways for one thing.** As long as Blender is a conversation target, every rule for a turn exists on both sides.
 
 ## Architecture decisions
 

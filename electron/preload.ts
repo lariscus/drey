@@ -359,8 +359,8 @@ const dreyApi: DreyApi = {
   conversationTurn: (responderId: string, turn: TurnRequest, caller?: string): Promise<TurnResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.conversationTurn, responderId, turn, caller),
   conversationCancel: (turnId: string): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.conversationCancel, turnId),
-  conversationAdmit: (attachments: readonly TurnAttachment[], selections?: readonly TurnSelectionFile[], targetId?: string): Promise<AdmittedAttachments> =>
-    ipcRenderer.invoke(IPC_CHANNELS.conversationAdmit, attachments, selections ?? [], targetId),
+  conversationAdmit: (attachments: readonly TurnAttachment[], selections?: readonly TurnSelectionFile[]): Promise<AdmittedAttachments> =>
+    ipcRenderer.invoke(IPC_CHANNELS.conversationAdmit, attachments, selections ?? []),
   conversationPrivacy: (targetId: string, chatId: string): Promise<ConversationPrivacy> =>
     ipcRenderer.invoke(IPC_CHANNELS.conversationPrivacy, targetId, chatId),
   conversationChatsList: (): Promise<ConversationMeta[]> => ipcRenderer.invoke(IPC_CHANNELS.conversationChatsList),

@@ -53,16 +53,15 @@ export function byLastChange(rows: readonly Row[]): Row[] {
 /** The chats a target lists, as rows; a ticket's chat is titled by its ticket already (the target words it). */
 function targetRows(target: ConversationTarget, metas: readonly ConversationThreadMeta[], targets: TargetController, open: (wish: ChatWish) => void): Row[] {
   const onIt = targets.activeId() === target.id;
-  const topic = targets.topic() ?? null;
   const thread = targets.thread()?.id ?? null;
   return metas.map((meta) => ({
     title: meta.title,
     detail: [stampOf(meta.updatedAt), meta.about ?? target.label].filter((part) => part !== '').join(' · '),
-    current: onIt && topic === (meta.topic ?? null) && thread === meta.id,
+    current: onIt && thread === meta.id,
     pending: meta.pending ?? 0,
     at: Date.parse(meta.updatedAt),
     group: meta.group ?? null,
-    open: () => open({ holder: target.id, topic: meta.topic, chat: meta.id }),
+    open: () => open({ holder: target.id, chat: meta.id }),
   }));
 }
 

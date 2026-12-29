@@ -31,7 +31,7 @@ This page opens the block *Vault toolset* of [Drey](../../README.md#5-building-b
 
 | Interface | Who uses it | What it is for |
 |---|---|---|
-| `VaultTools`: list the offered tools, run one call | Plugin host, MCP server, Crew's tool service and Pia in Drey Service | The note tools, the comment tools and the task list. |
+| `VaultTools`: list the offered tools, run one call | Plugin host, MCP server, Crew's tool service in Drey Service | The note tools, the comment tools and the task list. |
 | `RepoTools`: the four repository tools | Plugin host | Read code of the active workspace's repositories, as far as the reader may. |
 | `VaultCallOptions`, the options of one tool call | Every caller | Say who calls: scope, write rule, write grant, reader's rights, attached files. |
 

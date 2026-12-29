@@ -4,8 +4,7 @@ import type {
   PluginRendererModule,
 } from '../../../shared/plugin-api/renderer';
 import { AssistantModels } from './assistant-models.js';
-import { documentChatsProvider } from './context-providers.js';
-import { createChatComposer, createGuestParts } from './chat-composer.js';
+import { createChatComposer } from './chat-composer.js';
 import { createChatTarget } from './chat-target.js';
 import { doorStrip } from './door.js';
 import { elementNoteReceivers } from './element-note.js';
@@ -69,7 +68,6 @@ const plugin: PluginRendererModule = {
     assistantModels.watch();
     api.conversations.registerResponder(assistantModels.responder());
     // req-883 (SDK 1.163): the document's chats, as a context provider.
-    api.conversations.registerContext(documentChatsProvider(api));
     const viewChoices = new Map<string, ViewChoice>();
     const ports: AssistantPorts = {
       effort,
@@ -180,13 +178,12 @@ const plugin: PluginRendererModule = {
         pick: (chip) => state.parts.skills.pick(chip),
       }),
     );
-    // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
+    // req-945 B2 (SDK 1.174): the chat, its composer parts and the door, for the base host.
     const lists = { files, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
     const unread = new UnreadChats(api.backend, { known: () => state.chats(), told: (news) => state.refreshChats().then(() => state.wrote(news)) });
     const away = new AwayRuns(api.backend);
     const chat = createChatTarget({ api, state, reports, unread, away, composer: createChatComposer({ api, state, shared, lists, unread }) });
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
-    api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
     registerErrands({ api, chat, chatsDir: () => shared.chatsDir() });
     // SDK 1.228 (ADR-0158, ADR-0191): what he says about an element of a web page goes into the open chat, or opens one.

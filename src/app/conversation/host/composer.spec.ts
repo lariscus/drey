@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ConversationTarget } from '../../../../shared/plugin-api/renderer';
 import { stageFromEvent } from './composer-side';
@@ -71,21 +69,6 @@ describe("req-945 B1: Pia's composer shows and sends what it did before", () => 
   });
 });
 
-describe('a target reference with accent emphasis', () => {
-  it('marks the reference chip and the composer box without knowing the target kind', () => {
-    const m = mount(pia);
-    m.reference({ id: 'talk:r-1', label: 'Build · T-0012', drop: 'Back to Pia', emphasis: 'accent' });
-    m.composer.render();
-    expect(m.panel.querySelector('.composer-box')?.classList.contains('is-accent')).toBe(true);
-    expect(m.panel.querySelector('.chip.reference')?.classList.contains('is-accent')).toBe(true);
-    const css = readFileSync(join(__dirname, 'conversation-host.css'), 'utf8');
-    const rule = '.assistant-composer .composer-box.is-accent';
-    const accent = css.lastIndexOf(rule);
-    expect(accent).toBeGreaterThan(css.lastIndexOf('.assistant-composer .composer-box {'));
-    expect(css.slice(accent)).toContain('box-shadow: 0 0 0 1px var(--accent-muted) inset');
-  });
-});
-
 const names = (panel: HTMLElement): string[] => [...panel.querySelectorAll('.composer-chips > .chip')].map((chip) => chip.className);
 
 describe('req-945 B1: a conversation that keeps its composer parts', () => {
@@ -97,19 +80,17 @@ describe('req-945 B1: a conversation that keeps its composer parts', () => {
     expect(names(m.panel)).toEqual(['chip selection', 'chip note']);
   });
 
-  it('sends its note and attachments, tells it the send began and what rode', async () => {
+  it('sends its note and attachments, and takes none of them off', async () => {
     const s = sided();
     const m = mount(s.target);
     m.type('Explain');
     m.send();
     // Review of B1: the selection its chip showed rides, never the editor's read anew; once.
     expect(m.sends[0]?.options).toEqual({ chips: ['note', 'selection'], typed: true, note: 'notes/open.md', noteVault: null, attachments: [{ kind: 'file', path: 'notes/a.md' }], selection: { text: 'picked', path: 'notes/open.md' }, landed: expect.any(Function) });
-    expect(s.calls).toEqual(['sent']);
     m.sends[0]!.answer(true);
     await settle();
-    // req-945 B2: what it keeps is its own to take off — it hears what rode; nothing is dropped over its head.
+    // req-945 B2: what it keeps is its own to take off.
     expect(s.attachments()).toHaveLength(1);
-    expect(s.calls).toEqual(['sent', 'taken:notes/a.md']);
   });
 
   it('queues what is sent while it answers and sends it when the turn is in (req-464)', async () => {
@@ -159,13 +140,13 @@ describe('req-945 B1: a conversation that keeps its composer parts', () => {
     expect(s.calls).toEqual(['stage:p.png', 'run:icon-btn plus']);
   });
 
-  it('req-945 B2: the selection goes out with the file and vault it was made in, the note with its vault, the reference with its options', () => {
+  it('req-945 B2: the selection goes out with the file and vault it was made in, the note with its vault', () => {
     const s = sided();
-    Object.assign(s.side, { selection: () => ({ text: 'picked', file: { path: 'other/b.md', vaultId: 'v2' } }), noteVault: () => 'v1', reference: () => ({ on: ['x.chats'], options: { 'x.chats': [1] } }) });
+    Object.assign(s.side, { selection: () => ({ text: 'picked', file: { path: 'other/b.md', vaultId: 'v2' } }), noteVault: () => 'v1' });
     const m = mount(s.target);
     m.type('Explain');
     m.send();
-    expect(m.sends[0]?.options).toMatchObject({ note: 'notes/open.md', noteVault: 'v1', selection: { text: 'picked', path: 'other/b.md', vaultId: 'v2' }, reference: { on: ['x.chats'], options: { 'x.chats': [1] } } });
+    expect(m.sends[0]?.options).toMatchObject({ note: 'notes/open.md', noteVault: 'v1', selection: { text: 'picked', path: 'other/b.md', vaultId: 'v2' } });
   });
 
   it('req-945 B2: a draft kept while no panel showed the conversation stands in the composer, and it hears when he comes', () => {

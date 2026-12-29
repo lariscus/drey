@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-restricted-imports -- this spec's world stands in for the app: it hands the plugin the base's real services and host, as the plugin host does at runtime */
 /**
  * req-945 B2: the real Assistant plugin and the real base host over one fake app — the turn service, the composer's
- * chips and the guests' parts are the app's own; main is a chat-note folder that records the turns it is sent.
+ * chips are the app's own; main is a chat-note folder that records the turns it is sent.
  */
 import * as autocomplete from '@codemirror/autocomplete';
 import * as state from '@codemirror/state';
@@ -157,7 +157,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   const providers: ConversationTargetProvider[] = [{ targets: () => options.others ?? [], onChange: () => () => undefined }];
   const targets = (): readonly ConversationTarget[] => providers.flatMap((provider) => provider.targets());
   const targetListeners = new Set<() => void>();
-  const selectListeners = new Set<(id: string, topic?: string, chat?: string | null) => void>();
+  const selectListeners = new Set<(id: string, chat?: string | null) => void>();
   const commands = new Map<string, PluginCommand>();
   const revealed: string[] = [];
   const slashSources: SlashSource[] = [];
@@ -271,10 +271,9 @@ export function assistantWorld(options: WorldOptions = {}) {
         },
         targets,
         onTargetsChange: (listener: () => void) => (targetListeners.add(listener), () => targetListeners.delete(listener)),
-        select: (id: string, topic?: string, chat?: string | null) => selectListeners.forEach((listener) => listener(id, topic, chat)),
-        onSelect: (listener: (id: string, topic?: string, chat?: string | null) => void) => (selectListeners.add(listener), () => selectListeners.delete(listener)),
+        select: (id: string, chat?: string | null) => selectListeners.forEach((listener) => listener(id, chat)),
+        onSelect: (listener: (id: string, chat?: string | null) => void) => (selectListeners.add(listener), () => selectListeners.delete(listener)),
         registerStrip: (strip: Parameters<ConversationPartsService['registerStrip']>[0]) => parts.registerStrip(strip),
-        registerComposerParts: (provider: Parameters<ConversationPartsService['registerParts']>[0]) => parts.registerParts(provider),
         registerResponder: (responder: Parameters<ConversationTurnsService['register']>[0]) => turns.register(responder),
         startTurn: (id: string, turn: TurnRequest, sink = {}) => turns.start(id, turn, sink, { targets: targets() }),
         models: (_responder: string, conversation: ConversationRef) => (menuOf.push(conversation), Promise.resolve(null)),
@@ -305,7 +304,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   };
 
   void assistant.activate(apiOf('assistant'));
-  const stopHost = activateConversationHost(apiOf('conversation'), { strips: () => parts.strips(), dictation: () => null, microphone: () => Promise.resolve('allowed'), dialog: { open: () => false, onChange: () => () => undefined }, partsOf: (target) => parts.partsOf(target), onChange: (listener) => parts.onChange(listener), targets });
+  const stopHost = activateConversationHost(apiOf('conversation'), { strips: () => parts.strips(), dictation: () => null, microphone: () => Promise.resolve('allowed'), dialog: { open: () => false, onChange: () => () => undefined }, onChange: (listener) => parts.onChange(listener), targets });
   const body = document.createElement('div');
   const title = document.createElement('div');
   const actions = document.createElement('div');
@@ -387,7 +386,7 @@ export function assistantWorld(options: WorldOptions = {}) {
     attach: (path: string) => targets().find(({ id }) => id === 'assistant.chat')!.composer!.attach({ kind: 'file', path }),
     breakChatList: () => (unreadable = true),
     select: async (chat: string | null) => {
-      selectListeners.forEach((listener) => listener('assistant.chat', undefined, chat));
+      selectListeners.forEach((listener) => listener('assistant.chat', chat));
       await settle();
     },
     /** Another plugin's conversation is led to (`conversations.select`). */

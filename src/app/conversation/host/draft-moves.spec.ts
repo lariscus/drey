@@ -18,7 +18,7 @@ const B = conversationKeyOf('t.p', 'b.md', '');
 /** The open chat A on screen. */
 async function onA() {
   const w = world({ 'b.md': 'private' });
-  w.targets.select('t.p', 'T-1');
+  w.targets.select('t.p');
   w.reads[0]!.resolve(chatThread('a.md'));
   await settle();
   return w;
@@ -34,7 +34,7 @@ describe('a late answer (D-293)', () => {
         void w.targets.openThread('a.md');
         await settle();
       }
-      w.targets.select('t.p', 'T-2');
+      void w.targets.openChat('t.p', 'b.md');
       w.type('about b');
       w.reads[1]!.resolve(chatThread('a.md', { title: 'A' }));
       await settle();
@@ -45,25 +45,23 @@ describe('a late answer (D-293)', () => {
     }
   });
 
-  it('a chat asked for by name is over with the next move: another topic, or a new chat', async () => {
+  it('a chat asked for by name is over with the next move: another chat, or a new one', async () => {
     const w = world({ 'b.md': 'private' });
-    void w.targets.openChat('t.p', 'T-1', 'a.md');
-    w.targets.select('t.p', 'T-2');
+    void w.targets.openChat('t.p', 'a.md');
+    void w.targets.openChat('t.p', 'b.md');
     w.reads[1]!.resolve(chatThread('b.md'));
     await settle();
     w.type('about b');
-    w.reads[0]!.resolve(chatThread('newest.md'));
+    w.reads[0]!.resolve(chatThread('a.md'));
     await settle();
     expect([conversationKeyOn(w.targets), w.drafts.text(A), w.stored()]).toEqual([B, '', []]);
-    // The target is not asked to open the chat he no longer wants, which would take it there.
-    expect(w.reads).toHaveLength(2);
-    void w.targets.openChat('t.p', 'T-1', 'a.md');
+    void w.targets.openChat('t.p', 'a.md');
     await w.targets.newThread();
     w.type('new words');
     expect([w.shown(), w.drafts.text(A)]).toEqual(['new words', '']);
   });
 
-  it('another chat of the same topic has its own draft from the click on, and the old thread is gone', async () => {
+  it('another chat has its own draft from the click on, and the old thread is gone', async () => {
     const w = await onA();
     void w.targets.openThread('b.md');
     expect([conversationKeyOn(w.targets), w.targets.thread()]).toEqual([B, null]);
@@ -86,7 +84,7 @@ describe('a late answer (D-293)', () => {
     await settle();
     for (const text of ['w', 'wo', 'words']) {
       w.type(text);
-      w.targets.select('t.p', 'T-1');
+      w.targets.select('t.p');
       await settle();
     }
     expect([w.shown(), w.drafts.text(A), w.stored()]).toEqual(['words', '', []]);
@@ -104,30 +102,26 @@ describe('a late answer (D-293)', () => {
     w.reads[2]!.resolve(chatThread(null));
     await settle();
     expect([w.shown(), w.stored()]).toEqual(['about what she read', []]);
-    w.targets.select('t.p', 'T-2');
-    void w.targets.openNew('t.p', 'T-1');
-    await settle();
-    w.reads.at(-1)!.resolve(chatThread('a.md')); // the topic's newest; then the new chat
+    void w.targets.openChat('t.p', 'b.md');
+    void w.targets.openNew('t.p');
     await settle();
     expect([w.shown(), w.stored()]).toEqual(['about what she read', []]);
   });
 
   it('a message waits until its chat is open, and is not sent into another one he went to meanwhile', async () => {
     const w = await onA();
-    void w.targets.openChat('t.p', 'T-2', 'c.md');
+    void w.targets.openChat('t.p', 'c.md');
     const waiting = w.targets.send('for c');
     await settle();
-    w.reads[1]!.resolve(chatThread('b.md')); // the topic's newest: his message is not for that one
+    expect(w.reads).toHaveLength(2); // c is being opened, nothing was sent
+    w.reads[1]!.resolve(chatThread('c.md'));
     await settle();
-    expect(w.reads).toHaveLength(3); // c is being opened, nothing was sent
     w.reads[2]!.resolve(chatThread('c.md'));
-    await settle();
-    w.reads[3]!.resolve(chatThread('c.md'));
     expect(await waiting).toBe(true);
     void w.targets.openThread('b.md');
     const left = w.targets.send('for b');
-    w.targets.select('t.p', 'T-1');
-    w.reads.slice(4).forEach((read) => read.resolve(chatThread('a.md')));
+    void w.targets.openChat('t.p', 'a.md');
+    w.reads.slice(3).forEach((read) => read.resolve(chatThread('a.md')));
     expect(await left).toBe(false);
     await settle();
     expect(w.targets.thread()?.error?.title).toBe('Message not sent: its chat is no longer open.');
@@ -146,8 +140,8 @@ describe('a late answer (D-293)', () => {
     const w = await onA();
     const sending = w.targets.send('hello');
     await settle();
-    w.targets.select('t.p', 'T-2');
-    void w.targets.openChat('t.p', 'T-1', 'a.md');
+    void w.targets.openChat('t.p', 'b.md');
+    void w.targets.openChat('t.p', 'a.md');
     await settle();
     w.reads.slice(2).forEach((read) => read.resolve(chatThread('a.md')));
     await settle();
@@ -181,21 +175,20 @@ const flush = async (): Promise<void> => {
   }
 };
 
-/** Where the target is: a chat, the newest of its topic, or a new one; a turn in a new one makes a private chat. */
+/** Where the target is: a chat, its newest, or a new one; a turn in a new one makes a private chat. */
 interface Place {
-  readonly topic: string;
   file: string | null;
   readonly begun: boolean;
   sent: boolean;
 }
 
-const NEWEST: Readonly<Record<string, string>> = { 'T-1': 'a.md', 'T-2': 'b.md' };
+const NEWEST = 'a.md';
 
 /** A target that keeps every call to the place it began in, and answers when the spec says so. */
 function wanderer() {
   const pending: ((ok: boolean) => void)[] = [];
   const changed = new Set<() => void>();
-  let place: Place = { topic: 'T-1', file: null, begun: false, sent: false };
+  let place: Place = { file: null, begun: false, sent: false };
   let made = 0;
   const answer = (at: Place, turn = false): Promise<ConversationThread> =>
     new Promise((resolve, reject) =>
@@ -204,20 +197,18 @@ function wanderer() {
           reject(new Error('engine away'));
           return;
         }
-        at.file ??= turn && at.begun ? `made-${++made}.md` : at.begun ? null : NEWEST[at.topic]!;
+        at.file ??= turn && at.begun ? `made-${++made}.md` : at.begun ? null : NEWEST;
         resolve(chatThread(at.file));
       }),
     );
   const go = (next: Partial<Place>): Promise<ConversationThread> => {
-    place = { topic: place.topic, file: null, begun: false, sent: false, ...next };
+    place = { file: null, begun: false, sent: false, ...next };
     return answer(place);
   };
   const target = {
     id: 't.p',
     label: 'Pia',
     thread: () => answer(place),
-    topic: () => place.topic,
-    setTopic: (topic: string) => go({ topic }),
     open: (file: string) => go({ file }),
     newThread: () => go({ begun: true }),
     send: () => ((place.sent = true), answer(place, true)),
@@ -229,7 +220,7 @@ function wanderer() {
 function wandering(seed: number) {
   const pick = numbers(seed);
   const pia = wanderer();
-  const other = { ...pia.target, id: 't.other', topic: undefined, setTopic: undefined, onThreadChange: undefined, thread: () => Promise.resolve(chatThread('o.md')) } as unknown as ConversationTarget;
+  const other = { ...pia.target, id: 't.other', onThreadChange: undefined, thread: () => Promise.resolve(chatThread('o.md')) } as unknown as ConversationTarget;
   const all = [pia.target, other];
   const { api } = fixture();
   (api.conversations as { startTurn: unknown }).startTurn = targetTurns(() => all);
@@ -246,28 +237,21 @@ function wandering(seed: number) {
       return false;
     }
     const at = pia.place();
-    const chat = named ?? at.file ?? (at.begun ? null : NEWEST[at.topic]!);
+    const chat = named ?? at.file ?? (at.begun ? null : NEWEST);
     return chat === null ? at.sent : chat !== 'a.md';
   };
   const type = (): void => {
     const key = conversationKeyOn(targets);
     drafts.set(key, `${drafts.text(key)}<${++words}${isPrivate() ? 's' : ''}>`);
   };
-  const select = (): void => {
-    const topic = pick(2) === 0 ? 'T-1' : 'T-2';
-    if (pia.place().topic !== topic) {
-      named = null;
-    }
-    targets.select('t.p', topic);
-  };
   const steps: (() => void)[] = [
     type,
     type,
     type,
-    select,
+    () => targets.select('t.p'),
     () => {
       named = pick(2) === 0 ? 'a.md' : 'b.md';
-      void targets.openChat('t.p', pick(2) === 0 ? 'T-1' : 'T-2', named);
+      void targets.openChat('t.p', named);
     },
     () => {
       named = null;

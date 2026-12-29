@@ -20,7 +20,6 @@ import type {
   RewriteRequest,
   Unsubscribe,
   SectionSearchPage,
-  TagSearchHit,
   LlmModelListing,
   LlmCapabilities,
 } from '../../../shared/plugin-api/renderer';
@@ -494,14 +493,13 @@ export class PluginApiFactory {
       skills: { list: () => window.dreyApi!.listSkills() },
       conversations: {
         registerTargets: (provider) => track(this.conversationTargets.register(pluginId, provider)),
-        select: (targetId, topic, chat) => this.conversationTargets.select(targetId, topic, chat),
+        select: (targetId, chat) => this.conversationTargets.select(targetId, chat),
         // req-945 B2 (SDK 1.174): what a plugin adds around the conversations the base host draws.
         // SDK 1.280 (ADR-0219): Pia's switch.
         piaOn: () => this.pia.on(),
         onPiaChange: (listener) => track(this.pia.onChange(listener)),
         registerStrip: (strip, place) => track(this.conversationParts.registerStrip(strip, place)),
         registerDictation: (source) => track(this.conversationParts.registerDictation(source)),
-        registerComposerParts: (provider) => track(this.conversationParts.registerParts(provider)),
         // req-878 (SDK 1.160): responders — named here, turned in main or through a target's adapter.
         registerResponder: (responder) => track(this.conversationTurns.register(responder)),
         // D-312: the turn names the plugin that started it; the built-in conversation host — its own descriptor object,

@@ -1,44 +1,17 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
-import type { ComposerContext, SlashItem, SlashSection, SlashSource } from '../../../../shared/plugin-api/renderer';
-import { foldText } from '../../../../shared/section-search';
+import type { SlashItem, SlashSection } from '../../../../shared/plugin-api/renderer';
 import { INSERTED } from './typed-words';
 
 /**
  * The composer's `/` menu (req-537): `/` at the start of the composer lists what the registered slash sources offer
  * (req-881, SDK 1.164, `api.conversations.registerSlashSource`), in the same completion popup the `@` menu uses.
- * The host registers the active chat's commands (req-784; a pick runs it, the `/word` goes and nothing is inserted),
- * the Assistant its prompts folder (req-537; a pick fills the composer with the prompt's body, nothing is sent).
+ * The Assistant registers its prompts folder (req-537; a pick fills the composer with the prompt's body, nothing is
+ * sent); a source may also run something: the `/word` goes and nothing is inserted.
  * Each group stands under its head while more than one lists rows; Escape closes and leaves what was typed.
  */
 
-/** req-784: one command of the menu — its row and what choosing it does. */
-export interface SlashCommand {
-  readonly label: string;
-  readonly description?: string;
-  run(): void;
-}
-
-/** The base host's commands source (the Assistant's is `assistant.commands`; only one host runs at a time). */
-export const COMMANDS_SLASH_SOURCE = 'conversation.commands';
-
 const SLASH_TOKEN = /\/[^\s/]*/;
-
-/** req-784: the commands a `/word` lists — all for an empty word, else those whose name or detail holds it. */
-export function commandsForQuery(commands: readonly SlashCommand[], query: string): readonly SlashCommand[] {
-  const q = foldText(query);
-  return commands.filter((command) => q === '' || foldText(command.label).includes(q) || foldText(command.description ?? '').includes(q));
-}
-
-/** The commands of the chat the menu asks about (req-784) as a slash source; `commands` reads them for that context. */
-export function commandsSlashSource(label: string, commands: (context: ComposerContext) => readonly SlashCommand[]): SlashSource {
-  return {
-    id: COMMANDS_SLASH_SOURCE,
-    label,
-    order: 10,
-    items: (query, context) => commandsForQuery(commands(context), query).map((command) => ({ label: command.label, ...(command.description === undefined ? {} : { description: command.description }), run: () => command.run() })),
-  };
-}
 
 /** The base's `/` menu for a word; a source that answers late comes through `onLate` with the whole list. */
 export type SlashMenu = (query: string, onLate: (sections: readonly SlashSection[]) => void) => Promise<readonly SlashSection[]>;

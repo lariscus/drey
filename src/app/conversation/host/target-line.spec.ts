@@ -87,25 +87,21 @@ describe('a plain line in a conversation thread (SDK 1.64)', () => {
     expect(fake.entries().find((e) => e.kind === 'fold')).toMatchObject({ label: 'Shaping done · one ticket · Plan started', time: '09:05' });
   });
 
-  it('gives each row of the fold its own time, and a line that opens something a row that calls act(id, open) — a line without one stays plain (D-153)', async () => {
+  it('gives each row of the fold its own time', async () => {
     const lines: ConversationThread = {
       id: 'chat',
       title: 'Chat',
       messages: [
-        { id: 'm-0', role: 'agent', text: 'Paul started planning T-0002', line: { time: '21:47', open: { id: 'line-open:T-0002', label: 'Open T-0002' } } },
+        { id: 'm-0', role: 'agent', text: 'Paul started planning T-0002', line: { time: '21:47' } },
         { id: 'm-1', role: 'agent', text: 'The breaker tripped on Ralf', line: { time: '21:55' } },
       ],
     };
-    const acted: [string, string][] = [];
     const target: ConversationTarget = {
       id: 't.mc',
       label: 'Mission Control',
       thread: () => Promise.resolve(lines),
       send: () => Promise.resolve(lines),
-      act: (cardId, actionId) => {
-        acted.push([cardId, actionId]);
-        return Promise.resolve(lines);
-      },
+      act: () => Promise.resolve(lines),
       newThread: () => Promise.resolve(lines),
     };
     const fake = fakeTranscriptApi();
@@ -126,26 +122,11 @@ describe('a plain line in a conversation thread (SDK 1.64)', () => {
     const fold = fake.entries().find((e) => e.kind === 'fold');
     const rows = fold?.kind === 'fold' ? fold.entries : [];
     expect(rows.map((row) => (row.kind === 'tool' ? row.tool.time : null))).toEqual(['21:47', '21:55']);
-    const [opens, plain] = rows;
-    expect(opens?.kind === 'tool' ? opens.action?.label : null).toBe('Open T-0002');
-    expect(plain?.kind === 'tool' ? plain.action : 'none').toBeUndefined();
-    if (opens?.kind === 'tool') {
-      opens.action?.run();
-    }
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(acted).toEqual([['line-open:T-0002', 'open']]);
   });
 });
 
 
-describe('the log of a session in short lines (req-693, SDK 1.123 `line.tool`)', () => {
-  const call = (id: string, name: string, target: string, state: 'running' | 'done' | 'failed' = 'done'): ConversationMessage => ({
-    id,
-    role: 'agent',
-    text: `${name} ${target}`,
-    line: { time: '14:03', tool: { name, target, state, ...(state === 'running' ? { startedAt: 1_700_000_000_000 } : {}) } },
-    at: '2026-11-25T14:03:00Z',
-  });
+describe('an answer and what stands under it', () => {
   const mount = async (messages: readonly ConversationMessage[]) => {
     const thread: ConversationThread = { id: 'chat', title: 'Chat', messages };
     const target: ConversationTarget = {
@@ -185,30 +166,6 @@ describe('the log of a session in short lines (req-693, SDK 1.123 `line.tool`)',
   it('an answer without words that reported its tokens keeps the button, after its cards', async () => {
     const entries = await mount([{ id: 'm-1', role: 'agent', text: '', usage: { input: 1, output: 2 } }]);
     expect(entries.map((e) => [e.kind, e.key])).toEqual([['custom', 'm:m-1.details']]);
-  });
-
-  it('one call is its own quiet tool row, as the target hands it — not read as an engine event, and without a fold around it', async () => {
-    const entries = await mount([call('m-1', 'Read', 'src/a.ts'), { id: 'm-2', role: 'agent', text: 'Done.' }]);
-    expect(entries.map((e) => e.kind)).toEqual(['tool', 'reply']);
-    expect(entries[0]).toEqual({ kind: 'tool', key: 'm:m-1', step: true, tool: { name: 'Read', target: 'src/a.ts', state: 'done' } });
-  });
-
-  it('a run of calls between two replies folds into one line that counts them, each call a row inside; a running call keeps its clock', async () => {
-    const entries = await mount([
-      { id: 'm-0', role: 'agent', text: 'Starting.' },
-      call('m-1', 'Read', 'src/a.ts'),
-      call('m-2', 'Edit', 'src/a.ts', 'failed'),
-      call('m-3', 'Bash', 'npm test', 'running'),
-    ]);
-    expect(entries.map((e) => e.kind)).toEqual(['reply', 'fold']);
-    const fold = entries[1];
-    expect(fold).toMatchObject({ kind: 'fold', key: 'lines:m-1', label: '3 tool calls', time: '14:03' });
-    const rows = fold?.kind === 'fold' ? fold.entries : [];
-    expect(rows.map((row) => (row.kind === 'tool' ? [row.tool.name, row.tool.state, row.tool.startedAt ?? null] : null))).toEqual([
-      ['Read', 'done', null],
-      ['Edit', 'failed', null],
-      ['Bash', 'running', 1_700_000_000_000],
-    ]);
   });
 
   it("a worker's words under its profile are a reply with its name above, his input his bubble", async () => {

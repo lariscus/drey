@@ -103,7 +103,7 @@ export function createComposerChips(api: ChipsApi, host: ComposerChipsHost): Com
       }
       return on;
     },
-    mentions: mentionCompletion(api, () => host.context(), (attachment) => host.attach(attachment), (query) => host.mentions?.(query) ?? Promise.resolve([])),
+    mentions: mentionCompletion(api, () => host.context(), (attachment) => host.attach(attachment)),
     destroy: () => {
       stopChips();
     },

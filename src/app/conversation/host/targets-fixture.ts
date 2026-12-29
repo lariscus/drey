@@ -12,7 +12,6 @@ export function fixture() {
   const options: ({ context?: string; vaults?: readonly string[] } | undefined)[] = [];
   const backendCalls: { method: string; payload: unknown }[] = [];
   const drafts: ContextDraft[] = [];
-  const ran: string[] = [];
   let title = 'Chat'; // i18n-ignore: a spec's words
   let dismissed = 0;
   let dismissGate: Promise<void> = Promise.resolve();
@@ -20,7 +19,7 @@ export function fixture() {
   const target: ConversationTarget = {
     id: 't.mc',
     label: 'Mission Control', // i18n-ignore: a spec's words
-    thread: () => Promise.resolve({ ...thread(title), attached: ['T-0130.md attached'] }),
+    thread: () => Promise.resolve(thread(title)),
     onThreadChange: (l) => {
       threadListeners.add(l);
       return () => threadListeners.delete(l);
@@ -37,7 +36,6 @@ export function fixture() {
             id: 'b',
             role: 'agent',
             text: 'which one?', // i18n-ignore: a spec's words
-            cards: [{ id: 'q', kind: 'choices', text: 'which one?', choices: [{ label: 'One' }] }], // i18n-ignore: a spec's words
           },
         ],
       });
@@ -53,9 +51,6 @@ export function fixture() {
       messageActs.push(`${messageId}:${actionId}`);
       return Promise.resolve(thread('Acted')); // i18n-ignore: a spec's words
     },
-    // req-784 (SDK 1.134): one command, run by id.
-    commands: () => [{ id: 'fresh', label: 'Start a fresh session' }], // i18n-ignore: a spec's words
-    runCommand: (id) => (ran.push(id), Promise.resolve(thread('Fresh'))), // i18n-ignore: a spec's words
   };
   let targets: readonly ConversationTarget[] = [];
   const selectListeners = new Set<(id: string) => void>();
@@ -115,7 +110,6 @@ export function fixture() {
   } as unknown as ConversationPanelApi;
   return {
     api,
-    ran,
     sent,
     options,
     backendCalls,

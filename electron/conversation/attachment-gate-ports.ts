@@ -40,8 +40,6 @@ export interface AttachmentGatePorts {
 /** Who reads what is admitted: a responder in main (Settings' model) or a target (a connection of its own). */
 export interface AdmitOptions {
   readonly target?: boolean;
-  /** SDK 1.189 (ADR-0141): a target whose connection may read *Private* (`registerTargetReader`); absent = no flag. */
-  readonly targetReadsPrivate?: boolean;
   /** Called once when what is admitted came from a *Private* folder (the note, a selection): the turn is bound. */
   readonly onPrivate?: () => void;
   /** M3 (review round 4): the window marked the selection's tab as never saved. */
