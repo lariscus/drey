@@ -44,7 +44,7 @@ describe('Icon', () => {
   });
 
   it('renders every name added for req-75 as a non-empty SVG', () => {
-    for (const name of ['external-link', 'messages-square', 'mic', 'rocket', 'hammer', 'hand', 'users']) {
+    for (const name of ['external-link', 'messages-square', 'mic', 'rocket', 'hammer', 'hand', 'users', 'user', 'circle-play', 'inbox']) {
       const svg = createIconElement(name);
       expect(svg.childNodes.length, name).toBeGreaterThan(0);
       expect(svg.getAttribute('aria-hidden')).toBe('true');
