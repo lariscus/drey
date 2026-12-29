@@ -537,13 +537,18 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     log: (message) => consoleLog(message, 'warn'),
   });
   // ADR-0208: what Pia remembers, in the owner's own files. Crew writes the same ones and takes the same locks.
+  const memoryPageStale = (): void => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.memoryChanged);
   const { memory, page: memoryPage } = createMemory({
     newWorkspacesIn: () => (workspaces.isEnabled() ? workspaces.state().newWorkspacesIn : null),
     workspaces: () => turnProject.listWorkspaces(),
     readPoint,
     serviceHome: serviceHomeOf(),
     gitProgram,
-    changed: () => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.memoryChanged),
+    changed: () => {
+      memoryPageStale();
+      host.companion.layersProvider()?.proposed?.changed();
+    },
+    proposed: () => host.companion.layersProvider()?.proposed,
     log: (message) => consoleLog(message, 'warn'),
   });
   // Only where an installer replaces the folder of a running Drey, and where it was tried: on Linux the service runs from Drey's files.
@@ -633,6 +638,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     ownerChats,
     modelSources,
     memory,
+    memoryChanged: memoryPageStale,
     skills: skills.reader,
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     packagedServers: () => agentPlugins.servers(),

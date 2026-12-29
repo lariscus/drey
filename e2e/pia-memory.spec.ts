@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
+import { firstProfiles, newProfile } from '../shared/config/profiles';
 import { openAssistant } from './fixtures/assistant-head';
 import { expect, test as base, vaultDirOf } from './fixtures/drey';
 import { ensureOut, OUT } from './fixtures/fidelity-desk';
@@ -34,6 +35,10 @@ const model = new ScriptedModel([
   { name: 'asks', when: { user: /Wann/, offers: 'memory_search' }, reply: { toolCalls: [{ name: 'memory_search', args: { query: 'Abnahme' } }] } },
 ]);
 
+const FIRST_PROFILES = firstProfiles('confirm');
+/** Their rows stand above *Memory* in the settings, and come only once the page is there. */
+const profiles = { ...FIRST_PROFILES, all: { ...FIRST_PROFILES.all, proof: newProfile('Proofreader'), planner: newProfile('Planner'), research: newProfile('Researcher') } };
+
 const test = base.extend({
   userDataDir: async ({ userDataDir }, use, testInfo) => {
     const mainFolder = vaultDirOf(testInfo);
@@ -47,7 +52,7 @@ const test = base.extend({
 test.use({
   launchArgs: ['--force-device-scale-factor=1'],
   seedVault: null,
-  appConfig: { llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' } },
+  appConfig: { llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' }, profiles },
 });
 test.beforeAll(() => model.start(PORT));
 test.afterAll(() => model.stop());
@@ -156,6 +161,36 @@ test('a pasted mail waits for his click, and he says whether a new line replaces
   await rows(page).nth(2).getByRole('button', { name: 'Keep both' }).click();
   await expect(rows(page).nth(2)).toContainText('Remembered about you');
   expect(await lines(page)).toHaveLength(2);
+});
+
+test('what an agent says is wrong waits in the settings for Keep or Drop', async ({ page, electronApp }, testInfo) => {
+  test.setTimeout(120_000);
+  await size(electronApp);
+  await ask(page, FIRST);
+  await expect(rows(page)).toContainText('Remembered about the project', { timeout: 30_000 });
+  // What an agent's run writes beside the line it may not replace.
+  const folder = path.join(vaultDirOf(testInfo), '.drey', 'memory');
+  const old = fs.readdirSync(folder).find((name) => name.endsWith('.md') && fs.readFileSync(path.join(folder, name), 'utf8').includes(FIRST))!;
+  const text = '---\ntitle: Die Abnahme ist am 29. Januar\nsource: run\ncreated: 2026-12-28\ncorrects: OLD\n---\n\nSo steht es im Protokoll.\n'.replace('OLD', old.replace('.md', ''));
+  fs.writeFileSync(path.join(folder, 'abnahme-neu.md'), text);
+
+  await page.keyboard.press('Control+,');
+  await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
+  await page.locator('app-settings .section-entry', { hasText: 'Memory' }).click();
+  const waits = page.locator('app-settings-memory [data-waiting]');
+  await expect(waits).toContainText('Save to memory?');
+  await expect(waits).toContainText('So steht es im Protokoll.');
+  await expect(waits).toContainText('Replaces “Die Abnahme beim Kunden');
+  await expect(page.locator('app-settings-memory')).toContainText('1 about Cookbook');
+  await expect(page.locator('app-settings-profiles .profile')).toHaveCount(4);
+  // The entry leads to the card, not to where it stood before the page above it grew.
+  const below = (): Promise<number> => page.locator('app-settings-memory').evaluate((card) => card.getBoundingClientRect().top - card.closest('.detail')!.getBoundingClientRect().top);
+  await expect.poll(below).toBeLessThan(80);
+  expect(await below()).toBeGreaterThanOrEqual(0);
+  await shot(page, 'settings-waiting');
+  await waits.getByRole('button', { name: 'Keep' }).click();
+  await expect(waits).toHaveCount(0);
+  expect(await lines(page)).toEqual(['So steht es im Protokoll.']);
 });
 
 test('the page in the settings reads, changes, deletes and brings back', async ({ page, electronApp }) => {

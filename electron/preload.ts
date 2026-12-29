@@ -2,7 +2,7 @@ import type { ChangeStep, StepRange } from '../shared/change-steps';
 import type { AcceptOutcome, AcceptRequest } from '../shared/ipc/change-steps';
 import type { ConfigChange } from '../shared/config/config-change';
 import type { ToolApprovalMode } from '../shared/config/schema';
-import type { MemoryPagePart, MemoryPageRef, MemoryPageReply } from '../shared/ipc/memory';
+import type { MemoryPagePart, MemoryPageRef, MemoryPageReply, MemorySettled, MemoryWaiting, MemoryWaitingRef } from '../shared/ipc/memory';
 import type { AgentPluginOutcome, AgentPluginPick, AgentPluginView } from '../shared/ipc/agent-plugins';
 import { contextBridge, ipcRenderer, IpcRendererEvent, webUtils } from 'electron';
 import {
@@ -543,6 +543,8 @@ const dreyApi: DreyApi = {
   changeMemory: (line: MemoryPageRef, words: { readonly title?: string; readonly text: string }): Promise<MemoryPageReply> => ipcRenderer.invoke(IPC_CHANNELS.memoryChange, line, words),
   deleteMemory: (line: MemoryPageRef): Promise<MemoryPageReply> => ipcRenderer.invoke(IPC_CHANNELS.memoryDelete, line),
   restoreMemory: (line: MemoryPageRef): Promise<MemoryPageReply> => ipcRenderer.invoke(IPC_CHANNELS.memoryRestore, line),
+  waitingMemory: (): Promise<readonly MemoryWaiting[]> => ipcRenderer.invoke(IPC_CHANNELS.memoryWaiting),
+  settleMemory: (line: MemoryWaitingRef, keep: boolean): Promise<MemorySettled> => ipcRenderer.invoke(IPC_CHANNELS.memorySettle, line, keep),
   onMemoryChanged: (listener: () => void): (() => void) => {
     const wrapped = (): void => listener();
     ipcRenderer.on(IPC_CHANNELS.memoryChanged, wrapped);

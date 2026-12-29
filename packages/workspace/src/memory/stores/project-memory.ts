@@ -1,7 +1,8 @@
-import { MEMORY_ARCHIVE_DIR, MEMORY_BODY_MAX, MEMORY_TITLE_MAX, NO_USE, isJudgingRole, isMemoryId, memoryIdFor, memoryLine, memoryText, type MemoryEntry } from '../memory-entry';
+import { MEMORY_ARCHIVE_DIR, MEMORY_BODY_MAX, MEMORY_TITLE_MAX, NO_USE, isMemoryId, memoryIdFor, memoryLine, memoryText, type MemoryEntry } from '../memory-entry';
+import type { MemoryArchiveWhy } from '../memory-dream';
 import { entryOfDraft } from '../memory-file';
-import { BROUGHT_BACK, agentsEntries, askWord, correcting, correctionsIn, mergedEntry, rolesInOrder, settled, type Correction, type EntryDraft, type EntryMerge, type EntryStored, type MemoryWord, type RolesChange, type TidiedWhy } from './agent-entries';
-import { MemoryRefused, type MemoryAlone, type MemoryFiles, type MemoryItem, type MemoryLeft, type MemoryStore, type MemoryWords } from './memory-store';
+import { BROUGHT_BACK, agentsEntries, askWord, correcting, correctionsIn, making, mergedEntry, rolesInOrder, settled, type Correction, type EntryDraft, type EntryMerge, type EntryStored, type MemoryWord, type RolesChange, type TidiedWhy } from './agent-entries';
+import { MemoryRefused, type CorrectionWord, type MemoryAlone, type MemoryFiles, type MemoryItem, type MemoryLeft, type MemoryStore, type MemoryWords } from './memory-store';
 import { ProjectEntries, foundIn, gone, refuseUnsavable, type EntryRead } from './project-entries';
 
 export { projectMemoryLock, type EntryRead } from './project-entries';
@@ -147,21 +148,22 @@ export class ProjectMemory implements MemoryStore {
     }, () => `roles of ${id}`);
   }
 
-  /** He decided about a correction: the old entry leaves for it, or both stay. */
-  settle(id: string, how: 'replace' | 'both'): Promise<void> {
+  settle(id: string, how: CorrectionWord): Promise<void> {
     return this.at.step(async (entries, date) => {
       const found = correctionsIn(entries).find(({ entry }) => entry.id === id);
       if (found === undefined) {
         throw gone(id);
       }
+      if (how === 'drop') {
+        await this.refuseUnproven(found.entry);
+        return void (await this.leaves(found.entry, 'deleted', date));
+      }
       await this.at.refuseBroken(id);
       if (how === 'replace') {
-        await this.at.refuseBroken(found.old.id);
-        const left = await this.at.leave(found.old, 'refuted', date, id);
-        await this.ticks?.withdraw(found.old, left);
+        await this.leaves(found.old, 'refuted', date, id);
       }
       await this.at.put(settled(found.entry, how === 'replace' ? found.old : undefined));
-    }, () => (how === 'replace' ? `correct with ${id}` : `keep both beside ${id}`));
+    }, () => ({ replace: `correct with ${id}`, both: `keep both beside ${id}`, drop: `delete ${id}` })[how]);
   }
 
   /** Several entries become one, and they leave for the archive. Nothing is written when one of them is gone or may not go. */
@@ -194,10 +196,7 @@ export class ProjectMemory implements MemoryStore {
     return this.at.step(async (entries, date) => {
       const entry = foundIn(entries, id);
       await this.refuseUnproven(entry);
-      await this.at.refuseBroken(id);
-      const left = await this.at.leave(entry, WHY[why], date, by);
-      await this.ticks?.withdraw(entry, left);
-      return itemOf(left);
+      return itemOf(await this.leaves(entry, WHY[why], date, by));
     }, () => (by === undefined ? `delete ${id}` : `correct ${id} with ${by}`));
   }
 
@@ -263,6 +262,13 @@ export class ProjectMemory implements MemoryStore {
     return { entry: put, already: false };
   }
 
+  private async leaves(entry: MemoryEntry, why: MemoryArchiveWhy, date: string, by?: string): Promise<MemoryEntry> {
+    await this.at.refuseBroken(entry.id);
+    const left = await this.at.leave(entry, why, date, by);
+    await this.ticks?.withdraw(entry, left);
+    return left;
+  }
+
   private async refuseUnproven(entry: MemoryEntry): Promise<void> {
     const why = (await this.ticks?.refusal(entry)) ?? null;
     if (why !== null) {
@@ -280,9 +286,6 @@ export class ProjectMemory implements MemoryStore {
     return meant;
   }
 }
-
-/** The type says it, and a caller over IPC has no types. */
-const making = (roles: RolesChange['roles']): RolesChange['roles'] => roles.filter((role) => !isJudgingRole(role));
 
 /** His text as the file holds it. A title may say it all. */
 function fitting(text: string, title = ''): string {

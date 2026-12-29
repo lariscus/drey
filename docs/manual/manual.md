@@ -891,7 +891,9 @@ correct or delete it. Only when a project holds more than 50, the ones that were
 never one in your own words.
 
 Settings → Assistant → **Memory** lists everything, about you and about the open project. There you
-change a line, delete it, and bring back what was deleted or replaced.
+change a line, delete it, and bring back what was deleted or replaced. What waits for your word stands above it under
+**Save to memory?**, for example when an agent says that a line about the project is wrong: **Keep** puts the new
+line in the old one's place, **Drop** lets it go.
 
 ### Profiles {#profiles}
 

@@ -3,6 +3,26 @@
   @if (memory.fault(); as fault) {
     <div class="sc-block"><p class="sc-desc status-error" role="alert">{{ fault }}</p></div>
   }
+  @for (one of waiting(); track one.key) {
+    <div class="sc-block" [attr.data-waiting]="one.line.id">
+      @if ($first) {
+        <p class="sc-name">{{ 'settings.memory.ask' | t }}</p>
+      }
+      <div class="line">
+        <div class="sc-text">
+          <p class="text">{{ one.title }}</p>
+          @if (one.line.text) {
+            <p class="text">{{ one.line.text }}</p>
+          }
+          <p class="sc-desc">{{ one.meta }}</p>
+        </div>
+        <span class="acts">
+          <button type="button" class="ghost" data-action="drop" [disabled]="one.pressed" (click)="memory.settle(one.line, false)">{{ 'settings.memory.drop' | t }}</button>
+          <button type="button" class="ghost" data-action="keep" [disabled]="one.pressed" (click)="memory.settle(one.line, true)">{{ 'settings.memory.keep' | t }}</button>
+        </span>
+      </div>
+    </div>
+  }
   <app-set-row [label]="'settings.memory.all' | t" [description]="memory.counts()">
     <button type="button" class="ghost" data-action="open-memory" [attr.aria-label]="'settings.memory.open_of' | t: { name: 'settings.memory.title' | t }" (click)="memory.open($event.currentTarget)">{{ 'settings.memory.open' | t }}</button>
   </app-set-row>

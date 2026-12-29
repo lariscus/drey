@@ -32,6 +32,9 @@ import {
 /** Distance below the scrollport's top at which a section counts as reached. */
 const SPY_OFFSET = 24;
 
+/** How far down a page can stand for `top`. */
+const reachable = (root: HTMLElement, top: number): number => Math.min(Math.max(0, top), Math.max(0, root.scrollHeight - root.clientHeight));
+
 /**
  * The Settings screen: master-detail per AGENTS.md's "UI/UX Design" -- a
  * category list on the left, the detail pane on the right. Shown as an
@@ -254,6 +257,8 @@ export class Settings implements OnDestroy {
 
   /** A smooth scroll the page started itself is under way: the spy is held (D-54). */
   private programmaticScroll = false;
+  /** The section a scroll of the page itself is on its way to. */
+  private scrollTarget: string | null = null;
   /** Whether the spy runs once when that scroll ends (an entry scroll names no marker of its own). */
   private spyAfterProgrammaticScroll = false;
 
@@ -280,6 +285,7 @@ export class Settings implements OnDestroy {
     }
     this.currentSection.set(null);
     this.programmaticScroll = false;
+    this.scrollTarget = null;
     if (!again) {
       this.registry.categoryFor(id)?.reveal?.(null);
       this.view.section.set(null);
@@ -329,7 +335,27 @@ export class Settings implements OnDestroy {
 
   /** A smooth scroll the page started itself came to rest: the spy follows the user again. */
   protected onScrollEnd(): void {
+    if (this.scrollTarget !== null && this.isShortOf(this.scrollTarget)) {
+      return;
+    }
+    this.scrollTarget = null;
     this.endProgrammaticScroll(this.spyAfterProgrammaticScroll);
+  }
+
+  /** The page above the section may have grown while the scroll was on its way: go the rest at once. */
+  private isShortOf(sectionId: string): boolean {
+    const root = this.detail()?.nativeElement;
+    const top = this.topOf(sectionId);
+    if (!root || top === null || Math.abs(reachable(root, top) - root.scrollTop) < 1) {
+      return false;
+    }
+    root.scrollTo({ top });
+    return true;
+  }
+
+  private topOf(sectionId: string): number | null {
+    const anchor = this.anchors().find((a) => a.id === sectionId);
+    return anchor === undefined ? null : Math.max(0, anchor.top - SPY_OFFSET / 2);
   }
 
   /** The user took the scroll over (wheel, touch, keys, the scrollbar): the page's own scroll is cancelled. */
@@ -337,6 +363,7 @@ export class Settings implements OnDestroy {
     if (event instanceof PointerEvent && event.target !== event.currentTarget) {
       return;
     }
+    this.scrollTarget = null;
     this.endProgrammaticScroll(false);
   }
 
@@ -356,8 +383,8 @@ export class Settings implements OnDestroy {
    * that would not move the page never ends, so it does not hold the spy.
    */
   private scrollSmoothly(root: HTMLElement, top: number, spyAfter: boolean): void {
-    const reachable = Math.min(Math.max(0, top), Math.max(0, root.scrollHeight - root.clientHeight));
-    if (Math.abs(reachable - root.scrollTop) >= 1) {
+    this.scrollTarget = null;
+    if (Math.abs(reachable(root, top) - root.scrollTop) >= 1) {
       this.programmaticScroll = true;
       this.spyAfterProgrammaticScroll = spyAfter;
     }
@@ -395,9 +422,10 @@ export class Settings implements OnDestroy {
 
   private scrollToSection(sectionId: string): void {
     const root = this.detail()?.nativeElement;
-    const anchor = this.anchors().find((a) => a.id === sectionId);
-    if (root && anchor) {
-      this.scrollSmoothly(root, Math.max(0, anchor.top - SPY_OFFSET / 2), false);
+    const top = this.topOf(sectionId);
+    if (root && top !== null) {
+      this.scrollSmoothly(root, top, false);
+      this.scrollTarget = this.programmaticScroll ? sectionId : null;
       this.currentSection.set(sectionId);
     }
   }

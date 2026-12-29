@@ -17,7 +17,7 @@ export type { PluginStatus } from './versions';
 export { PLUGIN_API_VERSION } from './versions';
 export type { InstalledPlugin, PluginInstallAnswer, PluginInstallFailure } from './plugin-install';
 
-export type { CompanionLayer, CompanionLayersProvider, CompanionProposal, CompanionTurnView, EarlierLesson, LessonReader } from './companion';
+export type { CompanionLayer, CompanionLayersProvider, CompanionProposal, CompanionTurnView, EarlierLesson, LessonReader, ProposedMemories, ProposedMemory } from './companion';
 
 // SDK 1.125 (req-746): a view a model proposes -- DOM-free, so a plugin's main half names the same shapes.
 export type {

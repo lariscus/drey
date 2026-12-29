@@ -33,7 +33,7 @@ flowchart LR
 | `MemoryCommits` | that a change of a project's memory in a repository is one commit of that folder, that the commits of Drey and Drey Service take turns, and that no save waits for a hook | when there is a change |
 | `OwnerTicks` | whether you ticked the reviewer or the tester on this very line. What you change, delete or bring back takes the tick along; a file changed by anybody else has none | the other roles, which need no proof |
 | `MemoryCards` | what a click on *Undo* or on a card does, from the chat note | anything the window says |
-| `MemoryPage` | what the settings show: all lines, also those no model may have | |
+| `MemoryPage` | what the settings show: all lines, also those no model may have, and what waits for your word, here or in a plugin | |
 
 ## Rules for changes
 

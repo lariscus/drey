@@ -118,6 +118,7 @@ describe('the profile of a chat', () => {
     files.set(chatPath, files.get(chatPath)!.replace('profile: p2', 'profile: gone'));
     expect(await engine.profileOf(ask({ chatPath }))).toEqual({ profile: 'gone' });
     expect((await engine.readsOf(chatPath, await store.read(chatPath))).mayReadPrivate).toBe(false);
+    expect([await engine.mayReadPrivate(chatPath), await engine.mayReadPrivate('gone.md')]).toEqual([false, false]);
   });
 
   it('a page outside Drey reads who answers next', async () => {

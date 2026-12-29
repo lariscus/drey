@@ -222,7 +222,7 @@ const plugin: MainPluginModule = {
       },
       store: chatStore,
       newChat: () => ({ provider: ctx.appConfig.get({}).llm.provider, model: ctx.appConfig.get({}).llm.model || null }),
-      turns: { mayReadPrivate: () => chatEngine.mayReadPrivate(), answering: (chat) => chatEngine.answering(chat), between: (chat, write) => chatEngine.between(chat, write), noteReads: (chat, reads) => chatEngine.noteReads(chat, reads) },
+      turns: { mayReadPrivate: (chat) => chatEngine.mayReadPrivate(chat), answering: (chat) => chatEngine.answering(chat), between: (chat, write) => chatEngine.between(chat, write), noteReads: (chat, reads) => chatEngine.noteReads(chat, reads) },
       books: new NewsBooks(ctx.config),
       sentence: (why) => ctx.i18n.t(`assistant.news.${why}`),
       told: (chat) => {

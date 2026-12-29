@@ -6,6 +6,9 @@ export type { MemoryAbout, MemoryItem, MemoryRefusal, MemoryWords };
 /** Why an item left: he deleted it, a newer one took its place, or he took back what was just kept. */
 export type MemoryLeft = 'deleted' | 'replaced' | 'undone';
 
+/** His word on a correction: it takes the old one's place, both stay, or it goes. */
+export type CorrectionWord = 'replace' | 'both' | 'drop';
+
 /** One compartment in one folder. Each change reads the files again and is done alone, across the processes of this computer. */
 export interface MemoryStore {
   /** In the order they are shown: what matters most first. Rejects when the files are there and cannot be read. */
@@ -18,6 +21,10 @@ export interface MemoryStore {
   /** Answers the item under the id it has among the removed ones. `by`: the id of what took its place. */
   remove(id: string, why: MemoryLeft, by?: string): Promise<MemoryItem>;
   restore(id: string): Promise<MemoryItem>;
+  /** The ones that say another is wrong, where only he may take that one out: both stand until he decides. Absent: never. */
+  corrections?(): Promise<readonly { readonly entry: { readonly id: string }; readonly old: { readonly title: string } }[]>;
+  /** `gone` where it is no such one any more, also when its entry still stands. */
+  settle?(id: string, how: CorrectionWord): Promise<void>;
 }
 
 export class MemoryRefused extends Error {
