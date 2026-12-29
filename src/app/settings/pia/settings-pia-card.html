@@ -1,5 +1,5 @@
 <!-- i18n: catalog -->
-<app-set-card section="name" [title]="'settings.assistant.title' | t">
+<app-set-card section="name">
   <app-set-row key="assistant.on" for="pia-on" [label]="'settings.assistant.title' | t" [description]="'settings.pia.on_hint' | t">
     <input id="pia-on" type="checkbox" role="switch" class="sc-switch" [checked]="true" (change)="settings.setPiaOn($any($event.target).checked)" />
   </app-set-row>
