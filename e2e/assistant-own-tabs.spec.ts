@@ -90,7 +90,7 @@ async function listFile(app: ElectronApplication): Promise<string> {
   expect(path.resolve(folder).toLowerCase()).not.toBe(path.resolve(process.env['APPDATA'] ?? '/none', 'Drey').toLowerCase());
   return path.join(folder, 'blocked-sites.txt');
 }
-const HEAD = '# Sites the Assistant never reads, one per line, for example: ferries.example\n# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.\n# Comments alone block no site. Without the file, or with an empty one, the Assistant reads nothing.\n\n';
+const HEAD = '# Sites Pia never reads, one per line, for example: ferries.example\n# An entry also covers everything in front of it, such as my.ferries.example. After # stands a comment.\n# Comments alone block no site. Without the file, or with an empty one, Pia reads nothing.\n\n';
 
 async function openPage(page: Page, app: ElectronApplication, address: string, title: string): Promise<void> {
   await openMenu(page, 'File');
@@ -182,7 +182,7 @@ test('a line that is no site closes every tab, and the row and Settings lead to 
     await page.keyboard.press('Control+,');
     await expect(page.locator('app-settings')).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-  await page.locator('app-settings .category', { hasText: 'Assistant' }).first().click();
+  await page.locator('app-settings .category', { hasText: 'Pia' }).first().click();
   const setting = page.locator('[data-setting-key="tools.blocked-sites"]');
   await setting.scrollIntoViewIfNeeded();
   await expect(setting).toContainText('Line 8, "harborbank", is not a site.');

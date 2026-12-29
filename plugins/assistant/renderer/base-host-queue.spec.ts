@@ -56,6 +56,7 @@ describe('a message sent while the conversation still works (D-307)', () => {
     for (const stops of [true, false]) {
       const pia = freshPia(stops);
       const w = await start({ others: [pia.target] });
+      await w.lead(pia.target.id);
       await w.ask('What is the status?');
       await w.ask('And what waits on me?');
       expect([pia.sends.length, w.typed(), w.chips().some((one) => one.includes('queued'))]).toEqual([1, '', true]);

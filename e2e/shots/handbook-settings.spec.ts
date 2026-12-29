@@ -49,13 +49,14 @@ async function openSettings(page: Page): Promise<void> {
 
 test('handbook: assistant and MCP pages', async ({ page }) => {
   await openSettings(page);
-  await category(page, 'Assistant');
-  await settings(page).locator('.section-entry', { hasText: 'Model' }).click();
+  await category(page, 'AI model');
   // The address shown is the provider's usual one; the launch points nowhere, so that no program here is asked.
   const address = settings(page).locator('#llm-base-url');
   await expect(address).toHaveValue('http://127.0.0.1:9/v1');
   await address.evaluate((input: HTMLInputElement) => (input.value = 'http://localhost:1234/v1'));
   await screen(page, 'settings-llm');
+
+  await category(page, 'Pia');
 
   await settings(page).locator('.section-entry', { hasText: 'Profiles' }).click();
   await settings(page).locator('[data-action="new-profile"]').click();

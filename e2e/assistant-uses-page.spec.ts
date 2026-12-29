@@ -95,7 +95,7 @@ test('he sees what would be sent before a letter reaches the page, and his yes s
   await expect(cardOf(page).locator('dd')).toHaveText(['Robin Keller', 'robin@post.example', 'stays empty', 'Reserve now']);
   await expect(sign(page)).toHaveText('Waits for your answer');
   await expect(bar(page, 'Answer in the chat')).toBeDisabled();
-  await expect(bar(page, 'Stop the Assistant')).toBeEnabled();
+  await expect(bar(page, 'Stop Pia')).toBeEnabled();
   await openSteps(page);
   await shoot(electronApp, 'use-page-asks');
   expect(await inTab(electronApp, '[...document.querySelectorAll("input")].map((one) => one.value).join()')).toBe(',,');
@@ -120,7 +120,7 @@ test('after his no, and after Stop, nothing was typed', async ({ page, electronA
   await panelOf(page).locator('.composer-meta button[aria-label^="Web: "][aria-pressed="false"]').click({ timeout: 3000 }).catch(() => undefined);
   await sendFromComposer(panelOf(page), `${RESERVE} Again.`, model);
   await expect(cardOf(page)).toBeVisible({ timeout: 30_000 });
-  await bar(page, 'Stop the Assistant').click();
+  await bar(page, 'Stop Pia').click();
   await expect(rowsOf(page).getByText('It was not sent.')).toHaveCount(2, { timeout: 30_000 });
   expect(site.told).toEqual([]);
 });
@@ -177,7 +177,7 @@ test('searches without a question are a switch in Settings, off at first', async
     await page.keyboard.press('Control+,');
     await expect(page.locator('app-settings')).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-  await page.locator('app-settings .category', { hasText: 'Assistant' }).first().click();
+  await page.locator('app-settings .category', { hasText: 'Pia' }).first().click();
   const toggle = page.locator('[data-setting-key="tools.search-forms"]').getByRole('switch');
   await toggle.scrollIntoViewIfNeeded();
   await expect(toggle).not.toBeChecked();

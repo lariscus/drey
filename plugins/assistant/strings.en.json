@@ -67,7 +67,7 @@
   "assistant.door.chats": "{count, plural, one {# chat} other {# chats}}",
   "assistant.door.open": "Open",
   "assistant.bar.chat": "Chat · {count}",
-  "assistant.composer.placeholder": "Write a message…",
+  "assistant.composer.placeholder": "Message {pia}…",
   "assistant.ask.vaults_unread": "The list of folders could not be read, so this message went without access to your notes.",
   "assistant.command.note_chat": "{pia}: new chat on the open note",
   "assistant.command.build": "{pia}: show a build in the open chat",

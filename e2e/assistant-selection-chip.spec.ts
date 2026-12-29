@@ -131,5 +131,5 @@ test('the selection rides as a chip; × leaves it out of one message (req-490)',
   await page.locator('app-editor .cm-content .cm-line', { hasText: 'Fruits spawn' }).click({ button: 'right' });
   const menu = page.locator('app-editor-context-menu .ctx-menu');
   await expect(menu).toBeVisible();
-  await expect(menu).not.toContainText('Ask the Assistant');
+  await expect(menu).not.toContainText('Ask Pia');
 });

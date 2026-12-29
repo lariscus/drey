@@ -20,7 +20,7 @@ import { TargetSender } from './target-send';
 import { TargetState } from './target-state';
 import { WantedTarget } from './target-wanted';
 import { TargetWatch } from './target-watch';
-import { MODEL_TARGET } from './targets-model';
+import { MODEL_TARGET, PIA_TARGET } from './targets-model';
 
 export type { TargetSendOptions } from './send-parts';
 export type { ListedChats, TargetController } from './target-controller';
@@ -96,7 +96,7 @@ class HostTargets implements TargetController {
 
   dayHolder(): string | null {
     const all = this.state.all();
-    return (all.find((target) => target.dayTopic !== undefined) ?? all.find((target) => target.responder !== undefined))?.id ?? null;
+    return (all.find(({ id }) => id === PIA_TARGET) ?? all.find((target) => target.responder !== undefined) ?? all.find((target) => target.dayTopic !== undefined))?.id ?? null;
   }
 
   anyAttention(): boolean {

@@ -1,6 +1,7 @@
 // i18n: catalog
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { assistantNameProblem } from '../../../../shared/app-config';
+import { DEFAULT_STANDING_NAMES } from '../../../../shared/i18n';
 import { I18nPipe, I18nService } from '../../i18n';
 import { CommentAuthorService } from '../../services/comment-author.service';
 import { SettingsService } from '../../services/settings.service';
@@ -24,6 +25,7 @@ export class SettingsPiaCard {
   /** What the owner typed that cannot be a name; null: the stored one stands. */
   private readonly refused = signal<string | null>(null);
   private readonly stored = computed(() => this.settings.draft()?.assistant.name ?? '');
+  protected readonly shipped = DEFAULT_STANDING_NAMES['pia'];
   protected readonly speaksUp = computed(() => this.settings.draft()?.assistant.speaksUp !== false);
   protected readonly byPlugin = computed(() => this.i18n.isNamedByPlugin('pia'));
   /** The key of the reason it cannot be one. */
