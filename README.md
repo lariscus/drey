@@ -27,8 +27,8 @@ it up.
 - **MCP server.** Programs such as Claude Desktop, Claude Code or Cursor can search,
   read and change your notes. You see each change before it is made, and folders can
   be closed to them.
-- **Assistant.** A chat beside the note. It writes the changes you ask for, each with
-  Undo and a comparison, and proposes what it finds by itself. It works with a model
+- **Pia.** The assistant, a chat beside the note. She writes the changes you ask for, each
+  with Undo and a comparison, and proposes what she finds by herself. She works with a model
   on your own computer (LM Studio, Ollama and others) or a hosted one.
 - **Plugins.** Most of this is a plugin you can switch off, and you can
   [write your own](plugins/AUTHORING.md). A terminal and a connection to Blender are
@@ -79,7 +79,7 @@ Your notes are files on your computer. These things can leave it:
 - **Update check.** At the start Drey asks GitHub for the newest version. It sends no
   notes, no settings and no id.
 - **Pictures from the web.** A note that shows one requests it from that server.
-- **Models.** What you ask the Assistant, and the notes it reads for it, go to the
+- **Models.** What you ask Pia, and the notes she reads for it, go to the
   model you chose. A model on your own computer keeps them there. Folders can be
   marked *Private* or *Deny* to limit what a model may read.
 - **Web search and external MCP servers**, once you switch them on.
