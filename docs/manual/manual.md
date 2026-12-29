@@ -19,7 +19,7 @@ English; your notes can be in any language.
 6. [Tasks](#6-tasks)
 7. [Tags and search](#7-tags-and-search)
 8. [Templates and prompts](#8-templates-and-prompts)
-9. [The Assistant](#9-the-assistant)
+9. [Pia](#9-pia)
 10. [AI providers](#10-ai-providers)
 11. [Tools and MCP](#11-tools-and-mcp)
 12. [Git](#12-git)
@@ -115,11 +115,11 @@ Settings → [Workspace](#settings-workspace):
 | --- | --- |
 | `daily/` | daily notes, in a folder per year and month |
 | `templates/` | your templates, `daily.md` for new daily notes, `entry.md` for the entry block |
-| `templates/prompts/` | skills and prompts for the Assistant |
-| `chats/` | chats with the Assistant, one Markdown note each |
+| `templates/prompts/` | skills and prompts for Pia |
+| `chats/` | chats with Pia, one Markdown note each |
 | `attachments/` | pictures and files you paste or drop into a note; the folder is beside that note |
 | `.drafts/` | hidden: untitled tabs that were unsaved when Drey closed |
-| `.drey/` | the workspace's own file and settings, and what the Assistant [remembers](#memory) |
+| `.drey/` | the workspace's own file and settings, and what Pia [remembers](#memory) |
 
 Everything about the program itself (theme, shortcuts, connections) is kept in
 your user data folder, not beside your notes. See
@@ -129,11 +129,11 @@ your user data folder, not beside your notes. See
 
 Your notes work without any of these. Switch on what you want in Settings:
 
-- **The Assistant's model.** No language model is called until you turn one on.
+- **Pia's model.** No language model is called until you turn one on.
   See [AI providers](#10-ai-providers).
 - **The MCP server**, which lets another program read your notes. See
   [Tools and MCP](#11-tools-and-mcp).
-- **Web search and web fetch** for the Assistant.
+- **Web search and web fetch** for Pia.
 - **Terminal**, **Blender** and **Voice**, under *Panels and plugins*.
 - **The architecture of a project**, also there. See
   [The architecture of a project](#architecture).
@@ -163,7 +163,7 @@ whether a newer version exists. You can turn that off under Settings → *About*
   shows its path, a disk while there is something to save, the reading and
   writing mode, and the `⋯` menu.
 - **Right dock.** *Search* and *Tasks* are open and *Outline* is folded;
-  *Backlinks* and the *Assistant* wait as icons.
+  *Backlinks* and *Pia* wait as icons.
 - **Bottom dock.** Empty until you use it, for the Terminal for example.
 - **Status bar.** Words and characters of the note, a download in progress, and
   whatever a plugin reports.
@@ -177,7 +177,7 @@ The icons at the top of a dock open and close its panels. You can also:
   or close it,
 - drag the lines between panels, and the edge of a dock, to resize them.
 
-**Search**, **Tasks** and the **Assistant** can also stand among your documents:
+**Search**, **Tasks** and **Pia** can also stand among your documents:
 right-click the header → *Open as a tab*. *Back to the dock* in its header sends the panel
 home.
 
@@ -227,13 +227,12 @@ Files and from the command *Switch workspace…*.
 
 Each workspace remembers its open tabs and its panels. Switching asks about
 unsaved tabs first. Nothing that runs is stopped: terminals keep running, and an
-answer the Assistant is writing is finished in the chat it began in. A plugin
+answer Pia is writing is finished in the chat it began in. A plugin
 can mark a tile: a ring means something runs there, an orange dot that something
 waits for you.
 
 **New workspace…** is in the File menu, in the list of workspaces and in
-Settings. Besides the name you can give an icon, a few words *About* it (the
-Assistant gets them as context) and more folders:
+Settings. Besides the name you can give an icon, a few words *About* it (Pia gets them as context) and more folders:
 
 - **Add folder → Clone from URL…** clones a Git repository. Drey checks the
   address first; Files shows the progress. You can choose the folder name and
@@ -245,7 +244,7 @@ You can add folders later under Settings → Workspace → the workspace →
 *Folders*.
 
 **Read only** means that Drey changes nothing in the folder: not the editor, not
-the Assistant, not a connected program. Use it for an archive or for documents
+Pia, not a connected program. Use it for an archive or for documents
 of somebody else.
 
 **Share or move a workspace.** The workspace describes itself in
@@ -278,7 +277,7 @@ below; its name is the switcher, and the arrow before it folds it away.
 
 - New daily notes and quick capture go to the notes folder. Daily notes you
   already have are not moved.
-- Search, tags, tasks, links and the Assistant see the notes folder and the open
+- Search, tags, tasks, links and Pia see the notes folder and the open
   workspace, never the other workspaces.
 - Its tabs stay open when you switch workspaces.
 - **×** in Settings stops using it. The folder and its notes stay as they are.
@@ -339,7 +338,7 @@ silently: see [Save conflicts](#save-conflicts).
 ![The access card of a workspace with its Allow, Private and Deny lists](img/access-card.png)
 
 Every workspace has an access card in its settings: Settings → Workspace → the
-workspace → *Assistant access*. It decides which folders the Assistant and
+workspace → *Pia access*. It decides which folders Pia and
 connected programs may read:
 
 | List | Meaning |
@@ -354,7 +353,7 @@ before you use a hosted model, if it holds something the provider must not see.
 carries a small lock.
 
 - You decide which connection is trusted: *May read private folders* under
-  Settings → Assistant → *Model*. It is off until you switch it on, and goes off
+  Settings → *AI model*. It is off until you switch it on, and goes off
   again when the provider, the address or the key changes. Models whose name
   ends in `:cloud` or `-cloud` never count as trusted, because a local server
   only passes them on.
@@ -514,10 +513,10 @@ The comments button in the bar above the note counts the open cards. Its menu
 sets how much you see (*Simple markup*, *All markup*, *Hidden*), opens all cards
 and shows resolved ones.
 
-What the Assistant proposes stands in the text; see
-[Changes the Assistant proposes](#suggestions). Comments you wrote are not sent
+What Pia proposes stands in the text; see
+[Changes Pia proposes](#suggestions). Comments you wrote are not sent
 to it by themselves: the send button beside the comments button sends all new
-ones at once, and the Assistant answers in each card.
+ones at once, and Pia answers in each card.
 
 Comments are saved beside the note in `<note>.md.review.yaml`, an open format
 (MRSF) that some other editors read too. The file moves and is copied with the
@@ -627,7 +626,7 @@ plugins* → *Tasks*.
 
 Write `#tag` anywhere in a note. A tag belongs to the section it stands in, so
 one note can hold several topics. Slashes group tags: `#project/relaunch`. Drey
-suggests tags you already use. The Assistant sets tags too, in what it
+suggests tags you already use. Pia sets tags too, in what she
 [writes for you](#changes).
 
 ### The page of a topic
@@ -681,7 +680,7 @@ Accents make no difference: `cafe` also finds *Café*. Only a regular expression
 tells them apart. The quick switcher, the filter fields, the lists that open
 while you type and the search in a terminal compare the same way.
 
-`⋯` in the header has *Include chats*, to find chats with the Assistant
+`⋯` in the header has *Include chats*, to find chats with Pia
 too, and *Export results to a note*.
 
 With the keyboard, `Down` goes from the field into the list and `Enter` opens
@@ -715,7 +714,7 @@ you like. `Ctrl+T` opens the picker with a preview, and `Enter` inserts the
 template at the cursor. `/` followed by the name of a template works too.
 `{{date}}`, `{{time}}`, `{{datetime}}` and `{{title}}` are filled in.
 
-**Prompts** are texts you send to the Assistant again and again. They are
+**Prompts** are texts you send to Pia again and again. They are
 Markdown files in `templates/prompts/`: a title, a description and the prompt.
 
 ```markdown
@@ -726,10 +725,10 @@ Summarize the attached note. List the decisions first, then the open points
 with the person who takes care of them.
 ```
 
-Type `/` at the start of the Assistant's message field to choose one. Drey puts
+Type `/` at the start of Pia's message field to choose one. Drey puts
 the text into the field; you can change it before you send it.
 
-**Skills** are texts the Assistant may also use by itself; see
+**Skills** are texts Pia may also use by itself; see
 [Your skills](#your-skills).
 
 If a workspace has no prompts folder when Drey starts, Drey writes two files
@@ -741,11 +740,10 @@ are yours to edit or delete; deleted, they do not come back.
 ### Your skills {#your-skills}
 
 A *skill* is a text that says once how you want a kind of request answered: a
-report with a list of sources, the plan for a trip. When a request fits, the
-Assistant reads the skill by itself and answers that way.
+report with a list of sources, the plan for a trip. When a request fits, Pia reads the skill by itself and answers that way.
 
 **Making one.** Say so in a chat, for example *Create a skill for reports, with a
-list of sources*, or press **New skill** in Settings → Assistant → *Skills*. A
+list of sources*, or press **New skill** in Settings → Pia → *Skills*. A
 first draft opens beside the chat. Go on talking for as long as you like, or type
 into it. The draft has no effect yet. Make a skill in a chat without the web:
 after [text from others](#access) Drey asks before each change.
@@ -764,18 +762,18 @@ draft, the line says so before you press. On another computer that gets the file
 by sync, press once more. A skill has 20,000 characters at most, which is what a
 model reads of one.
 
-**Which skill is taken.** With each message the Assistant sees the name and the
+**Which skill is taken.** With each message Pia sees the name and the
 line *Used for* of each skill in use, 200 characters at most. That line decides:
 say in your own words for which requests the skill is meant, and what it is not
-for. The Assistant helps to sharpen it. Often one skill fits, sometimes two, never
-more than three. The folded line above the answer names those it was given, and
-the details of the answer open them. If none fits, it answers as always.
+for. Pia helps to sharpen it. Often one skill fits, sometimes two, never
+more than three. The folded line above the answer names those she was given, and
+the details of the answer open them. If none fits, she answers as always.
 
 **Choosing one yourself.** Type `/` and the name. The skill becomes a chip on the
 message, and its text goes along for certain, also with a model without tools. The
 text of a prompt goes into the field instead.
 
-**All your skills** are in Settings → Assistant → *Skills*, together with your
+**All your skills** are in Settings → Pia → *Skills*, together with your
 prompts. Switch *By itself* off, and a skill is used
 only with `/`. The list also says when one does not go along, for example because
 there are too many: about 2,400 characters fit in all.
@@ -791,20 +789,25 @@ open stay as you set them.
 
 ---
 
-## 9. The Assistant
+## 9. Pia
 
-![A chat in the Assistant panel](img/assistant-chat.png)
+![A chat in Pia panel](img/assistant-chat.png)
 
-The Assistant is a chat with a language model beside your notes. It can read
-them, answer questions about them and change them. It is optional: without a
-model the rest of Drey works as before. To use it, connect a model first (see
-[AI providers](#10-ai-providers)), then open the **Assistant** panel with its
+Pia is the assistant in Drey: a chat with a language model beside your notes. She can read
+them, answer questions about them and change them. To use her, connect a model first (see
+[AI providers](#10-ai-providers)), then open the **Pia** panel with its
 icon in the right dock.
 
-You can give it a **name** in Settings → Assistant → *Name*. It stands in chats and
-comments, and the Assistant answers to it. Comments it signed with another name
-remain its own. If a plugin has set the name, the field is grey and says so. In a note,
-`!` and this name mark an [errand](#errands).
+You can give her another **name** in Settings → Pia → *Name*. It stands in chats, comments and
+buttons, and she answers to it. Comments she signed with another name
+remain her own. In a note, `!` and this name mark an [errand](#errands).
+
+**Switching her off.** The switch *Pia* on the same page turns her off completely, at once: the panel,
+her shortcuts and buttons, reading aloud and dictating in the chat, errands, schedules and what she says by herself. No model
+is asked for her any more. A running answer ends. Your notes, search, git, web tabs, drawings and the
+[MCP server](#mcp-server) stay as they are. Your chats and her memory stay as files; the page says where,
+and the same switch brings her back. *Speaks by herself* turns off only what she says
+[without being asked](#plugin-abilities).
 
 ### Asking
 
@@ -812,11 +815,11 @@ Type into the field at the bottom and press `Enter`; `Shift+Enter` starts a new
 line.
 
 - **The open note goes along.** A chip above the field shows it; its × leaves it
-  out of the next message. A short note is sent whole. Of a long one the Assistant is
-  told the name and size, and it reads what it needs, unsaved changes included;
+  out of the next message. A short note is sent whole. Of a long one Pia is
+  told the name and size, and she reads what she needs, unsaved changes included;
   you see each read in the answer. Attached notes work the same way.
 - **A selection goes along too.** Select text in the note, and the chip
-  *Selection · n lines* appears. The Assistant then knows which passage you
+  *Selection · n lines* appears. Pia then knows which passage you
   mean.
 - **Attach more** with `@` and the name of a note, with the paperclip, or by
   pasting or dropping a picture. Files from your computer are copied into the
@@ -859,7 +862,7 @@ first; **+** starts a new one. The panel keeps the chat while you move through
 your notes. If the open document has chats of its own, a line at the top offers
 to open the latest.
 
-Chats are ordinary notes in the `chats/` folder. The Assistant gives each a
+Chats are ordinary notes in the `chats/` folder. Pia gives each a
 short title; a title you wrote is kept. Moving a chat out of the folder takes it
 off the list.
 
@@ -867,12 +870,12 @@ off the list.
 
 A long chat does not fit into the model's memory forever: when it gets too long,
 the oldest messages are no longer sent. They stay in the note. A line in the chat
-shows from where on it still reads.
+shows from where on she still reads.
 
-### What it remembers {#memory}
+### What she remembers {#memory}
 
 Say something that will still hold next week, about yourself or about the project: *I never work on
-Fridays*, *the acceptance is on 15 January*. The Assistant keeps it for later chats, also when you do not
+Fridays*, *the acceptance is on 15 January*. Pia keeps it for later chats, also when you do not
 ask for it. A row under the answer shows your sentence word for word, and **Undo** takes it back.
 
 - **Corrections.** Say what holds now: *the acceptance is on 29 January now*. The new line is kept, and
@@ -885,12 +888,12 @@ ask for it. A row under the answer shows your sentence word for word, and **Undo
 - **Private.** What you say in a chat that read a private folder is marked *Private*. Only a model that may
   read private folders gets it.
 
-What is about you goes along in every chat, in every workspace. Of the project the Assistant sees the
-titles and looks up the rest when it needs it. Lines do not run out: an old one stays until you
+What is about you goes along in every chat, in every workspace. Of the project Pia sees the
+titles and looks up the rest when she needs it. Lines do not run out: an old one stays until you
 correct or delete it. Only when a project holds more than 50, the ones that were used least may make room, and
 never one in your own words.
 
-Settings → Assistant → **Memory** lists everything, about you and about the open project. There you
+Settings → Pia → **Memory** lists everything, about you and about the open project. There you
 change a line, delete it, and bring back what was deleted or replaced. What waits for your word stands above it under
 **Save to memory?**, for example when an agent says that a line about the project is wrong: **Keep** puts the new
 line in the old one's place, **Drop** lets it go.
@@ -899,17 +902,17 @@ line in the old one's place, **Drop** lets it go.
 
 ![A profile](img/settings-assistant-profile.png)
 
-A profile is one way the Assistant works for you: a proofreader that is quick and changes
-nothing but spelling, a researcher that may use the web. Settings → Assistant → **Profiles**
+A profile is one way Pia works for you: a proofreader that is quick and changes
+nothing but spelling, a researcher that may use the web. Settings → Pia → **Profiles**
 lists them. **New profile** makes one, and a click on a row opens it:
 
 - **Name** stands in the menu of the chat and above its answers.
-- **Model** is the one connected in Settings → Assistant → *Model*, or one of its own from
+- **Model** is the one connected in Settings → *AI model*, or one of its own from
   the same provider or a plugin.
-- **Effort** and **Instructions** say how it works. The instructions are added to what
+- **Effort** and **Instructions** say how she works. The instructions are added to what
   every profile is told.
-- **Rights** say how it may change [notes](#11-tools-and-mcp), whether it may use the web, and which
-  plugins and plugin folders it may use. A new profile may use none of them until you
+- **Rights** say how she may change [notes](#11-tools-and-mcp), whether she may use the web, and which
+  plugins and plugin folders she may use. A new profile may use none of them until you
   switch them on.
 
 In the chat, the menu under the field picks the profile, once there is more than one. The
@@ -950,22 +953,22 @@ Then [install](#settings-voice) German, English or both, or one voice for both.
 The program runs only while it speaks, and without access to the network. Nothing
 that is spoken leaves your computer.
 
-### What the Assistant can read
+### What Pia can read
 
-It looks for what it needs in the open workspace and the notes folder: it lists
+She looks for what she needs in the open workspace and the notes folder: she lists
 files, searches for words and reads notes, and in a Git repository also code and
-the commit history. Which folders are open to it is decided by the workspace's
-[access card](#access). It can also look up how Drey works: this manual, the form
+the commit history. Which folders are open to her is decided by the workspace's
+[access card](#access). She can also look up how Drey works: this manual, the form
 of a task, and your [tags](#manage-tags) with the letters you chose. So you can
 ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
 and what you attach, and sees nothing else.
 
-It also reads **PDFs** and looks at **pictures** and scans:
-[what it reads in them](#assistant-files).
+She also reads **PDFs** and looks at **pictures** and scans:
+[what she reads in them](#assistant-files).
 
 ### Changes you ask for {#changes}
 
-Ask for a change, and the Assistant writes it into your note. You go on with the
+Ask for a change, and Pia writes it into your note. You go on with the
 finished text. If the tab had unsaved text, it stays unsaved; otherwise the
 change is saved.
 
@@ -983,11 +986,11 @@ above the note says how many places changed:
   keep.
 - **Done** ends the comparison and leaves the text as it is.
 
-When the Assistant writes a text or reworks one of yours, it also looks for tags
+When Pia writes a text or reworks one of yours, she also looks for tags
 that help you find the subject again: first one you already use, then a level
-below it, and a new one only when nothing fits. It keeps the tags that are there.
-Its tags are part of the change, so *Changes* shows them and *Undo* takes them
-back. For a corrected word it sets none.
+below it, and a new one only when nothing fits. She keeps the tags that are there.
+Her tags are part of the change, so *Changes* shows them and *Undo* takes them
+back. For a corrected word she sets none.
 
 If several requests changed the note, click the count to look at the last one or
 at all of them. In the chat a line names each changed note: click it to open the
@@ -1000,11 +1003,11 @@ goes back to the first text.
 
 ### Reports become notes {#reports}
 
-Ask for a report, an overview, a comparison or research, and the Assistant puts it
+Ask for a report, an overview, a comparison or research, and Pia puts it
 into a note of its own. In the chat stands a short summary, and below it a small card asks where the
 note goes:
 
-- **Folder** holds the Assistant's suggestion. Click it for the other folders of
+- **Folder** holds Pia's suggestion. Click it for the other folders of
   your workspace; the field at the top of the list filters them. *new folder* marks one that is
   made with the note.
 - **Name** is yours to change. If a note of that name exists, the card says so, and the button becomes
@@ -1013,7 +1016,7 @@ note goes:
 - **Create note** writes it, and a line in the chat opens it. **Keep in the chat**
   puts the text into the answer instead.
 
-The card asks each time, also when the Assistant may create notes freely. You can answer later:
+The card asks each time, also when Pia may create notes freely. You can answer later:
 the report waits in the chat, also after you closed Drey. If text from the web or a
 private folder went into it, the card says so.
 
@@ -1036,7 +1039,7 @@ chat has read a private folder and the note lies outside it, and after
 
 ### What a plugin adds {#plugin-abilities}
 
-A plugin can let the Assistant do more, for example start work or change something outside
+A plugin can let Pia do more, for example start work or change something outside
 Drey. When that changes or deletes something, a card stands under the answer. Its
 title and the lines below it say everything that goes to the plugin, and nothing happens until you
 click its button. If something leaves your computer or goes to another AI model that the title does
@@ -1048,31 +1051,31 @@ says that it may have been done, because nobody knows for sure. If something is 
 now, the card shows the new state and asks for another click.
 
 Before a plugin reaches the internet, you are asked, and only while the **Web** button is on.
-If you chose *Always allow*, Settings → Assistant → **Web** lists it under *Always allowed*, with **Ask again**.
+If you chose *Always allow*, Settings → Pia → **Web** lists it under *Always allowed*, with **Ask again**.
 After the chat has read a private folder, nothing goes out this way.
 
 What you look at in a plugin can stand as a mark above the message field, like an open
-note. A page of a plugin over one of your files counts as that thing, not as a note. The Assistant then knows how it stands with every message you send. **×** leaves it out. A chat
+note. A page of a plugin over one of your files counts as that thing, not as a note. Pia then knows how it stands with every message you send. **×** leaves it out. A chat
 you begin there belongs to it: the chat list shows it under that title while you look at it, and the
 chat stays as it is when you open something else. If the plugin is off or the thing is gone, the
 chat says so; you can still read it and go on without it.
 
-The Assistant speaks without being asked only when something in a plugin waits for you or is
-broken. It says so in the chat about it, or in the chat of the day, and never while you are writing
+Pia speaks without being asked only when something in a plugin waits for you or is
+broken. She says so in the chat about it, or in the chat of the day, and never while you are writing
 there. No AI model is used for that, and nothing is started. While the panel is closed, its icon
 gets a dot; in the chat list, a chat with something you have not seen says **1 open**.
 
 ### Errands in a note {#errands}
 
-You can leave a task for the Assistant right where you need the result. Write `!assistant`
-and what it should do, at the start of a line or in the middle of it:
+You can leave a task for Pia right where you need the result. Write `!pia`
+and what she should do, at the start of a line or in the middle of it:
 
 ```markdown
-- Ferry: !assistant add the departures after noon on 3 July
-- We leave at the start of the holidays (!assistant add the dates), by train.
+- Ferry: !pia add the departures after noon on 3 July
+- We leave at the start of the holidays (!pia add the dates), by train.
 ```
 
-The name you gave the Assistant works as well, without its spaces. Drey tints the
+Another name you gave her works as well, without its spaces, and so does `!assistant`. Drey tints the
 name, puts a start button beside the line, and counts the errands above the note.
 
 **Nothing starts by itself.** Click the button beside the line, or click the count: the
@@ -1082,7 +1085,7 @@ result then takes the place of the errand, the words before and after it stay, a
 change is marked with *Undo* like [any other](#changes). What came from the web carries a
 link to its page. The chat shows how it went.
 
-If the Assistant is not sure, or cannot look something up, the errand stays and the chat
+If Pia is not sure, or cannot look something up, the errand stays and the chat
 says what is missing. If only the web was switched off, the chat has the button **Turn on
 Web and ask again**.
 
@@ -1090,25 +1093,25 @@ An errand writes only at its own place. If it asks for a change elsewhere, that 
 waits as a [proposal](#suggestions), and you are asked before a new note is made. It never
 moves or deletes anything. It uses [your skills](#your-skills) like any question.
 
-- In code, in a quote and in the note's header, `!assistant` is plain text. Elsewhere write
-  `\!assistant` for that.
+- In code, in a quote and in the note's header, `!pia` is plain text. Elsewhere write
+  `\!pia` for that.
 - If the line changed since you looked at it, nothing starts, and Drey shows you the line.
 - In a folder marked as [text from others](#access), Drey shows the whole line and asks
   before it starts, and there is no *Start all*.
 - With *Notes* set to [Read only](#11-tools-and-mcp), Drey asks before it writes the result.
 - An errand starts only in a saved note. A model that cannot use tools cannot do errands.
 
-### Changes the Assistant proposes {#suggestions}
+### Changes Pia proposes {#suggestions}
 
 ![A proposed change shown in the text, with its reason and the buttons below](img/assistant-proposal.png)
 
-What you did not ask for, the Assistant only proposes, for example in a
+What you did not ask for, Pia only proposes, for example in a
 [review](#review). The proposal stands in the text: the old words struck out
 with the new ones after them, or *Now in the note* above *Proposed*. The reason
 is below. Your note stays as it is until you accept.
 
 - **Accept** writes this one place into the note. The bar above the note takes
-  it back with *Undo*, as any change of the Assistant.
+  it back with *Undo*, as any change of hers.
 - **Reject** leaves your text as it is.
 - Each place is decided on its own.
 - The bar above the note counts what is open. The arrows go from place to place,
@@ -1132,7 +1135,7 @@ above the diagram lets you see the version **before**, *Keep the change* or
 
 ### Having a note reviewed {#review}
 
-Ask the Assistant to review the open note, and each finding becomes a proposed
+Ask Pia to review the open note, and each finding becomes a proposed
 change you accept or reject.
 
 For plans and designs there is more. Add the line `kind: concept` to the note's
@@ -1147,7 +1150,7 @@ kind: concept
 The bar above the note then has a **Review** button. Choose one or more points
 of view: architecture, product, UX or implementation. Each reviews the note on
 its own and leaves its findings as proposed changes. In the chat of such a note
-the Assistant answers as a software architect, who weighs alternatives and says
+Pia answers as a software architect, who weighs alternatives and says
 what a decision costs.
 
 A plugin can keep what earlier work taught, and hand it to the architect and the
@@ -1157,17 +1160,17 @@ line comes again only when they have changed.
 
 ### Question cards and proposed views
 
-If the Assistant needs a decision from you, it may ask with a card: tick the
+If Pia needs a decision from you, she may ask with a card: tick the
 answers that fit or write your own, then *Send answers*. Ask for a
-[view](#views), for example *a view with the plan beside the open tasks*, and it
+[view](#views), for example *a view with the plan beside the open tasks*, and she
 shows a sketch of the arrangement with *Keep as view* and *Discard*.
 
-### How the Assistant writes {#writing-rules}
+### How Pia writes {#writing-rules}
 
 Drey gives the model a few rules, such as plain words and no filler. To add your
 own, write a file `.drey/prompts/owner-writing.md` in the workspace's main
 folder, for that workspace, or in the folder where Drey makes new workspaces,
-for all of them. Settings → Assistant → **Default prompts** lists the texts
+for all of them. Settings → Pia → **Default prompts** lists the texts
 Drey uses and opens these files for you.
 
 ---
@@ -1176,7 +1179,7 @@ Drey uses and opens these files for you.
 
 ![The model settings](img/settings-llm.png)
 
-Settings → Assistant → **Model** connects one model.
+Settings → **AI model** connects one model.
 
 1. Switch on **Use language models**.
 2. Choose a **Provider**.
@@ -1192,7 +1195,7 @@ Settings → Assistant → **Model** connects one model.
 | OpenRouter, Anthropic API, Z.ai GLM | at the provider; your question and the notes it reads are sent there |
 | Claude Code (CLI) | through the Claude Code program on your computer, with its own sign-in, at Anthropic |
 
-With **Claude Code** the Assistant has no tools: it sees the attached notes and
+With **Claude Code** Pia has no tools: she sees the attached notes and
 pictures and nothing else of your workspace, and proposes changes to the
 attached note.
 
@@ -1226,11 +1229,11 @@ sent nowhere else.
 
 ## 11. Tools and MCP
 
-### What the Assistant may do
+### What Pia may do
 
 ![The tool settings](img/settings-assistant-tools.png)
 
-Settings → Assistant → **Tools** sets what the model may do on its own.
+Settings → Pia → **Tools** sets what the model may do on its own.
 
 How far it may change notes is a right of its [profile](#profiles). **Notes** there has three levels:
 
@@ -1242,17 +1245,17 @@ How far it may change notes is a right of its [profile](#profiles). **Notes** th
 
 A deletion is always asked, and the file goes to the recycle bin.
 
-**Tasks** lets the Assistant answer questions about your tasks. **Templates**
-lets it read and write templates. A profile with *Read only* changes none. **Tool rounds per question** limits how often
-it may look something up or change something before it must answer: 50 times, or up to 200.
-When they are used up, it answers with what it has, and **Continue** stands under the
-answer. It goes on from there with as many rounds again. The same button stands there
+**Tasks** lets Pia answer questions about your tasks. **Templates**
+lets her read and write templates. A profile with *Read only* changes none. **Tool rounds per question** limits how often
+she may look something up or change something before she must answer: 50 times, or up to 200.
+When they are used up, she answers with what she has, and **Continue** stands under the
+answer. She goes on from there with as many rounds again. The same button stands there
 when the context window you entered for the model is nearly full, and when the model
 fails after it has already used tools; then the error stands beside it.
 
 ### Web search
 
-Settings → Assistant → **Web** lets the Assistant search the web and read pages.
+Settings → Pia → **Web** lets Pia search the web and read pages.
 Both are off at first.
 
 - **DuckDuckGo** needs no account but may stop working at any time.
@@ -1261,9 +1264,9 @@ Both are off at first.
 
 Once one of them is on, a **globe** appears under the message field. It decides
 for each question: off, and nothing leaves your computer through a tool; on, and
-the Assistant may search, read pages and use your MCP servers. With *Ask every
+Pia may search, read pages and use your MCP servers. With *Ask every
 time* you see each search before it is sent. When an answer needs the web and the
-globe is off, the Assistant says so instead of giving dates or prices from memory,
+globe is off, Pia says so instead of giving dates or prices from memory,
 and a button stands under the answer: **Turn on Web and ask again** switches the
 globe on and sends the same question once more. The new answer takes the place of
 the old one, unless the old one already changed something: then it stays, and the
@@ -1271,25 +1274,24 @@ new one follows below. If no search is set up, the button is **Set up web search
 and opens this page. A chat that has read private notes has no such button.
 
 **Pages that need a browser.** Some pages show their text only in a browser, or
-ask first whether you are a person. If the *Web browser* plugin is on, the
-Assistant opens such a page in a tab beside the chat. The toolbar there says what
-it does: *Assistant is reading*, *This page needs you* or *Read by the
-Assistant*. The square stops it.
+ask first whether you are a person. If the *Web browser* plugin is on, Pia opens such a page in a tab beside the chat. The toolbar there says what
+it does: *Pia is reading*, *This page needs you* or *Read by
+Pia*. The square stops it.
 
 If the page wants a person, a card in the chat says so. Do in the tab what the
 page asks, then press **Continue**. **Go on without it** leaves the page out. If
-you click or type in the page while the Assistant reads, it stops and waits for
+you click or type in the page while Pia reads, she stops and waits for
 you. Under the answer stands which page was read, and when.
 
-**Forms.** The Assistant can fill in a form and press a button, for example to
-reserve a place. Before it types the first letter, a card shows every field, what
+**Forms.** Pia can fill in a form and press a button, for example to
+reserve a place. Before she types the first letter, a card shows every field, what
 would stand in it, and the button. *Also sent* names what the form sends unseen,
 *Goes to* another site it is sent to. **Allow once** does exactly that, **Deny** does
 nothing. If the page changes meanwhile, you are asked again. Passwords, codes and
 payment details you type yourself.
 
-With Settings → Assistant → **Search forms without asking** it uses a search form
-on its own, three times for each message of yours: dates, numbers, choices and
+With Settings → Pia → **Search forms without asking** she uses a search form
+on her own, three times for each message of yours: dates, numbers, choices and
 search words you wrote. Everything else is still asked, and so is a search on a site where you may be signed in.
 
 These tabs know none of your sign-ins from other browser tabs, and pages in them
@@ -1303,56 +1305,55 @@ Behind a company proxy Drey takes the one Windows names, and logs in with your
 Windows account where it asks for that. A proxy that wants another password
 stays closed, and the tab says so.
 
-**Your own web tabs.** While the globe is on, the Assistant can also read web
+**Your own web tabs.** While the globe is on, Pia can also read web
 pages you have open in Drey, when your question is about one: *I have our booking
-open, when do we have to be there?* It lists your tabs and reads the one it needs;
+open, when do we have to be there?* She lists your tabs and reads the one she needs;
 the chat shows both. The text goes to the provider of your model. Reading changes
 nothing in your tab, and shows it neither what you typed there nor passwords.
 
-**Let it use your tab.** If it has to do something there, a card asks for a
-release, for this chat and this tab. On a web site it then opens links on its own
+**Let her use your tab.** If she has to do something there, a card asks for a
+release, for this chat and this tab. On a web site she then opens links on her own
 and shows a card before it fills in or presses anything. In an app of your own on
-this computer (`localhost`) it does everything without asking, also delete, in
+this computer (`localhost`) she does everything without asking, also delete, in
 every tab at that address. For a number in your network such as `192.168.1.20`,
 tick *This is my own app* on the card if you want the same in that tab; a name such
-as `intranet` it can only read. If the chat read a tab of another site, it asks there
-too before it fills in or presses anything. It never enters passwords, keys or
+as `intranet` she can only read. If the chat read a tab of another site, she asks there
+too before she fills in or presses anything. She never enters passwords, keys or
 payment details. Of other fields the provider gets choices, dates, short numbers and
-what you or the Assistant filled in since your release; of an app on this computer all
+what you or Pia filled in since your release; of an app on this computer all
 texts, but nothing that looks like a key or a card number. An app that signs you in at
 another address, or uses two ports, asks for a new release each time.
 
-The toolbar shows *Assistant may use this tab* while the release holds. If you
-click, type or scroll in the page, it stops until you press **Continue** or write
+The toolbar shows *Pia may use this tab* while the release holds. If you
+click, type or scroll in the page, she stops until you press **Continue** or write
 the next message. The square ends the release, and so does **Stop** in the chat or a
 page of another site. For a number in your network it also ends when the computer
-wakes up or is in another network. After you click or type in a page yourself, it can
-send what was typed there, also what the Assistant typed.
+wakes up or is in another network. After you click or type in a page yourself, she can
+send what was typed there, also what Pia typed.
 
-After that, this chat opens only addresses that a search found or you wrote. It asks
-before it opens a linked page, calls an MCP tool or changes a note. Links in its
+After that, this chat opens only addresses that a search found or you wrote. She asks
+before she opens a linked page, calls an MCP tool or changes a note. Links in her
 answers show the whole address.
 
-**Blocked sites.** Enter here what the Assistant must never read, such as your bank:
-Settings → Assistant → **Blocked sites** → **Open file** opens a text file with one
+**Blocked sites.** Enter here what Pia must never read, such as your bank:
+Settings → Pia → **Blocked sites** → **Open file** opens a text file with one
 site per line. `harborbank.example` closes `online.harborbank.example` too. Save the
 file, and it holds at once. The list is the only lock: a site that is not in it
-can be read. It holds for *Point at an element* and for the Assistant's own pages
-as well. If a line is not a site, or the file is gone or empty, the Assistant reads
+can be read. It holds for *Point at an element* and for Pia's own pages
+as well. If a line is not a site, or the file is gone or empty, Pia reads
 no page and no tab until you correct it; Settings names the line.
 
-### MCP servers for the Assistant
+### MCP servers for Pia
 
 MCP is a common way to give a language model more tools. Under Settings →
-Assistant → **MCP servers** you add a server, either a command on your computer
+Pia → **MCP servers** you add a server, either a command on your computer
 or a web address. Its tools are used only while the globe is on, and by default
 each call is asked.
 
 ### Plugin folders {#plugin-folders}
 
 Some AI programs use plugins in the open Agent Plugins format: a folder with a `plugin.json`,
-texts for the model (`skills/<name>/SKILL.md`) and servers that offer tools (`mcp.json`). The
-Assistant can use such a folder too. Under Settings → Assistant → **Plugin folders**, press
+texts for the model (`skills/<name>/SKILL.md`) and servers that offer tools (`mcp.json`). Pia can use such a folder too. Under Settings → Pia → **Plugin folders**, press
 **Add folder…** and choose it.
 
 Drey first shows you all of it: each skill with its text, and for each server the program it
@@ -1643,9 +1644,9 @@ move each box and arrow. *Undo* in the note brings the Mermaid text back. What
 you changed in draw.io cannot be turned into Mermaid again. The button is grey
 when the text has a mistake or the note cannot be changed; its tooltip says why.
 
-**The Assistant and drawings.** Ask for a drawing "as draw.io" and the Assistant
+**Pia and drawings.** Ask for a drawing "as draw.io" and Pia
 makes the file at once. The drawing in front goes with your message, as a note
-does (one in a `.png` does not: name it). In it the Assistant can rename, add,
+does (one in a `.png` does not: name it). In it she can rename, add,
 connect and remove boxes and arrows. Everything else stays where you put it. It
 cannot move boxes or change colors and shapes. The change is shown above the
 drawing: new and changed parts are green, removed ones pale red. *Before* shows
@@ -1677,13 +1678,13 @@ addresses.
 - **Text in pictures**: right-click a picture → *Recognize text*. This needs a
   connected model that can see pictures. The picture goes to that model made smaller and
   without the place and the camera a photo names, so very small print in a large scan can be lost.
-- **PDFs** open in a tab. The Assistant can [read their text](#assistant-files).
+- **PDFs** open in a tab. Pia can [read their text](#assistant-files).
 - **Office files** open in their own program; see
   [Files from outside](#files-from-outside).
 
-### What the Assistant reads in them {#assistant-files}
+### What Pia reads in them {#assistant-files}
 
-**PDFs.** The Assistant reads the text of a PDF that lies in an open folder, one you attach
+**PDFs.** Pia reads the text of a PDF that lies in an open folder, one you attach
 with the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
 read part by part, and the line of the step says which pages were read, for example
 *paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Three things it cannot do:
@@ -1696,13 +1697,13 @@ A PDF that is only open in a tab does not go along by itself: attach it. A model
 use tools cannot read a PDF; Drey then says that it left the file out.
 
 **Scans.** A scan has no text, only pictures of its pages. The step then says *lease.pdf has no
-text*, and the Assistant looks at the pages instead, four at once at most: *Looked at lease.pdf,
+text*, and Pia looks at the pages instead, four at once at most: *Looked at lease.pdf,
 pages 1 to 4 of 19*. It says which pages it has not seen, and you can let it go on. It looks in
 the same way at a page with a drawing, and at a PDF in Japanese, Chinese or Korean whose
 text cannot be read. A page that cannot be drawn whole is not sent, and the chat says so. A model that cannot use tools gets the first four pages of a
 scan you attach. A scan behind a web address has to be saved first.
 
-**Pictures.** When the answer is in a picture, the Assistant looks at it: *What did the harbour
+**Pictures.** When the answer is in a picture, Pia looks at it: *What did the harbour
 cost? The invoice is harbour-invoice.png.* The picture goes to the model of the chat, made
 smaller and without the place and the camera a photo names. For a page of a scan the same holds. The step *Looked at
 harbour-invoice.png* shows the very picture that was sent, as long as the file is unchanged. A
@@ -1717,7 +1718,7 @@ larger than 50 MB or 64 million points is not opened.
 - It looks again when a later question needs the picture.
 - Compare numbers and names with the picture: a model can misread them.
 
-**A picture of a web page.** With the globe on, the Assistant can put a picture of a page it
+**A picture of a web page.** With the globe on, Pia can put a picture of a page she
 opened into a note: *Put the evening photo from that page under Monday.* A card shows the
 picture, its page, its author and its licence as far as the page names them, the day and the place.
 *Insert* writes it; *Cancel* leaves the note as it is.
@@ -1725,10 +1726,10 @@ picture, its page, its author and its licence as far as the page names them, the
 - The picture is saved in `attachments` beside the note, at most 2,560 points long. Under it
   stand the caption, the author, the page, the license and the day.
 - Whether you may use a picture, Drey cannot say. *License: Not stated on the page* means that
-  the page names none, or that the Assistant found none.
+  the page names none, or that Pia found none.
 - PNG, JPEG, GIF (its first picture) and WebP can be inserted, SVG and AVIF cannot.
 - Undo in the note takes the picture out; its file stays in `attachments`.
-- An image that lies in the web and that the Assistant writes into a note becomes a link, so
+- An image that lies in the web and that Pia writes into a note becomes a link, so
   that no site hears of it when you open the note. A Mermaid diagram that
   would load something from the web is not written.
 
@@ -1752,7 +1753,7 @@ your computer can run code in Blender.
 - The *Blender* panel shows the scene and a current picture, and *Proof render*
   renders through the project's camera. The *Properties* panel changes switches
   of the scene.
-- The speech bubble in the panel opens a chat about the scene. The Assistant can
+- The speech bubble in the panel opens a chat about the scene. Pia can
   look at it, change switches, render and run scripts. You see every script
   before it runs and allow or deny it.
 - In Files, right-click a script → *Run in Blender*, a model → *Import into
@@ -1998,7 +1999,8 @@ setting on any page. `Esc` closes the settings.
 | Page | What you set there |
 | --- | --- |
 | [Appearance](#settings-appearance) | theme, colors, font, text size, tabs, PlantUML |
-| Assistant | its [name](#9-the-assistant), the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [skills](#your-skills), [default prompts](#writing-rules) |
+| Pia | [her switch and her name](#9-pia), [profiles](#profiles), [tools, web and MCP servers](#11-tools-and-mcp), [memory](#memory), [skills](#your-skills), [default prompts](#writing-rules) |
+| AI model | the [provider and the model](#10-ai-providers) |
 | Daily notes | whether today's note opens at the start, the entry block |
 | [Keyboard shortcuts](#settings-keyboard-shortcuts) | the keys of every command |
 | MCP server | [access for other programs](#mcp-server) |
@@ -2044,13 +2046,13 @@ Keys the editor itself needs, such as copy and undo, cannot be changed.
 
 **Workspaces** lists yours. Click one for its page:
 
-- **Name, icon, color** and **About**, a few sentences the Assistant gets as
+- **Name, icon, color** and **About**, a few sentences Pia gets as
   context.
 - **Project language**: the language in which documents and notes are written for
   this workspace.
 - **Folders**: add, remove or locate folders, switch them to *Read only*, choose
   the branch of a repository.
-- **Assistant access** and **Repository tools**: see
+- **Pia access** and **Repository tools**: see
   [What a language model may read](#access).
 - **Notes in the main folder**: other folders for templates, prompts, chats and
   daily notes. Existing files are not moved.
@@ -2174,7 +2176,7 @@ until you send them they are kept as a draft, and with a model on the web they g
 there when you send them. While it listens, and for five minutes after, the
 recognition takes about 1 GB of memory.
 
-### Talking with the Assistant {#talking}
+### Talking with Pia {#talking}
 
 With a voice and the speech recognition installed, you can talk with the chat. Press the
 button with the sound waves in the message field, between the loudspeaker and the
@@ -2286,8 +2288,8 @@ and Settings → *Keyboard shortcuts* changes them.
 | Notes, templates, chats, attachments | in your workspace's folders, as ordinary files |
 | Comments on a note | beside it, `<note>.md.review.yaml` |
 | The description of a workspace | `.drey/workspace.md` in its main folder |
-| What the Assistant remembers about you | `.drey/pia/` in the folder for new workspaces |
-| What it remembers about a project | `.drey/memory/` in its main folder; in a git repository each change is a commit |
+| What Pia remembers about you | `.drey/pia/` in the folder for new workspaces |
+| What she remembers about a project | `.drey/memory/` in its main folder; in a git repository each change is a commit |
 | Program settings and encrypted API keys | `app-config.json` in the user data folder |
 | The list of your workspaces and folders | `workspace-config.json` and `vault-config.json` in the user data folder |
 | Earlier versions of notes | `history/` in the user data folder |
@@ -2304,11 +2306,11 @@ workspace…* there. API keys have to be entered again.
 
 ## 22. Troubleshooting
 
-- **The Assistant does not answer.** Check in Settings → Assistant that *Use
+- **Pia does not answer.** Check in Settings → AI model that *Use
   language models* is on and a model is chosen, then *Test connection*. The *Request
   log* on that page shows the exact error. 401 or 403 means the API key is wrong.
-- **The Assistant says it cannot read or change a note.** Look at *Notes* in
-  Settings → Assistant → *Profiles*, in the profile of the chat, and at the workspace's [access card](#access).
+- **Pia says she cannot read or change a note.** Look at *Notes* in
+  Settings → Pia → *Profiles*, in the profile of the chat, and at the workspace's [access card](#access).
 - **A program connected over MCP changes nothing.** Its change waits for your
   answer in Drey's window.
 - **New files from another program do not appear.** Choose *Refresh* in the menu

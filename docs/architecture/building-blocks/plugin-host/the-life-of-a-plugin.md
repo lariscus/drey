@@ -12,7 +12,7 @@ A folder lies on the disk. An hour later it is a panel, a command and a page in 
 
 **A plugin that fails takes nobody with it.** It is set aside with its error, and the next one is started. A plugin that does not finish its start is set aside too, after 30 seconds.
 
-**What is there is decided once, at the start.** During a session no plugin is added. That is why installing, removing and switching on wait for a restart.
+**What is there is decided once, at the start.** During a session no plugin is added. That is why installing, removing and switching on wait for a restart. Only [Pia](#switched-off-and-on) is switched during a session.
 
 ## The stations
 
@@ -48,6 +48,7 @@ A folder without a valid manifest does not appear in the list at all. So if your
 | `PluginHost` | the order of the main parts, and what becomes of one that fails | |
 | `PluginHostService` | the same for the window parts | |
 | `PluginApiFactory` | what a window part can do, and that each registration is noted | |
+| `LiveSwitch` | when the main part of Pia ends and starts during a session | the same for any other plugin |
 | `PluginCatalogService` | what the settings show: the list, what is switched off, whether a restart is due | |
 | `PluginInstaller` | whether a package may be installed, and how it takes the place of the old one | when it runs: at the next start |
 | `PluginConfigStore` | how the settings of a plugin are read and written | what is in them |
@@ -144,7 +145,9 @@ You take the check mark away. Settings are saved by themselves, so there is noth
 
 *Why not both?* The main part of a plugin can have changed much that nobody can take back safely while others are using it: tools for models, search, running programs. A restart is certain, and it is needed rarely.
 
-Switching on always needs a restart, because activation takes place only once.
+Switching on needs a restart, because activation takes place only once.
+
+**Pia is the one exception.** Her plugin, `assistant`, follows its switch at once, off and on, in both processes. `LiveSwitch` ends or starts the main part as soon as the settings are saved, one switch after the other. A question about plugins waits until it is done. [Why](../../../09_architecture_decisions/0219-pia-is-switched-by-the-switch-of-her-plugin-at-once.md)
 
 ## Updated
 
@@ -205,6 +208,7 @@ Before the window closes, each plugin may write and may object. After that the p
 | **A plugin that fails leaves nothing behind**, its stylesheet included. | Its rules would change the look of all others. | `plugin-disable.spec.ts` |
 | **No code of a plugin runs before the checks are over.** | A plugin that is switched off would still have done something. | `plugin-discovery.spec.ts` for the checks |
 | **A request from the window about plugins waits for `activationDone`.** | The window would see half of the plugins. | *nothing* |
+| **Pia's main part can end and start again in one session.** | Her switch does it. | `live-switch.spec.ts` |
 | **An update stops before it replaces the folder if the settings cannot be read.** | They would be gone. | `plugin-installer.spec.ts` |
 
 ## What is not good yet
@@ -214,4 +218,5 @@ Before the window closes, each plugin may write and may object. After that the p
 ## Architecture decisions
 
 - [Plugins at run time](../../../09_architecture_decisions/0044-runtime-plugin-system.md)
+- [Pia's switch holds at once](../../../09_architecture_decisions/0219-pia-is-switched-by-the-switch-of-her-plugin-at-once.md)
 - [The window comes first](../../../09_architecture_decisions/0061-window-first-startup.md)
