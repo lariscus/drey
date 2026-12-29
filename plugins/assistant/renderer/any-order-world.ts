@@ -44,7 +44,6 @@ function parts(): ConversationComposer {
     attachments: () => attached,
     attach: (one) => void (attached = [...attached, one]),
     detach: (one) => void (attached = attached.filter((other) => other !== one)),
-    taken: (sent) => void (attached = attached.filter((one) => !sent.includes(one))),
   };
 }
 

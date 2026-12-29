@@ -58,7 +58,7 @@ function headButton(api: ConversationPanelApi, look: { readonly className: strin
   return button;
 }
 
-/** The head: who answers (the conversation's own words, the day's, or its name; req-813) and the three controls. */
+/** The head: who answers (the conversation's own words, or its name; req-813) and the three controls. */
 function mountHead({ api, targets, headParts, place }: PanelDeps, list: ChatList): Head {
   // req-693 (concept D30): one step back to the chat he came from, wherever he moved to another chat on purpose.
   const back = headButton(api, { className: 'chat-back', icon: 'arrow-left', label: api.i18n.t('conversation.head.back') }, () => void place.back());
@@ -72,7 +72,7 @@ function mountHead({ api, targets, headParts, place }: PanelDeps, list: ChatList
     if (target === null) {
       return api.i18n.t('conversation.title');
     }
-    return target.head?.() ?? (target.dayTopic !== undefined ? api.i18n.t('conversation.head.on_day') : target.label);
+    return target.head?.() ?? target.label;
   };
   return {
     render: (listOpen) => {

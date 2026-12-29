@@ -1,16 +1,12 @@
 /**
- * What the Assistant keeps of the base composer (req-945 B2, SDK 1.172 / 1.174): in its own chat the note and
- * selection chips, the files, unsaved tabs and images he attached, staging on paste and drop, the attach rows and the
- * queue; as a guest in a conversation that takes one (Pia's day) the open document's chip with its chats, the same
- * attachments and the `@` completion over the vault's notes. What is attached stays in its own chat until he takes it
- * off; in another's it goes with the message that carried it.
+ * What the Assistant keeps of the base composer (req-945 B2, SDK 1.172 / 1.174): the note and selection chips, the
+ * files, unsaved tabs and images he attached, staging on paste and drop, the attach rows and the queue. What is
+ * attached stays until he takes it off.
  */
-import type { ComposerAttachSection, ConversationComposer, ConversationTarget, DreyPluginApi, TurnAttachment } from '../../../shared/plugin-api/renderer';
+import type { ComposerAttachSection, ConversationComposer, DreyPluginApi, TurnAttachment } from '../../../shared/plugin-api/renderer';
 import { withNamedSigns } from '../../../shared/architecture-change/hidden-signs';
 import { attachSections } from './attach-menu.js';
-import { fileMentions } from './composer-seams.js';
 import { createFileStager } from './composer-staging.js';
-import { DOCUMENT_CHATS } from './context-providers.js';
 import { openFilePicker, type VaultLists } from './picker-file.js';
 import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
@@ -68,9 +64,13 @@ function detach(parts: MessageParts, attachment: TurnAttachment): void {
   }
 }
 
-/** What both composers share: the open note, the attachments, staging, the attach rows. */
-function commonParts(deps: ChatComposerDeps): Pick<ConversationComposer, 'note' | 'noteVault' | 'dropNote' | 'attachments' | 'attach' | 'detach' | 'stage' | 'attachSections' | 'onChange'> {
-  const { api, state } = deps;
+/** Whether something rides the next message: the open note or its selection, an attachment, a thing, a skill. */
+export const carries = ({ parts, things }: Pick<AssistantState, 'parts' | 'things'>): boolean =>
+  (parts.noteIncluded() && parts.notePath() !== null) || parts.selection() !== null || [parts.extraFiles(), parts.scratchFiles(), parts.images(), things.all(), parts.skills.all()].some((one) => one.length > 0);
+
+/** The composer parts of the Assistant's own chat. */
+export function createChatComposer(deps: ChatComposerDeps & { readonly unread: Pick<UnreadChats, 'typing'> }): ConversationComposer {
+  const { api, state, shared, unread } = deps;
   const stage = createFileStager(api, state);
   return {
     note: () => (state.parts.noteIncluded() ? state.parts.notePath() : null),
@@ -86,14 +86,6 @@ function commonParts(deps: ChatComposerDeps): Pick<ConversationComposer, 'note' 
     stage: (files) => stage(files),
     attachSections: () => sections(deps),
     onChange: (listener) => state.subscribe(listener),
-  };
-}
-
-/** The composer parts of the Assistant's own chat. */
-export function createChatComposer(deps: ChatComposerDeps & { readonly unread: Pick<UnreadChats, 'typing'> }): ConversationComposer {
-  const { api, state, shared, unread } = deps;
-  return {
-    ...commonParts(deps),
     noteRefused: () => state.parts.noteRefusal(),
     // req-490: the open note's selection rides the next question only while its chip shows; it keeps its file.
     selection: () => {
@@ -119,26 +111,4 @@ export function createChatComposer(deps: ChatComposerDeps & { readonly unread: P
       }
     },
   };
-}
-
-/** The parts the Assistant offers other conversations that take a guest's; one per target, so the composer keeps it. */
-export function createGuestParts(deps: ChatComposerDeps): (target: ConversationTarget) => ConversationComposer {
-  const { state, lists } = deps;
-  const base = commonParts(deps);
-  const parts = (keepsDay: boolean): ConversationComposer => {
-    // req-813: the open document rides into the day's conversation too — it binds the message to it.
-    const note = (): string | null => (keepsDay ? base.note() : null);
-    return {
-      ...base,
-      note,
-      selection: () => null,
-      dropSelection: () => undefined,
-      reference: () => (note() === null ? { on: [] } : { on: [DOCUMENT_CHATS], options: { [DOCUMENT_CHATS]: state.docChats().map((chat) => ({ path: chat.path, title: chat.title })) } }),
-      mentions: async (query) => fileMentions(await lists.files.ensureLoaded(), query),
-      taken: (attachments) => attachments.forEach((one) => base.detach(one)),
-    };
-  };
-  const ofDay = parts(true);
-  const ofOther = parts(false);
-  return (target) => (target.dayTopic === undefined ? ofOther : ofDay);
 }

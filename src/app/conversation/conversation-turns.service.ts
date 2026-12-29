@@ -27,13 +27,12 @@ import {
   type AdaptedTarget,
 } from '../../../shared/conversation';
 import { admittedBlocks, judgedFileOf } from './judged-blocks';
-import { bindingTarget } from './private-target';
 
 /** The main process's half of a turn, as the preload offers it. */
 export interface ConversationTurnsBackend {
   conversationTurn(responderId: string, turn: TurnRequest, caller?: string): Promise<TurnResult>;
   conversationCancel(turnId: string): Promise<boolean>;
-  conversationAdmit(attachments: readonly TurnAttachment[], selections?: readonly TurnSelectionFile[], targetId?: string): Promise<AdmittedAttachments>;
+  conversationAdmit(attachments: readonly TurnAttachment[], selections?: readonly TurnSelectionFile[]): Promise<AdmittedAttachments>;
   onConversationSink(listener: (event: TurnSinkEvent) => void): () => void;
 }
 
@@ -245,7 +244,7 @@ export class ConversationTurnsService {
     const unchecked = (path: string): RefusedAttachment => ({ path, reason: 'unchecked' });
     let admitted: AdmittedAttachments = { admitted: [], refused: attachments.map((one) => unchecked(one.kind === 'image-data' ? one.mime : one.path)), selections: selections.map((one) => unchecked(one.path)) };
     try {
-      admitted = await this.backend().conversationAdmit(attachments, selections, target.id);
+      admitted = await this.backend().conversationAdmit(attachments, selections);
     } catch (error) {
       console.warn('the attachments of a turn could not be admitted; it goes without them:', error);
     }
@@ -253,7 +252,7 @@ export class ConversationTurnsService {
     if (signal.aborted) {
       return { text: '', cancelled: true };
     }
-    const result = await runTargetTurn(bindingTarget(target, admitted), { ...turn, ...(blocks === undefined ? {} : { blocks }), ...(turn.attachments === undefined ? {} : { attachments: admitted.admitted }) }, signal);
+    const result = await runTargetTurn(target, { ...turn, ...(blocks === undefined ? {} : { blocks }), ...(turn.attachments === undefined ? {} : { attachments: admitted.admitted }) }, signal);
     const refused = [...admitted.refused, ...(admitted.selections ?? [])];
     return refused.length === 0 ? result : { ...result, refused };
   }

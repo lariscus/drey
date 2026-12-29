@@ -23,7 +23,7 @@ import { memoryStorage } from './draft-storage-fake';
 
 /**
  * req-938, req-945 B2: the one conversation host — Pia's conversation in a panel of the base,
- * started on her day, reached by `conversations.select`, her commands in the `/` menu, a message sent as typed.
+ * reached by `conversations.select`, a message sent as typed.
  */
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -46,9 +46,8 @@ function pia(): ConversationTarget & { readonly sent: string[] } {
   let thread: ConversationThread = { id: 's-1', title: 'Today', messages: [{ id: 'm-1', role: 'agent', text: 'Morning.' }] };
   return {
     sent,
-    id: 't.mc',
+    id: 'assistant.chat',
     label: 'Pia',
-    dayTopic: 'day',
     stops: true,
     thread: () => Promise.resolve(thread),
     send: (text: string) => {
@@ -58,8 +57,6 @@ function pia(): ConversationTarget & { readonly sent: string[] } {
     },
     act: () => Promise.resolve(thread),
     newThread: () => Promise.resolve({ id: null, title: 'New chat', messages: [] }),
-    commands: () => [{ id: 'fresh', label: 'Start a fresh session' }],
-    runCommand: () => Promise.resolve(thread),
   } as unknown as ConversationTarget & { readonly sent: string[] };
 }
 
@@ -68,7 +65,7 @@ function world(initial: readonly ConversationTarget[]) {
   const cancelled: string[] = [];
   let targets = [...initial];
   const targetListeners = new Set<() => void>();
-  let selectListener: (id: string, topic?: string, chat?: string | null) => void = () => undefined;
+  let selectListener: (id: string, chat?: string | null) => void = () => undefined;
   const strips: ConversationStrip[] = [];
   const sources: SlashSource[] = [];
   let widget: PluginWidgetContrib | null = null;
@@ -115,7 +112,7 @@ function world(initial: readonly ConversationTarget[]) {
         targetListeners.add(listener);
         return () => targetListeners.delete(listener);
       },
-      onSelect: (listener: (id: string, topic?: string, chat?: string | null) => void) => {
+      onSelect: (listener: (id: string, chat?: string | null) => void) => {
         selectListener = listener;
         return () => undefined;
       },
@@ -157,7 +154,7 @@ function world(initial: readonly ConversationTarget[]) {
     },
     parts: { targets: () => targets, strips: () => strips, dictation: () => null, microphone: () => Promise.resolve('allowed' as const), dialog: { open: () => false, onChange: () => () => undefined }, partsOf: () => null, onChange: () => () => undefined },
     strips,
-    select: (id: string, topic?: string, chat?: string | null) => selectListener(id, topic, chat),
+    select: (id: string, chat?: string | null) => selectListener(id, chat),
     register: (target: ConversationTarget) => {
       targets = [...targets, target];
       targetListeners.forEach((listener) => listener());
@@ -177,14 +174,14 @@ function mount(w: ReturnType<typeof world>): { body: HTMLElement; title: HTMLEle
 }
 
 describe('the conversation host in the base (req-938)', () => {
-  it('registers the panel under the Assistant\'s id, opens on the day the tickets plugin keeps, and names it in the head', async () => {
+  it('registers the panel under the Assistant\'s id, opens on her chat, and names it in the head', async () => {
     const target = pia();
     const w = world([target]);
     const stop = activateConversationHost(w.api, w.parts);
     expect(w.widget().id).toBe(CONVERSATION_PANEL);
     const { title } = mount(w);
     await settle();
-    expect(title.textContent).toBe(i18n.t('conversation.head.on_day'));
+    expect(title.textContent).toBe('Pia');
     expect(w.entries().some((entry) => JSON.stringify(entry).includes('Morning.'))).toBe(true);
     stop();
   });
@@ -202,7 +199,7 @@ describe('the conversation host in the base (req-938)', () => {
 
   it('D-293: a vault change asks again about a stored draft: a deleted chat takes its draft with it', async () => {
     const storage = memoryStorage();
-    storage.items.set(`${DRAFT_PREFIX}t.mc|s-1`, 'stored');
+    storage.items.set(`${DRAFT_PREFIX}assistant.chat|s-1`, 'stored');
     let state: ConversationPrivacy = 'open';
     const w = world([pia()]);
     const stop = activateConversationHost(w.api, w.parts, { storage, privacyOf: async () => state });
@@ -217,7 +214,7 @@ describe('the conversation host in the base (req-938)', () => {
 
   it('D-293: what he types while the chat is being read stands in the input when it is there, behind its draft', async () => {
     const storage = memoryStorage();
-    storage.items.set(`${DRAFT_PREFIX}t.mc|s-1`, 'stored');
+    storage.items.set(`${DRAFT_PREFIX}assistant.chat|s-1`, 'stored');
     const target = pia();
     const thread = await target.thread();
     let arrive: (thread: ConversationThread) => void = () => undefined;
@@ -236,7 +233,7 @@ describe('the conversation host in the base (req-938)', () => {
 
   it('D-293: a chat off screen that a phone turn made private loses its stored draft: the engine announces the session it wrote', async () => {
     const storage = memoryStorage();
-    storage.items.set(`${DRAFT_PREFIX}t.mc|elsewhere.md`, 'stored');
+    storage.items.set(`${DRAFT_PREFIX}assistant.chat|elsewhere.md`, 'stored');
     let state: ConversationPrivacy = 'open';
     const w = world([pia()]);
     const stop = activateConversationHost(w.api, w.parts, { storage, privacyOf: async () => state });
@@ -251,17 +248,8 @@ describe('the conversation host in the base (req-938)', () => {
   it('`conversations.select` turns to the chat asked for and shows the panel', async () => {
     const w = world([pia()]);
     const stop = activateConversationHost(w.api, w.parts);
-    w.select('t.mc', 'T-0012');
+    w.select('assistant.chat');
     expect(w.revealed).toEqual([CONVERSATION_PANEL]);
-    stop();
-  });
-
-  it("lists the target's commands in the `/` menu, none for another conversation", async () => {
-    const w = world([pia()]);
-    const stop = activateConversationHost(w.api, w.parts);
-    const [source] = w.sources;
-    expect((await source!.items('', { responderId: 't.mc', conversation: { id: null } })).map((item) => item.label)).toEqual(['Start a fresh session']);
-    expect(await source!.items('', { responderId: 'assistant', conversation: { id: null } })).toEqual([]);
     stop();
   });
 
@@ -277,7 +265,7 @@ describe('the conversation host in the base (req-938)', () => {
     body.querySelector<HTMLButtonElement>('button.send')!.click();
     await settle();
     // No Vault chip (owner, 2026-12-20): the turn reaches every vault of the workspace in front, and nothing is gathered.
-    expect(startTurn).toHaveBeenCalledWith('t.mc', expect.objectContaining({ text: 'Plan the day', conversation: { id: 's-1' }, vaults: ['notes', 'work'] }));
+    expect(startTurn).toHaveBeenCalledWith('assistant.chat', expect.objectContaining({ text: 'Plan the day', conversation: { id: 's-1' }, vaults: ['notes', 'work'] }));
     expect(startTurn.mock.calls[0]![1].blocks).toBeUndefined();
     expect(w.drafts).toEqual([]);
     expect(target.sent).toEqual(['Plan the day']);
@@ -367,7 +355,7 @@ describe('req-854: the conversation in a document column or tab', () => {
     w.widget().headerTitle?.(tabTitle);
     w.widget().headerActions?.(tabActions);
     tab.appendChild(body);
-    expect(tabTitle.textContent).toBe(i18n.t('conversation.head.on_day'));
+    expect(tabTitle.textContent).toBe('Pia');
     expect(title.textContent).toBe('');
     const editor = view.EditorView.findFromDOM(body.querySelector<HTMLElement>('.cm-editor')!)!;
     editor.dispatch({ changes: { from: 0, insert: 'From the tab' } });

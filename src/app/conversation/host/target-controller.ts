@@ -1,7 +1,5 @@
 /** What the base host's panel, composer and thread read of the conversation on screen, and what they ask of it (`targets.ts` keeps it). */
 import type {
-  ConversationCard,
-  ConversationCommand,
   ConversationComposer,
   ConversationTarget,
   ConversationThread,
@@ -22,7 +20,7 @@ export interface ChatAt {
   readonly no: number;
   /** The chat; null = a new one, or one nobody could name yet. A chat asked for by name has it from the click on. */
   readonly id: string | null;
-  /** What a chat without an id is about: the target's topic, or what a new chat is bound to. */
+  /** What a chat without an id is about: what a new chat is bound to. */
   readonly work: string;
   /** It was read, and is a new chat. */
   readonly isNew: boolean;
@@ -38,16 +36,12 @@ export interface TargetController {
   /** The active target; null for the model. */
   active(): ConversationTarget | null;
   /**
-   * `topic` (req-396): one of the target's topics; absent = its day topic (SDK 1.97), else its current one.
-   * `fresh` (req-585): a work arriving opens on its newest chat — the topic is turned to even when it is the
-   * one on screen, so a chat opened from the history earlier does not stay.
+   * The target on its open chat, else on its newest.
    */
-  select(id: string, topic?: string, fresh?: boolean): void;
+  select(id: string): void;
   /** Like `select`, but an id not registered yet is taken when it appears (for a moment only). */
-  request(id: string, topic?: string, fresh?: boolean): void;
-  /** req-396: the active target's topic now; null for the model or a target without topics. */
-  topic(): string | null;
-  /** req-585 (SDK 1.97): the registered target that keeps the day's chats; else the general chat (SDK 1.174); null = none. */
+  request(id: string): void;
+  /** The general chat (SDK 1.174), which the panel starts on; null = none. */
   dayHolder(): string | null;
   /** SDK 1.67: true while any target has said something the owner has not looked at (the panel's dock icon, panel closed). */
   anyAttention(): boolean;
@@ -74,10 +68,8 @@ export interface TargetController {
   stoppable(): boolean;
   /** req-878: Stop for the active target's message — the base aborts its turn. */
   stop(): void;
-  /** SDK 1.174: the composer parts of the conversation on screen — its own, or a guest's it takes; null = none. */
+  /** SDK 1.174: the composer parts of the conversation on screen — null = none. */
   side(): ConversationComposer | null;
-  /** An open answer card (the last message's `choices`), or null. */
-  choices(): ConversationCard | null;
   /**
    * The owner's message, as typed. SDK 1.169 (req-944): `chips`, the composer's chips that are on (the note, the
    * selection, a plugin's — their providers gather); `attachments`, what he attached. Absent: none.
@@ -85,30 +77,21 @@ export interface TargetController {
   send(text: string, options?: TargetSendOptions): Promise<boolean>;
   /** A card's button. Of a conversation with a `responder` it rejects when the target refused it (an answer not sent). */
   act(cardId: string, actionId: string, text?: string): Promise<void>;
-  /**
-   * D-153: a plain line's open (SDK 1.108) — `act(id, 'open')` on the active target, also while it works: it opens a view
-   * and decides nothing, so it neither waits for a turn nor marks the target working, and the thread it returns is not taken.
-   */
-  openLine(id: string): Promise<void>;
   /** A new chat; nothing while a general chat (SDK 1.174, `responder`) runs a turn. */
   newThread(): Promise<void>;
   /**
-   * A new chat of target `id` (SDK 1.174), on `topic` (absent: its current one). It goes on with the new chats of its
-   * work left without a message in this run, and with their drafts.
+   * A new chat of target `id` (SDK 1.174). It goes on with the new chats of its work left without a message in this
+   * run, and with their drafts.
    */
-  openNew(id: string, topic?: string): Promise<void>;
+  openNew(id: string): Promise<void>;
   /** The chat on screen. */
   chat(): ChatAt;
   /** D-293: the chat the move `no` led to, on screen or not; null = no move of this run. */
   opened(no: number): ChatAt | null;
-  /** req-784 (SDK 1.134): the active target's commands now; none for the model, a target without any, or while it works. */
-  commands(): readonly ConversationCommand[];
-  /** req-784: runs one of the active target's commands, as `act` runs a card's button (one at a time, the thread taken). */
-  runCommand(id: string): Promise<void>;
   history(): Promise<readonly ConversationThreadMeta[]>;
   openThread(id: string): Promise<void>;
-  /** req-693: a chat of target `id` — on `topic`, the session `threadId` (null = the topic's newest). */
-  openChat(id: string, topic: string | undefined, threadId: string | null): Promise<void>;
+  /** The chat `threadId` of target `id`. */
+  openChat(id: string, threadId: string): Promise<void>;
   /** req-693: every chat of every target that lists its chats (SDK 1.123 `chats`) — the one chat list. A target that fails lists none. */
   chats(): Promise<readonly ListedChats[]>;
   subscribe(listener: () => void): () => void;

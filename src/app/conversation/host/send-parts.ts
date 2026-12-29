@@ -31,8 +31,6 @@ export interface TargetSendOptions {
    * `unsaved` (M3, review round 4): its tab was never saved.
    */
   readonly selection?: { readonly text: string; readonly path: string | null; readonly vaultId?: string; readonly unsaved?: true } | null;
-  /** SDK 1.174: providers the conversation names itself, and what they read of this draft. */
-  readonly reference?: { readonly on: readonly string[]; readonly options?: Readonly<Record<string, unknown>> };
 }
 
 /**
@@ -41,13 +39,12 @@ export interface TargetSendOptions {
  */
 export async function sendBlocks(api: Pick<ConversationPanelApi, 'conversations' | 'i18n'>, draft: Omit<ContextDraft, 'chips'>, chips: readonly ContextChipId[], options: TargetSendOptions): Promise<readonly ContextBlock[]> {
   const note = options.note ?? null;
-  const gather = (on: readonly ContextChipId[], reference?: TargetSendOptions['reference']): Promise<readonly ContextBlock[]> =>
-    on.length === 0 && (reference === undefined || reference.on.length === 0)
-      ? Promise.resolve([])
-      : api.conversations
-          .gatherContext({ ...draft, on: reference?.on ?? [], chips: on, ...(reference?.options === undefined ? {} : { options: reference.options }) })
+  const other =
+    chips.length === 0
+      ? []
+      : await api.conversations
+          .gatherContext({ ...draft, on: [], chips })
           .catch((): readonly ContextBlock[] => (draft.signal?.aborted === true ? [] : [missingContextBlock('context', api.i18n.t('conversation.context.reference'))]));
-  const other = await gather(chips, options.reference);
   const kept = other.filter((block) => (block.source !== BASE_DOCUMENT_CONTEXT || block.subject?.path === note) && (options.selection === undefined || block.source !== BASE_SELECTION_CONTEXT));
   // Review of B1: a composer that names its selection sends that one — the chip's — never the editor's read anew.
   const picked = options.selection ?? null;

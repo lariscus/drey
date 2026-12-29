@@ -51,8 +51,6 @@ function chatController(api: DreyPluginApi, state: AssistantState, onRestarted: 
     messageActions: () => true,
     actMessage: (messageId: string, actionId: string) => actions.actMessage(messageId, actionId),
     act: (cardId: string, actionId: string, value?: string) => actions.act(cardId, actionId, value),
-    openLine: (cardId: string) => actions.act(cardId, 'open'),
-    choices: () => null,
     subscribe: (listener: () => void) => state.subscribe(listener),
   } as unknown as TargetController;
 }
@@ -111,6 +109,8 @@ export function modelChatWorld(setup: ModelChatSetup) {
     activeChatPath: () => 'chats/a.md',
     newChatToken: () => null,
     notePath: () => null,
+    parts: { noteIncluded: () => false, selection: () => null, extraFiles: () => [], scratchFiles: () => [], images: () => [], skills: { all: () => [] } },
+    things: { all: () => [] },
     messages: () => drawn.of('chats/a.md', view as never),
     live: () => drawn.live('chats/a.md', view as never, { question: setup.pending ?? null, streaming: setup.streaming ?? null }),
     notice: () => setup.notice ?? null,

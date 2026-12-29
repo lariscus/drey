@@ -98,7 +98,7 @@ export function controller(target: ConversationTarget, options: { stops?: boolea
         });
       }),
   } as unknown as TargetController;
-  return { value, sends, stops, show: (next: ConversationTarget) => (current = next), open: (id: string) => (thread = { ...thread, id }), reference: (reference: ConversationThread['reference']) => (thread = { ...thread, reference }), running: (on: boolean) => (busy = on) };
+  return { value, sends, stops, show: (next: ConversationTarget) => (current = next), open: (id: string) => (thread = { ...thread, id }), running: (on: boolean) => (busy = on) };
 }
 
 export function mount(target: ConversationTarget, options: { stops?: boolean; draft?: string; api?: ApiParts; drafts?: DraftStore; dictation?: ComposerConversation['dictation']; talk?: ComposerConversation['talk'] } = {}) {
@@ -123,7 +123,7 @@ export function mount(target: ConversationTarget, options: { stops?: boolean; dr
     chat = next.chat ?? chat;
     composer.render();
   };
-  return { panel, composer, editor, drafts, type, send, show, sends: targets.sends, stops: targets.stops, running: targets.running, open: targets.open, reference: targets.reference, button: () => panel.querySelector<HTMLButtonElement>('button.send')! };
+  return { panel, composer, editor, drafts, type, send, show, sends: targets.sends, stops: targets.stops, running: targets.running, open: targets.open, button: () => panel.querySelector<HTMLButtonElement>('button.send')! };
 }
 
 export const pia = { id: 't.mc', label: 'Pia' } as unknown as ConversationTarget; // i18n-ignore: spec data, never on screen
@@ -143,8 +143,6 @@ export function sided() {
     detach: (one) => (attachments = attachments.filter((kept) => kept !== one)),
     stage: (files) => calls.push(`stage:${files.map((file) => file.name).join(',')}`),
     attachSections: () => [{ id: 'vault', label: 'Vault', entries: [{ id: 'vault-files', icon: 'file-text', label: 'Files', run: (place) => calls.push(`run:${place.anchor.className}`) }] }], // i18n-ignore: spec data, never on screen
-    sent: () => calls.push('sent'),
-    taken: (gone) => calls.push(`taken:${gone.map((one) => ('path' in one ? one.path : one.kind)).join(',')}`),
     onChange: (next) => {
       listener = next;
       return () => (listener = null);
@@ -156,5 +154,5 @@ export function sided() {
 
 /** What the plugin host gives the base host beside the API, over a fake api whose targets are the registered ones. */
 export function hostParts(api: ConversationPanelApi): ConversationHostParts {
-  return { targets: () => api.conversations.targets(), partsOf: (target) => target.composer ?? null, strips: () => [], dictation: () => null, microphone: () => Promise.resolve('allowed'), dialog: { open: () => false, onChange: () => () => undefined }, onChange: () => () => undefined };
+  return { targets: () => api.conversations.targets(), strips: () => [], dictation: () => null, microphone: () => Promise.resolve('allowed'), dialog: { open: () => false, onChange: () => () => undefined }, onChange: () => () => undefined };
 }

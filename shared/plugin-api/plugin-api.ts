@@ -20,7 +20,7 @@
  */
 import type { DocumentText } from '../comment-documents';
 import type { CommentListHandle, CommentListSpec, CommentsHere } from './comment-lists';
-import type { ChatMessage, LlmCapabilities, LlmDebugEntry, ManifestView } from '../llm';
+import type { LlmCapabilities, ManifestView } from '../llm';
 import type { AppSettings } from './app-settings';
 import type { BudgetChange, BudgetsView, SpendReport } from '../budget';
 import type { ChangedPageView, ChangeReportCallbacks, ChangeReportView, DecisionCardCallbacks, DecisionCardView, PlanCardView, QuestionAnswer, QuestionCardCallbacks, QuestionCardView } from '../cards';
@@ -28,8 +28,8 @@ import type { DictationOutcome } from './dictation';
 import type { ElementNotesApi } from './element-note';
 /* eslint-disable drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs) */
 import type { ContextProvider } from '../conversation/context';
-import type { ComposerContext, SlashSource } from '../conversation/composer';
-import type { ComposerChip, ComposerSelection, MentionItem, MentionSource } from '../conversation/composer-chips';
+import type { SlashSource } from '../conversation/composer';
+import type { ComposerChip, ComposerSelection, MentionSource } from '../conversation/composer-chips';
 import type { ChatNoteTurn } from '../conversation/chat-note/types';
 import type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelRunningTurn, ModelTurn, ModelTurnParts } from '../conversation/model-conversation';
 import type { TurnAttachment } from '../conversation/attachments';
@@ -44,14 +44,7 @@ import type {
   SectionSearchScope,
   VaultOpOptions,
 } from './main-plugin-api';
-import type {
-  SectionSearchPage,
-  SectionSearchPageRequest,
-  HitMark,
-  TagSearchHit,
-  TagSearchQuery,
-} from './search-types';
-import type { TagEntry } from './search-types';
+import type { SectionSearchPage, SectionSearchPageRequest, TagSearchQuery } from './search-types';
 import type { VaultFileEntry, VaultStatus } from './vault-types';
 import type { TranscriptHandle, TranscriptOptions, TranscriptTool } from './transcript';
 import type { BoardCard, BoardHandle, BoardOptions } from './board';
@@ -760,154 +753,23 @@ export interface ViewPresetLayout {
 }
 
 /**
- * A button on a message card of a conversation target (SDK 1.41). `tone`
- * only orders the look: `primary` is the filled one; `link` (SDK 1.139,
- * req-819) a quiet link in the accent after the buttons.
- */
-export interface ConversationCardAction {
-  readonly id: string;
-  readonly label: string;
-  readonly tone?: 'primary' | 'quiet' | 'link';
-  /**
-   * SDK 1.146 (req-850): the button shows another card of the thread instead of calling `act` — the Assistant scrolls
-   * to the card with this id and focuses it. *Show the new card* on a replaced card's line.
-   */
-  readonly reveal?: string;
-}
-
-/** One line of a card's list (SDK 1.55); `dot` draws a small status dot before the text. */
-export interface ConversationCardRow {
-  readonly text: string;
-  readonly dot?: 'attention' | 'negative';
-}
-
-/**
- * One line of a card the owner decides by itself (SDK 1.94, req-550: the standing memory card): its text, a
- * quieter line under it, and icon-only buttons at its end. A click calls `act(card.id, action.id, line.id)`.
- */
-export interface ConversationCardLine {
-  readonly id: string;
-  readonly text: string;
-  readonly sub?: string;
-  /** Icon-only buttons; `label` is their `title` and accessible name. */
-  readonly actions: readonly { readonly id: string; readonly label: string; readonly icon: 'check' | 'x' }[];
-}
-
-/**
- * One run of text in a card's tracked-change preview (SDK 1.107, req-653): unchanged text, or text a change
- * inserts (`ins`, drawn underlined) or deletes (`del`, drawn struck) — the look of ADR-0124's tracked changes.
- */
-export interface ConversationCardTrackedPart {
-  readonly text: string;
-  readonly change?: 'ins' | 'del';
-}
-
-/** One line of a tracked block (SDK 1.146, req-850): a changed line as its runs, or a line of unchanged context. */
-export interface ConversationCardTrackedRow {
-  readonly parts: readonly ConversationCardTrackedPart[];
-  readonly context?: boolean;
-}
-
-/**
- * One block of a card's tracked-change preview (SDK 1.146, req-850): the changed lines of a section with their context,
- * `heading` the section's name drawn above them, `gap` a quiet line drawn before the block (*… 84 unchanged lines …*).
- * The target words both.
- */
-export interface ConversationCardTrackedBlock {
-  readonly heading?: string;
-  readonly gap?: string;
-  readonly rows: readonly ConversationCardTrackedRow[];
-}
-
-/**
- * A card under a conversation message (SDK 1.41): a proposal with buttons
- * (`kind: 'card'`), or an answer card whose `choices` the Assistant shows
- * above the composer and sends back as the next message (`kind: 'choices'`).
- * Content-agnostic -- the host and the Assistant only draw it.
+ * A card under a conversation message (SDK 1.41). SDK 1.281: a renderer draws it (`render`), or the host draws
+ * its title and text, or one quiet `line`; buttons are the renderer's.
  */
 export interface ConversationCard {
   readonly id: string;
-  readonly kind: 'card' | 'choices';
+  readonly kind: 'card';
   /** The card's body; may be empty when the card has a `title` and rows instead. */
   readonly text: string;
-  /** A quiet line above the `title` (SDK 1.109, req-670): what kind of card it is, e.g. "Create and start". */
-  readonly kicker?: string;
   /** A bold heading above the body (SDK 1.55). */
   readonly title?: string;
-  /** A status dot before the `title` (SDK 1.55): peach `attention`, red `negative`. */
-  readonly dot?: 'attention' | 'negative';
   /** An icon before the `title` (SDK 1.107, req-653): a name of the app's icon set (`file-text`, `rocket`, `message-square`); an unknown name draws none. */
   readonly icon?: string;
-  /** A small quiet tag (SDK 1.107, req-653): the kind of change Pia proposes; drawn under the body since SDK 1.146 (req-850). */
-  readonly tag?: string;
-  /**
-   * A tracked-change preview under the body (SDK 1.107, req-653): one row per changed line, each a run of parts;
-   * drawn on the content surface with inserted text underlined and deleted text struck (ADR-0124's look).
-   */
-  readonly tracked?: readonly (readonly ConversationCardTrackedPart[])[];
-  /**
-   * The tracked-change preview as blocks (SDK 1.146, req-850): only the changed lines with a little context, each
-   * block under its heading. Drawn in place of `tracked` in an area that scrolls once it is half the panel's height.
-   */
-  readonly trackedBlocks?: readonly ConversationCardTrackedBlock[];
-  /**
-   * The card's body opens something (SDK 1.146, req-850): a click on the card outside its buttons, links and fields
-   * calls `act(card.id, 'open')`; the text is the card's `title` and accessible name for that click. A decided `line`
-   * card with it opens the same way.
-   */
-  readonly open?: string;
-  /** A quiet line under the body (SDK 1.109, req-670): who works on it, e.g. "Ben → You". */
-  readonly who?: string;
-  /** A short list of lines under the body (SDK 1.55). */
-  readonly rows?: readonly ConversationCardRow[];
-  /**
-   * Lines folded under a quiet toggle, closed by default (SDK 1.109, req-670): the facts a card keeps but does not
-   * lead with. `label` is the toggle's text; drawn after `rows`, which stay visible.
-   */
-  readonly details?: { readonly label: string; readonly rows: readonly ConversationCardRow[] };
-  /**
-   * A card that is only its buttons (SDK 1.109, req-670): drawn without the card surface, under the cards before it —
-   * *Confirm all (n)* under the cards of one reply.
-   */
-  readonly bare?: boolean;
   /**
    * A decided card as one quiet line (SDK 1.143, req-848): `icon` (default `check`), then `title` in the quiet ink — no
    * surface, no text, no buttons. *Allowed: read concepts/chestnut.md, for this conversation*.
    */
   readonly line?: boolean;
-  /** Lines decided one by one, each with its own icon buttons, under the rows (SDK 1.94). */
-  readonly lines?: readonly ConversationCardLine[];
-  /** Small framed figures in one row under the body (SDK 1.56): `spent 21 %`, `resumes 00:00`. */
-  readonly chips?: readonly string[];
-  /** A quiet line at the card's bottom, under the buttons (SDK 1.55): who or when. */
-  readonly meta?: string;
-  /** Free small line under the text (a state, an outcome). */
-  readonly note?: string;
-  /**
-   * req-315 (SDK 1.62): the before/after of a prompt patch, as the engine
-   * reads a diff — `@@ line N` groups, `- old` / `+ new` lines. Drawn as a
-   * mono block between the body and the buttons; present only on the
-   * Mission Control card that changes a persona's instructions.
-   */
-  readonly diff?: string;
-  /** Buttons of a `card`; empty once it is decided. */
-  readonly actions?: readonly ConversationCardAction[];
-  /**
-   * An answer written on the card (SDK 1.65): a text field and a send button under the body. What the owner types goes
-   * to `act(card.id, 'reply', text)` — never into the composer — so the answer is addressed to this card and no other.
-   * `field` is the field's accessible name, `send` the button's label (the target words both). Drawn only while the
-   * card is open: the target leaves `reply` off once it is answered. The tickets plugin's worker-question card uses it.
-   */
-  readonly reply?: { readonly field: string; readonly send: string };
-  /** Options of a `choices` card; a pick is sent as the owner's next message. */
-  readonly choices?: readonly { readonly label: string; readonly recommended?: boolean }[];
-  /**
-   * SDK 1.157 (req-899): the card is a question to the owner — the host draws the one
-   * question card (`ui.createQuestionCard`) in place of the card's other fields, with its own Send. His answer goes to
-   * `act(card.id, 'answer', JSON.stringify(answer))` (a `QuestionAnswer`); the target answers with the view's `answered`
-   * set once it took the answer, and the card turns into its answered form.
-   */
-  readonly question?: QuestionCardView;
   /**
    * SDK 1.167 (req-942): the card is drawn by the renderer it names, registered by a plugin
    * (`api.conversations.registerCardRenderer`); `text` is what the host draws where no renderer of that id is registered.
@@ -959,20 +821,12 @@ export interface ConversationMessage {
   readonly plain?: true;
   /** SDK 1.246: the chat read one of the owner's own web tabs, so every link in its thread is drawn with its whole address. */
   readonly fullAddresses?: boolean;
-  /** Who speaks when it is not the target itself (a relay's persona). */
+  /** Who speaks when it is not the target itself. */
   readonly author?: string;
   /** SDK 1.278: the profile that answers, where it is not the default one: its name stands above the answer. */
   readonly by?: string;
-  /** A chip under the author, e.g. "via Mission Control". */
-  readonly via?: string;
   /** Folded reasoning, shown dim. */
   readonly thought?: string;
-  /**
-   * A quiet line of progress (SDK 1.66), for the in-flight message only — e.g. "Writing · 120 words" while an answer is
-   * being written but not yet streamed as text. Already worded by the target. The Assistant draws it dim, one line, after the
-   * Thinking block and before the text; it is not part of any finished message.
-   */
-  readonly progress?: string;
   readonly cards?: readonly ConversationCard[];
   /** A failure that is not a message: title and detail lines (the error card). */
   readonly error?: { readonly title: string; readonly lines: readonly string[] };
@@ -989,28 +843,10 @@ export interface ConversationMessage {
   readonly handOver?: { readonly ref: string; readonly note?: string };
   /**
    * A plain line (SDK 1.64): `time` is the stamp the target already formatted. The Assistant draws the message's
-   * `text` dim, one line, the time before it, without a card, an author or buttons. The tickets plugin's Mission
-   * Control thread carries the workers' events this way.
+   * `text` dim, one line, the time before it, without a card, an author or buttons.
    */
   readonly line?: {
     readonly time: string;
-    /**
-     * What the line opens (SDK 1.108, D-153): the Assistant draws it as a control with `label` as its tooltip, and a
-     * click calls `act(id, 'open')`. Absent, the line opens nothing and does not look clickable.
-     */
-    readonly open?: { readonly id: string; readonly label: string };
-    /**
-     * SDK 1.123 (req-693): the line is a tool call of a session the target streams (a ticket's run) — drawn as the
-     * transcript's own quiet tool row: its name, what it was called on, its outcome, running or failed. Absent, the
-     * line's `text` is read as an engine event (verb, ticket, meta).
-     */
-    readonly tool?: TranscriptTool;
-    /**
-     * SDK 1.128 (D-173): the line is the set-up of a session the target streams (where it runs, its slot, pool and
-     * route, how the process was launched) — no tool call. A run of them folds apart from the tool calls, under the
-     * host's own label, its `text` drawn as a quiet line that wraps.
-     */
-    readonly setup?: true;
   };
   /**
    * SDK 1.166 (req-941): images the owner's message carries — drawn under his words, a vault image opening in its tab
@@ -1290,36 +1126,6 @@ export interface ConversationThread {
   readonly error?: { readonly title: string; readonly lines: readonly string[] };
   /** SDK 1.168 (review of req-943): the line of a thread without messages, in the target's words; absent, the host's. */
   readonly empty?: string;
-  /**
-   * SDK 1.128 (D-173): a session the thread streams is at work and has not asked anything — the Assistant draws the
-   * transcript's working line (the accent dot) with these words at the thread's end, as while its own send runs.
-   * Already worded by the target; absent or empty = no such line.
-   */
-  readonly working?: string;
-  /**
-   * SDK 1.130 (D-180): beside `working`, the session's last sign of life (ISO) — the Assistant says how long the
-   * session has been quiet once that is a minute (`Working · nothing for 4 minutes`) and counts it on while the line
-   * stands. Absent = the target's words as they are.
-   */
-  readonly workingSince?: string;
-  /**
-   * What the target reads along with this thread, as short labels (SDK 1.43)
-   * -- a note it has loaded by itself. The Assistant shows them as chips
-   * above the composer.
-   */
-  readonly attached?: readonly string[];
-  /**
-   * SDK 1.146 (req-850): the card the owner's next message refers to — *Revise* on a card. The Assistant draws it as a
-   * removable chip above the composer (`label`) and puts the focus in the composer when it appears; the target sends
-   * the reference with the message itself. The chip's × calls `act(id, 'drop-reference')`.
-   */
-  readonly reference?: {
-    readonly id: string;
-    readonly label: string;
-    readonly drop: string;
-    /** SDK 1.187: a deliberately addressed target may mark the chip and composer frame with the muted accent. */
-    readonly emphasis?: 'accent';
-  };
 }
 
 /** One earlier thread of a target, for the history list (SDK 1.41). */
@@ -1330,11 +1136,6 @@ export interface ConversationThreadMeta {
   readonly updatedAt: string;
   /** Open cards that wait for a decision. */
   readonly pending?: number;
-  /**
-   * SDK 1.123 (req-693): the topic this chat is on (`ConversationTarget.topic()` of it — a ticket's chat). A list row
-   * that carries it turns the target to it; absent, the chat opens on the topic it is read with.
-   */
-  readonly topic?: string;
   /** SDK 1.174 (req-945): what the list row says after the stamp; empty = nothing. Absent: the target's label. */
   readonly about?: string;
   /**
@@ -1343,21 +1144,6 @@ export interface ConversationThreadMeta {
    */
   readonly group?: string;
 }
-
-/**
- * One topic of a target's chats (SDK 1.76, req-396): the target keeps one chat
- * per topic and the Assistant lists the topics of the current speaker under
- * its name. The host attaches no meaning to the id.
- */
-export interface ConversationTopic {
-  readonly id: string;
-  readonly label: string;
-  /** Hover text; absent = the label. */
-  readonly description?: string;
-  /** Something on this topic waits for the owner — a dot beside it. */
-  readonly needsAttention?: boolean;
-}
-
 
 /** One message of a comment thread, as the Comments panel hands it over (SDK 1.78, ADR-0113). */
 export interface CommentMessageInfo {
@@ -1499,8 +1285,6 @@ export interface ConversationTarget {
   /** Stable id, namespaced (`mycorp.helper`). */
   readonly id: string;
   readonly label: string;
-  /** Targets with the same `group` fold into one switcher segment with a menu of their labels. */
-  readonly group?: string;
   /** Hover text of the segment. */
   readonly description?: string;
   /** An icon name of the host's set (as for `ui.icon`) for the switcher; absent = a generic one (SDK 1.43). */
@@ -1524,29 +1308,16 @@ export interface ConversationTarget {
    * plugin's chip): the target may hand it to its model as read-only background; it is never the owner's words and
    * not part of the thread. `options.vaults` (SDK 1.92, req-540; SDK 1.185 every vault of the workspace in front,
    * `turnVaults`) is the turn's scope as vault ids: a target whose model reads notes reads only these. Absent: an
-   * older host, and the target keeps its own scope. `options.readPrivate` (SDK 1.189, ADR-0141): an attachment main
-   * admitted into `context` came from a *Private* folder (only for a target whose plugin's reader may read Private,
-   * `registerTargetReader`) — the target binds its conversation to connections allowed to read Private.
+   * older host, and the target keeps its own scope.
    * `options.typed` (SDK 1.274): what of the words he typed or dictated himself, as `TurnRequest.typed` says it.
    */
-  send(text: string, options?: { readonly conversation?: ConversationRef; readonly context?: string; readonly vaults?: readonly string[]; readonly signal?: AbortSignal; readonly readPrivate?: true; readonly typed?: true | string }): Promise<ConversationThread>;
-  /**
-   * SDK 1.230: whether the model of the next turn reads files itself, with a `vault_read` over the vaults `send` is
-   * given. The base then names a long attached text file (its path, as that tool takes it, and its size) in
-   * `options.context` and leaves its text out. A text up to 6,000 characters rides along, up to 10,000 for all of them
-   * in their order; a file with changes that are not saved yet, and a tab that was never saved, always keep theirs.
-   * Asked at every send. Absent or false: every text rides, as for a model without tools.
-   */
-  readsFiles?(): boolean;
+  send(text: string, options?: { readonly conversation?: ConversationRef; readonly context?: string; readonly vaults?: readonly string[]; readonly signal?: AbortSignal; readonly typed?: true | string }): Promise<ConversationThread>;
   /**
    * SDK 1.160 (req-878, ADR-0133): `send` honours `options.signal` — the owner's Stop aborts it, and the target ends
    * the answer as soon as it can and resolves with the thread. The composer offers Stop only for such a target.
    */
   readonly stops?: boolean;
-  /**
-   * A button on a card; `text` (SDK 1.65) is what the owner wrote on a card's `reply` field (`actionId` is then `reply`),
-   * or (SDK 1.94) the id of the card line whose icon button was clicked.
-   */
+  /** A press on a card, as its renderer names it; `text` is what it hands along. */
   act(cardId: string, actionId: string, text?: string): Promise<ConversationThread>;
   /** Starts a fresh thread. */
   newThread(): Promise<ConversationThread>;
@@ -1565,7 +1336,7 @@ export interface ConversationTarget {
   /** Opens one earlier thread. */
   open?(id: string): Promise<ConversationThread>;
   /**
-   * SDK 1.123 (req-693): every chat of the target, across its topics, newest first — what the Assistant's one chat
+   * SDK 1.123 (req-693): every chat of the target, newest first — what the Assistant's one chat
    * list holds beside its own chats. Absent = the target's chats stand in no list but its own history's.
    */
   chats?(): Promise<readonly ConversationThreadMeta[]>;
@@ -1587,9 +1358,7 @@ export interface ConversationTarget {
    * thread and the owner's pending words, and drops it when `send` resolves
    * with the thread that holds the finished answer.
    *
-   * SDK 1.133 (req-778): a list is the turn so far in order — its step lines (messages with `line.tool`, one per
-   * tool call, running until it ends) and then the message being written. The Assistant draws the step lines as it
-   * draws a thread's: one row, or the fold *N tool calls*. A single message stays valid and is drawn as before.
+   * SDK 1.133 (req-778): a list is the turn so far in order, the message being written last.
    */
   live?(): ConversationMessage | readonly ConversationMessage[] | null;
   /** The live answer changed (SDK 1.63): the Assistant reads `live()` again. Returns the unsubscribe. */
@@ -1611,54 +1380,16 @@ export interface ConversationTarget {
   /** `needsAttention()` has a different answer (SDK 1.67). Returns the unsubscribe. */
   onAttentionChange?(listener: () => void): Unsubscribe;
   /**
-   * A strip the target draws itself, pinned above the thread (SDK 1.72, req-364 — Mission Control's
-   * "Running now"): while this target is the active one the Assistant hands it an element between the
+   * A strip the target draws itself, pinned above the thread (SDK 1.72, req-364): while this target is the active one the Assistant hands it an element between the
    * panel head and the messages, and calls the returned cleanup when it leaves (another target, the
    * chat list, the panel closed). Plain DOM; the target keeps the element current and leaves it empty
    * when it has nothing to show. Absent = no strip.
    */
   pinned?(host: HTMLElement): Unsubscribe;
   /**
-   * SDK 1.76 (req-396): the topics this target keeps a chat on, the current one included; absent = one chat.
-   * Read again on `onThreadChange` and `onAttentionChange`.
-   */
-  topics?(): readonly ConversationTopic[];
-  /** SDK 1.76: the id of the topic the thread is on now; absent or null = the target has no topics. */
-  topic?(): string | null;
-  /** SDK 1.76: turns to one topic's chat and resolves with its thread. An id the target does not know starts that topic. */
-  setTopic?(id: string): Promise<ConversationThread>;
-  /**
-   * SDK 1.97 (req-585): this target keeps the day's chats on this topic. On the day's work — a tab no
-   * plugin claims that is no note (the daily note, a view, an image), or a claim without a topic — the
-   * Assistant turns this target to it, on its newest chat. The first target that sets it holds the day;
-   * absent everywhere, the day's chats are the Assistant's own chat notes.
-   */
-  readonly dayTopic?: string;
-  /**
-   * SDK 1.77 (req-400): the composer's model picker for the chat on screen (the current topic's);
-   * absent or null = the composer shows no model button for this target. Read again on `onThreadChange`
-   * and after every call that resolves with a thread.
-   */
-  models?(): ConversationModels | null;
-  /** SDK 1.77: picks a model for the chat on screen only (an option's id; null = back to the default). Rejects with the reason it was refused. */
-  setModel?(id: string | null): Promise<void>;
-  /** SDK 1.150 (req-873): picks the effort (an option's id of `models().effort`; null = the default). Rejects with the reason it was refused. */
-  setEffort?(id: string | null): Promise<void>;
-  /**
-   * SDK 1.134 (req-784): the commands the chat on screen offers now. The composer's `/` lists them beside the prompts,
-   * under their own head; a command that does not apply is left out, never listed disabled. Read when the menu opens.
-   * Absent or empty = the menu lists the prompts only.
-   */
-  commands?(): readonly ConversationCommand[];
-  /**
-   * SDK 1.134: runs one of `commands()` on the chat on screen and resolves with its thread. The composer inserts no
-   * text: the `/word` that chose it goes. Never rejects: a failure is an `error` message, as for `send`.
-   */
-  runCommand?(id: string): Promise<ConversationThread>;
-  /**
    * SDK 1.172 (req-945): what this conversation keeps of the base composer while it is on screen — its note and
    * selection chips, what the owner attached, staging on paste and drop, the attach menu's own rows and the queue.
-   * Absent: the composer keeps the attachments itself and shows none of the rest (Pia's).
+   * Absent: the composer keeps the attachments itself and shows none of the rest.
    */
   readonly composer?: ConversationComposer;
   /**
@@ -1674,8 +1405,7 @@ export interface ConversationTarget {
   sendTurn?(turn: TurnRequest, signal: AbortSignal): Promise<ConversationThread>;
   /**
    * SDK 1.174: the named responder this conversation's turns run on (the Assistant's `assistant`): its model menu and
-   * its plugin's chips stand in the composer. A target with one is a general chat: the host starts on it while no
-   * target keeps the day, and *New chat* waits for its turn to end.
+   * its plugin's chips stand in the composer. A target with one is a general chat: the host starts on it, and *New chat* waits for its turn to end.
    */
   readonly responder?: string;
   /**
@@ -1685,7 +1415,7 @@ export interface ConversationTarget {
    * `elsewhere` (SDK 1.276): the turn is another program's in the chat on screen, and he may go to the next one.
    */
   running?(): { readonly since: number | null; readonly elsewhere?: true; stop(): void } | null;
-  /** SDK 1.174: the panel head while this conversation is on screen; absent = the day's words or the label. */
+  /** SDK 1.174: the panel head while this conversation is on screen; absent = the label. */
   head?(): string;
   /** SDK 1.174: the name of the panel's tab; null = the panel's title. Absent = the label. */
   tabTitle?(): string | null;
@@ -1695,11 +1425,6 @@ export interface ConversationTarget {
    * not on screen. `chat`: the chat they belong to; with another one on screen they wait in that chat's draft.
    */
   onWords?(listener: (words: string, chat?: string) => void): Unsubscribe;
-  /**
-   * SDK 1.174: this conversation lets a plugin offer the composer parts it keeps none of itself
-   * (`conversations.registerComposerParts`: the Assistant's note chip, files and `@` over Pia's day). Absent: none.
-   */
-  readonly guestParts?: boolean;
 }
 
 /** SDK 1.174: which conversation a strip stands over (`conversations.registerStrip`). */
@@ -1823,9 +1548,6 @@ export type DictationEnd = { readonly kind: 'finished' | 'broken' } | { readonly
  */
 export type ConversationStrip = (host: HTMLElement, screen: ConversationScreen) => Unsubscribe;
 
-/** SDK 1.174: the composer parts a plugin offers conversations that take guests; null = none for this one. */
-export type ComposerPartsProvider = (target: ConversationTarget) => ConversationComposer | null;
-
 /**
  * SDK 1.172 (req-945, B1): the composer's parts a conversation keeps itself, drawn and sent by the base composer,
  * behind the chip and attachment seams (req-938). The base draws
@@ -1857,17 +1579,6 @@ export interface ConversationComposer {
   stage?(files: readonly File[]): void;
   /** The attach menu's own rows, before the plugins' section; each row's `run` gets where the menu stood. */
   attachSections?(): readonly ComposerAttachSection[];
-  /** D-151: a message went out here — told as the send begins (the Assistant's placer). */
-  sent?(): void;
-  /**
-   * SDK 1.174: the turn took the message that carried `attachments` — the conversation clears what it does not keep for
-   * the next one. The base clears nothing here itself (the Assistant's chat keeps its files and selection).
-   */
-  taken?(attachments: readonly TurnAttachment[]): void;
-  /** SDK 1.174: context providers to gather with each message beside the chips', and what they read of this draft. */
-  reference?(): { readonly on: readonly string[]; readonly options?: Readonly<Record<string, unknown>> };
-  /** SDK 1.174: rows of the `@` completion beside the registered sources' (a guest's, where its source does not stand). */
-  mentions?(query: string): Promise<readonly MentionItem[]>;
   /** SDK 1.174: the owner came to the composer (pointer or focus) — a moment to read again what only Settings changes. */
   visited?(): void;
   /** SDK 1.275: other words stand in the message field. `typed`: he wrote or dictated them just now. */
@@ -1895,20 +1606,10 @@ export interface ComposerAttachSection {
   }[];
 }
 
-/** SDK 1.134 (req-784): one command a conversation target offers in the composer's `/`. */
-export interface ConversationCommand {
-  /** Stable within the target. */
-  readonly id: string;
-  /** The row's name, already worded by the target (from its catalog). */
-  readonly label: string;
-  /** The row's quiet detail; absent = none. */
-  readonly description?: string;
-}
-
 /**
  * What a plugin hands `conversations.registerTargets` (SDK 1.41): the
  * targets it offers right now and a way to hear when that list changes
- * (a persona added, a service going away).
+ * (a service going away).
  */
 export interface ConversationTargetProvider {
   targets(): readonly ConversationTarget[];
@@ -2962,7 +2663,7 @@ export interface DreyPluginApi {
      * registered yet is waited for briefly, then ignored.
      * SDK 1.174: `chat` names one of the target's chats to open; null = a new one.
      */
-    select(targetId: string, topic?: string, chat?: string | null): void;
+    select(targetId: string, chat?: string | null): void;
     /**
      * SDK 1.280 (ADR-0219): whether Pia is switched on. Off, there is no panel `assistant`, and nobody answers in it: a plugin
      * hides what leads there, or greys it with the reason.
@@ -2977,11 +2678,6 @@ export interface DreyPluginApi {
     registerStrip(strip: ConversationStrip, place?: ConversationStripPlace): Unsubscribe;
     /** SDK 1.251: takes the microphone of the message field over. One plugin at a time, the first keeps it. Unregistered with the plugin. */
     registerDictation(source: DictationSource): Unsubscribe;
-    /**
-     * SDK 1.174: composer parts for conversations that keep none and take a guest's (`ConversationTarget.guestParts`).
-     * The first provider that answers counts. Unregistered with the plugin.
-     */
-    registerComposerParts(provider: ComposerPartsProvider): Unsubscribe;
     /**
      * SDK 1.160 (req-878, ADR-0133): names a responder whose turn its plugin registered in main
      * (`ctx.conversations.registerResponder`). Unregistered with the plugin.

@@ -101,10 +101,10 @@ describe('ConversationTargetsService', () => {
 
   it('hands on the chat a select names, null for a new one, and keeps it for a host that comes later (SDK 1.174)', () => {
     const seen: unknown[][] = [];
-    svc.select('a.x', undefined, 'chats/x.md');
+    svc.select('a.x', 'chats/x.md');
     svc.onSelect((...args) => seen.push(args));
-    svc.select('a.x', undefined, null);
-    svc.select('a.x', 'T-1');
-    expect(seen).toEqual([['a.x', undefined, 'chats/x.md'], ['a.x', undefined, null], ['a.x', 'T-1', undefined]]);
+    svc.select('a.x', null);
+    svc.select('a.x');
+    expect(seen).toEqual([['a.x', 'chats/x.md'], ['a.x', null], ['a.x', undefined]]);
   });
 });

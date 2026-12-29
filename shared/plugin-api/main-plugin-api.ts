@@ -1232,14 +1232,6 @@ export interface MainPluginContext {
     /** SDK 1.276: Stop for a turn of `runRemote`. */
     stopRemote(turnId: string): void;
     /**
-     * SDK 1.189 (ADR-0141): whether the connection the next turn of the conversation target `targetId` (this plugin's
-     * own; the host does not check whose it is) runs
-     * on may read *Private* (its flag, the model it routes to). Main admits that target's attachments for this reader,
-     * and tells the target (`ConversationTarget.send`'s `options.readPrivate`) when one came from a *Private* folder.
-     * A reader that rejects, or none, counts as without the flag. Unregistered with the plugin.
-     */
-    registerTargetReader(targetId: string, reader: () => Promise<boolean>): Unsubscribe;
-    /**
      * SDK 1.199 (D-293, ADR-0141): whether chat `chatId` of the conversation target `targetId` (this plugin's own; the
      * host does not check whose it is)
      * (`ConversationThread.id`) has read *Private* content, or is gone. The base keeps the chat's draft off the disk

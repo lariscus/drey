@@ -18,7 +18,7 @@
  * Review of req-944: a path is judged where it really lies — every link followed (`realPath`, as main's read tools do,
  * `resolvedRefusal`): a link out of the vault, or to a file of a closed folder or on the deny list, is refused like the
  * file itself. The rights are those of the reader (ADR-0141): Settings' connection with the turn's model for a responder
- * in main, a target's own connection (`targetReadsPrivate`, from its plugin's reader) for a target. What was admitted
+ * in main; a target's own connection may read none of *Private*. What was admitted
  * from a *Private* folder, where it really lies, binds the turn (`private`, `onPrivate`); a conversation's own record
  * is closed to a reader without the flag while a rule is *Private* (`attachment-judge.ts`). A file with a second name
  * on disk rides by no door, its open text included; a file outside the vaults is judged by the lists of every workspace
@@ -166,7 +166,7 @@ export class AttachmentGate {
 
   /** Whether the reader of this admission may read *Private*. */
   private reads(options: AdmitOptions): boolean {
-    return options.target === true ? options.targetReadsPrivate === true : this.ports.readsPrivate(options.model);
+    return options.target === true ? false : this.ports.readsPrivate(options.model);
   }
 
   private judgeOf(vaultId: string | null, options: AdmitOptions): Judge | null {

@@ -27,7 +27,7 @@ export class TargetState {
   /** req-941: when each target's work began, for the working line's clock. */
   private readonly since = new Map<string, number>();
   /** Which chat each target shows (D-293). */
-  readonly openings = new Openings((id) => this.byId(id)?.topic?.() ?? '', (id) => this.holds(id));
+  readonly openings = new Openings((id) => this.holds(id));
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -128,14 +128,9 @@ export class TargetState {
   }
 
   /** D-293: the target moves: what was on screen goes at once, so nothing typed from here on is about it. */
-  move(id: string, ...to: [OpeningTo, string?]): Opening {
+  move(id: string, to: OpeningTo): Opening {
     this.threads.delete(id);
-    return this.openings.move(id, ...to);
-  }
-
-  /** req-396: another topic is another chat: its thread replaces the one shown. */
-  turnTo(id: string, topic: string, setTopic: () => Promise<ConversationThread>): Promise<void> {
-    return this.read(this.move(id, 'newest', topic), setTopic);
+    return this.openings.move(id, to);
   }
 
   /**

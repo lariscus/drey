@@ -148,18 +148,11 @@ export function relayMain(world: MainWorld) {
     id: RELAY,
     label: 'Relay', // i18n-ignore: a spec's words
     stops: true,
-    dayTopic: 'general',
-    guestParts: true,
     thread: () => readHere(),
     send: (text, options) => send(text, options?.conversation),
     act: () => readHere(),
     newThread: async () => empty(goTo(placeOn(null, true))),
     open: (file) => open(file, goTo(placeOn(file))),
-    topic: () => 'general',
-    setTopic: () => {
-      goTo(placeOn(null));
-      return readHere();
-    },
   };
   /** A chat that is there before the spec begins. */
   const seed = (text: string): { file: string; answer: Promise<boolean> } => {

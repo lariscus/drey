@@ -30,8 +30,6 @@ function freshPia(stops = true) {
   const target = {
     id: 'tickets.mc',
     label: 'Pia',
-    dayTopic: 'day',
-    guestParts: true,
     stops,
     thread: () => Promise.resolve(thread),
     send: (text: string) =>

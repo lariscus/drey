@@ -16,7 +16,6 @@ function world() {
   const targets = {
     activeId: () => at.holder,
     thread: () => ({ id: at.chat, title: '', messages: Array.from({ length: at.messages }) }),
-    topic: () => 'day',
     chat: (): ChatAt => ({ no: 7, id: at.chat, work: 'day', isNew: at.chat === null, mayStay: at.chat === null && at.mayStay, unclear: at.unclear }),
     opened: (no: number): ChatAt | null => (no === 7 ? { no, id: at.landed, work: 'day', isNew: at.landed === null, mayStay: at.landed === null && at.mayStay, unclear: at.unclear } : null),
     busyOn: (id: string) => at.busy.has(id),

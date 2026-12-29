@@ -32,10 +32,10 @@ export interface PanelConversations {
   /** Fires when the list of targets changes. */
   onTargetsChange(listener: () => void): Unsubscribe;
   /** The ear for `conversations.select`: called with each requested target, and at once with a kept one. */
-  onSelect(listener: (targetId: string, topic?: string, chat?: string | null) => void): Unsubscribe;
+  onSelect(listener: (targetId: string, chat?: string | null) => void): Unsubscribe;
   /**
-   * The model and effort menu of `responderId` for a conversation: its `models`, or a target's `models()` through its
-   * adapter; null = no menu. `fresh` reads the lists anew (the menu opening), else what the responder keeps may answer.
+   * The model and effort menu of `responderId` for a conversation: its `models`;
+   * null = no menu. `fresh` reads the lists anew (the menu opening), else what the responder keeps may answer.
    */
   models(responderId: string, conversation: ConversationRef, options?: { readonly fresh?: boolean }): Promise<ConversationModels | null>;
   /** The owner picked in that menu. Rejects with the reason it was refused; nothing changed then. */
@@ -77,13 +77,11 @@ export interface PanelEditor {
 /** The plugin interface as the base's conversation panel has it. */
 export type ConversationPanelApi = DreyPluginApi & { readonly conversations: PanelConversations; readonly editor: PanelEditor };
 
-/** A chip the composer adds before the base's own: a target's loaded item, a *Revise* reference. */
+/** A chip the composer adds before the base's own: a thing, a skill. */
 export interface ComposerLeadChip {
   readonly label: string;
-  /** The class of the chip's look (`target-attached`, `reference`). */
-  readonly look: string;
-  /** Present: the chip has a ×, with these words. */
-  readonly drop?: { readonly title: string; run(): void };
+  /** The chip's ×, with its words. */
+  readonly drop: { readonly title: string; run(): void };
 }
 
 /**
@@ -92,8 +90,6 @@ export interface ComposerLeadChip {
  */
 export interface ComposerChipsHost {
   context(): ComposerContext;
-  /** Rows of the `@` completion the conversation's own parts bring, after the registered sources'. */
-  mentions?(query: string): Promise<readonly MentionItem[]>;
   /** The note chip: the document the message is about, or null (none, or left out). */
   note(): string | null;
   dropNote(): void;

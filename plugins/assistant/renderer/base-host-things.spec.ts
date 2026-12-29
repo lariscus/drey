@@ -36,6 +36,7 @@ describe('a chat beside a thing of an ability', () => {
   it('marks the thing of the tab above the message field, sends it along and belongs to it', async () => {
     const w = await start({ open: [TAB] });
     expect(marks(w)).toEqual(['Print a recipe']);
+    expect(w.body.textContent).not.toContain('Attach a note or file');
     await w.ask('How far?');
     expect(sent(w)).toMatchObject({ about: 'demo::1', things: [{ ability: 'demo', id: '1' }], note: null });
   });

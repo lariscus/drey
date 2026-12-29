@@ -1,10 +1,5 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
-import type {
-  DocumentChangeEvent,
-  PluginDescriptorForRenderer,
-  PluginRendererModule,
-  Unsubscribe,
-} from '../../../shared/plugin-api/renderer';
+import type { DocumentChangeEvent, PluginDescriptorForRenderer, PluginRendererModule } from '../../../shared/plugin-api/renderer';
 import { modalOpen, onModalOpen } from '@cards/modal-focus';
 import { PaneService } from '../panes';
 import { I18nService } from '../i18n';
@@ -129,7 +124,7 @@ export class PluginHostService {
   /** What only the base's conversation host gets, never a plugin (review of req-945 B2). */
   private hostParts(): ConversationHostParts {
     const parts = this.conversationParts;
-    return { strips: (place) => parts.strips(place), dictation: () => parts.dictation(), microphone: (open) => window.dreyApi.allowMicrophone(open), dialog: { open: modalOpen, onChange: onModalOpen }, partsOf: (target) => parts.partsOf(target), onChange: (listener) => parts.onChange(listener), targets: () => this.conversationTargets.targets() };
+    return { strips: (place) => parts.strips(place), dictation: () => parts.dictation(), microphone: (open) => window.dreyApi.allowMicrophone(open), dialog: { open: modalOpen, onChange: onModalOpen }, onChange: (listener) => parts.onChange(listener), targets: () => this.conversationTargets.targets() };
   }
 
   /**

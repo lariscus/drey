@@ -26,7 +26,6 @@
   "assistant.context_chip.hint_disabled": "Note context was switched on, but searching the notes was switched off at the time.",
   "assistant.context_chip.hint_unregistered": "The selected folders are no longer in the workspace.",
   "assistant.context_chip.cite": "{place} (line {line}), click to open",
-  "assistant.context.document_chats": "the chats on this document",
   "assistant.composer.web_on": "Web: on. {pia} may search the web, fetch pages and call your MCP servers for the next question. Click to turn off.",
   "assistant.composer.web_off": "Web: off. Nothing leaves this computer through a tool. Click to let {pia} search the web, fetch pages and call your MCP servers.",
   "assistant.review": "Review",

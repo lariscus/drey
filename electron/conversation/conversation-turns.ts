@@ -36,8 +36,6 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 
 export class ConversationTurns {
   private readonly responders = new Map<string, ResponderImpl>();
-  /** SDK 1.189 (ADR-0141): per conversation target, whether its next turn's connection may read *Private*. */
-  private readonly targetReaders = new Map<string, () => Promise<boolean>>();
   /** SDK 1.199 (D-293): per conversation target, whether one of its chats has read *Private* content. */
   readonly privacy: TargetPrivacy;
   /** D-312: the plugin that registered each responder; absent = the base's own. */
@@ -58,25 +56,6 @@ export class ConversationTurns {
     private readonly profiles: Pick<TurnProfiles, 'within'> | null = null,
   ) {
     this.privacy = new TargetPrivacy(log);
-  }
-
-  /** SDK 1.189: a target's reader of its next turn; one per target id, the later registration refused. */
-  registerTargetReader(targetId: string, reader: () => Promise<boolean>): () => void {
-    if (this.targetReaders.has(targetId)) {
-      return refuseTaken(this.log, 'reader of the target', targetId);
-    }
-    this.targetReaders.set(targetId, reader);
-    return () => {
-      if (this.targetReaders.get(targetId) === reader) {
-        this.targetReaders.delete(targetId);
-      }
-    };
-  }
-
-  /** Whether the target's next turn may read *Private*: false with no reader, or one that rejects or answers no boolean. */
-  async targetReadsPrivate(targetId: string | null): Promise<boolean> {
-    const reader = targetId === null ? undefined : this.targetReaders.get(targetId);
-    return reader === undefined ? false : (await reader().catch(() => false)) === true;
   }
 
   /**
@@ -271,23 +250,16 @@ export class ConversationTurns {
 
   /**
    * Milestone 937: the selections of a target's turn (it runs in the window) that may not ride,
-   * each judged as its file for a target's own model (`admitSelection`); every one without a gate. ADR-0141: a target
-   * whose connection may read *Private* (`targetReadsPrivate`) keeps a selection of such a file, and `onPrivate` says so.
+   * each judged as its file for a target's own model (`admitSelection`); every one without a gate.
    */
-  refusedSelections(
-    selections: readonly TurnSelectionFile[],
-    reader: Pick<AdmitOptions, 'targetReadsPrivate' | 'onPrivate'> = {},
-  ): Promise<RefusedAttachment[]> {
-    return this.within(() => this.judgeTargetSelections(selections, reader));
+  refusedSelections(selections: readonly TurnSelectionFile[]): Promise<RefusedAttachment[]> {
+    return this.within(() => this.judgeTargetSelections(selections));
   }
 
-  private async judgeTargetSelections(
-    selections: Parameters<ConversationTurns['refusedSelections']>[0],
-    reader: Pick<AdmitOptions, 'targetReadsPrivate' | 'onPrivate'>,
-  ): Promise<RefusedAttachment[]> {
+  private async judgeTargetSelections(selections: readonly TurnSelectionFile[]): Promise<RefusedAttachment[]> {
     const out: RefusedAttachment[] = [];
     for (const { path, vaultId, unsaved, named } of selections) {
-      const verdict = this.gate === null ? { path, reason: 'no-vault' as const } : await this.gate.admitSelection(path, vaultId, { target: true, ...reader, ...(unsaved === true ? { unsaved } : {}), ...(named === true ? { named } : {}) });
+      const verdict = this.gate === null ? { path, reason: 'no-vault' as const } : await this.gate.admitSelection(path, vaultId, { target: true, ...(unsaved === true ? { unsaved } : {}), ...(named === true ? { named } : {}) });
       if (verdict !== null) {
         out.push(verdict);
       }

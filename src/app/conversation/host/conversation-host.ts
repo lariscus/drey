@@ -1,10 +1,10 @@
 /**
  * The conversation host in the base (req-938, req-945 B2, ADR-0133): the one panel, under the id `assistant`,
- * that draws every registered conversation — Pia's through the tickets plugin's target, the Assistant's chat through
- * its own — with the base's view, composer and chat list. It always runs; without a conversation it says so.
+ * that draws every registered conversation — Pia's through the Assistant plugin's target, any
+ * other through its own — with the base's view, composer and chat list. It always runs; without a conversation it says so.
  *
  * Plain DOM over the plugin API the base hands itself, with the calls only this panel makes added
- * (`ConversationPanelApi`), beside the strips and guests' composer parts.
+ * (`ConversationPanelApi`), beside the strips.
  */
 import type { ConversationHostParts } from '../conversation-parts.service';
 import type { ConversationPanelApi } from '../panel-api';
@@ -14,7 +14,6 @@ import type { DraftDisk } from './draft-disk';
 import { DraftWatch } from './draft-watch';
 import { mountPanel, type HeadParts, type PanelHandle } from './panel';
 import { ChatPlace } from './place';
-import { COMMANDS_SLASH_SOURCE, commandsSlashSource } from './slash';
 import { createTargetController } from './targets';
 import { ArrivingWords, WordsWatch } from './words-watch';
 
@@ -44,19 +43,10 @@ export function activateConversationHost(api: ConversationPanelApi, parts: Conve
     drafts.recheckAll();
   });
   // A conversation of `conversations.select` (a ticket's chat button, the status card's row): on purpose, so at once.
-  const offSelect = api.conversations.onSelect((id, topic, chat) => {
-    void place.go({ holder: id, topic, chat });
+  const offSelect = api.conversations.onSelect((id, chat) => {
+    void place.go({ holder: id, chat });
     api.ui.revealWidget(CONVERSATION_PANEL);
   });
-
-  // req-784: the chat's commands in the `/` menu — those of the target on screen, for the conversation asked about.
-  api.conversations.registerSlashSource(
-    commandsSlashSource(api.i18n.t('conversation.slash.commands'), (context) =>
-      context.responderId === (targets.active()?.responder ?? targets.activeId())
-        ? targets.commands().map((command) => ({ label: command.label, ...(command.description === undefined ? {} : { description: command.description }), run: () => void targets.runCommand(command.id) }))
-        : [],
-    ),
-  );
 
   // The dock icon reads `attention` on the status tick: bump it only when the answer changed.
   let lastAttention = targets.anyAttention();
@@ -153,5 +143,3 @@ function dictateCommand(api: ConversationPanelApi, parts: ConversationHostParts,
     off?.();
   };
 }
-
-export { COMMANDS_SLASH_SOURCE };

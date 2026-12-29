@@ -32,15 +32,13 @@ const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '
 const stamp = `${day}T12:00:00`;
 const ALPHA = `chats/${day}-a.md`;
 
-/** A conversation of another plugin that keeps a day and takes a guest's parts. */
+/** A conversation of another plugin. */
 function pia() {
   const sends: { text: string; options: unknown }[] = [];
   const thread: ConversationThread = { id: 'day-1', title: 'Today', messages: [{ id: 'm', role: 'agent', text: 'Morning.' }] };
   const target = {
     id: 'tickets.mc',
     label: 'Pia',
-    dayTopic: 'day',
-    guestParts: true,
     stops: true,
     thread: () => Promise.resolve(thread),
     send: (text: string, options: unknown) => (sends.push({ text, options }), Promise.resolve(thread)),
@@ -156,39 +154,17 @@ describe('req-945 B2: the Assistant in the base host', () => {
     expect([w.shows('A of Beta'), w.title.textContent]).toEqual([true, 'Pia · plan']);
   });
 
-  it("opens on Pia's own chats though another plugin keeps a day; led to that one, the door leads back to the open document's chat (req-813)", async () => {
+  it("opens on Pia's own chats; led to another plugin's, the door leads back to the open document's chat (req-813)", async () => {
     const her = pia();
     const w = await start({ others: [her.target], notes: { 'chats/b.md': chatNote('Beta', '2026-01-01T10:00:00', 'v1::notes/plan.md') }, open: [doc('notes/plan.md')] });
     expect([w.shows('Morning.'), w.body.classList.contains('on-target')]).toEqual([false, false]);
     await w.lead('tickets.mc');
-    expect([w.shows('Morning.'), w.title.textContent, w.body.classList.contains('on-target')]).toEqual([true, 'Pia · Today', true]);
+    expect([w.shows('Morning.'), w.title.textContent, w.body.classList.contains('on-target')]).toEqual([true, 'Pia', true]);
     const door = w.body.querySelector<HTMLElement>('.assistant-door')!;
     expect([door.hidden, door.querySelector('.assistant-door-name')?.textContent]).toEqual([false, 'plan.md']);
     door.querySelector<HTMLElement>('button')!.click();
     await settle();
     expect([w.shows('A of Beta'), door.hidden, w.body.classList.contains('on-target')]).toEqual([true, true, false]);
-  });
-
-  it("the composer of another plugin's conversation carries the open note's chip, and a message goes to that one", async () => {
-    const her = pia();
-    const w = await start({ others: [her.target], open: [doc('notes/plan.md')] });
-    await w.lead('tickets.mc');
-    expect(w.chips()).toEqual(['chip note']);
-    await w.ask('About this');
-    expect([her.sends.map((one) => one.text), w.started.length]).toEqual([['About this'], 0]);
-  });
-
-  it("over the day of another plugin the document's chats ride as reference while its chip is on (req-813)", async () => {
-    const her = pia();
-    const w = await start({ others: [her.target], notes: { 'chats/b.md': chatNote('Beta', '2026-01-01T10:00:00', 'v1::notes/plan.md') }, open: [doc('notes/plan.md')] });
-    await w.lead('tickets.mc');
-    await w.ask('About this');
-    expect(w.drafts.at(-1)).toMatchObject({ on: ['assistant.document-chats'], options: { 'assistant.document-chats': [{ path: 'chats/b.md', title: 'Beta' }] } });
-    w.body.querySelector<HTMLElement>('.composer-chips .chip button')!.click();
-    await settle();
-    await w.ask('Alone');
-    // Nothing is on any more, so nothing new was gathered for it.
-    expect(w.drafts.filter((draft) => draft.text === 'Alone' && draft.on.length > 0)).toEqual([]);
   });
 
   it('Replay rewinds the chat and puts the question into the composer (req-374)', async () => {

@@ -21,9 +21,9 @@ interface Registration {
 export class ConversationTargetsService {
   private readonly registrations: Registration[] = [];
   private readonly targetListeners = new Set<() => void>();
-  private readonly selectListeners = new Set<(targetId: string, topic?: string, chat?: string | null) => void>();
+  private readonly selectListeners = new Set<(targetId: string, chat?: string | null) => void>();
   /** A `select` nobody heard yet (the Assistant is not up): the first listener gets it. */
-  private pendingSelect: { readonly targetId: string; readonly topic?: string; readonly chat?: string | null } | null = null;
+  private pendingSelect: { readonly targetId: string; readonly chat?: string | null } | null = null;
   /** Target ids outside their plugin's namespace, logged once each (review of req-943). */
   private readonly refused = new Set<string>();
 
@@ -97,26 +97,26 @@ export class ConversationTargetsService {
   }
 
   /** `conversations.select` (SDK 1.67): the owner's choice of a target, handed to whoever listens; `chat` (SDK 1.174): one of its chats, null = a new one. */
-  select(targetId: string, topic?: string, chat?: string | null): void {
+  select(targetId: string, chat?: string | null): void {
     if (this.selectListeners.size === 0) {
-      this.pendingSelect = { targetId, ...(topic === undefined ? {} : { topic }), ...(chat === undefined ? {} : { chat }) };
+      this.pendingSelect = { targetId, ...(chat === undefined ? {} : { chat }) };
       return;
     }
     for (const listener of [...this.selectListeners]) {
       try {
-        listener(targetId, topic, chat);
+        listener(targetId, chat);
       } catch {
         // A listener's failure never stops the others.
       }
     }
   }
 
-  onSelect(listener: (targetId: string, topic?: string, chat?: string | null) => void): Unsubscribe {
+  onSelect(listener: (targetId: string, chat?: string | null) => void): Unsubscribe {
     this.selectListeners.add(listener);
     const kept = this.pendingSelect;
     this.pendingSelect = null;
     if (kept !== null) {
-      listener(kept.targetId, kept.topic, kept.chat);
+      listener(kept.targetId, kept.chat);
     }
     return () => this.selectListeners.delete(listener);
   }

@@ -10,22 +10,20 @@ import type { DraftStore } from './drafts';
 import type { TargetController } from './targets';
 import { MODEL_TARGET } from './targets-model';
 
-/** One chat, wherever it is: its target, its topic there, its thread (null: a fresh, unsent one, `fresh` is its `ChatAt.no`). */
+/** One chat, wherever it is: its target, its thread (null: a fresh, unsent one, `fresh` is its `ChatAt.no`). */
 export interface ChatSpot {
   readonly holder: string;
-  readonly topic: string | null;
   readonly thread: string | null;
   readonly fresh: number;
 }
 
-/** What a move names: `chat` undefined = the target's newest on `topic`; null = a new one; else that chat. */
+/** What a move names: `chat` undefined = the target as it is; null = a new one; else that chat. */
 export interface ChatWish {
   readonly holder: string;
-  readonly topic?: string | undefined;
   readonly chat?: string | null | undefined;
 }
 
-const sameChat = (a: ChatSpot, b: ChatSpot): boolean => a.holder === b.holder && a.topic === b.topic && a.thread === b.thread;
+const sameChat = (a: ChatSpot, b: ChatSpot): boolean => a.holder === b.holder && a.thread === b.thread;
 
 /** The conversation on screen as the drafts key it: the target and its chat, else the move that led to one without an id. */
 export function conversationKeyOn(targets: TargetController): string {
@@ -60,7 +58,7 @@ export class ChatPlace {
       return;
     }
     this.placed = holder;
-    this.targets.select(holder, undefined, true);
+    this.targets.select(holder);
   }
 
   /** The owner sent a message here: no longer the start's to place. */
@@ -75,9 +73,9 @@ export class ChatPlace {
     if (wish.chat === null) {
       await this.targets.openNew(wish.holder);
     } else if (wish.chat === undefined) {
-      this.targets.request(wish.holder, wish.topic, true);
+      this.targets.request(wish.holder);
     } else {
-      await this.targets.openChat(wish.holder, wish.topic, wish.chat);
+      await this.targets.openChat(wish.holder, wish.chat);
     }
   }
 
@@ -108,21 +106,20 @@ export class ChatPlace {
       return;
     }
     this.placed = to.holder;
-    if (to.thread === null && (to.topic === null || this.targets.opened(to.fresh)?.isNew === true)) {
-      await this.targets.openNew(to.holder, to.topic ?? undefined); // his unsent words are there
+    if (to.thread === null) {
+      await this.targets.openNew(to.holder); // his unsent words are there
     } else {
-      await this.targets.openChat(to.holder, to.topic ?? undefined, to.thread);
+      await this.targets.openChat(to.holder, to.thread);
     }
   }
 
   private spot(): ChatSpot | null {
     const holder = this.targets.activeId();
-    const topic = this.targets.topic();
     const chat = this.targets.chat();
-    if (holder === MODEL_TARGET || (chat.id === null && !chat.isNew && topic === null)) {
-      return null; // a chat not read yet cannot be come back to without a topic
+    if (holder === MODEL_TARGET || (chat.id === null && !chat.isNew)) {
+      return null; // a chat not read yet cannot be come back to
     }
-    return { holder, topic, thread: chat.id, fresh: chat.no };
+    return { holder, thread: chat.id, fresh: chat.no };
   }
 
   private leave(): void {

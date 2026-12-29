@@ -1,8 +1,8 @@
 /**
- * Which chat each target of the base host shows (D-293). Every move of a target (its first read, a topic, a chat by
+ * Which chat each target of the base host shows (D-293). Every move of a target (its first read, a chat by
  * name, New chat) is one `Opening` with its own number, and the one before it is over. A read belongs to the opening it
  * was started in: its answer settles that one only, and is drawn only while that one is current. Nothing here is kept
- * by target or topic beside which opening is current, so nothing outlives the move it was learnt in.
+ * by target beside which opening is current, so nothing outlives the move it was learnt in.
  */
 import type { ConversationRef, ConversationThread } from '../../../../shared/plugin-api/renderer';
 import type { ChatAt } from './target-controller';
@@ -10,7 +10,7 @@ import type { ChatAt } from './target-controller';
 /** What is known of an opening without an id: nothing yet (`opening`); New chat was called (`asked`); it is one (`new`). */
 type OpeningState = 'opening' | 'asked' | 'new';
 
-/** Where a move leads: a chat by its id, a new one, or the newest of the topic. */
+/** Where a move leads: a chat by its id, a new one, or the newest. */
 export type OpeningTo = { readonly chat: string } | 'new' | 'newest';
 
 export class Opening implements ChatAt {
@@ -29,6 +29,8 @@ export class Opening implements ChatAt {
   /** A turn went out in it: until it has an id, nobody can say what that turn read, also when it failed. */
   sent = false;
   unclear = false;
+  /** What a new chat is bound to (`ConversationThread.boundTo`); empty = nothing. */
+  work = '';
   /** The call that takes the target there; null once it is over. Until then the target may still be in another chat. */
   arriving: Promise<void> | null = null;
   /** The chat's thread is being read again; null once that is over. */
@@ -39,7 +41,6 @@ export class Opening implements ChatAt {
   constructor(
     readonly no: number,
     readonly target: string,
-    public work: string,
     to: OpeningTo,
   ) {
     this.id = typeof to === 'string' ? null : to.chat;
@@ -82,7 +83,6 @@ export class Openings {
   private count = Date.now();
 
   constructor(
-    private readonly topic: (target: string) => string,
     /** The target runs a turn by itself. */
     private readonly runs: (target: string) => boolean,
   ) {}
@@ -95,8 +95,8 @@ export class Openings {
     return this.current.get(target) ?? this.move(target, 'newest');
   }
 
-  move(target: string, to: OpeningTo, topic = this.topic(target)): Opening {
-    const opening = new Opening(++this.count, target, topic, to);
+  move(target: string, to: OpeningTo): Opening {
+    const opening = new Opening(++this.count, target, to);
     this.current.get(target)?.leave();
     this.current.set(target, opening);
     this.all.set(opening.no, opening);

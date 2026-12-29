@@ -117,7 +117,7 @@ class ModelChatTarget implements ChatTarget {
   }
 
   open(path: string): void {
-    this.deps.api.conversations.select(MODEL_CHAT, undefined, path);
+    this.deps.api.conversations.select(MODEL_CHAT, path);
   }
 
   async startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean> {
@@ -308,7 +308,7 @@ class ModelChatTarget implements ChatTarget {
 
   private async startAnew(work: PanelWork | null): Promise<void> {
     this.next = { work };
-    this.deps.api.conversations.select(MODEL_CHAT, undefined, null);
+    this.deps.api.conversations.select(MODEL_CHAT, null);
     if (this.next !== null) {
       // No host took it (none is up yet): the chat is begun all the same, and shows once one draws it.
       this.next = null;

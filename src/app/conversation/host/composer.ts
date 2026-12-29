@@ -2,8 +2,8 @@
  * The base host's composer (req-938, req-945): the draft of each conversation, the input with the `/` menu over the
  * base's slash sources, the chips and attachments, the `+` menu, the model menu, the microphone, Send and Stop.
  * What a conversation keeps of it itself — its note and selection, what it attached, staging, its attach rows, the
- * queue of a message sent while it answers (req-464) — is `ConversationTarget.composer` (SDK 1.172), or a guest's parts
- * where it takes them (SDK 1.174); without either the attachments are kept here and the rest is not drawn.
+ * queue of a message sent while it answers (req-464) — is `ConversationTarget.composer` (SDK 1.172);
+ * without it the attachments are kept here and the rest is not drawn.
  *
  * What it sends and queues: `composer-send.ts`; its DOM: `composer-parts.ts`; the input: `composer-input.ts`; the model
  * button: `composer-model.ts`; dictating with a plugin: `composer-listening.ts`, a conversation by voice: `composer-talk.ts`.
@@ -65,8 +65,6 @@ class HostComposer implements Composer {
   private shownKey: string;
   private profile: string | null = null;
   private view: ComposerView | null = null;
-  /** req-850: the reference the composer last showed, so a new one takes the focus once. */
-  private shownReference: string | null = null;
   private readonly placeholder = el('span', 'composer-placeholder', '');
   private readonly sender: ComposerSender;
   private readonly chips: ComposerChipsHandle;
@@ -99,7 +97,7 @@ class HostComposer implements Composer {
       changed: () => (this.chips.render(), this.paintSend()),
     });
     const onScreen = (): ReturnType<typeof responderOnScreen> => responderOnScreen(targets);
-    this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets, this.sender.side()?.leads?.()) });
+    this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(this.sender.side()?.leads?.()) });
     this.sideWatch = new SideWatch(() => this.chips.render());
     this.model = mountModelButton(api, onScreen, () => this.talk.hold(), (profile) => this.answersAs(profile));
     this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
@@ -129,14 +127,8 @@ class HostComposer implements Composer {
     this.invite();
     this.listening.render();
     this.frame.plus.hidden = this.attachRows().length === 0;
-    this.frame.box.classList.toggle('is-accent', this.targets.thread()?.reference?.emphasis === 'accent');
     this.paintSend();
     this.chips.render();
-    const reference = this.targets.thread()?.reference?.id ?? null;
-    if (reference !== null && reference !== this.shownReference) {
-      this.focus();
-    }
-    this.shownReference = reference;
   }
 
   private answersAs(profile: string | null): void {

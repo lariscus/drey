@@ -41,8 +41,7 @@ describe('a file opened from outside the vaults', () => {
     expect(await Promise.all([note('D:/other/private/p.md'), note('D:/other/deny/d.md'), note('D:/plain.md')])).toEqual(['private', 'closed', 'open']);
     await note('D:/plain.md', { model: 'other:cloud' });
     await note('D:/plain.md', { target: true });
-    await note('D:/plain.md', { target: true, targetReadsPrivate: true });
-    expect(asked.map(([, reads]) => reads)).toEqual([true, true, true, false, false, true]);
+    expect(asked.map(([, reads]) => reads)).toEqual([true, true, true, false, false]);
   });
 
   it('and so is a selection of it', async () => {

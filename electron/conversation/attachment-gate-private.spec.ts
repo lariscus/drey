@@ -92,14 +92,9 @@ describe('H3: what came from a Private folder, judged where it really lies', () 
   });
 });
 
-describe('SDK 1.189: a target reads with its own connection’s flag', () => {
-  it('a flagged target reads Private and binds; an unflagged one, or one without the option, is refused', async () => {
-    const g = gate(false);
-    const flagged = await g.admit([file('private/p.md')], { target: true, targetReadsPrivate: true });
-    expect(flagged.admitted).toEqual([{ kind: 'file', path: 'private/p.md', text: 'private text', vaultId: 'v1' }]);
-    expect(flagged.private).toBe(true);
-    expect((await g.admit([file('private/p.md')], { target: true })).refused).toEqual([{ path: 'private/p.md', reason: 'closed' }]);
-    expect((await gate(true).admit([file('private/p.md')], { target: true, targetReadsPrivate: false })).refused).toHaveLength(1);
+describe('a target reads nothing Private', () => {
+  it('whatever connection Settings names', async () => {
+    expect((await gate(true).admit([file('private/p.md')], { target: true })).refused).toEqual([{ path: 'private/p.md', reason: 'closed' }]);
   });
 });
 

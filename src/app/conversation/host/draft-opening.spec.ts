@@ -63,11 +63,11 @@ describe('words typed while a chat is being opened (D-293)', () => {
     expect(w.stored()).toEqual([]);
   });
 
-  it('go to the chat of the topic they were typed on, also when another topic was asked for meanwhile', async () => {
+  it('go to the chat they were typed in, also when another was asked for meanwhile', async () => {
     const w = world({ 'a.md': 'private' });
-    w.targets.select('t.p', 'T-1');
+    w.targets.select('t.p');
     w.type('for ticket one');
-    w.targets.select('t.p', 'T-2');
+    void w.targets.openChat('t.p', 'b.md');
     expect(w.shown()).toBe('');
     w.reads[1]!.resolve(chatThread('b.md'));
     await settle();
@@ -78,21 +78,16 @@ describe('words typed while a chat is being opened (D-293)', () => {
 
   it('a chat opened by name is that chat from the first moment, and when its read fails', async () => {
     const w = world({ 'a.md': 'private' });
-    const opening = w.targets.openChat('t.p', 'T-1', 'a.md');
+    const opening = w.targets.openChat('t.p', 'a.md');
     expect(conversationKeyOn(w.targets)).toBe(A);
     w.type('to the named chat');
-    w.reads[0]!.resolve(chatThread('newest.md'));
-    await settle();
-    expect(conversationKeyOn(w.targets)).toBe(A);
-    w.reads[1]!.resolve(chatThread('a.md'));
+    w.reads[0]!.resolve(chatThread('a.md'));
     await opening;
     await settle();
     expect([w.shown(), w.stored()]).toEqual(['to the named chat', []]);
     const f = world();
-    const failing = f.targets.openChat('t.p', 'T-1', 'a.md');
+    const failing = f.targets.openChat('t.p', 'a.md');
     f.reads[0]!.reject();
-    await settle();
-    f.reads[1]!.reject();
     await failing;
     expect(conversationKeyOn(f.targets)).toBe(A);
   });
@@ -131,17 +126,18 @@ describe('a new chat whose first turn ends while another target is on screen (D-
 });
 
 describe('a new chat left unsent is found again after a restart (D-293)', () => {
-  /** What earlier runs left: `texts`, each in a new chat of its own on `topic`. */
-  function left(storage: ReturnType<typeof memoryStorage>, topic: string, ...texts: string[]): void {
-    texts.forEach((text, no) => storage.items.set(`${DRAFT_PREFIX}t.p|new|${topic}|${no + 1}`, text));
+  /** What earlier runs left: `texts`, each in a new chat of its own bound to `work`. */
+  function left(storage: ReturnType<typeof memoryStorage>, work: string, ...texts: string[]): void {
+    texts.forEach((text, no) => storage.items.set(`${DRAFT_PREFIX}t.p|new|${work}|${no + 1}`, text));
   }
 
-  it('the next new chat of the same target and topic takes all of them, oldest first; nothing else stays on disk', async () => {
+  it('the next new chat of the same target and work takes all of them, oldest first; nothing else stays on disk', async () => {
     const storage = memoryStorage();
     left(storage, 'T-1', 'one', 'two');
     left(storage, 'T-2', 'elsewhere');
     const w = world({}, storage);
-    w.targets.select('t.p', 'T-1');
+    w.fresh.boundTo = 'T-1';
+    w.targets.select('t.p');
     w.reads[0]!.resolve(chatThread('a.md'));
     await settle();
     expect(w.shown()).toBe('');
@@ -157,8 +153,9 @@ describe('a new chat left unsent is found again after a restart (D-293)', () => 
     const big = 'x'.repeat(DRAFT_MAX_CHARS - 10);
     left(storage, 'T-1', big, 'the second one');
     const w = world({}, storage);
-    w.targets.select('t.p', 'T-1');
-    w.reads[0]!.resolve(chatThread(null));
+    w.fresh.boundTo = 'T-1';
+    w.targets.select('t.p');
+    w.reads[0]!.resolve(chatThread(null, w.fresh));
     await settle();
     expect(w.shown()).toBe(big);
     expect(w.stored()).toHaveLength(2);
@@ -170,7 +167,7 @@ describe('a new chat left unsent is found again after a restart (D-293)', () => 
   it('a new chat looked for them once: what did not fit then is not put under what he types later', async () => {
     const storage = memoryStorage();
     const old = 'x'.repeat(DRAFT_MAX_CHARS - 10);
-    storage.items.set(`${DRAFT_PREFIX}t.p|new|day|3`, old);
+    storage.items.set(`${DRAFT_PREFIX}t.p|new||3`, old);
     const w = world({}, storage);
     w.targets.select('t.p');
     w.type('typed before the read came');
@@ -209,7 +206,7 @@ describe('a new chat left unsent is found again after a restart (D-293)', () => 
 
   it('a draft of an earlier version of the key is taken too', async () => {
     const storage = memoryStorage();
-    storage.items.set(`${DRAFT_PREFIX}t.p|new|day|3`, 'old');
+    storage.items.set(`${DRAFT_PREFIX}t.p|new||3`, 'old');
     const w = world({}, storage);
     w.targets.select('t.p');
     w.reads[0]!.resolve(chatThread(null));

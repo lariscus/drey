@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { SlashItem, SlashSection, SlashSource } from '../../../../shared/plugin-api/renderer';
-import { commandsForQuery, commandsSlashSource, slashCompletionSource, type SlashCommand } from './slash';
+import { slashCompletionSource } from './slash';
 
 /** The composer's `/` menu (req-537, req-881), from the Assistant's `prompt-slash.spec.ts` (req-940). */
 
@@ -59,41 +59,14 @@ describe('the slash completion', () => {
   });
 });
 
-/** req-784 (SDK 1.134): the chat on screen's commands above the prompts, each group under its head. */
-describe('the commands in the slash menu', () => {
-  const ran: string[] = [];
-  const fresh: SlashCommand = { label: 'Start a fresh session', run: () => ran.push('fresh') };
-  // Registered prompts first: the order puts the commands above them all the same.
-  const withCommands = (prompts: readonly SlashItem[], commands: readonly SlashCommand[]) =>
-    slashCompletionSource(menuOf([promptsOf(prompts), commandsSlashSource('Commands', () => commands)]));
-
-  it('lists the commands first, under their own head, and the prompts under theirs', async () => {
-    const result = await withCommands(PROMPTS, [fresh])(contextOf('/'));
-    expect(labels(result)).toEqual(['Start a fresh session', 'Review', 'Summarize']);
-    expect(result?.options.map((option: { type?: string; section?: unknown }) => [option.type, option.section])).toEqual([
-      ['command', 'Commands'],
-      ['prompt', 'Prompts'],
-      ['prompt', 'Prompts'],
-    ]);
-  });
-
-  it('filters the commands by the typed word, and shows no heads while one group lists rows', async () => {
-    expect(labels(await withCommands(PROMPTS, [fresh])(contextOf('/fresh')))).toEqual(['Start a fresh session']);
-    expect(commandsForQuery([fresh], 'rev')).toEqual([]);
-    const plain = await withCommands(PROMPTS, [])(contextOf('/'));
-    expect(plain?.options.map((option: { section?: unknown }) => option.section)).toEqual([undefined, undefined]);
-    expect((await withCommands(PROMPTS, [fresh])(contextOf('/fresh')))?.options[0]?.section).toBeUndefined();
-  });
-
-  it('choosing a command removes the /word, inserts nothing and runs it', async () => {
-    const result = await withCommands(PROMPTS, [fresh])(contextOf('/fre'));
-    const option = result!.options[0]!;
-    const dispatched: unknown[] = [];
-    const view = { dispatch: (spec: unknown) => dispatched.push(spec) };
-    (option.apply as (v: unknown, c: unknown, from: number, to: number) => void)(view, option, 0, 4);
-    expect(dispatched).toEqual([{ changes: { from: 0, to: 4, insert: '' }, selection: { anchor: 0 } }]);
-    expect(ran).toEqual(['fresh']);
-  });
+it('a row that runs something removes the /word, inserts nothing and runs it', async () => {
+  let ran = 0;
+  const commands: SlashSource = { id: 'p.commands', label: 'Commands', items: () => [{ label: 'Start over', run: () => (ran += 1) }] };
+  const option = (await slashCompletionSource(menuOf([commands]))(contextOf('/sta')))!.options[0]!;
+  const dispatched: unknown[] = [];
+  const view = { dispatch: (spec: unknown) => dispatched.push(spec) };
+  (option.apply as (v: unknown, c: unknown, from: number, to: number) => void)(view, option, 0, 4);
+  expect([dispatched, ran]).toEqual([[{ changes: { from: 0, to: 4, insert: '' }, selection: { anchor: 0 } }], 1]);
 });
 
 describe('a source that answers after the menu opened (req-881 review)', () => {
@@ -119,14 +92,5 @@ describe('a source that answers after the menu opened (req-881 review)', () => {
     expect(labels(again)).toEqual(['slow', 'quick']);
     expect(again?.options.map((option: { section?: unknown }) => option.section)).toEqual(['Slow', 'Quick']);
     expect(asks).toBe(1);
-  });
-});
-
-describe('the commands source reads the conversation it is asked about (req-881 review)', () => {
-  it('lists the commands of the context, none for another', async () => {
-    const run = (): void => undefined;
-    const commands = commandsSlashSource('Commands', (context) => (context.conversation.id === 'r1' ? [{ label: 'Start a fresh session', run }] : []));
-    expect((await commands.items('', { responderId: 't.mc', conversation: { id: 'r1' } })).map((i) => i.label)).toEqual(['Start a fresh session']);
-    expect(await commands.items('', { responderId: 't.mc', conversation: { id: 'r2' } })).toEqual([]);
   });
 });

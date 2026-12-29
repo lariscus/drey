@@ -144,18 +144,10 @@ describe('the chat', () => {
   const state = (messages: readonly ConversationMessage[], dialog = false): string => screenState({ thread: () => ({ id: 's', title: '', messages }), busy: () => false }, { dialog, menu: false });
 
   it.each<[string, Partial<ConversationCard>, string]>([
-    ['with buttons', { actions: [{ id: 'ok', label: 'OK' }] }, 'question'],
+    ['of words alone', {}, 'idle'],
     ['a renderer draws, that asks', { render: { renderer: 'a.b', data: null }, asks: true }, 'question'],
     ['a renderer draws, that does not say so', { render: { renderer: 'a.b', data: null } }, 'question'],
     ['a renderer draws, that asks nothing', { render: { renderer: 'a.b', data: null }, asks: false }, 'idle'],
-    ['with a line to accept', { lines: [{ id: 'l', text: 'Tag', actions: [{ id: 'yes', label: 'Yes', icon: 'check' }] }] }, 'question'],
-    ['with lines that are decided', { lines: [{ id: 'l', text: 'Tag', actions: [] }] }, 'idle'],
-    ['with a field', { reply: { field: 'Answer', send: 'Send' } }, 'question'],
-    ['with choices', { kind: 'choices', choices: [{ label: 'Yes' }] }, 'question'],
-    ['with an open question', { question: { question: 'Where?' } as never }, 'question'],
-    ['with an answered question', { question: { question: 'Where?', answered: {} } as never }, 'idle'],
-    ['that is decided', { actions: [] }, 'idle'],
-    ['with a link', { actions: [{ id: 'open', label: 'Open', tone: 'link' }] }, 'idle'],
   ])('knows a card %s', (_name, card, expected) => {
     expect(state([message('user'), message('agent', [card])])).toBe(expected);
   });

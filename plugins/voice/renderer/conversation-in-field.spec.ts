@@ -87,7 +87,7 @@ function talks({ draft = '', load = 5, last = 10 } = {}) {
   };
 }
 
-const ASKS: ConversationCard = { id: 'c', kind: 'card', text: '', actions: [{ id: 'ok', label: 'Allow' }] };
+const ASKS: ConversationCard = { id: 'c', kind: 'card', text: '', asks: true };
 
 it('sends after the pause, is off while the chat works and listens again after the answer', async () => {
   const chat = talks();

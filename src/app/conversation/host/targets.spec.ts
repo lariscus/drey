@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { i18n } from '../../../../shared/i18n';
-import type { ContextDraft, ConversationTarget, ConversationThread, TurnHandle, TurnRequest } from '../../../../shared/plugin-api/renderer';
-import { runTargetTurn } from '../../../../shared/conversation';
+import type { ConversationTarget, ConversationThread } from '../../../../shared/plugin-api/renderer';
 import type { ConversationPanelApi } from '../panel-api';
 import { hostParts } from './composer-fixtures';
 import { chatThread, world } from './draft-world';
@@ -22,7 +21,7 @@ describe('createTargetController', () => {
     expect(c.dayHolder()).toBeNull();
   });
 
-  it('shows the owner words while the target answers and offers an open answer card', async () => {
+  it('shows the owner words while the target answers', async () => {
     const f = fixture();
     const c = createTargetController(f.api, hostParts(f.api));
     f.register();
@@ -34,7 +33,6 @@ describe('createTargetController', () => {
     await sending;
     expect(c.busy()).toBe(false);
     expect(f.sent).toEqual(['hello']);
-    expect(c.choices()?.choices?.[0]?.label).toBe('One');
   });
 
   it("milestone 857's later change (B3): an attachment main left out is said under the thread, in the catalog's words", async () => {
@@ -59,7 +57,6 @@ describe('createTargetController', () => {
     f.register();
     c.select('t.mc');
     await settle();
-    expect(c.thread()?.attached).toEqual(['T-0130.md attached']);
     f.changeThread('Other note');
     await settle();
     expect(c.thread()?.title).toBe('Other note');
@@ -223,81 +220,15 @@ describe('the LED (SDK 1.67 needsAttention)', () => {
   });
 });
 
-describe('the day and a work arriving (req-585, SDK 1.97)', () => {
-  /** A target with topics that keeps the day on `general`, like Pia. */
-  function dayTarget(): ConversationTarget & { readonly turned: string[] } {
-    let topic = 'general';
-    const turned: string[] = [];
-    return {
-      id: 't.day',
-      label: 'Pia',
-      dayTopic: 'general',
-      turned,
-      thread: () => Promise.resolve(thread(`Pia ${topic}`)),
-      send: () => Promise.resolve(thread(`Pia ${topic}`)),
-      act: () => Promise.resolve(thread(`Pia ${topic}`)),
-      newThread: () => Promise.resolve(thread('New chat')),
-      topic: () => topic,
-      setTopic: (next) => {
-        topic = next;
-        turned.push(next);
-        return Promise.resolve(thread(`Pia ${topic}`));
-      },
-    };
-  }
-
-  it('starts on Pia’s own chats, whatever other target keeps a day', () => {
-    const targets = [dayTarget(), { ...dayTarget(), id: 'assistant.chat', dayTopic: undefined }];
+describe('the general chat', () => {
+  it('is Pia’s, whatever other target has a responder', () => {
+    const targets = [{ id: 't.other', responder: 'other' }, { id: 'assistant.chat' }];
     const api = {
       documents: { onChange: () => () => undefined, active: () => null },
       backend: { invoke: () => Promise.resolve({}) },
       conversations: { targets: () => targets, onTargetsChange: () => () => undefined },
     } as unknown as ConversationPanelApi;
     expect(createTargetController(api, hostParts(api)).dayHolder()).toBe('assistant.chat');
-  });
-
-  it('names the target that keeps the day, turns it to its day topic, and a fresh select turns it again', async () => {
-    const day = dayTarget();
-    const api = {
-      documents: { onChange: () => () => undefined, active: () => null },
-      backend: { invoke: () => Promise.resolve({}) },
-      conversations: { targets: () => [day], onTargetsChange: () => () => undefined },
-    } as unknown as ConversationPanelApi;
-    const c = createTargetController(api, hostParts(api));
-    expect(c.dayHolder()).toBe('t.day');
-    c.select('t.day', 'T-0004');
-    await settle();
-    expect(c.thread()?.title).toBe('Pia T-0004');
-    c.select('t.day');
-    await settle();
-    expect(c.topic()).toBe('general');
-    c.select('t.day');
-    expect(day.turned).toEqual(['T-0004', 'general']);
-    c.select('t.day', undefined, true);
-    await settle();
-    // A work arriving opens on its newest chat: the topic is turned to again even though it is on screen.
-    expect(day.turned).toEqual(['T-0004', 'general', 'general']);
-  });
-});
-
-describe('a target’s commands (req-784, SDK 1.134)', () => {
-  it('lists the active target’s commands, none on the model, and runs one by id, taking the thread it answers', async () => {
-    const f = fixture();
-    const c = createTargetController(f.api, hostParts(f.api));
-    f.register();
-    expect(c.commands()).toEqual([]);
-    await c.runCommand('fresh');
-    expect(f.ran).toEqual([]);
-    c.select('t.mc');
-    await settle();
-    expect(c.commands().map((command) => command.id)).toEqual(['fresh']);
-    const running = c.runCommand('fresh');
-    expect(c.busy()).toBe(true);
-    expect(c.commands()).toEqual([]);
-    await running;
-    expect(f.ran).toEqual(['fresh']);
-    expect(c.busy()).toBe(false);
-    expect(c.thread()?.title).toBe('Fresh');
   });
 });
 

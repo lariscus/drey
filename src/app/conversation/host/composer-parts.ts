@@ -83,17 +83,9 @@ function dictationOf(api: ConversationPanelApi, press: () => void): Dictation {
   return { button, line, system };
 }
 
-/**
- * What a target has loaded by itself (the ticket it shapes), a chip not the owner's to drop; and req-850's card the
- * next message refers to (*Revise*), whose × drops the reference — the text stays.
- */
-export function leadChips(targets: TargetController, own: ReturnType<NonNullable<ConversationComposer['leads']>> = []): readonly ComposerLeadChip[] {
-  const reference = targets.thread()?.reference;
-  return [
-    ...own.map(({ label, dropTitle, drop }) => ({ label, look: 'lead', drop: { title: dropTitle, run: drop } })), // i18n-ignore: a class name
-    ...(targets.thread()?.attached ?? []).map((label) => ({ label, look: 'target-attached' })), // i18n-ignore: a class name
-    ...(reference === undefined ? [] : [{ label: reference.label, look: reference.emphasis === 'accent' ? 'reference is-accent' : 'reference', drop: { title: reference.drop, run: () => void targets.act(reference.id, 'drop-reference') } }]), // i18n-ignore: a class name
-  ];
+/** The chips a conversation puts before the note's (a thing, a skill). */
+export function leadChips(own: ReturnType<NonNullable<ConversationComposer['leads']>> = []): readonly ComposerLeadChip[] {
+  return own.map(({ label, dropTitle, drop }) => ({ label, drop: { title: dropTitle, run: drop } }));
 }
 
 /** Who answers on screen: a conversation with a responder of its own (SDK 1.174) is that responder's, with its chat. */
@@ -125,7 +117,6 @@ export function senderChips(api: ConversationPanelApi, sender: ComposerSender, p
     queued: () => sender.queued(),
     dropQueued: () => (sender.dropQueued(), chips.render()),
     lead: () => parts.lead(),
-    mentions: (query) => sender.side()?.mentions?.(query) ?? Promise.resolve([]),
     // Above the chips, the panel's width: the selection chip's hover card opens upward, never over the input (board B).
     area: () => {
       const bounds = parts.panel.getBoundingClientRect();
