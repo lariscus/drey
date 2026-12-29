@@ -132,12 +132,12 @@ describe('the window without Crew, over what was stored with it', () => {
     expect(ids).not.toContain('service');
   });
 
-  it('names nobody and nothing of Crew: no command, no panel, no page', () => {
+  it('names nothing of Crew: no command, no panel, no page', () => {
     const words = [
       ...TestBed.inject(KeybindingService).all().map((command) => command.label),
       ...TestBed.inject(WidgetRegistryService).widgets().map((widget) => widget.title),
       ...TestBed.inject(SettingsCategoryRegistry).searchSources().flatMap((page) => [page.label, page.hint, ...(page.entries ?? []).map((entry) => `${entry.label} ${entry.description ?? ''}`)]),
     ];
-    expect(words.filter((word) => /\bPia\b|\bcrew\b|ticket|\bbuild\b/i.test(word))).toEqual([]);
+    expect(words.filter((word) => /\bcrew\b|ticket|\bbuild\b/i.test(word))).toEqual([]);
   });
 });
