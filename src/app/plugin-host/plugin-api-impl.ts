@@ -71,6 +71,7 @@ import { RailService } from '../rail';
 import { PluginViewHost } from './plugin-view-host.service';
 import { WorkspaceService, WorkspaceStatesService } from '../workspace';
 import { ConversationTargetsService } from './conversation-targets.service';
+import { PiaPresence } from '../services/pia-presence.service';
 import { CONVERSATION_HOST_DESCRIPTOR } from './builtin-conversation-host';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
 import { CommentRevisers } from '../comments/comment-revisers.service';
@@ -199,6 +200,7 @@ export class PluginApiFactory {
   private readonly metaBarMenus = inject(MetaBarMenusService);
   private readonly handOver = inject(HandOverService);
   private readonly elementNotes = inject(ElementNotesService);
+  private readonly pia = inject(PiaPresence);
   private readonly filesCommands = inject(FilesCommandsService);
   private readonly diffDialog = inject(DiffDialogService);
   private readonly i18n = inject(I18nService);
@@ -494,6 +496,9 @@ export class PluginApiFactory {
         registerTargets: (provider) => track(this.conversationTargets.register(pluginId, provider)),
         select: (targetId, topic, chat) => this.conversationTargets.select(targetId, topic, chat),
         // req-945 B2 (SDK 1.174): what a plugin adds around the conversations the base host draws.
+        // SDK 1.280 (ADR-0219): Pia's switch.
+        piaOn: () => this.pia.on(),
+        onPiaChange: (listener) => track(this.pia.onChange(listener)),
         registerStrip: (strip, place) => track(this.conversationParts.registerStrip(strip, place)),
         registerDictation: (source) => track(this.conversationParts.registerDictation(source)),
         registerComposerParts: (provider) => track(this.conversationParts.registerParts(provider)),

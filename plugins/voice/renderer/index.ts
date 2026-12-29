@@ -9,6 +9,7 @@ import { Hand } from './hand.js';
 import { registerVoiceSettings } from './settings-page.js';
 import { SoundQueue } from './sound-queue.js';
 import { Speaker } from './speaker.js';
+import { whilePiaIsOn } from './pia-on.js';
 import { conversationOf, TalkButtons } from './talk-button.js';
 import { Voice } from './voice.js';
 import { openVoiceSettings, voiceButton } from './voice-button.js';
@@ -49,12 +50,17 @@ const plugin: PluginRendererModule = {
     const offered = offerDictation(api, here, conversation);
     endDictation = () => (offered(), hand.off());
     registerVoiceSettings(api, here);
-    api.commands.register({
-      id: 'voice.readAnswers',
-      label: api.i18n.t('voice.command'),
-      run: () => (here.setup?.fault != null ? openVoiceSettings(api) : here.press()),
+    whilePiaIsOn(api, () => [
+      api.commands.register({
+        id: 'voice.readAnswers',
+        label: api.i18n.t('voice.command'),
+        run: () => (here.setup?.fault != null ? openVoiceSettings(api) : here.press()),
+      }),
+      api.commands.register({ id: 'voice.talk', label: api.i18n.t('voice.talk.command'), run: () => talk.command() }),
+    ], () => {
+      conversation.end();
+      here.stop();
     });
-    api.commands.register({ id: 'voice.talk', label: api.i18n.t('voice.talk.command'), run: () => talk.command() });
     void api.settings
       .get<boolean>('readAnswers')
       .then((on) => here.start(on === true))

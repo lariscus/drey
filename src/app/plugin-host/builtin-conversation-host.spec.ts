@@ -54,16 +54,15 @@ async function start(descriptors: PluginDescriptorForRenderer[]): Promise<{ pane
 }
 
 describe('the base conversation host is the one panel (req-945 B2)', () => {
-  it('is there with the Assistant on, switched off at start, and not installed', async () => {
-    for (const assistant of [[descriptor('assistant')], [descriptor('assistant', 'disabled')], []]) {
-      expect((await start([...assistant, descriptor('tickets')])).panels()).toEqual(['assistant']);
+  it('is there unless Pia is switched off', async () => {
+    for (const [assistant, panels] of [[[descriptor('assistant')], ['assistant']], [[descriptor('assistant', 'disabled')], []], [[], ['assistant']]] as const) {
+      expect((await start([...assistant, descriptor('tickets')])).panels()).toEqual(panels);
       TestBed.resetTestingModule();
     }
   });
 
-  it('stays when the Assistant is switched off now; it leaves with the rest at shutdown', async () => {
-    const { panels, catalog, host } = await start([descriptor('assistant'), descriptor('tickets')]);
-    await catalog.stopPlugin('assistant');
+  it('leaves with the rest at shutdown', async () => {
+    const { panels, host } = await start([descriptor('assistant'), descriptor('tickets')]);
     expect(panels()).toEqual(['assistant']);
     await host.deactivateAll();
     expect(panels()).toEqual([]);

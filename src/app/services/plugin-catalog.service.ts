@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { PIA_PLUGIN } from '../../../shared/pia-switch';
 import type { PluginInService, PluginInstallResult, PluginListing, PluginUninstallResult } from '../../../shared/ipc-api';
 
 /**
@@ -40,9 +41,9 @@ export class PluginCatalogService {
     this.stopHandler = handler;
   }
 
-  /** Takes a switched-off plugin's UI away now: every renderer contribution leaves. */
+  /** Takes a switched-off plugin's UI away now: every renderer contribution leaves. Pia follows her switch by herself (ADR-0219). */
   async stopPlugin(pluginId: string): Promise<void> {
-    if (this.stoppedIds().has(pluginId)) {
+    if (pluginId === PIA_PLUGIN || this.stoppedIds().has(pluginId)) {
       return;
     }
     this.stoppedIds.update((ids) => new Set(ids).add(pluginId));
@@ -72,7 +73,7 @@ export class PluginCatalogService {
    */
   needsRestart(pluginId: string, enabled: boolean): boolean {
     const descriptor = this.plugins().find((p) => p.id === pluginId);
-    if (descriptor === undefined) {
+    if (descriptor === undefined || pluginId === PIA_PLUGIN) {
       return false;
     }
     const startedOn = descriptor.status !== 'disabled';
