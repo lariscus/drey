@@ -37,7 +37,6 @@ flowchart LR
 | `judgeReplay` | which files of earlier turns this model may still see | |
 | `assemble` | what is shortened and left out if it is too long | what a part says |
 | `shortResults` | what stands in place of an old result of a tool | when that is needed |
-| `HarnessSessionStore` | which session of an agent program belongs to a chat with Pia | whether it still fits the chat |
 
 ## What is sent again
 
@@ -55,8 +54,6 @@ The Assistant sends the whole chat, but not everything in the form it once had:
 | A question at the end that never got an answer | nothing. As soon as a later turn follows, it is part of the conversation again |
 
 Messages in memory exist for the 24 chats used last, until Drey ends. After a restart everything comes from the note.
-
-Pia gets the whole chat too. Cards and steps are not sent, nor what her tools answered. Your last message is among them even if it never got an answer, unless you send the same words again. Then it stands there once.
 
 Blender keeps its thread in memory, with the tool calls, and shortens it in the same way as described next.
 
@@ -116,8 +113,6 @@ sequenceDiagram
 
 **Claude Code as a provider of the Assistant** keeps the conversation in a session. Its id is in the header of the chat note. Four things end it. Another provider answers in between, you cut the chat, a file that the session has seen is closed now, or Claude Code no longer knows the session. Then the whole chat is sent again. As long as the session goes on, a change you make by hand in an earlier turn does not reach the model.
 
-**Agent programs that carry Pia** differ. OpenCode can continue a session. Drey Service keeps beside the chat which session it was and a fingerprint of everything it was given (`HarnessSessionStore`). If the chat was changed by hand, if an answer failed or if a message came from the phone, the fingerprint no longer fits, and a new session begins. The same happens when the session fills three quarters of the window (`HarnessWindow`). In the menu of the chat you can also start a fresh one. Claude Code, Kimi Code and Copilot begin a new session with each message and get the whole chat, as far as the window reaches.
-
 ## Your note between two questions
 
 You ask, get an answer, change three sentences and ask again. The model can read the new note, but it would not notice the change. So Drey keeps the text the model saw last (`DocumentSeenStore`), compares, and adds which sections are different. It also says how many comments are waiting.
@@ -129,7 +124,6 @@ You ask, get an answer, change three sentences and ask again. The model can read
 | Messages as sent (`ChatSessions`) | after each answer | each file in it again before each question. If one is closed now, the message is built anew without it | when Drey ends, or when 24 others were used since. A cut leaves them, and the next turn at that position replaces the old message |
 | Text of the note (`DocumentSeenStore`) | after each turn | | replaced by the next turn |
 | Session of Claude Code | with the first answer | the call itself shows whether it still exists | see above |
-| Session of OpenCode for Pia | with an answer at the desk | the fingerprint at the next message | with the next change of the chat that it does not know |
 | That a model takes no tools | when a provider refused them | | when Drey ends. Remembered only for the one that refused last |
 
 ## Rules for changes

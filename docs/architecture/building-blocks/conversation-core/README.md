@@ -25,7 +25,7 @@ A **turn** is one message of the owner and the answer to it. A **responder** is 
 - reaching a model and running its tool calls: the [model connection](../model-connection/README.md);
 - the rules of who may read a folder: the [read point](../read-point/README.md) ([Private folders](../../capabilities/private-folders.md));
 - writing files: the vault layer;
-- Pia's chat files and agent runs: Crew.
+- agent runs: Crew.
 
 The flow from Enter to the stored answer, drafts, restarts and the differences between chat partners are described in [Conversations](../../capabilities/conversations.md).
 
@@ -41,7 +41,7 @@ The flow from Enter to the stored answer, drafts, restarts and the differences b
 | Docking points of the composer | Plugins | Add chips, `/` entries, context, cards and strips; a strip can hear the answer on screen; one plugin can take over the microphone and dictate into the message field, and hold a conversation there: listen, send, hear whether the chat rests, works or waits |
 | `createTranscript` | The core's panel, and plugins that show a run or an old chat | Draw a list of generic entries |
 | `registerToolGroup` | Plugins; model calls and the MCP server take the groups | Offer a set of tools once |
-| `assemble` | Responders, and Crew's engine for Pia | Build the messages of a request within a token budget |
+| `assemble` | Responders, and Crew's engine | Build the messages of a request within a token budget |
 
 **Uses**
 
@@ -91,7 +91,7 @@ A context provider delivers a block of reference text for a turn, such as the op
 
 ### `createTranscript`: messages on screen
 
-`createTranscript` draws a list of generic entries: user message, answer, thinking, tool step, card, notice. It knows no chat note, ticket or persona, so the Assistant's chat, Pia's chat and a coding agent's run look alike. It keeps unchanged entries in place while an answer streams, and it follows new output only while the reader is at the bottom. It builds model text as nodes, not as HTML. A diagram in an answer is inserted as the drawing that the diagram library made from it, inside a frame of its own (`DiagramFrame`).
+`createTranscript` draws a list of generic entries: user message, answer, thinking, tool step, card, notice. It knows no chat note, ticket or persona, so the Assistant's chat and a coding agent's run look alike. It keeps unchanged entries in place while an answer streams, and it follows new output only while the reader is at the bottom. It builds model text as nodes, not as HTML. A diagram in an answer is inserted as the drawing that the diagram library made from it, inside a frame of its own (`DiagramFrame`).
 
 ### `TurnRequest`, `TurnSink` and `TurnResult`: the types of a turn
 
@@ -176,7 +176,7 @@ sequenceDiagram
     S-->>P: result
 ```
 
-Pia and the Blender bridge are conversation targets today. Their turn runs in the window, so `ConversationTurns` does not take part and the rules of the main process are applied a second time: the guest check in `ConversationTurnsService`, the attachment check over the bridge. If the check fails, the turn says that the files were not checked. The target's own plugin tells the gate whether its connection may read Private folders; without that answer it may not.
+The Blender bridge is a conversation target today. Its turn runs in the window, so `ConversationTurns` does not take part and the rules of the main process are applied a second time: the guest check in `ConversationTurnsService`, the attachment check over the bridge. If the check fails, the turn says that the files were not checked. No file of a Private folder goes along.
 
 ## Crosscutting concepts
 
@@ -222,8 +222,8 @@ The block stores no model settings and no access lists. It asks for them when a 
 
 ## Risks and technical debt
 
-- Only the Assistant has a responder. Pia and Blender are conversation targets, so the panel and its turn handling still carry a large amount of code for targets (about a third of the panel's code is in files named after targets).
-- [ADR-0133](../../../09_architecture_decisions/0133-one-conversation-core-in-the-base.md) lists a seam (a kind of thing a plugin can register) for stores. The SDK has no such registration: the core has one store, the chat notes, and Pia's chats are not behind it.
+- Only the Assistant has a responder. Blender is a conversation target, so the panel and its turn handling still carry code for targets.
+- [ADR-0133](../../../09_architecture_decisions/0133-one-conversation-core-in-the-base.md) lists a seam (a kind of thing a plugin can register) for stores. The SDK has no such registration: the core has one store, the chat notes.
 - The core does not guarantee one turn at a time per chat. The Assistant queues turns of one chat note in its own engine, and the composer holds back a second message. A new responder must queue for itself.
 - The refusal that binds a conversation after it read a Private folder is in each responder, not in the core ([chapter 11](../../README.md#11-risks-and-technical-debt), row 3).
 - The core books the cost of title calls only. Usage and cost of a turn are reported by the responder, so a new responder that forgets this is missing from the month budget.

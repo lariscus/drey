@@ -187,7 +187,7 @@ sequenceDiagram
 
 The threads of one send are answered in one turn. It reaches this note only and gets no web tools ([Tools](capabilities/tools.md)); the same holds for a review pass. If the chat is bound and the words may not leave it, the thread gets no text and the answer stays in the chat. If the model is switched off, nothing is taken.
 
-The Assistant and Pia in Crew look alike and are built differently ([Conversations](../../../capabilities/conversations.md)). The path from a request to a model, and why Claude Code gets no tools of Drey, is on [Providers](capabilities/providers.md).
+The path from a request to a model, and why Claude Code gets no tools of Drey, is on [Providers](capabilities/providers.md).
 
 ## Crosscutting concepts
 

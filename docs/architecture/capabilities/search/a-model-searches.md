@@ -19,12 +19,11 @@ This page belongs to [Search](../search.md), which explains the indexes and the 
 |---|---|---|---|
 | Assistant | Main process | Yes | Yes |
 | A program on Drey's MCP server | Main process | Yes | Yes |
-| Pia | Drey Service | No | No |
 | Workers of Crew | Drey Service | No | No |
 
 **Drey Service** is Drey's background process, and the workers of Crew get their note tools there. It knows neither the open tabs nor the indexes, and it builds none. Crew's part in it also lists the notes with its own code: it skips folders named `tickets` and the chats folder, but not the folders with `_` at the top of a vault, and it searches a vault inside another one twice. What git ignores it leaves out by the same class as Drey (`GitIgnoredPaths`, see [What git ignores](../search.md#what-git-ignores)). **Target:** workers can filter by tag. **Today:** the tool does not offer them the filter.
 
-Two further tools search. `tasks_list` reads the task index; Pia and the workers do not have it. `repo_grep` searches a code repository through git and is described with the [vault toolset](../../building-blocks/vault-toolset/README.md).
+Two further tools search. `tasks_list` reads the task index; the workers do not have it. `repo_grep` searches a code repository through git and is described with the [vault toolset](../../building-blocks/vault-toolset/README.md).
 
 ## Solution strategy
 

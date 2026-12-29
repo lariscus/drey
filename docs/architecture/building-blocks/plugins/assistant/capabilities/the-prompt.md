@@ -127,7 +127,7 @@ If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`)
 
 **A new kind of information with every question:** a block in `buildAskUserMessage`. Decide at the same time what the history keeps of it. The text of a note, for example, shrinks to one line.
 
-**A part that may be left out when it gets tight:** give the layer a `dropRank`. The core then drops it after the old turns, lowest number first. Crew uses this for Pia, the Assistant does not yet.
+**A part that may be left out when it gets tight:** give the layer a `dropRank`. The core then drops it after the old turns, lowest number first. Crew uses this, the Assistant does not yet.
 
 **Changing how old turns are sent:** `chat-replay.ts` for the whole, `replay-user-turn.ts` for your messages. A change to your messages shows only once the message is no longer in memory, so restart Drey before you look. Answers and results of tools are built anew each time and show it at once.
 

@@ -29,9 +29,8 @@ A `ConversationTarget` appears in the chat panel's list; call the `onChange` lis
 - `thread()` answers what is on screen as a `ConversationThread`. `send(text, options)` takes the user's message, and `act(cardId, actionId, text)` a press on a card. Each answers the thread as it is afterwards.
 - `onThreadChange` tells the host to read again. `live()` with `onLiveChange` is the message being written; the host draws it at most ten times a second.
 - `running()` names the turn that runs, with its `stop`. Set `stops: true` when `send` heeds its `signal`; otherwise there is no Stop button.
-- `history()` and `open(id)` list older chats, `topics()` splits one conversation into subjects.
+- `history()` and `open(id)` list older chats.
 - `needsAttention()` puts the dot on the panel, `seen()` tells you that the user looked.
-- `models()`, `setModel` and `setEffort` fill the one model menu.
 
 Two rules prevent lost words:
 
@@ -40,11 +39,11 @@ Two rules prevent lost words:
 
 A thread that could not be read is `{ id: null, unread: true }`, not an empty chat; if you know the chat, return its `id` with the `error`.
 
-`conversations.select(targetId, topic, chat)` brings the panel to the front with your conversation; `chat: null` starts a new one. An id that is not registered yet is waited for briefly. A plugin does not see the others' conversations: each belongs to its plugin.
+`conversations.select(targetId, chat)` brings the panel to the front with your conversation; `chat: null` starts a new one. An id that is not registered yet is waited for briefly. A plugin does not see the others' conversations: each belongs to its plugin.
 
 ### Drafts and Private
 
-What the user typed but did not send survives a restart, unless the chat has read *Private* content. The base asks you, in main: `ctx.conversations.registerTargetPrivacy(targetId, answer)` answers `open`, `private`, `gone` or `unknown` for a chat. Without an answer the draft stays in memory only. `registerTargetReader` says whether the connection of your next turn may read *Private*; without it, private attachments are left out. If `send` gets `readPrivate: true`, an attachment came from such a folder: bind the conversation ([Private folders](models.md#private-folders)).
+What the user typed but did not send survives a restart, unless the chat has read *Private* content. The base asks you, in main: `ctx.conversations.registerTargetPrivacy(targetId, answer)` answers `open`, `private`, `gone` or `unknown` for a chat. Without an answer the draft stays in memory only. Attachments from a *Private* folder are left out of a target's message.
 
 ## Who answers a turn
 
@@ -100,9 +99,7 @@ What a `ConversationMessage` can carry is in its type: thinking, steps, cards, i
 
 ## Cards
 
-A card (`ConversationCard`) has a text, rows and buttons, and needs no drawing. A press arrives at your target's `act`.
-
-**A question** goes into `question` as a `QuestionCardView`. The host draws the [question card](ui.md#question-and-plan-cards) with its own *Send*. The answer comes to `act(card.id, 'answer', text)`, where `text` is a `QuestionAnswer` as JSON. Return the thread with `answered` set in the view. While it is missing, the card stays open.
+A card (`ConversationCard`) without a `render` shows its title and its text. With `line` it is one quiet line. For buttons, name a renderer in `render`; a press arrives at your target's `act`.
 
 **A card drawn by you** names a renderer:
 
@@ -132,7 +129,6 @@ api.conversations.registerCardRenderer({
 | `registerComposerChip` | a switch in the tool row; `state` answers null where it does not apply |
 | `registerStrip` | a line above whatever conversation is on screen; with the place `'composer'` a button in its tool row, beside the microphone |
 | `registerDictation` | your own speech recognition behind the microphone of the message field, as long as `ready()` says so; the base draws the state and writes the words |
-| `registerComposerParts` | note, selection and attachments for a conversation that has none and sets `guestParts` |
 
 **The answer on screen.** A strip gets a `ConversationScreen`. Its `answer()` gives the words of the newest answer, whichever plugin owns the conversation: only what the model says, no thinking and no steps. `onChange` tells you when they grow. A new `no` is a new answer; `state` is `writing`, `done`, or `left` once the user pressed *Stop* or sent the next message. It is null until something new is said, so an old chat gives nothing. Read it to show or speak it on this computer; the conversation may be private, so send it nowhere.
 
@@ -140,9 +136,9 @@ api.conversations.registerCardRenderer({
 
 Look at the `ComposerContext` you get to see which conversation asks; do not remember the last one. Switches and `@` rows appear only where your own plugin answers.
 
-A target gets attached files as text in `options.context`. If your model has `vault_read` over the vaults of the turn, answer true from `readsFiles`: a long file is then only named, with its size, and your model reads what it needs. A file up to 6,000 characters still goes along as text, because reading it would cost a further round; all such files together get 10,000 characters, in their order, and the rest is named. A file with unsaved changes keeps its text, and so does a tab that was never saved.
+A target gets attached files as text in `options.context`.
 
-A target that shows the open note, a selection or attachments of its own sets `composer` (`ConversationComposer`). The base does not remove attachments or selection after a message; do it in `taken`. A message written while a turn runs waits and goes out by itself.
+A target that shows the open note, a selection or attachments of its own sets `composer` (`ConversationComposer`). A message written while a turn runs waits and goes out by itself.
 
 ## Context
 

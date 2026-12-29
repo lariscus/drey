@@ -1,17 +1,13 @@
 [
   "ChangeCollector",
-  "ChatService",
   "DailyJournal",
   "DeviceNoteWriter",
   "DiskToolVault",
   "GuardedVaultWrites",
-  "HarnessSessionStore",
-  "HarnessWindow",
   "NoteGuards",
   "NoteRenames",
   "NotesReach",
   "NotesService",
   "PathAnnouncer",
-  "TicketDocuments",
-  "TurnPrivateRecord"
+  "TicketDocuments"
 ]

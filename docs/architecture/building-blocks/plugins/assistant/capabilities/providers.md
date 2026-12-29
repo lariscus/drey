@@ -100,9 +100,6 @@ What is different for you:
 | Usage and cost | shown | not shown, because its numbers are not those of the turn |
 | Sign-in | a key that you enter in Drey | its own |
 
-
-Pia in Crew can run through Claude Code as well, but in another way: its own tools are switched off as here, and Pia's tools take their place.
-
 ### How a model without tools changes a note
 
 It cannot call `vault_edit`. So its instructions tell it to return the whole note in a marked block, together with a sentence about what it did. `extractDocumentFence` finds this block. If the text in it really differs from your note, the window (`AskPreparer`) compares the two and puts the difference into the note as a suggestion. You accept or reject it like any other.

@@ -74,7 +74,7 @@ A restart loses these:
 |---|---|
 | The draft of a chat that has read something private | It should not lie on the disk |
 | What you typed while an answer was running, if Drey ends during the answer | Nobody knows yet what the answer reads. An older text of this draft may still be there |
-| New words in a chat for which nobody can answer, for example with Pia while Drey Service is off | It could be private. What was on the disk stays there |
+| New words in a chat for which its plugin gives no answer, for example because it is still starting | It could be private. What was on the disk stays there |
 | The draft of a new chat after its first message failed, or was sent and led to no chat | Nobody can say what that turn has read |
 | A draft of more than 20,000 characters | The storage of the window is small. The older text on the disk is removed, so that nothing outdated comes back |
 | Attached files and queued messages | They were never part of the draft |

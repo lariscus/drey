@@ -184,7 +184,7 @@ Abilities go along only where you see the chat: not in an errand, a reply or a r
 
 **Working with a page** is a call of its own, `web_page_use`, with all values of a form and its button at once. So there is one question, and it shows the form as it would go out ([ADR-0189](../../../../../09_architecture_decisions/0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md)). The [Browser](../../browser/README.md#inv-browser-06-nothing-is-typed-or-pressed-in-a-page-that-the-owner-did-not-allow) asks it, not the toolbox, because only there the page can be compared after the yes. The toolbox says whether a search may go without one: the switch is on and no tab of yours was read. An errand cannot work with a page.
 
-A review, an answer to a comment and Pia's turns get no tab, because nobody there would see it.
+A review and an answer to a comment get no tab, because nobody there would see it.
 
 ### Skills
 
@@ -295,7 +295,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 
 **Something a model should know of a plugin** is a [guide](#guides) of that plugin, not a sentence in `system-prompt.ts`. What a single tool does belongs in the description of the tool.
 
-**A new ability to work with notes** belongs into the core's `VaultTools`, not here. Pia, Blender and programs outside use the same set, and the access checks are already there.
+**A new ability to work with notes** belongs into the core's `VaultTools`, not here. Blender and programs outside use the same set, and the access checks are already there.
 
 **A new tool of the Assistant**, for example one that reads the weather for the winter mode:
 1. Describe it in a file of its own, like `question-tool.ts`, and carry it out in `onToolCall` in `ChatEngine`.

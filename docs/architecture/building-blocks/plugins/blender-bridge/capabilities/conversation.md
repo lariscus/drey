@@ -22,7 +22,7 @@ For you it is one answer. For the model it was two messages:
 ```mermaid
 flowchart TB
     AS["Assistant panel<br/>draws the conversation"] --> TH["PiaTurnHost<br/>leads the turn"]
-    TH --> CP["Who answers<br/>the Assistant, or Crew's Pia"]
+    TH --> CP["Who answers<br/>the Assistant"]
     TH --> CH["Model connection (core)"]
     CH -->|"tool calls"| TH
     TH --> TR["ToolRunner"]
