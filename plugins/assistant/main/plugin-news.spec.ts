@@ -18,7 +18,7 @@ afterEach(() => vi.useRealTimers());
 function setUp(notes: Record<string, string> = {}, config = new Map<string, unknown>()) {
   const files = new Map(Object.entries(notes));
   const lists: Record<string, AbilityNewsList['news']> = {};
-  const says = { enabled: true, workspace: 'w1' as string | null, vault: 'v1', switchTo: null as string | null, defaultMay: true, cloud: [] as string[], turnsCloud: false, failing: false };
+  const says = { enabled: true, speaksUp: true, workspace: 'w1' as string | null, vault: 'v1', switchTo: null as string | null, defaultMay: true, cloud: [] as string[], turnsCloud: false, failing: false };
   const reads: unknown[] = [];
   const told: NewsTold[] = [];
   const log: string[] = [];
@@ -36,6 +36,7 @@ function setUp(notes: Record<string, string> = {}, config = new Map<string, unkn
   const start = () =>
     new PluginNews({
       enabled: () => says.enabled,
+      speaksUp: () => says.speaksUp,
       abilities: { news: async ({ workspaceId, vaultIds, mayReadPrivate }) => {
         const all = workspaceId === 'w1' || (workspaceId === null && vaultIds[0] === 'v1') ? Object.entries(lists).map(([ability, news]) => ({ ability, news: news?.map((one) => ('unknown' in one || !one.private || mayReadPrivate ? one : { ...one, text: null, private: false, foreign: [] })) ?? null })) : [];
         says.vault = says.switchTo ?? says.vault;
@@ -120,6 +121,19 @@ describe('Pia speaks by herself', () => {
     await vi.advanceTimersByTimeAsync(TOGETHER_MS);
     await w.news.idle();
     expect(w.lastOf(TODAY).text).toBe('It was the index.');
+  });
+
+  it('says only what he asked for while *Speaks by herself* is off, and the rest once it is on again', async () => {
+    const w = setUp({ [TODAY]: chat('2026-12-28T08:00:00') });
+    w.says.speaksUp = false;
+    w.news.asked(TODAY, { ability: 'demo', reports: ['1'] });
+    await w.news.idle();
+    w.lists['demo'] = [item('1', { why: 'done', text: 'It was the index.' }), item('2')];
+    await w.pass();
+    expect(w.turnsOf(TODAY).slice(2).map(({ text }) => text)).toEqual(['It was the index.']);
+    w.says.speaksUp = true;
+    await w.pass();
+    expect(w.lastOf(TODAY).text).toBe('Plan 2 is ready.');
   });
 
   it('begins the chat of the day where there is none, and takes the next word there', async () => {

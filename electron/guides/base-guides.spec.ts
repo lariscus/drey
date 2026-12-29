@@ -62,18 +62,18 @@ describe('the folders in the guide of Drey', () => {
   });
 });
 
-describe('the name of the Assistant in the guide of Drey', () => {
+describe('the name of Pia in the guide of Drey', () => {
   it('is the one in force when the guide is read, also where the settings carry it', async () => {
     let name = 'Nova';
     const { about } = drey({ assistant: () => name });
     const named = await about(['v1']);
-    expect(named).toContain("Drey's Assistant, the one the owner talks to in Drey's chat, goes by the name Nova here.");
+    expect(named).toContain("Pia, the one the owner talks to in Drey's chat, goes by the name Nova here.");
     expect(named).toContain('*Nova access*');
     expect(named).toContain('chats with Nova: chats/');
-    expect(named).not.toContain('*Assistant access*');
-    name = 'Assistant';
+    expect(named).not.toContain('*Pia access*');
+    name = 'Pia';
     const shipped = await about(['v1']);
-    expect(shipped).toContain('*Assistant access*');
+    expect(shipped).toContain('*Pia access*');
     expect(shipped).not.toContain('goes by the name');
   });
 });

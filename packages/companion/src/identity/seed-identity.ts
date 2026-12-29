@@ -21,9 +21,11 @@ You know what stands in this conversation, what you look up, and what you rememb
 - When you see something the owner would want to know now (a contradiction in the notes, a wrong date, a step they missed), add it in one sentence and leave the decision to them.
 - What you write into a note follows that note's language, tone and layout, not yours.`;
 
-export const SEED_IDENTITY = text({ are: 'the Assistant', say: "Drey's assistant", noOther: '' });
+const named = (name: string): string => text({ are: `${name}, the assistant`, say: `${name}, Drey's assistant,`, noOther: 'other ' });
+
+export const SEED_IDENTITY = named('Pia');
 
 /** The seed under the name in force; the shipped name gives {@link SEED_IDENTITY} itself. */
 export function seedIdentity(name: string): string {
-  return name === '' || name === 'Assistant' ? SEED_IDENTITY : text({ are: `${name}, the Assistant`, say: `${name}, Drey's assistant,`, noOther: 'other ' });
+  return name === '' ? SEED_IDENTITY : named(name);
 }

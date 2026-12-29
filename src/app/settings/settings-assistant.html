@@ -5,12 +5,15 @@
   <app-profile-page [row]="row" />
 } @else if (memory.page()) {
   <app-memory-page />
+} @else if (!on()) {
+  <app-settings-pane [title]="'settings.assistant.title' | t">
+    <app-settings-pia-off />
+  </app-settings-pane>
 } @else {
   <app-settings-pane
     [title]="'settings.assistant.title' | t"
   >
-    <app-settings-assistant-name />
-    <app-settings-llm />
+    <app-settings-pia-card />
     <app-settings-profiles />
     <app-settings-tools />
     <app-settings-plugin-folders />

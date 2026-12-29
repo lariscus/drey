@@ -13,7 +13,7 @@ import { createBrowserStore, type BrowserPorts, type BrowserStore } from './stat
 const TAB = 'browser://1';
 const i18n = {
   t: (key: MessageKey, params: Record<string, unknown> = {}): string =>
-    (bundledPluginCatalogs.browser as Record<string, string>)[key].replace(/\{(\w+)\}/g, (_all, name: string) => String(params[name])),
+    (bundledPluginCatalogs.browser as Record<string, string>)[key].replace(/\{(\w+)\}/g, (_all, name: string) => String(name === 'pia' ? 'Pia' : params[name])),
 };
 
 let store: BrowserStore;
@@ -217,13 +217,13 @@ describe("the toolbar of the Assistant's tab", () => {
 
   it('only lets him stop it while it reads', () => {
     state('reading');
-    expect(bar.querySelector('.drey-browser-sign')?.textContent).toBe('Assistant is reading');
-    expect([button('Back').disabled, button('Reload').disabled, button('Nothing here waits for you').disabled, button('The Assistant is using this page').disabled]).toEqual([true, true, true, true]);
+    expect(bar.querySelector('.drey-browser-sign')?.textContent).toBe('Pia is reading');
+    expect([button('Back').disabled, button('Reload').disabled, button('Nothing here waits for you').disabled, button('Pia is using this page').disabled]).toEqual([true, true, true, true]);
     const address = bar.querySelector<HTMLInputElement>('.drey-browser-address')!;
     address.value = 'elsewhere.example';
     address.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(asked).toEqual([]);
-    button('Stop the Assistant').click();
+    button('Stop Pia').click();
     expect(asked).toEqual([{ tabId: AT, action: 'stop' }]);
   });
 
@@ -231,22 +231,22 @@ describe("the toolbar of the Assistant's tab", () => {
     state('waiting');
     expect(bar.querySelector('.drey-browser-sign')?.textContent).toBe('This page needs you');
     expect([button('Back').disabled, button('Reload').disabled]).toEqual([false, false]);
-    button('Done, let the Assistant continue').click();
+    button('Done, let Pia continue').click();
     expect(asked).toEqual([{ tabId: AT, action: 'continue' }]);
   });
 
   it('is his to use when the work is over', () => {
     state('reading');
     state('quiet');
-    expect([button('Nothing here waits for you').disabled, button('The Assistant is not working here').disabled, button('Point at an element').disabled]).toEqual([true, true, false]);
+    expect([button('Nothing here waits for you').disabled, button('Pia is not working here').disabled, button('Point at an element').disabled]).toEqual([true, true, false]);
   });
 
   it('says in a tab he released that the Assistant uses it or may, takes nothing from him, and ends the release', () => {
     const own = (value: string | null): void => store.reduce({ tabId: AT, kind: 'assistant', state: value } as BrowserEvent);
     own('using');
-    expect([bar.querySelector('.drey-browser-sign')?.textContent, button('Back').disabled, button('Reload').disabled]).toEqual(['Assistant uses this tab', true, true]);
+    expect([bar.querySelector('.drey-browser-sign')?.textContent, button('Back').disabled, button('Reload').disabled]).toEqual(['Pia uses this tab', true, true]);
     own('released');
-    expect([bar.querySelector('.drey-browser-sign')?.textContent, button('Back').disabled, button('Point at an element').disabled]).toEqual(['Assistant may use this tab', false, false]);
+    expect([bar.querySelector('.drey-browser-sign')?.textContent, button('Back').disabled, button('Point at an element').disabled]).toEqual(['Pia may use this tab', false, false]);
     button('End the release of this tab').click();
     expect(asked).toEqual([{ tabId: AT, action: 'stop' }]);
     own(null);
@@ -254,7 +254,7 @@ describe("the toolbar of the Assistant's tab", () => {
   });
 
   it('has no such part in a tab of his own', () => {
-    expect([...host.querySelectorAll<HTMLElement>('.drey-browser-sign, button[title="Stop the Assistant"]')].every((node) => node.hidden)).toBe(true);
+    expect([...host.querySelectorAll<HTMLElement>('.drey-browser-sign, button[title="Stop Pia"]')].every((node) => node.hidden)).toBe(true);
   });
 
   it.each([['local', 'on this computer or its network'], ['gate', 'nothing was loaded'], ['proxy', "network's proxy did not lead to"], ['proxy-login', 'asks for a password'], ['windows-login', 'asks for your Windows account']])('says why nothing was loaded: %s', (reason, words) => {

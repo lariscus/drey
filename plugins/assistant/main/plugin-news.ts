@@ -32,6 +32,8 @@ interface Item extends AbilityNewsSaid {
 export interface PluginNewsDeps {
   /** Whether language models are on. */
   readonly enabled: () => boolean;
+  /** *Speaks by herself*. Off, only what he asked for is said. */
+  readonly speaksUp: () => boolean;
   readonly abilities: Pick<PluginAbilities, 'news'>;
   readonly home: () => Promise<Home | null>;
   readonly store: Pick<ChatNoteStore, 'list' | 'read' | 'create' | 'append'>;
@@ -229,7 +231,7 @@ export class PluginNews {
       due.push(
         ...[...listed].flatMap(([occasion, item]): Item[] => {
           const chat = asked.get(item.id);
-          return said.has(occasion) || (item.why === 'done' && chat === undefined) ? [] : [{ ...item, ability, ...(chat === undefined ? {} : { asked: chat }) }];
+          return said.has(occasion) || (chat === undefined && (item.why === 'done' || !this.deps.speaksUp())) ? [] : [{ ...item, ability, ...(chat === undefined ? {} : { asked: chat }) }];
         }),
       );
     }

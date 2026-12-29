@@ -11,8 +11,8 @@ describe('webReachText: why the call has nothing of the web, and how the owner g
 
   it.each<[string, { ready: typeof ALL; closed: WebClosed | null }, string[]]>([
     ['off for this message', { ready: ALL, closed: 'button' }, ['set up, but off for this message: web search and reading web pages', 'the Web button (a globe) below the message field']],
-    ['not set up', { ready: NONE, closed: 'button' }, ['not set up', '"Web search" in Settings → Assistant → Web']],
-    ['no tool loop', { ready: ALL, closed: 'no-tools' }, ['runs no tools', 'Settings → Assistant → Model']],
+    ['not set up', { ready: NONE, closed: 'button' }, ['not set up', '"Web search" in Settings → Pia → Web']],
+    ['no tool loop', { ready: ALL, closed: 'no-tools' }, ['runs no tools', 'Settings → AI model']],
     ['private notes were read', { ready: ALL, closed: 'private' }, ['private notes were read', 'new conversation']],
     ['private notes were read and nothing is set up', { ready: NONE, closed: 'private' }, ['private notes were read']],
     ['a comment thread or a review', { ready: ALL, closed: 'note-only' }, ["in Drey's chat panel"]],

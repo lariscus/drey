@@ -118,7 +118,7 @@ describe('the card *Pia’s access* in its second shape (req-814, req-820): two 
 
   it('shows one sentence and the three lists, each with *Add folder…* — and no entry, no select, no row for the rest while the right is the initial one', () => {
     show(view());
-    expect(card().querySelector('.sc-head')?.textContent?.trim()).toBe('Assistant access');
+    expect(card().querySelector('.sc-head')?.textContent?.trim()).toBe('Pia access');
     expect(card().querySelector('[data-pia-lead]')?.textContent).toBe('Choose which folders the model may read and which it never reads.');
     expect(names()).toEqual(['Allow', '', 'Private', '', 'Deny', '']);
     expect(descriptionOf('Allow')).toBe('The model may read these.');

@@ -24,7 +24,7 @@ describe('assistantVaultOptions', () => {
       origin: 'assistant',
       protectAppFolders: true,
       denyList: true,
-      suggest: expect.objectContaining({ author: 'Assistant' }),
+      suggest: expect.objectContaining({ author: 'Pia' }),
       given: expect.any(GivenTexts),
     });
   });
@@ -35,7 +35,7 @@ describe('assistantVaultOptions', () => {
       origin: 'assistant',
       protectAppFolders: true,
       denyList: true,
-      suggest: expect.objectContaining({ author: 'Assistant' }),
+      suggest: expect.objectContaining({ author: 'Pia' }),
       given: expect.any(GivenTexts),
     });
   });

@@ -19,7 +19,7 @@ export interface WebReach {
 }
 
 const BUTTON = 'the Web button (a globe) below the message field';
-const SEARCH_SETTING = '"Web search" in Settings → Assistant → Web';
+const SEARCH_SETTING = '"Web search" in Settings → Pia → Web';
 
 const HONEST =
   'When only the web would settle the question, say so in one sentence, with that way to get there. Drey can search the web, whatever an earlier answer said. ' +
@@ -40,7 +40,7 @@ function buttonOff(ready: ExternalToolSources): string {
 
 function closedText({ ready, closed }: WebReach): string | null {
   if (closed === 'no-tools') {
-    return 'out of reach: the model connection in use runs no tools. The owner can choose another one in Settings → Assistant → Model.';
+    return 'out of reach: the model connection in use runs no tools. The owner can choose another one in Settings → AI model.';
   }
   if (closed === 'private') {
     return 'closed in this conversation, because private notes were read in it, and no button opens it again. The owner can search in a new conversation that reads no private note.';

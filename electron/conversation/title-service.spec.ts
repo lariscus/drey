@@ -80,7 +80,7 @@ describe('ConversationTitleService (req-874)', () => {
     expect(calls[0]!.temperature).toBe(0.2); // D-223: the provider no longer fills a default in
     expect(calls[0]!.messages[0]).toEqual({ role: 'system', content: TITLE_SYSTEM });
     expect(calls[0]!.messages[1]!.content).toContain('User: wie riggen wir');
-    expect(calls[0]!.messages[1]!.content).toContain('Assistant: Mit dem kleinen Spinnaker');
+    expect(calls[0]!.messages[1]!.content).toContain('Pia: Mit dem kleinen Spinnaker');
     expect(parseChatNote(notes.files.get(id)!).turns).toHaveLength(2);
   });
 

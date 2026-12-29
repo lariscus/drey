@@ -9,7 +9,7 @@ class FakePageHost {}
 const mount = () => () => undefined;
 
 describe('SettingsCategoryRegistry order (req-33, req-491)', () => {
-  it('lists the Core pages alphabetically, then Panels and plugins, then About; Drey Service once a plugin gives it work', async () => {
+  it('lists the look, the model and Pia, the other Core pages alphabetically, then Panels and plugins, then About; Drey Service once a plugin gives it work', async () => {
     let status = SERVICE_STOPPED;
     TestBed.configureTestingModule({ providers: [{ provide: ServiceClient, useValue: { status: () => Promise.resolve(status) } }] });
     const registry = TestBed.inject(SettingsCategoryRegistry);
@@ -20,7 +20,8 @@ describe('SettingsCategoryRegistry order (req-33, req-491)', () => {
     await registry.lookForService();
     expect(registry.categories().map((c) => [c.label, c.group])).toEqual([
       ['Appearance', 'core'],
-      ['Assistant', 'core'],
+      ['AI model', 'core'],
+      ['Pia', 'core'],
       ['Daily notes', 'core'],
       ['Drey Service', 'core'],
       ['Keyboard shortcuts', 'core'],
@@ -81,7 +82,7 @@ describe('SettingsCategoryRegistry small plugins (SDK 1.87 placement)', () => {
 describe('SettingsCategoryRegistry merged pages (req-491)', () => {
   it('opens the old ids where the settings live now', () => {
     const registry = TestBed.inject(SettingsCategoryRegistry);
-    expect(registry.resolve('llm')).toEqual({ category: 'assistant', section: 'model' });
+    expect(registry.resolve('llm')).toEqual({ category: 'llm', section: null });
     expect(registry.resolve('tools')).toEqual({ category: 'assistant', section: 'tools' });
     expect(registry.resolve('assistant-memory')).toEqual({ category: 'assistant', section: 'memory' });
     expect(registry.resolve('updates')).toEqual({ category: 'about', section: 'updates' });

@@ -70,8 +70,8 @@ describe('the cost of a long note', () => {
     const errands = new OpenErrands({ documents: () => [], llmEnabled: () => true, treeOf: (text) => ((trees += 1), markdownTree(text)), ownNote: () => false });
     errands.names = errandNames('Fennek', '');
     const found = errands.in(TRIP);
-    expect([errands.in(`${TRIP} `).length, errands.in(TRIP) === found, trees]).toEqual([1, true, 2]);
-    errands.names = errandNames('Pia', '');
+    expect([errands.in(`${TRIP} `).length, errands.in(TRIP) === found, trees]).toEqual([2, true, 2]);
+    errands.names = errandNames('Juno', '');
     expect([errands.in(TRIP).map(({ words }) => words), trees]).toEqual([['such das'], 3]);
   });
 

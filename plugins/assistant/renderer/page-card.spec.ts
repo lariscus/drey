@@ -27,7 +27,7 @@ describe('the card of a page that needs him', () => {
     const api = { i18n: { t: (key: string) => (strings as Record<string, string>)[key] } } as unknown as DreyPluginApi;
     const [card] = liveCards({ id: 'a#t1', tools: [tool({ ...waiting, need: { id: 'n1', kind: 'signed-in' } })] });
     const text = pageCardRenderer(api, []).draw(card!, {} as ConversationCardContext).node.textContent;
-    expect(text).toMatch(/^May the Assistant use this site\?ferries\.example.*may be signed in there/);
+    expect(text).toMatch(/^May \{pia\} use this site\?ferries\.example.*may be signed in there/);
   });
 
   it('shows all that would be sent, says that nothing is typed yet, and offers no lasting yes', () => {
@@ -79,11 +79,11 @@ describe('the card of a page that needs him', () => {
       return pageCardRenderer({ i18n } as unknown as DreyPluginApi, []).draw(card!, {} as ConversationCardContext).node;
     };
     const foreign = release({}, 'ferries.example');
-    expect(foreign.querySelector('.target-card-title')?.textContent).toBe('Let the Assistant use this tab?ferries.example');
-    expect(textsOf(foreign)).toEqual(['Tab', '<b>My trip</b>', 'Its reason', 'I have to open "Change booking".', 'Does then', 'Opens pages of this site', 'Still asks', 'Before it fills in or presses', 'Ends', 'When the tab leaves this site or closes, with Stop, and with this chat']);
+    expect(foreign.querySelector('.target-card-title')?.textContent).toBe('Let Pia use this tab?ferries.example');
+    expect(textsOf(foreign)).toEqual(['Tab', '<b>My trip</b>', 'Her reason', 'I have to open "Change booking".', 'Does then', 'Opens pages of this site', 'Still asks', 'Before it fills in or presses', 'Ends', 'When the tab leaves this site or closes, with Stop, and with this chat']);
     expect([...foreign.querySelectorAll('button')].map((one) => one.textContent)).toEqual(['Deny', 'Allow']);
     const app = release({ port: 4300 }, 'localhost:4300');
-    expect(app.querySelector('.target-card-title')?.textContent).toBe('Let the Assistant do everything in this app?localhost:4300');
+    expect(app.querySelector('.target-card-title')?.textContent).toBe('Let Pia do everything in this app?localhost:4300');
     expect(textsOf(app).slice(0, 4)).toEqual(['Runs on', 'This computer, port 4300', 'Does then', 'Everything in this app without asking, also send, change and delete']);
     expect([...app.querySelectorAll('button')].map((one) => one.textContent)).toEqual(['Deny', 'Allow everything here']);
   });
@@ -98,7 +98,7 @@ describe('the card of a page that needs him', () => {
     expect([node.querySelector('label')?.textContent, tick.checked, allow.textContent]).toEqual(['This is my own app', false, 'Allow']);
     expect(textsOf(node).slice(0, 4)).toEqual(['Runs on', 'Your network', 'Tab', 'Planner']);
     tick.click();
-    expect([node.querySelector('b')?.textContent, allow.textContent]).toEqual(['Let the Assistant do everything in this app?', 'Allow everything here']);
+    expect([node.querySelector('b')?.textContent, allow.textContent]).toEqual(['Let Pia do everything in this app?', 'Allow everything here']);
     expect(textsOf(node).slice(0, 4)).toEqual(['Runs on', 'Your network', 'Does then', 'Everything in this app without asking, also send, change and delete']);
     expect(textsOf(node)).toContain('When the tab leaves this site or closes, with Stop, and with this chat');
     tick.click();

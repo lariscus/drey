@@ -4,12 +4,14 @@ import { Injectable, Signal, Type, computed, inject, signal } from '@angular/cor
 import type { PluginSettingsPageContrib, Unsubscribe, WorkspaceSettingsCardContrib } from '../../../shared/plugin-api/renderer';
 import { SettingsAbout } from './about/settings-about';
 import { I18nService } from '../i18n';
+import { PiaPresence } from '../services/pia-presence.service';
 import { SettingsAppearance } from './appearance/settings-appearance';
 import { ServiceClient } from './service/service-client';
 import { SettingsBackgroundService } from './service/settings-background-service';
 import { SettingsDaily } from './daily/settings-daily';
 import { SettingsDockWidgets } from './dock-widgets/settings-dock-widgets';
 import { SettingsAssistant } from './settings-assistant';
+import { SettingsLlmPage } from './llm/settings-llm-page';
 import { SettingsMcp } from './mcp/settings-mcp';
 import { SettingsShortcuts } from './shortcuts/settings-shortcuts';
 import { SettingsSpellcheck } from './spellcheck/settings-spellcheck';
@@ -27,7 +29,7 @@ import type { SettingsSearchEntry, SettingsSearchSource } from './settings-model
  * ADR-0016/ADR-0010, now runtime-extensible (ADR-0044): core categories
  * here, plugin pages appended through `api.ui.registerSettingsPage`.
  *
- * Order (req-33, req-491): the Core group reads alphabetically; the Plugins
+ * Order (req-33, req-491): the Core group has the look, the model and Pia first, the rest alphabetically; the Plugins
  * group is Panels and plugins, then the plugin pages
  * sorted by label; "About" stays last — so the list stays
  * predictable no matter what registers when.
@@ -44,6 +46,7 @@ export class SettingsCategoryRegistry {
   private readonly i18n = inject(I18nService);
   private readonly workspaceNav = inject(WorkspaceSettingsNav);
   private readonly core = coreCategories(this.i18n, this.workspaceNav, inject(PluginFolders), inject(MemorySettings), inject(PiaProfiles));
+  private readonly pia = inject(PiaPresence);
   private readonly about = aboutCategory(this.i18n);
   private readonly pluginPages = signal<readonly SettingsCategory[]>([]);
   private readonly cards = signal<readonly PluginSettingsCard[]>([]);
@@ -66,7 +69,7 @@ export class SettingsCategoryRegistry {
     const workspaceCards = this.workspaceCardList();
     const core = this.core
       .filter((c) => c.group === 'core' && (c.id !== SERVICE_ID || this.serviceShown()))
-      .map((c) => (c.id === WORKSPACE_ID ? withWorkspaceCards(c, workspaceCards) : c));
+      .map((c) => (c.id === WORKSPACE_ID ? withWorkspaceCards(c, workspaceCards) : c.id === PIA_ID && !this.pia.on() ? switchedOff(c) : c));
     const widgets = this.core.find((c) => c.id === WIDGETS_ID);
     const plugins = [...this.pluginPages()].sort((a, b) => a.label.localeCompare(b.label));
     return [
@@ -106,7 +109,7 @@ export class SettingsCategoryRegistry {
 
   /**
    * Where an id opens (req-491): a page of its own, or the page and section a
-   * merged page now lives on -- `llm` and `tools` on Assistant, `updates` on
+   * merged page now lives on -- `tools` on Pia, `updates` on
    * About, a small plugin's page on Panels and plugins. Deep links and
    * `settings.open` keep working with the old ids.
    */
@@ -188,6 +191,10 @@ export interface PluginSettingsCard {
   readonly component: Type<unknown>;
 }
 
+/** Settings, Pia: switched off, its page has no parts, and the search finds her switch (ADR-0219). */
+const PIA_ID = 'assistant';
+const switchedOff = (page: SettingsCategory): SettingsCategory => ({ ...page, sections: undefined, entries: CORE_ENTRIES[PIA_ID]?.slice(0, 1) });
+
 const WIDGETS_ID = 'widgets';
 const SERVICE_ID = 'service';
 /** Settings → Workspace keeps the id of the page it replaced (ADR-0116). */
@@ -212,7 +219,6 @@ function withWorkspaceCards(page: SettingsCategory, cards: readonly WorkspaceSet
 
 /** Ids that open a page at a section, most of them pages merged into another one (req-491). */
 const MOVED_PAGES: Readonly<Record<string, { readonly category: string; readonly section: string }>> = {
-  llm: { category: 'assistant', section: 'model' },
   tools: { category: 'assistant', section: 'tools' },
   web: { category: 'assistant', section: 'web' },
   // Never a page of its own: a plugin that knows Pia's memory leads there.
@@ -247,7 +253,7 @@ function withCards(widgets: SettingsCategory, cards: readonly PluginSettingsCard
   };
 }
 
-/** Core categories, kept in alphabetical label order (req-33); Panels and plugins heads the Plugins group (req-491). */
+/** Core categories: Appearance, the model and Pia first, then in alphabetical label order (req-33); Panels and plugins heads the Plugins group (req-491). */
 function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav, folders: PluginFolders, memory: MemorySettings, profiles: PiaProfiles): readonly SettingsCategory[] {
   return [
     {
@@ -256,6 +262,13 @@ function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav, f
       hint: i18n.t('settings.appearance.hint'),
       component: SettingsAppearance,
       words: 'light dark theme mode zoom font size',
+      group: 'core',
+    },
+    {
+      id: 'llm',
+      label: i18n.t('settings.llm.title'),
+      hint: i18n.t('settings.llm.hint'),
+      component: SettingsLlmPage,
       group: 'core',
     },
     {
@@ -271,8 +284,6 @@ function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav, f
       },
       group: 'core',
       sections: [
-        { id: 'name', label: i18n.t('settings.assistant.section.name') },
-        { id: 'model', label: i18n.t('settings.assistant.section.model') },
         { id: PROFILES_SECTION, label: i18n.t('settings.profiles.title') },
         { id: 'tools', label: i18n.t('settings.assistant.section.tools') },
         { id: 'web', label: i18n.t('settings.assistant.section.web') },

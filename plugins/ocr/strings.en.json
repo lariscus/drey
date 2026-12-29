@@ -1,7 +1,7 @@
 {
   "ocr.summary": "Text recognized in {image}",
-  "ocr.summary_cut": "Text recognized in {image}. It ends early: the model reached the chat output limit (Settings → Assistant).",
-  "ocr.cut": "The text of {image} ends early: the model reached the chat output limit (Settings → Assistant).",
+  "ocr.summary_cut": "Text recognized in {image}. It ends early: the model reached the chat output limit (Settings → AI model).",
+  "ocr.cut": "The text of {image} ends early: the model reached the chat output limit (Settings → AI model).",
   "ocr.note_not_open": "The note was closed or changed, so the text of {image} is in a new tab instead.",
   "ocr.place_gone": "{image} is no longer where it was in the note. Its text is in a new tab.",
   "ocr.main.denied": "{path} lies in a folder on Deny in this workspace's access lists, so it is not sent to a model.",

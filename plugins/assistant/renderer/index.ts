@@ -239,7 +239,7 @@ const plugin: PluginRendererModule = {
     // first message — the idea a concept starts with.
     api.commands.register({
       id: 'assistant.newNoteChat',
-      label: 'Assistant: new chat on the open note',
+      label: api.i18n.t('assistant.command.note_chat'),
       run: (payload) => {
         const given = (payload as { path?: unknown; opening?: unknown } | undefined) ?? {};
         const named = given.path;
@@ -259,7 +259,7 @@ const plugin: PluginRendererModule = {
     // none is), where the order's proposal card then appears. Reached through the base command registry.
     api.commands.register({
       id: 'assistant.appendBuildLine',
-      label: 'Assistant: show a build in the open chat',
+      label: api.i18n.t('assistant.command.build'),
       hidden: true, // Crew runs it by its id; without Crew the palette has nothing to offer there
       run: (payload) => {
         const { ticket, note } = (payload ?? {}) as { ticket?: unknown; note?: unknown };

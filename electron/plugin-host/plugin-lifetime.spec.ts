@@ -132,11 +132,11 @@ describe('the life of a main part', () => {
 
   it('answers under the name of a companion only while its plugin runs, chat notes and comments with it', async () => {
     const signs = (): string | undefined => assistantVaultOptions(undefined, 'off').suggest?.author;
-    const host = hostOf({ first: { activate: (ctx) => ctx.i18n.setNames({ pia: 'Pia' }) } });
+    const host = hostOf({ first: { activate: (ctx) => ctx.i18n.setNames({ pia: 'Mara' }) } });
     await host.discoverAndActivate();
-    expect([i18n.t('conversation.title'), signs()]).toEqual(['Pia', 'Pia']);
+    expect([i18n.t('conversation.title'), signs()]).toEqual(['Mara', 'Mara']);
     await host.deactivateAll();
-    expect([i18n.t('conversation.title'), signs()]).toEqual(['Assistant', 'Assistant']);
+    expect([i18n.t('conversation.title'), signs()]).toEqual(['Pia', 'Pia']);
   });
 
   it('ends all plugins at the same time, waits for them, and not for ever', async () => {

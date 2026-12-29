@@ -61,13 +61,13 @@ describe('I18nService (renderer)', () => {
     next.settleNames((id) => id === 'crew');
     expect(next.t('conversation.title')).toBe('Juno');
     next.settleNames(() => false);
-    expect(next.t('conversation.title')).toBe('Assistant');
-    expect(again().t('conversation.title')).toBe('Assistant');
+    expect(next.t('conversation.title')).toBe('Pia');
+    expect(again().t('conversation.title')).toBe('Pia');
     // What an older Drey kept names no plugin: nobody answers for it.
     localStorage.setItem('drey.i18n.names', JSON.stringify({ pia: 'Pia' }));
     const old = again();
     old.settleNames(() => true);
-    expect(old.t('conversation.title')).toBe('Assistant');
+    expect(old.t('conversation.title')).toBe('Pia');
     localStorage.clear();
   });
 

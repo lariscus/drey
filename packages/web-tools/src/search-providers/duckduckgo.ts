@@ -91,7 +91,7 @@ export const duckDuckGoSearch: SearchProvider = {
     const hits = parseDuckDuckGoHtml(await response.text());
     if (hits === null) {
       throw new Error(
-        'DuckDuckGo sent no result list — it limits automated requests, or its page changed. Try again later, or pick another search provider in Settings → Assistant.',
+        'DuckDuckGo sent no result list — it limits automated requests, or its page changed. Try again later, or pick another search provider in Settings → Pia → Web.',
       );
     }
     return hits.slice(0, count);

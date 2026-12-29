@@ -6,9 +6,9 @@ const NAMES = errandNames('Fennek', '');
 const wordsIn = (text: string, names = NAMES): string[] => findErrands(text, names).map(({ words }) => words);
 
 describe('errandNames', () => {
-  it('keeps the shipped word beside every other name, without spaces and in one case', () => {
+  it('keeps the shipped words beside every other name, without spaces and in one case', () => {
     expect(errandNames('Pia', 'Karl Otto')).toEqual(['assistant', 'karlotto', 'pia']);
-    expect(errandNames('Assistant', '')).toEqual(['assistant']);
+    expect(errandNames('Juno', '')).toEqual(['assistant', 'juno', 'pia']);
   });
 
   it.each([...'!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'].map((sign) => `Dr${sign}Fox`).concat('Dr-Fox-2', '-', 'İnci', 'Straße', 'ΣΟΦΟΣ', '\u{1F98A}', 'a\\'))('finds the errand of any name a setting or a plugin can give: %s', (name) => {

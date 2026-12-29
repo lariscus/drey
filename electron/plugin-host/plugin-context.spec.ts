@@ -160,13 +160,13 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
       origin: 'assistant',
       protectAppFolders: true,
       denyList: true,
-      suggest: expect.objectContaining({ author: 'Assistant' }),
+      suggest: expect.objectContaining({ author: 'Pia' }),
       given: expect.any(GivenTexts),
       signal: expect.any(AbortSignal),
       // ADR-0141 rule 3: the conversation's bound state, asked at each change.
       bound: expect.any(Function),
       foreign: expect.any(Function),
-      errandNames: ['assistant'],
+      errandNames: ['assistant', 'pia'],
       reach: { vaults: [], activeVaultId: 'active' },
     };
     expect(h.offered[0]).toEqual(expected);
@@ -187,13 +187,13 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
     expect(h.offered[0]).toEqual({
       scope: [],
       filesOnly: true,
-      errandNames: ['assistant'],
+      errandNames: ['assistant', 'pia'],
       reach: { vaults: [], activeVaultId: 'active' },
       write: 'confirm',
       origin: 'assistant',
       protectAppFolders: true,
       denyList: true,
-      suggest: expect.objectContaining({ author: 'Assistant' }),
+      suggest: expect.objectContaining({ author: 'Pia' }),
       given: expect.any(GivenTexts),
       files: [
         { vaultId: 'active', path: 'a.md', live: true },
@@ -298,7 +298,7 @@ describe('assistantVaultOptions - what a plugin call hands the base', () => {
       origin: 'assistant',
       protectAppFolders: true,
       denyList: true,
-      suggest: expect.objectContaining({ author: 'Assistant' }),
+      suggest: expect.objectContaining({ author: 'Pia' }),
       given: expect.any(GivenTexts),
     });
     expect(assistantVaultOptions(['docs'], 'off')).toEqual({
@@ -307,7 +307,7 @@ describe('assistantVaultOptions - what a plugin call hands the base', () => {
       origin: 'assistant',
       protectAppFolders: true,
       denyList: true,
-      suggest: expect.objectContaining({ author: 'Assistant' }),
+      suggest: expect.objectContaining({ author: 'Pia' }),
       given: expect.any(GivenTexts),
     });
   });
@@ -321,7 +321,7 @@ describe('assistantVaultOptions - what a plugin call hands the base', () => {
   });
 
   it('req-675: always cuts the suggestions per change, and passes what the caller leaves out', () => {
-    expect(assistantVaultOptions(undefined, 'confirm').suggest).toMatchObject({ author: 'Assistant' });
+    expect(assistantVaultOptions(undefined, 'confirm').suggest).toMatchObject({ author: 'Pia' });
     expect(assistantVaultOptions(undefined, 'confirm', { exclude: ['vault_comment_add'] })).toMatchObject({ exclude: ['vault_comment_add'] });
     expect(assistantVaultOptions(undefined, 'confirm', { exclude: [] })).not.toHaveProperty('exclude');
   });
@@ -456,7 +456,7 @@ describe('req-698: vaultToolsAuthor and model (SDK 1.127)', () => {
     expect(h.offered[0]).toMatchObject({ author: 'Architecture review', suggest: { author: 'Architecture review' } });
     await h.llm.chat([], { vaultTools: true });
     expect(h.offered.at(-1)).not.toHaveProperty('author');
-    expect(h.offered.at(-1)?.suggest?.author).toBe('Assistant');
+    expect(h.offered.at(-1)?.suggest?.author).toBe('Pia');
   });
 
   it('hands the provider the model the call names, and nothing when it names none', async () => {

@@ -37,13 +37,24 @@ export function registerBlenderPanel(api: DreyPluginApi, t: Translate, state: Br
         api.conversations.select('blender-bridge.blender');
         api.ui.revealWidget('assistant');
       };
+      const talkButton = iconButton(api, 'message-circle', t('blender_bridge.panel.talk'), talk);
+      const syncTalk = (): void => {
+        talkButton.disabled = !api.conversations.piaOn();
+        talkButton.title = talkButton.disabled ? t('blender_bridge.panel.talk_off') : t('blender_bridge.panel.talk');
+      };
+      syncTalk();
+      const offPia = api.conversations.onPiaChange(syncTalk);
       host.append(
-        iconButton(api, 'message-circle', t('blender_bridge.panel.talk'), talk),
+        talkButton,
         iconButton(api, 'refresh-cw', t('blender_bridge.panel.refresh'), refresh),
         liveButton,
         iconButton(api, 'settings', t('blender_bridge.panel.settings'), () => api.commands.run('settings.open', { category: 'blender-bridge' })),
       );
-      return live.onChange(syncLive);
+      const offLive = live.onChange(syncLive);
+      return () => {
+        offPia();
+        offLive();
+      };
     },
     mount: (body) => mountBody(api, t, state, live, body, fail),
   });

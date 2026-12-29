@@ -43,6 +43,6 @@ describe('the assistant’s name in the window', () => {
     listeners.forEach((listener) => listener());
     await vi.waitFor(() => expect(settings.config()?.assistant.name).toBe('Max'));
     TestBed.tick();
-    expect([widgets.titleOf(CONVERSATION_PANEL), sameAuthor('max', 'Assistant')]).toEqual(['Assistant', false]);
+    expect([widgets.titleOf(CONVERSATION_PANEL), sameAuthor('max', 'Assistant')]).toEqual(['Pia', false]);
   });
 });

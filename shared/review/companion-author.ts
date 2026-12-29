@@ -23,7 +23,8 @@ export function companionSignature(name: string | undefined): string {
  * Never `owner`, the name on the owner's own comments, or those would count as the assistant's.
  */
 export function rememberCompanionNames(names: readonly string[], owner: string): void {
-  names.map(fold).filter((name) => name !== '' && name !== fold(owner)).forEach((name) => NAMES.add(name));
+  names.map(fold).filter((name) => name !== '').forEach((name) => NAMES.add(name));
+  NAMES.delete(fold(owner));
 }
 
 /** Whether two comments are by the same author: the same name, or two names of the assistant. */

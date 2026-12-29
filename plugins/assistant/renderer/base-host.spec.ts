@@ -54,7 +54,7 @@ function pia() {
 describe('req-945 B2: the Assistant in the base host', () => {
   it("opens on today's newest chat with its head and tab title; without one, on an empty chat", async () => {
     const w = await start({ notes: { [ALPHA]: chatNote('Alpha', stamp), 'chats/old.md': chatNote('Old', '2026-01-01T10:00:00') } });
-    expect([w.shows('A of Alpha'), w.title.textContent, w.tabTitle()]).toEqual([true, 'Assistant', 'Alpha']);
+    expect([w.shows('A of Alpha'), w.title.textContent, w.tabTitle()]).toEqual([true, 'Pia', 'Alpha']);
     expect(w.body.classList.contains('on-target')).toBe(false);
     w.stop();
     document.body.textContent = '';
@@ -153,13 +153,13 @@ describe('req-945 B2: the Assistant in the base host', () => {
     expect([...w.body.querySelectorAll('.assistant-chatlist-group, .assistant-chatlist-title')].map((node) => node.textContent)).toEqual(['plan', 'Beta', 'Other chats', 'Alpha']);
     w.body.querySelector<HTMLElement>('.assistant-chatlist-row')!.click();
     await settle();
-    expect([w.shows('A of Beta'), w.title.textContent]).toEqual([true, 'Assistant · plan']);
+    expect([w.shows('A of Beta'), w.title.textContent]).toEqual([true, 'Pia · plan']);
   });
 
   it("with Pia there the panel opens on her day; the door leads to the open document's chat and goes (req-813)", async () => {
     const her = pia();
     const w = await start({ others: [her.target], notes: { 'chats/b.md': chatNote('Beta', '2026-01-01T10:00:00', 'v1::notes/plan.md') }, open: [doc('notes/plan.md')] });
-    expect([w.shows('Morning.'), w.title.textContent, w.body.classList.contains('on-target')]).toEqual([true, 'Assistant · Today', true]);
+    expect([w.shows('Morning.'), w.title.textContent, w.body.classList.contains('on-target')]).toEqual([true, 'Pia · Today', true]);
     const door = w.body.querySelector<HTMLElement>('.assistant-door')!;
     expect([door.hidden, door.querySelector('.assistant-door-name')?.textContent]).toEqual([false, 'plan.md']);
     door.querySelector<HTMLElement>('button')!.click();
