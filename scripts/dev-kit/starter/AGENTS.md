@@ -1,7 +1,7 @@
 # {{name}}, a plugin for Drey
 
 Drey is an application for Markdown notes that is extended by plugins. This project is one plugin, made with Drey's
-dev kit. It loads and does nothing yet.
+dev kit.
 
 ## Where to read
 

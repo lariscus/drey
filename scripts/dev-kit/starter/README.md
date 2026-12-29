@@ -1,6 +1,6 @@
 # {{name}}
 
-A plugin for Drey. It loads and does nothing yet: `plugin/main/index.ts` runs in Drey's main process, `plugin/renderer/index.ts` in its window.
+A plugin for Drey. `plugin/main/index.ts` runs in Drey's main process, `plugin/renderer/index.ts` in its window.
 
 In this folder, with Node 24:
 
