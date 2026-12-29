@@ -170,7 +170,7 @@ test('a page that asks for a person waits for the owner and goes on when he says
   await openSteps(page);
   await expect(rowsOf(page)).toContainText('asks for a check');
   await expect(sign(page)).toHaveText('This page needs you');
-  await expect(bar(page, 'Done, let the Assistant continue')).toBeEnabled();
+  await expect(bar(page, 'Done, let Pia continue')).toBeEnabled();
   expect(await electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().some((one) => one.debugger.isAttached()))).toBe(false);
   await shoot(electronApp, 'read-in-tab-needs-you');
   await narrow(page, electronApp, 'This page needs you', 'read-in-tab-needs-you-narrow');
@@ -192,7 +192,7 @@ test('a page that asks for a person waits for the owner and goes on when he says
   await page.locator('.chat-new').filter({ visible: true }).click();
   await panelOf(page).locator('.composer-meta button[aria-label^="Web: "][aria-pressed="false"]').click({ timeout: 3000 }).catch(() => undefined);
   await sendFromComposer(panelOf(page), QUESTION, model);
-  await expect(card).toContainText('May the Assistant use this site?', { timeout: 30_000 });
+  await expect(card).toContainText('May Pia use this site?', { timeout: 30_000 });
   await shoot(electronApp, 'read-in-tab-signed-in');
   expect(site.asked.filter((one) => one.includes('visitor='))).toEqual([]);
   await card.getByRole('button', { name: 'Continue' }).click();
@@ -228,6 +228,6 @@ test('a click of his in the page while the Assistant reads takes the page over',
   await press(electronApp, 'h1');
   await expect(rowsOf(page).locator('.page-needs-you')).toContainText('You are using it yourself.');
   site.letGo();
-  await bar(page, 'Done, let the Assistant continue').click();
+  await bar(page, 'Done, let Pia continue').click();
   await expect(rowsOf(page)).toContainText('112 euros', { timeout: 30_000 });
 });

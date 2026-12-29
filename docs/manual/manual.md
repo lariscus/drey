@@ -791,7 +791,7 @@ open stay as you set them.
 
 ## 9. Pia
 
-![A chat in Pia panel](img/assistant-chat.png)
+![A chat in Pia's panel](img/assistant-chat.png)
 
 Pia is the assistant in Drey: a chat with a language model beside your notes. She can read
 them, answer questions about them and change them. To use her, connect a model first (see
