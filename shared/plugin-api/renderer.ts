@@ -37,6 +37,7 @@ export type {
   ViewProposalVerdict,
   ViewProposalsApi,
 } from './view-proposal';
+export type { Place, PlaceKind, PlacesApi } from './places';
 
 // The shared payload types the plugin surface references, re-exported so a
 // plugin imports them from one place.

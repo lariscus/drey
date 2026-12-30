@@ -103,6 +103,7 @@ import { companionSignature } from '../../../shared/review';
 import { DocKindRegistry } from './doc-kind-registry.service';
 import { HomeViewRouter } from '../services/home-view-router.service';
 import { ViewProposals, ViewService, type ProposalKinds } from '../views';
+import { placesOf } from './places';
 import { PluginSettingsHost } from './plugin-settings-host';
 import {
   EditorContextMenuRegistry,
@@ -223,6 +224,7 @@ export class PluginApiFactory {
    * puts each panel into its stored place as the panel arrives (`DockService.storedActive`).
    */
   private readonly dock = inject(DockService);
+  private readonly places = placesOf({ dock: this.dock, panels: this.widgets, views: this.views, settings: this.settingsPages, commands: this.keys });
 
   /** What the report of a planned change and its pages are drawn with. */
   private changeReportDeps(): ChangeReportDeps {
@@ -591,6 +593,7 @@ export class PluginApiFactory {
           check: (proposal) => this.viewProposals.check(proposal, this.proposalKinds),
           keep: (proposal) => this.viewProposals.keep(proposal, this.proposalKinds),
         },
+        places: this.places,
         registerMenuContributions: (items: readonly MenuContribution[]) =>
           track(this.menuContributions.register(items)),
         revealWidget: (id) => this.dock.openAndExpand(id),

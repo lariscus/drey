@@ -2,13 +2,16 @@
  * The abilities the plugins registered (ADR-0204). A part that cannot be taken is left out and logged; what came first
  * stays. An ability that went takes its running calls along.
  */
-import type { AbilityTool, PluginAbility } from '../../shared/plugin-api';
+import type { AbilityOpener, AbilityTool, PluginAbility } from '../../shared/plugin-api';
+import { DREY_OPENS } from '../../shared/plugin-api/places';
 
 export interface RegisteredAbility {
   readonly pluginId: string;
   readonly ability: PluginAbility;
   /** The tools that were taken. */
   readonly tools: readonly AbilityTool[];
+  /** What Pia opens by name: those that were taken. */
+  readonly opens: readonly AbilityOpener[];
   /** Whether its guide is among the guides, so its tools can wait for it. */
   readonly guided: boolean;
   /** Aborted when the ability goes. */
@@ -67,7 +70,7 @@ export class AbilityRegistry {
     const over = new AbortController();
     const tools = this.taken(ability);
     const guideOff = ability.guide === undefined ? null : this.ports.guide(pluginId, ability.guide);
-    const entry: RegisteredAbility = { pluginId, ability, tools, guided: guideOff !== null, gone: over.signal };
+    const entry: RegisteredAbility = { pluginId, ability, tools, opens: this.opened(ability), guided: guideOff !== null, gone: over.signal };
     this.entries = [...this.entries, entry];
     return () => {
       this.entries = this.entries.filter((one) => one !== entry);
@@ -84,6 +87,19 @@ export class AbilityRegistry {
       return 'it has no name';
     }
     return this.find(ability.id) === null ? null : 'there is one with that id already, and it stays';
+  }
+
+  private opened(ability: PluginAbility): readonly AbilityOpener[] {
+    const kinds = new Set<string>([...DREY_OPENS, ...this.entries.flatMap(({ opens }) => opens.map(({ kind }) => kind))]);
+    return (ability.opens ?? []).filter((opener) => {
+      const formed = PART.test(String(opener?.kind)) && typeof opener.names === 'string' && typeof opener.open === 'function';
+      if (!formed || kinds.has(opener.kind)) {
+        this.ports.log(`what the ability "${ability.id}" opens as "${String(opener?.kind).slice(0, 80)}" is not offered: ${formed ? 'that word is taken' : 'it has not the form of one'}`);
+        return false;
+      }
+      kinds.add(opener.kind);
+      return true;
+    });
   }
 
   private taken(ability: PluginAbility): readonly AbilityTool[] {

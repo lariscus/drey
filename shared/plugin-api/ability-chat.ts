@@ -2,7 +2,7 @@
  * The other side of abilities (SDK 1.267, ADR-0204): what the plugin that holds the conversation with the owner needs to
  * offer them. Drey holds the rules. The conversation keeps the cards and the marks of its chat, and hands over his click.
  */
-import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityNews, AbilityNewsUnknown, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
+import type { AbilityArgs, AbilityEffect, AbilityFile, AbilityNews, AbilityNewsUnknown, AbilityOpener, AbilityOutside, AbilityRequest, AbilityThing, PluginAbility } from './abilities';
 import type { Unsubscribe } from './main-plugin-api';
 
 /** A call that waits for the owner's click: what its card shows, and all that the click needs. The chat keeps it as it is. */
@@ -121,6 +121,17 @@ export interface AbilityChats {
   onWaiting(changed: () => void): Unsubscribe;
 }
 
+/** SDK 1.282: what the owner asked to see, and where. */
+export interface AbilityOpenRequest extends AbilityRequest {
+  readonly kind: string;
+  readonly name: string;
+  /** The window he wrote in. */
+  readonly windowId: number;
+}
+
+/** SDK 1.282: `title` is what stands open. `why`: nothing opened, for the model. */
+export type AbilityOpened = { readonly ability: string; readonly title: string } | { readonly why: string };
+
 /** `ctx.abilities`. All but `register`, `openChat` and `openDay` is for the plugin that holds the conversation. */
 export interface PluginAbilities {
   /**
@@ -145,6 +156,10 @@ export interface PluginAbilities {
   /** A thing as it is now; null: it is gone, or its plugin is. */
   thing(ability: string, id: string): Promise<AbilityThing | null>;
   openThing(ability: string, id: string, windowId: number): void;
+  /** SDK 1.282: what the abilities of this turn let Pia open by name. */
+  openers(): readonly Pick<AbilityOpener, 'kind' | 'names'>[];
+  /** SDK 1.282: opens one in that window. Only in answer to the owner's own message. Rejects at a Stop. */
+  openNamed(request: AbilityOpenRequest): Promise<AbilityOpened>;
   /** SDK 1.268: the thing a tab shows; null: none. */
   thingOfTab(key: string, vaultId?: string): { readonly ability: string; readonly id: string } | null;
   /** SDK 1.268: what the plugin says of a thing for one message, `text` empty where it says nothing. Null: the ability is gone. */

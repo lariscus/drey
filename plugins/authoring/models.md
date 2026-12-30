@@ -128,6 +128,7 @@ You say what a call does, and Drey decides what follows from it. In a chat:
   | `ctx.abilities.openChat(ability, id, windowId)` | Shows the chat of a thing, for example from your own list. False: no assistant is switched on. |
   | `ctx.abilities.openDay(windowId)` | Shows the general chat of today, for what is about no thing (SDK 1.277). |
 
+- **`opens`** is what the user can ask to see: "show me bed 4" (SDK 1.282). Each entry has a `kind` (one word), `names` (what the model gives as its name) and `open(name, windowId, request)`, which shows it in that window and answers what the grey line names after *Opened*. It runs without a card, and only in answer to a message the user wrote in that window, so it must change nothing. If there is no such thing, throw an `Error` that says why.
 - `mcp: true` offers a tool on Drey's MCP server as well. A program gets no card: a deletion, and a tool with `asks`, are asked in Drey.
 
 ### News

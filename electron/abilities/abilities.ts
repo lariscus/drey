@@ -2,7 +2,8 @@
  * What plugins add to Pia (ADR-0204): `ctx.abilities` behind the SDK, the tools of an answer, the owner's click, and the
  * tools for connected programs. Nothing here calls an ability by itself.
  */
-import type { AbilityAsk, AbilityChats, AbilityNewsList, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
+import { raceSignal } from '../../shared/vault-tools';
+import type { AbilityAsk, AbilityChats, AbilityNewsList, AbilityOpened, AbilityOpener, AbilityOpenRequest, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
 import { AbilityRegistry, isIdOf, type RegisteredAbility, type RegistryPorts } from './ability-registry';
 import { chatCalls, type ChatCallPorts, type ChatCallRequest, type ChatCalls } from './ability-chat-calls';
 import { programTools, type ProgramPorts } from './ability-mcp';
@@ -82,6 +83,29 @@ export class Abilities {
 
   openThing(ability: string, id: string, windowId: number): void {
     this.registry.find(ability)?.ability.things?.open?.(id, windowId);
+  }
+
+  openers(): readonly Pick<AbilityOpener, 'kind' | 'names'>[] {
+    return this.usable().flatMap(({ opens }) => opens.map(({ kind, names }) => ({ kind, names })));
+  }
+
+  /** Waits as long as the plugin takes: his Stop ends it. */
+  async openNamed({ kind, name, windowId, ...request }: AbilityOpenRequest): Promise<AbilityOpened> {
+    const owner = this.usable().find(({ opens }) => opens.some((one) => one.kind === kind));
+    const opener = owner?.opens.find((one) => one.kind === kind);
+    if (owner === undefined || opener === undefined) {
+      return { why: `nothing here opens "${kind}" any more.` };
+    }
+    const signal = AbortSignal.any([request.signal, owner.gone]);
+    try {
+      const title = await raceSignal(Promise.resolve().then(() => opener.open(name, windowId, { ...request, signal })), signal);
+      return { ability: owner.ability.id, title: String(title) };
+    } catch (error) {
+      if (request.signal.aborted) {
+        throw error;
+      }
+      return { why: error instanceof Error ? error.message : String(error) };
+    }
   }
 
   thingOfTab(key: string, vaultId?: string): { readonly ability: string; readonly id: string } | null {

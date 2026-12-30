@@ -247,6 +247,20 @@ export interface AbilityNews {
   readonly text: string | AbilityText;
 }
 
+/** SDK 1.282 (ADR-0224): something of the plugin's that Pia opens at once when the owner asks to see it: "Show me bed 4". */
+export interface AbilityOpener {
+  /** One word for the model, small letters and `-`: `bed`. One that Drey or another ability has is refused and logged. */
+  readonly kind: string;
+  /** For the model: what to give as its name: `a bed of the garden, by its number`. */
+  readonly names: string;
+  /**
+   * Shows it in that window and changes nothing else. Called only in answer to a message of the owner's from there. The
+   * answer is what the grey line in the chat names, after *Opened*: `Bed 4`. A throw reaches the model as
+   * `Error: <message>`, so say why it cannot be shown.
+   */
+  open(name: string, windowId: number, request: AbilityRequest): Promise<string>;
+}
+
 export interface PluginAbility {
   /** `<plugin id>` or `<plugin id>.<name>`; another one, or a taken one, is refused and logged. */
   readonly id: string;
@@ -264,6 +278,8 @@ export interface PluginAbility {
    */
   state?(request: AbilityRequest): Promise<string | AbilityText | null>;
   readonly things?: AbilityThings;
+  /** SDK 1.282: what of the plugin Pia opens by name. */
+  readonly opens?: readonly AbilityOpener[];
   /** Tell Drey that things changed, so it reads the rows again. */
   onChange?(changed: () => void): Unsubscribe;
 }
