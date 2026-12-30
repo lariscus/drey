@@ -602,9 +602,15 @@ export class FilesPanel {
    * activate whatever row holds focus -- without this, focus stayed on the
    * originally-clicked row and Enter re-activated *that* instead of the
    * highlighted one. Roving tabindex keeps the tree at one tab stop.
+   * What took the focus in between, such as the quick switcher, keeps it: the keys typed there would be lost.
    */
   private followFocus(): void {
+    const from = document.activeElement;
     setTimeout(() => {
+      const now = document.activeElement;
+      if (now !== from && now !== document.body && !this.host.contains(now)) {
+        return;
+      }
       const row = this.host.querySelector<HTMLElement>('.node.selected[tabindex="0"]');
       row?.scrollIntoView({ block: 'nearest' });
       row?.focus({ preventScroll: true });
