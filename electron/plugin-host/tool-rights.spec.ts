@@ -61,6 +61,7 @@ const RIGHTS: Readonly<Record<string, 'reads' | 'notes' | 'comments' | 'web' | '
   build: 'plugin',
   propose_view: 'card',
   question: 'card',
+  open: 'reads',
   needs_web: 'reads',
 };
 const resting = (on: string): string[] => Object.keys(RIGHTS).filter((name) => RIGHTS[name] === on);

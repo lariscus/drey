@@ -8,6 +8,7 @@ import { FILE_REPORT_TOOL } from './report-tool.js';
 import { SKILL_DRAFT_TOOL } from './skill-draft-tool.js';
 import { TASKS_LIST_TOOL_NAME } from './tasks-tool.js';
 import { SKILL_READ_TOOL } from './turn-skills.js';
+import { OPEN_TOOL_NAME } from '../shared/open.js';
 import { PROPOSE_VIEW_TOOL_NAME } from './view-tool.js';
 
 /**
@@ -28,6 +29,7 @@ export const OWN_TOOL_GATES: Readonly<Record<string, ToolGate>> = {
   [BUILD_TOOL_NAME]: 'plugin',
   [PROPOSE_VIEW_TOOL_NAME]: 'card',
   [QUESTION_TOOL_NAME]: 'card',
+  [OPEN_TOOL_NAME]: 'reads',
   [SKILL_READ_TOOL]: 'reads',
   [SKILL_DRAFT_TOOL]: 'notes',
   [FILE_REPORT_TOOL]: 'notes',

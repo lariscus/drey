@@ -230,6 +230,33 @@ describe('a connected program', () => {
   });
 });
 
+describe('what is opened by name', () => {
+  const opener = (kind: string, open: () => Promise<string> = async () => 'It') => ({ kind, names: 'one, by its number', open });
+  const asked = (kind: string, signal = new AbortController().signal) => ({ kind, name: '1', windowId: 7, workspaceId: 'w1', vaultIds: ['v1'], mayReadPrivate: true, signal });
+
+  it('is taken with a word of its own, and only for a profile that may use the plugin', async () => {
+    const profile = { may: true };
+    const { host, register, log } = abilityHost({ mayUse: () => profile.may });
+    register({ opens: [opener('bed'), opener('file'), opener('bed'), opener('Two words')] });
+    expect(host.openers()).toEqual([{ kind: 'bed', names: 'one, by its number' }]);
+    expect(log).toHaveLength(3);
+    expect(await host.openNamed(asked('bed'))).toEqual({ ability: 'demo', title: 'It' });
+    profile.may = false;
+    expect(host.openers()).toEqual([]);
+    expect(await host.openNamed(asked('bed'))).toEqual({ why: expect.any(String) });
+  });
+
+  it('says why it cannot be shown, and ends at his Stop', async () => {
+    const { host, register } = abilityHost();
+    register({ opens: [opener('bed', async () => Promise.reject(new Error('there is no such bed.'))), opener('tree', () => new Promise(() => undefined))] });
+    expect(await host.openNamed(asked('bed'))).toEqual({ why: 'there is no such bed.' });
+    const stop = new AbortController();
+    const waits = host.openNamed(asked('tree', stop.signal));
+    stop.abort();
+    await expect(waits).rejects.toThrow();
+  });
+});
+
 describe('the registry', () => {
   it('leaves out what it cannot take, says so, and keeps the rest', () => {
     const { host, register, log, chat, guides } = abilityHost();

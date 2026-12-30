@@ -312,6 +312,8 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
     pressedAway: (ask) => abilities?.pressedAway(ask) ?? false,
     thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
     openThing: (ability, thing, windowId) => abilities?.openThing(ability, thing, windowId),
+    openers: () => abilities?.openers() ?? [],
+    openNamed: (request) => abilities?.openNamed(request) ?? Promise.resolve({ why: 'no plugin is there.' }),
     openChat: (ability, thing, windowId) => abilities?.openChat(pluginId, { ability, id: thing }, windowId) ?? false,
     openDay: (windowId) => abilities?.openDay(windowId) ?? false,
     thingOfTab: (key, vaultId) => abilities?.thingOfTab(key, vaultId) ?? null,

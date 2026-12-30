@@ -43,6 +43,7 @@ import { AssistantPromptLayers } from './assistant-prompt-layers';
 import { promptSources } from './prompt-sources';
 import { ensureLayerFile } from './ensure-layer-file';
 import { BuildRelay } from './build-tool';
+import { Opener, OpenRelay } from './open-tool';
 import { ViewRelay } from './view-tool';
 import { WindowCalls } from './window-calls';
 import { TurnManifestStore } from '../../../shared/node/turn-manifest-store';
@@ -259,6 +260,8 @@ const plugin: MainPluginModule = {
     // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
     const pictureCalls = new WindowCalls<boolean>('picture', false);
     const viewRelay = new ViewRelay((call) => ctx.ipc.emit('chat:view', call));
+    // ADR-0224: an `open` call goes to the window he wrote in alone, never to another one.
+    const openRelay = new OpenRelay((windowId, call) => ctx.ipc.emitTo(windowId, 'chat:open', call));
     const promptLayers = new AssistantPromptLayers({
       newWorkspacesIn: async () => (await ctx.vault.newWorkspacesIn?.()) ?? null,
       workspaces: turnWorkspaces,
@@ -480,6 +483,7 @@ const plugin: MainPluginModule = {
         // req-684: the `build` tool's work is the desk's — the renderer's hand-over seam runs the bar's Build.
         build: (request, signal) => buildRelay.request(request, signal),
         proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
+        opener: new Opener({ abilities: ctx.abilities, window: openRelay, workspaceId: turnWorkspace, line: (name) => ctx.i18n.t('assistant.open.line', { name }) }),
         skillDraft: (access, mayReadPrivate, read) => skillDraftOf(ctx, { access, mayReadPrivate, ...read }),
         templateTools: (access, onPrivate, mayReadPrivate, { bound, foreign }) => {
           // The library of the turn's project, also for a change whose question is answered after a switch.
@@ -561,11 +565,15 @@ const plugin: MainPluginModule = {
     });
     ctx.ipc.handle('chat:viewResult', (payload) => viewRelay.settle(payload));
     // A window that starts, or starts over, answers no call from before: none of them waits any longer.
-    ctx.ipc.handle('chat:windowStarted', () => {
+    // The window keeps the id it gets back and sends it with each of his messages.
+    ctx.ipc.handle('chat:windowStarted', (_payload, windowId) => {
+      openRelay.windowStarted();
       buildRelay.windowStarted();
       viewRelay.windowStarted();
       pictureCalls.windowStarted();
+      return windowId;
     });
+    ctx.ipc.handle('chat:openResult', (payload) => openRelay.settle(payload));
 
     // req-945: the chat list, a note's read (with the manifests, the responder's annotations) and its truncation are
     // the base's (`conversation:chats:*`).

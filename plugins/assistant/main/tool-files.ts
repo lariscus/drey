@@ -193,6 +193,8 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['file_report', names('path')],
   ['build', names('note')],
   ['propose_view', viewed],
+  // Only a file is one of the vaults; a chat, a panel or a ticket is named by his own words.
+  ['open', (call) => (textArg(call.args, 'kind') === 'file' ? names('name')(call) : [])],
   // The skills a turn read are judged by its record of them (`ReplayAccess.skillsClosed`).
   ['owner_skill_read', none],
   // A guide names nothing that is not open to every reader.

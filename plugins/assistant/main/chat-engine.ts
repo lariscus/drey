@@ -51,6 +51,8 @@ import { isPdfPath, PDF_NAMED } from '../../../shared/pdf-text';
 import { ownToolRefusal, ownTools, type RightsNow } from './own-tools.js';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
+import { isHisOwn, type Opener } from './open-tool.js';
+import { OPEN_TOOL_NAME } from '../shared/open.js';
 import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
 import { MemoryDesk } from './memory-desk.js';
 import { MEMORY_SPECS, MEMORY_TOOLS, memoryLayer } from './memory-tools.js';
@@ -298,6 +300,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
    * Absent = `propose_view` is never attached; present, it rides a composer turn whose request carries the facts.
    */
   proposeView?(proposal: ViewProposal, signal?: AbortSignal): Promise<ViewProposalVerdict>;
+  /** ADR-0224: opens what he asks to see. Absent: nothing is. */
+  readonly opener?: Pick<Opener, 'spec' | 'run'>;
   /**
    * req-581: the companion the SDK's seam offers (SDK 1.96 `ctx.companion.layersProvider()`),
    * read when a turn starts; null, or absent, = none, and the turn runs on the seed identity.
@@ -944,6 +948,9 @@ export class ChatEngine {
     if (viewSpec !== null) {
       seenInConversation(seenFiles, view.turns, request);
     }
+    // ADR-0224: only in answer to his own message, and only in the window it came from: a page outside Drey, a plugin, a
+    // schedule and what she says by herself name none.
+    const opensIn = canCall && action === 'ask' && !away && abilities !== null && this.ports.opener !== undefined && request.window !== undefined && isHisOwn(request) ? { windowId: request.window, opener: this.ports.opener } : null;
     // req-810: Pia asks on a card — in every chat on a note, on a composer turn only (a reply in a thread asks nothing).
     const questionTool = canCall && action === 'ask' ? QUESTION_SPEC : null;
     const questionsAsked: ChatQuestionMeta[] = [];
@@ -1055,6 +1062,7 @@ export class ChatEngine {
     let scans = NO_SCANS;
     const clock = new TurnClock();
     const effort = turnEffort(caps.effort, request.effort === undefined ? view.frontmatter.effort : request.effort, { review: action === 'review', concept: errand === null && note !== null && isConceptNote(note.body), ofProfile: config.profile?.effort });
+    const abilityRequest = (signal: AbortSignal | undefined): Omit<AbilityRequest, 'workspaceId'> => ({ vaultIds: targets, mayReadPrivate: local, ...(config.profile === undefined ? {} : { profile: config.profile.id }), ...(away ? { away: true as const } : {}), signal: signal ?? new AbortController().signal });
     const options = (useSession: boolean, withTools: boolean) => ({
       taskId,
       promptCache: true,
@@ -1124,7 +1132,7 @@ export class ChatEngine {
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
+        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || opensIn !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
             ? {
                 tools: [
                   ...ownTools([
@@ -1133,6 +1141,7 @@ export class ChatEngine {
                     ...(crewSentence !== undefined ? [crewRequestSpec(buildPort !== undefined)] : []),
                     ...(buildPort !== undefined ? [BUILD_SPEC] : []),
                     ...(viewSpec !== null ? [viewSpec] : []),
+                    ...(opensIn !== null ? [opensIn.opener.spec()] : []),
                     ...(questionTool !== null ? [QUESTION_SPEC] : []),
                     ...(reports !== null ? [FILE_REPORT_SPEC] : []),
                     ...(memory !== null ? MEMORY_SPECS : []),
@@ -1190,6 +1199,9 @@ export class ChatEngine {
                       viewProposed = verdict.ok ? viewMetaOf(asked, verdict) : viewProposed;
                       return viewResultText(verdict);
                     });
+                  }
+                  if (opensIn !== null && abilities !== null && name === OPEN_TOOL_NAME) {
+                    return opensIn.opener.run(argsJson, { windowId: opensIn.windowId, request: abilityRequest(signal), onDone: abilities.onDone });
                   }
                   if (questionTool !== null && name === QUESTION_TOOL_NAME) {
                     // req-810: the call returns at once; the turn keeps the question for the card under its answer.
@@ -1342,7 +1354,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     };
     const send = async (useSession: boolean, withTools: boolean): Promise<LlmChatResult> => {
       // Read here, so a stop ends it like the answer, and once per turn, so a retry sends the same.
-      standing ??= abilities === null ? '' : await this.standing(request.things ?? [], { vaultIds: targets, mayReadPrivate: local, ...(config.profile === undefined ? {} : { profile: config.profile.id }), ...(away ? { away: true as const } : {}), signal: stop ?? new AbortController().signal }, { notePrivate, noteForeign: foreign.note });
+      standing ??= abilities === null ? '' : await this.standing(request.things ?? [], abilityRequest(stop), { notePrivate, noteForeign: foreign.note });
       // Here, where a stop ends the turn like one during the answer: a model never shown a picture is asked first.
       if (!imagesMade) {
         images = await turnImages(this.ports, request, caps.imageAttachments, taskId);

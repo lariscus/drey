@@ -124,7 +124,12 @@ export class SettingsCategoryRegistry {
     if (this.cards().some((card) => card.contrib.id === id)) {
       return { category: WIDGETS_ID, section: id };
     }
-    return undefined;
+    return this.categories().flatMap(({ id: category, sections }) => (sections ?? []).map((section) => ({ category, section: section.id }))).find(({ category, section }) => this.partId(category, section) === id);
+  }
+
+  /** The id that opens a page at one of its parts. */
+  partId(category: string, section: string): string {
+    return `${category}#${section}`;
   }
 
   /** The plugin contribution behind a registered page id (for `PluginSettingsHost`). */

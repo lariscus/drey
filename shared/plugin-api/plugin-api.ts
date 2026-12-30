@@ -49,6 +49,7 @@ import type { VaultFileEntry, VaultStatus } from './vault-types';
 import type { TranscriptHandle, TranscriptOptions, TranscriptTool } from './transcript';
 import type { BoardCard, BoardHandle, BoardOptions } from './board';
 import type { TerminalSeam } from './terminal';
+import type { PlacesApi } from './places';
 import type { ViewProposalsApi } from './view-proposal';
 import type { WorkspaceStateReports } from './workspace-states';
 import type { BranchTitleSource, FilesRootItem, RepositoryRef } from './files-root';
@@ -2843,6 +2844,8 @@ export interface DreyPluginApi {
      * view that exists.
      */
     readonly viewProposals: ViewProposalsApi;
+    /** The panels, views and settings pages there are now, and opening one (SDK 1.282). */
+    readonly places: PlacesApi;
     registerMenuContributions(items: readonly MenuContribution[]): Unsubscribe;
     /** Un-hide, open and focus a dock widget (e.g. a tag pill click revealing Search). */
     revealWidget(id: string): void;
