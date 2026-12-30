@@ -140,7 +140,7 @@ export interface OwnerChatAnswer {
   readonly own?: string;
 }
 
-/** SDK 1.282: a question of Pia's that waits for him in a chat, in the form of every question to the owner. */
+/** SDK 1.283: a question of Pia's that waits for him in a chat, in the form of every question to the owner. */
 export interface OwnerChatWaiting {
   readonly chat: string;
   /** What the chat is called. */
@@ -153,7 +153,7 @@ export interface OwnerChatWaiting {
   readonly returns?: number;
 }
 
-/** SDK 1.282: his answers to the questions of one answer of Pia's, given beside the chat. */
+/** SDK 1.283: his answers to the questions of one answer of Pia's, given beside the chat. */
 export interface OwnerChatAnswering {
   /** As {@link OwnerChatMessage.key}. */
   readonly key: string;
@@ -218,11 +218,11 @@ export interface OwnerChats {
   /** Resolves when the turn is over; a window and a page on one chat wait for each other. */
   send(message: OwnerChatMessage): Promise<OwnerChatSent>;
   /**
-   * SDK 1.282: the questions of Pia's that wait in the chats of {@link list}. One is over when he wrote in the chat after
+   * SDK 1.283: the questions of Pia's that wait in the chats of {@link list}. One is over when he wrote in the chat after
    * it, or the chat is gone. `chats` of {@link onChange} says that there may be others.
    */
   waiting(): Promise<readonly OwnerChatWaiting[]>;
-  /** SDK 1.282: sends his answers into the chat as one message, once. Resolves when Pia's answer to it is over. */
+  /** SDK 1.283: sends his answers into the chat as one message, once. Resolves when Pia's answer to it is over. */
   answer(answering: OwnerChatAnswering): Promise<OwnerChatAnswered>;
   /** Ends what runs in the chat, a turn of a window too. False: nothing does. */
   stop(chat: string): Promise<boolean>;

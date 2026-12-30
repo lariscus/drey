@@ -157,9 +157,9 @@
  * 1.279 (ADR-0208): `CompanionLayersProvider.proposed` (`ProposedMemories`): lines about the owner that wait for his yes in a plugin stand in Settings, Assistant, *Memory*, and his press goes back to the plugin. `ctx.companion.memoryChanged` says that this page is to be read anew.
  * 1.280 (ADR-0219): Pia's switch holds at once. `conversations.piaOn` and `onPiaChange` say in the window whether she is on; in the main process `ctx.chats.state` does. `MainAppSettings.assistant.speaksUp`: *Speaks by herself*.
  * 1.281 (ADR-0219): one Pia, in Drey, so what only a second one needed is gone. `ConversationTarget`: `topics`, `topic`, `setTopic`, `dayTopic`, `models`, `setModel`, `setEffort`, `commands`, `runCommand`, `readsFiles`, `guestParts`; `readPrivate` of `send`; `registerComposerParts`, `ctx.conversations.registerTargetReader` and the topic of `select`; of a thread `working`, `workingSince`, `attached` and `reference`; of a message `via`, `progress` and the fields of a `line` but its time; of a card its rows, buttons, question and plan (a card is a renderer's, or a line); of a composer `sent`, `taken`, `reference` and `mentions`.
- * 1.282 (ADR-0223): `ctx.chats.waiting` lists the questions of Pia's that wait for the owner in his chats, in the form of every question to him, and `answer` sends what he answers them into the chat, once, as a turn of a window where he pressed there.
+ * 1.283 (ADR-0223): `ctx.chats.waiting` lists the questions of Pia's that wait for the owner in his chats, in the form of every question to him, and `answer` sends what he answers them into the chat, once, as a turn of a window where he pressed there.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 282 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 283 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

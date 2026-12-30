@@ -39,7 +39,7 @@ Pia asks on a card under her answer. The owner sees it only while that chat is o
 
 Option C.
 
-1. **`ctx.chats.waiting()` (SDK 1.282) reads the questions from the chats** of the workspace in front. Nothing is kept beside them. A question is over exactly when its card in the chat is: he wrote in it, or the chat is gone.
+1. **`ctx.chats.waiting()` (SDK 1.283) reads the questions from the chats** of the workspace in front. Nothing is kept beside them. A question is over exactly when its card in the chat is: he wrote in it, or the chat is gone.
 2. **Only a question in the form of [ADR-0148](0148-a-question-that-waits-is-checked-by-code.md) is listed.** One of an older chat, with its answers alone, explains itself only inside the chat.
 3. **`ctx.chats.answer()` looks at the chat again before it sends.** If the questions no longer wait there, or a message is on its way, it says `over` and nothing is sent. Its key works as that of a message from a page.
 4. **What he answers of one answer of Pia's goes back together**, because his message closes the rest.
