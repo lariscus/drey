@@ -255,4 +255,16 @@ describe('the [[ list in an editor', () => {
     expect(view.state.doc.toString()).toBe('[[x]]');
     view.destroy();
   });
+  it('lists a note with an umlaut typed written out, behind those spelled as typed', async () => {
+    const note = (name: string): { name: string; path: string; dir: string; target: string } => ({ name, path: `${name}.md`, dir: '', target: name });
+    const source = makeWikilinkCompletionSource(() => [note('M\u00fcller'), note('Mueller'), note('Muller')]);
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: '[[Muell', selection: { anchor: 7 }, extensions: [markdown({ base: markdownLanguage }), autocompletion({ override: [source], interactionDelay: 0 })] }),
+    });
+    view.focus();
+    startCompletion(view);
+    await vi.waitFor(() => expect(currentCompletions(view.state).map((option) => option.label)).toEqual(['Mueller', 'M\u00fcller']));
+    view.destroy();
+  });
 });
