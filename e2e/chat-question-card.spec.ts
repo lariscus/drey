@@ -9,7 +9,7 @@ import { workerPort } from './fixtures/worker-port';
 
 /**
  * req-810 in the built app: the Assistant asks with the card of every question to the owner (ADR-0148). The seeded chat (signed Pia, as older files are) holds an answer that asked
- * three questions on cards without a form — the cards stand under it, he ticks and writes, the one Send hands his message to
+ * three questions on cards without a form; the cards stand under it, he ticks and writes, the one Send hands his message to
  * the composer's way, and the scripted model that answers is told which questions he answered. Then he asks
  * on, the model asks two questions through the `question` tool, and their cards stand under its answer.
  *
