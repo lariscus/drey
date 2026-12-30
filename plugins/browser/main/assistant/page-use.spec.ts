@@ -32,6 +32,29 @@ describe('the owner in a page inside this one', () => {
     }
     await vi.waitFor(() => expect(heard).toEqual(['focus', 'press']));
   });
+
+  it('is not what the browser counts because Drey loads another page', async () => {
+    vi.useFakeTimers();
+    try {
+      const { use } = world();
+      const heard: string[] = [];
+      use.usedInFrame = (how) => void heard.push(how);
+      asking.ask.mockReturnValue({ controls: [] });
+      asking.hear.mockReset();
+      asking.hear.mockResolvedValueOnce('counted').mockResolvedValueOnce('press').mockReturnValue(new Promise(() => undefined));
+      use.loads();
+      await use.controls();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(heard).toEqual(['press']); // the focus went into a frame: that was he
+      await vi.advanceTimersByTimeAsync(6000);
+      asking.hear.mockResolvedValueOnce('counted');
+      await use.controls();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(heard).toEqual(['press', 'press']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('a press', () => {

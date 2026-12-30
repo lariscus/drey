@@ -192,7 +192,7 @@ describe('the end', () => {
     expect([fake.children.length, gone(0), gone(1)]).toEqual([2, true, false]);
   });
 
-  it.each(['talker', 'deaf'])('of Drey, however it comes, is the end of the program (%s)', async (model) => {
+  const endsWithDrey = async (model: string): Promise<void> => {
     const { drey, voice: started } = fake.startFromAnother(model);
     const pid = await started;
     expect(lives(pid)).toBe(true);
@@ -205,7 +205,12 @@ describe('the end', () => {
         process.kill(pid);
       }
     }
-  });
+  };
+
+  it('of Drey, however it comes, is the end of the program', () => endsWithDrey('talker'));
+
+  // Windows ends it with Drey by itself; the program exists for Windows alone (`installableOn`).
+  it.runIf(process.platform === 'win32')('of Drey is the end also of a program that does not notice that its input closed', () => endsWithDrey('deaf'));
 });
 
 describe('the list of the graphics cards', () => {

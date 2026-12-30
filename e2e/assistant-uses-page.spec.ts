@@ -118,8 +118,10 @@ test('after his no, and after Stop, nothing was typed', async ({ page, electronA
   await openSteps(page);
   await expect(rowsOf(page)).toContainText('you said no');
   await panelOf(page).locator('.composer-meta button[aria-label^="Web: "][aria-pressed="false"]').click({ timeout: 3000 }).catch(() => undefined);
+  // The page before stands there while this one is on its way, and nothing in it passes for a press of his.
+  site.takesMs = 1500;
   await sendFromComposer(panelOf(page), `${RESERVE} Again.`, model);
-  await expect(cardOf(page)).toBeVisible({ timeout: 30_000 });
+  await expect(cardOf(page)).toContainText('Fill in and send this?', { timeout: 30_000 });
   await bar(page, 'Stop Pia').click();
   await expect(rowsOf(page).getByText('It was not sent.')).toHaveCount(2, { timeout: 30_000 });
   expect(site.told).toEqual([]);
@@ -189,7 +191,9 @@ test('searches without a question are a switch in Settings, off at first', async
 test.describe('with searches allowed', () => {
   test.use({ appConfig: config(true) });
 
-  test('a search form is filled in and pressed without a question, and stands under the answer', async ({ page, electronApp }) => {
+  test('a search form is filled in and pressed without a question, also in a tab he never saw, and stands under the answer', async ({ page, electronApp }) => {
+    // He works in another program: Drey hides its pages.
+    await electronApp.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows().find((one) => one.isVisible())!.emit('blur'));
     await ask(page, electronApp, FARES);
     await expect(rowsOf(page)).toContainText('€ 128.00', { timeout: 30_000 });
     expect(model.answered).toContain('fares');

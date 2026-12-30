@@ -39,7 +39,8 @@ export async function runProgram(program: string, args: readonly string[], { cwd
       }
     });
   }
-  const stop = (): void => killTree(child);
+  // Not a request: npm hears SIGTERM, takes nothing back before its download has ended, and waits for that without an end.
+  const stop = (): void => killTree(child, { signal: 'SIGKILL' });
   signal.addEventListener('abort', stop, { once: true });
   try {
     const code = await new Promise<number | null>((resolve, reject) => {

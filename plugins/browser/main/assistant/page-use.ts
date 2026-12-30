@@ -9,6 +9,8 @@ const PLACE_MS = 5000;
 const STEP_MS = 100;
 /** What the page asks for after a step is waited for this long. */
 const QUIET_MS = 8000;
+/** So long after Drey began to load a page, the one before it can count as used, by nobody. A little more than Chromium's five seconds. */
+const LOADING_COUNTS_MS = 5500;
 
 export type StepFault = Exclude<Filling, 'done' | 'type' | 'press'> | 'covered' | 'missed' | 'not-taken' | 'changed';
 
@@ -32,6 +34,7 @@ export class PageUse {
   private next = 1;
   private working = false;
   private leading = false;
+  private loadedAt = -Infinity;
   /** Where its own press is about to arrive. */
   private expected: { readonly x: number; readonly y: number } | null = null;
 
@@ -71,10 +74,21 @@ export class PageUse {
     return list;
   }
 
+  /** Drey loads a page here now. Electron's `loadURL` makes the page before it count as used until the new one stands there. */
+  loads(): void {
+    this.loadedAt = Date.now();
+  }
+
   /** Until he is in a frame, or the page is gone; asked for anew before each step. */
   private hearFrames(): void {
     void hearUsing(this.contents, 'dreyUsing.frameUse()').then(
-      (how) => (how === 'focus' || how === 'press') && this.usedInFrame(how),
+      (how) => {
+        if (how === 'counted' && Date.now() - this.loadedAt < LOADING_COUNTS_MS) {
+          this.hearFrames();
+        } else if (how === 'focus' || how === 'press' || how === 'counted') {
+          this.usedInFrame(how === 'focus' ? how : 'press');
+        }
+      },
       () => undefined,
     );
   }

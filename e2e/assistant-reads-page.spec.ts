@@ -102,20 +102,32 @@ async function press(app: ElectronApplication, selector: string): Promise<void> 
   }, at);
 }
 
+/**
+ * How wide the page is, with its window in front. The windows of other specs take the front away at any time; Drey hides its
+ * pages then, and a hidden page keeps the size it had.
+ */
+async function widthInFront(app: ElectronApplication): Promise<number | null> {
+  await app.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows().find((one) => one.isVisible())!.emit('focus'));
+  return inTab<number>(app, 'innerWidth');
+}
+
 /** In a pane under 560 px the sign is its icon alone, and says the rest in its tooltip. Which panel a small window folds is another matter. */
 async function narrow(page: Page, app: ElectronApplication, says: string, name: string): Promise<void> {
   const pane = page.locator('.drey-browser').filter({ visible: true });
-  const wide = await inTab<number>(app, 'innerWidth');
+  const wide = Math.round((await pane.locator('.drey-browser-viewport').boundingBox())!.width);
+  // One point more or less: the pane can begin and end between two of them.
+  const isWide = async (): Promise<boolean> => Math.abs((await widthInFront(app))! - wide) <= 1;
+  await expect.poll(isWide).toBe(true);
   await pane.evaluate((one) => (one.style.maxWidth = '480px'));
   await expect(sign(page).locator('span')).toBeHidden();
   await expect(sign(page)).toHaveAttribute('title', says);
   // The page follows its frame a moment later. Unless it is seen to be narrow, being wide says nothing: it may have to become
   // narrow yet, and then its lines break elsewhere and a press misses its button.
-  await expect.poll(() => inTab<number>(app, 'innerWidth')).toBeLessThan(wide!);
+  await expect.poll(() => widthInFront(app)).toBeLessThanOrEqual(480);
   await shoot(app, name);
   await pane.evaluate((one) => (one.style.maxWidth = ''));
   await expect(sign(page).locator('span')).toBeVisible();
-  await expect.poll(() => inTab(app, 'innerWidth')).toBe(wide);
+  await expect.poll(isWide).toBe(true);
 }
 
 async function askForTheFare(page: Page, app: ElectronApplication): Promise<void> {

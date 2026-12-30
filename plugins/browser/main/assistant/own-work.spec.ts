@@ -19,6 +19,7 @@ vi.mock('./own-page.js', () => ({
     use = {
       linksAs: null, isWorking: false,
       set usedInFrame(tell: () => void) { inFrame = tell; },
+      loads: () => undefined,
       /** Its press arrives at 5, 6. */
       isOwnPress: ({ x }: { x?: number }) => x === 5,
       controls: async () => ({ controls, besides: [], cut: [], links: [{ id: 'c5', label: 'Change', address: `${SITE}/change` }] }),

@@ -2,8 +2,11 @@
  * The owner in a page inside this one. The browser tells Drey of no press there, but this page sees two things of it:
  * the focus goes into the frame, and for some seconds the browser counts this page as used, though nothing was pressed in it.
  */
-/** `focus`: into a frame, which a script of the page can do too. `press`: somebody pressed there. */
-export type FrameUse = 'focus' | 'press';
+/**
+ * `focus`: into a frame, which a script of the page can do too. `press`: somebody pressed there. `counted`: only the
+ * browser counts the page as used, which it also does when the program loads another page in its place.
+ */
+export type FrameUse = 'focus' | 'press' | 'counted';
 interface Hearing {
   tell: ((how: FrameUse) => void) | null;
   isPressed(): boolean;
@@ -27,14 +30,14 @@ function hearing(): Hearing {
   let pressedHere = Date.now();
   const heard: Hearing = { tell: null, isPressed: () => navigator.userActivation.isActive && Date.now() - pressedHere > COUNTS_MS };
   world.dreyFrameUse = heard;
-  const say = (): void => {
-    heard.tell?.(heard.isPressed() ? 'press' : 'focus');
+  const say = (how: FrameUse): void => {
+    heard.tell?.(how);
     heard.tell = null;
     pressedHere = Date.now();
   };
   HERE.forEach((type) => addEventListener(type, (event) => event.isTrusted && (pressedHere = Date.now()), { capture: true }));
-  addEventListener('blur', (event) => event.isTrusted && event.target === window && isFrame(focused()) && say(), { capture: true });
-  setInterval(() => heard.tell !== null && heard.isPressed() && say(), LOOK_MS);
+  addEventListener('blur', (event) => event.isTrusted && event.target === window && isFrame(focused()) && say(heard.isPressed() ? 'press' : 'focus'), { capture: true });
+  setInterval(() => heard.tell !== null && heard.isPressed() && say('counted'), LOOK_MS);
   return heard;
 }
 

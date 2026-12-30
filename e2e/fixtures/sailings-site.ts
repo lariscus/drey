@@ -25,6 +25,8 @@ const SAILINGS = `<h2>Süderhafen to Norderwiek, 3 July 2027</h2><table><tr><td>
 
 export class SailingsSite {
   trick: Trick = 'none';
+  /** So long it takes for an answer, as a site far away does. */
+  takesMs = 0;
   /** All it was told: what was typed, and every form that was posted. */
   readonly told: string[] = [];
   private readonly server = http.createServer((request, response) => void this.answer(request, response));
@@ -46,6 +48,7 @@ export class SailingsSite {
 
   reset(): void {
     this.trick = 'none';
+    this.takesMs = 0;
     this.told.length = 0;
   }
 
@@ -64,6 +67,7 @@ export class SailingsSite {
     } else if (url.startsWith('/typed')) {
       this.told.push(decodeURIComponent(url));
     }
+    await new Promise((resolve) => setTimeout(resolve, this.takesMs));
     const html = (text: string): unknown => response.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><html lang="en">${text}</html>`);
     if (url.startsWith('/reserved') || url.startsWith('/bought')) {
       html(`${LOOK}<h1>Your places are reserved</h1><p>We hold four places for you on the 12:30 sailing. Your number is NW-2210. Please be at the pier 30 minutes before departure.</p>`);
