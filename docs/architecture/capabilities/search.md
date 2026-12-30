@@ -566,12 +566,13 @@ The Search panel compares like this:
 
 - **Words** are parts of the text: `fender` finds "fenders". All words must be in one section, in the heading or below it. Options are upper and lower case, whole word, and regular expression.
 - **Accents** make no difference: `cafe` finds "café", and `café` finds "cafe", also with *Match case*. [What is marked](search/the-search-panel.md#what-is-marked) tells how.
+- **Umlauts and ß** can be typed written out: `Ueberweisung` finds "Überweisung" and `Straße` finds "Strasse". Only a real umlaut is read as two letters: `blue` does not find "blu".
 - **A regular expression** is compared with each line, then with the whole section. It sees accents.
 - **Tags** are `#words` in the text, outside of code. `#project` also finds `#project/frontend`. All tags must be in the same section. Tags alone are enough for a search.
 - **The part before the first heading** has no heading, so the file name stands in for it, without `.md`. The word `trip` finds the first section of `boats/Trip.md`.
 - **The order** is by path, then vault, then line, not by how well a hit fits.
 
-No search knows the language of a text: `mouse` does not find "mice". The word search of a model sees accents.
+No search knows the language of a text: `mouse` does not find "mice". The word search of a model treats accents and umlauts as the panel does.
 
 ### What is not searched
 
