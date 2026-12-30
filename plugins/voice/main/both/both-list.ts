@@ -38,7 +38,7 @@ const MODEL = 'https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/968442
 export const BOTH_LIST: BothList = {
   version: '1',
   hosts: ['github.com', 'release-assets.githubusercontent.com', 'huggingface.co', '.cdn.hf.co'],
-  program: { name: 'drey-voice-win-x64.tar.gz', kind: 'program', url: '', bytes: 0, sha256: '', packed: 'gzip', entries: BUILT },
+  program: { name: 'drey-voice-win-x64.tar.gz', kind: 'program', url: 'https://github.com/lariscus/drey/releases/download/voice-program-1/drey-voice-win-x64.tar.gz', bytes: 13_374_053, sha256: '0bf11ed815e755a3fc823f22364e525867c7d39a26b319e43a9a50be267b89a6', packed: 'gzip', entries: BUILT },
   talker: { name: 'qwen-talker-1.7b-base-Q8_0.gguf', kind: 'model', url: `${MODEL}/qwen-talker-1.7b-base-Q8_0.gguf`, bytes: 2_079_448_256, sha256: '4b9a33a236908dd9435a42f7a396e38038329d053b704342a6413c08544c4fda' },
   codec: { name: 'qwen-tokenizer-12hz-Q8_0.gguf', kind: 'model', url: `${MODEL}/qwen-tokenizer-12hz-Q8_0.gguf`, bytes: 291_150_624, sha256: '1883beeed99348fc35e23dd225e9082f93f6f8c109330a33d935baa8acdbfd94' },
 };
