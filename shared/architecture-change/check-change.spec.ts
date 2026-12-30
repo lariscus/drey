@@ -183,6 +183,31 @@ describe('comparePage', () => {
     expect(comparePage('a.md', '- a\r\n', '- a\n')).toMatchObject({ unseen: false });
   });
 
+  const SAVED = '`Saver` writes the note after two seconds.';
+  const LONG = 'What another program wrote in between is never overwritten: the owner sees both texts and decides.';
+  it.each([
+    ['one sentence changed, one gone and one added', `${SAVED} It keeps a copy. Nothing leaves the computer.`, `${SAVED.replace('two', 'five')} Nothing leaves the computer. ${LONG}`,
+      `Saver writes the note after [-two-]{+five+} seconds. [-It keeps a copy. -]Nothing leaves the computer.{+ ${LONG}+}`],
+    ['a short paragraph that got a long sentence', SAVED, `${SAVED} ${LONG}`, `Saver writes the note after two seconds.{+ ${LONG}+}`],
+    ['a sentence with an insertion before others that are new', 'A window that waits is closed.', `A window that waits or grows is closed. ${LONG}`, `A window that waits {+or grows +}is closed.{+ ${LONG}+}`],
+    ['a rewritten sentence as a whole', 'The note is saved by the editor. It waits.', 'Who types the text writes the file of the note at once. It waits.', '[-The note is saved by the editor. -]{+Who types the text writes the file of the note at once. +}It waits.'],
+    ['a sentence that became two', 'The editor writes, and the service keeps the old text.', 'The editor writes. The service keeps the old text.', 'The editor writes[-, and the-]{+. The+} service keeps the old text.'],
+    ['a point that ends no sentence', 'It ends e.g. Drey at once.', 'It ends e.g. Drey later.', 'It ends e.g. Drey [-at once-]{+later+}.'],
+  ])('marks in a paragraph, an item and a cell only what changes: %s', (_, before, after, marked) => {
+    const signs = { same: ['', ''], gone: ['[-', '-]'], new: ['{+', '+}'] } as const;
+    for (const page of [(text: string) => text, (text: string) => `- ${text}`, (text: string) => `| a | b |\n|---|---|\n| x | ${text} |`]) {
+      const block = comparePage('a.md', page(before), page(after)).blocks.at(-1)!;
+      expect(block.cells.at(-1)!.map(({ text, fate }) => `${signs[fate][0]}${text}${signs[fate][1]}`).join('')).toBe(marked);
+    }
+  });
+
+  it('takes the block that has the most in common for the one that changed', () => {
+    const row = (name: string, text: string): string => `| ${name} | ${text} |\n`;
+    const page = (...rows: readonly string[]): string => `| a | b |\n|---|---|\n${rows.join('')}`;
+    const { blocks } = comparePage('a.md', page(row('One', 'keeps the text of the note'), row('Two', 'keeps the text of the tab')), page(row('Two', 'keeps the text of the note')));
+    expect(blocks.map(({ fate, cells }) => [fate, cells[0]![0]!.text])).toEqual([['same', 'a'], ['gone', 'One'], ['same', 'Two']]);
+  });
+
   it.each([
     ['a comment as a link definition', '[//]: # (secret)'],
     ['the title of a link', 'word [x](y.md "secret")'],
