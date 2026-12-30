@@ -46,12 +46,12 @@ it('tells of a press in a frame that takes no focus, and not of the same one aga
   waits();
   activation.isActive = true;
   await vi.advanceTimersByTimeAsync(300);
-  expect(said).toEqual(['press']);
+  expect(said).toEqual(['counted']);
   waits();
   await vi.advanceTimersByTimeAsync(4500);
   activation.isActive = false;
   await vi.advanceTimersByTimeAsync(5000);
-  expect(said).toEqual(['press']);
+  expect(said).toEqual(['counted']);
 });
 
 it('says nothing of letters that come into a field of the page: the browser counts them as a press', async () => {
@@ -71,5 +71,5 @@ it('says nothing of a press in the page itself, but of one in a frame soon after
   await vi.advanceTimersByTimeAsync(5000);
   expect(said).toEqual([]);
   await vi.advanceTimersByTimeAsync(1000); // it still counts, so there was another one
-  expect(said).toEqual(['press']);
+  expect(said).toEqual(['counted']);
 });

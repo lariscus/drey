@@ -107,6 +107,7 @@ export class OwnWorkTabs implements OwnTabsWork {
     if (tab.leash.keepsFrom(siteOf(url))) {
       this.leave(tab);
     } else if (!posts) {
+      tab.page?.use.loads();
       void tab.contents.loadURL(url).catch(() => undefined);
     }
     return true;

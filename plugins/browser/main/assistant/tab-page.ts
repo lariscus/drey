@@ -94,6 +94,7 @@ export class TabPage {
     if (address === null) {
       contents.reload();
     } else {
+      this.use.loads();
       void contents.loadURL(address).catch(() => undefined);
     }
     const loaded = await within(ended, LOAD_MS).catch((): Loaded => 'late');
