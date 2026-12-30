@@ -1160,8 +1160,14 @@ line comes again only when they have changed.
 
 ### Question cards and proposed views
 
-If Pia needs a decision from you, she may ask with a card: tick the
-answers that fit or write your own, then *Send answers*. Ask for a
+If Pia needs a decision from you, she may ask with a card. It says what it is
+about, what happens if you do nothing, and why you would pick each answer; the
+one she recommends stands first. Pick one, add a comment if you like, or write an
+answer of your own, then *Send answers*. If something is missing on a card, it
+says so, and you can answer it all the same. The cards close with your next
+message.
+
+Ask for a
 [view](#views), for example *a view with the plan beside the open tasks*, and she
 shows a sketch of the arrangement with *Keep as view* and *Discard*.
 

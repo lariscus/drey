@@ -1,17 +1,17 @@
 // i18n: catalog
 /**
- * req-810, on the one card since req-899: Pia's questions, under the answer
- * that asked. Each question is the one question card (`api.ui.createQuestionCard`) without a Send of its own —
- * several answers may be ticked, her recommendation is the first row, nothing is ticked in advance, the field
- * for his own answer is always there. The one Send under the last card of an answer sends all he filled as his
+ * req-810: Pia's questions, under the answer that asked. Each open one is the card of every question to the owner
+ * (`api.ui.createDecisionCard`, ADR-0148): her recommendation is the first row, nothing is picked in advance, and a
+ * comment goes along with a pick or stands for itself. The one Send under the last card of an answer sends all he filled as his
  * next message, the composer's way: nothing goes out without his click. The cards close with his next message:
- * an answered card shows its answer, one he left shows the question alone. What he chose lives here for the session.
+ * an answered card shows its answer (`createQuestionCard`), one he left shows the question alone. What he chose lives here for the session.
  */
-import type { DreyPluginApi, QuestionAnswer, QuestionCardHandle, QuestionCardView } from '../../../shared/plugin-api/renderer';
-import { answerMessage, type ChatAnswerMeta, type ChatQuestionMeta } from '../shared/chat-question.js';
+import type { DecisionCardHandle, DecisionCardView, DreyPluginApi, QuestionAnswer, QuestionCardView } from '../../../shared/plugin-api/renderer';
+import { answerMessage, draftOfQuestion, type ChatAnswerMeta, type ChatQuestionMeta } from '../shared/chat-question.js';
+import { askFaultsOf } from '../../../shared/cards';
 import { el } from './dom.js';
 
-type CardApi = Pick<DreyPluginApi, 'i18n'> & { readonly ui: Pick<DreyPluginApi['ui'], 'createQuestionCard'> };
+type CardApi = Pick<DreyPluginApi, 'i18n'> & { readonly ui: Pick<DreyPluginApi['ui'], 'createDecisionCard' | 'createQuestionCard'> };
 
 export interface QuestionCardDeps {
   /**
@@ -42,20 +42,20 @@ export interface QuestionCards {
 
 export type CardState = 'open' | 'answered' | 'closed';
 
-/** Her question as the one card's view: several answers may be ticked (board §4, Q3). */
-export function questionView(question: ChatQuestionMeta, answered?: ChatAnswerMeta): QuestionCardView {
-  return {
-    title: question.q,
-    options: question.options.map((label) => ({ label })),
-    mode: 'several',
-    ...(question.recommended !== undefined ? { recommended: { index: question.recommended } } : {}),
-    ...(answered !== undefined ? { answered: { picks: [...answered.ticks], ...(answered.own !== undefined && answered.own.trim() !== '' ? { own: answered.own } : {}) } } : {}),
-  };
+/** Her question as the shared card draws it. */
+export function questionView(question: ChatQuestionMeta, key: string): DecisionCardView {
+  const draft = draftOfQuestion(question);
+  const returns = question.form?.returns;
+  return { ...draft, key, ...(returns === undefined ? {} : { incomplete: { faults: askFaultsOf(draft), returns } }) };
+}
+
+function answeredView(question: ChatQuestionMeta, { ticks, own }: ChatAnswerMeta): QuestionCardView {
+  return { title: question.q, options: question.options.map((label) => ({ label })), mode: 'several', answered: { picks: [...ticks], ...(own !== undefined && own.trim() !== '' ? { own } : {}) } };
 }
 
 export function createQuestionCards(api: CardApi, deps: QuestionCardDeps): QuestionCards {
   /** The open cards, by `id|qi`: kept while open, so a redraw keeps what he chose and where the focus is. */
-  const open = new Map<string, QuestionCardHandle>();
+  const open = new Map<string, DecisionCardHandle>();
   /** What he chose on each open card, as the card reports it. */
   const chosen = new Map<string, QuestionAnswer>();
   /** The answers of a turn are on their way out. */
@@ -105,7 +105,7 @@ export function createQuestionCards(api: CardApi, deps: QuestionCardDeps): Quest
     if (known !== undefined) {
       return known.element;
     }
-    const handle = api.ui.createQuestionCard(questionView(questions[qi]!), {
+    const handle = api.ui.createDecisionCard(questionView(questions[qi]!, key), {
       onChange: (answer) => {
         if (answer === null) {
           chosen.delete(key);
@@ -114,12 +114,12 @@ export function createQuestionCards(api: CardApi, deps: QuestionCardDeps): Quest
         }
         deps.rerender(id);
       },
+      onSend: () => void send(id, questions),
     });
-    // Enter in his own answer sends them all, Shift+Enter breaks the line — the composer's rule.
     handle.element.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey && event.target instanceof HTMLTextAreaElement) {
+      const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !(event.target instanceof HTMLTextAreaElement);
+      if (plain && /^[1-9]$/.test(event.key) && handle.pick(Number(event.key))) {
         event.preventDefault();
-        void send(id, questions);
       }
     });
     open.set(key, handle);
@@ -136,7 +136,7 @@ export function createQuestionCards(api: CardApi, deps: QuestionCardDeps): Quest
     open.delete(keyOf(id, qi));
     chosen.delete(keyOf(id, qi));
     if (state === 'answered' && answer !== undefined) {
-      return api.ui.createQuestionCard(questionView(question, answer)).element;
+      return api.ui.createQuestionCard(answeredView(question, answer)).element;
     }
     // Closed and not answered: the question alone, quiet.
     return el('div', 'question-left', question.q);

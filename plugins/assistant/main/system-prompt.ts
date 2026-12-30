@@ -372,8 +372,8 @@ function toolList(input: SystemPromptInput): string {
   }
   if (tools.question === true) {
     lines.push(
-      '- question: to ask the owner something whose answers you can name, call it once per question: the card under your answer lets him tick answers or write his own, and the answers come with his next message. ' +
-        'Ask every open question of this kind in one answer, then end the turn. A question without answers to pick stays in your text.' +
+      '- question: to ask the owner something whose answers you can name, call it once per question. It stands on a card under your answer and among the other questions that wait for him, so write it for somebody who has not read this chat. ' +
+        'His answers come with his next message: ask every open question of this kind in one answer, then end the turn. Ask a passing question in your text.' +
         (isConceptTurn(input) ? ' The questions of step 4 are asked this way.' : ''),
     );
   }
