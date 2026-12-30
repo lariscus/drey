@@ -6,6 +6,7 @@
 import type { ConversationCard, DreyPluginApi, ModelTurn, ModelTurnCards } from '../../../shared/plugin-api/renderer';
 import { firstLine } from '../../../shared/conversation';
 import type { ChatNoteTurn } from '../shared/chat-note.js';
+import { OPEN_TOOL_NAME, openedIn } from '../shared/open.js';
 import { CARD_RENDERER, type ContextChipData, type QuestionData, type QuestionSendData, type TaskBlockData, type ViewProposalData, type WrittenData } from './card-renderers.js';
 import type { CardState } from './chat-questions.js';
 import { baseName } from './dom.js';
@@ -98,6 +99,15 @@ function viewCards({ id, chat, turn }: ModelTurn, decided: ViewDecided): Convers
   return [{ id: `${id}.view`, kind: 'card', text: view.label, asks: !decided(data.id), render: { renderer: CARD_RENDERER.view, data } }];
 }
 
+/** A grey line for each thing `open` brought up (ADR-0224). It says what happened and opens nothing again. */
+function openedLines(t: DreyPluginApi['i18n']['t'], { id, turn }: ModelTurn): ConversationCard[] {
+  const calls = new Set(turn.tool.flatMap((entry) => (entry.kind === 'call' && entry.name === OPEN_TOOL_NAME ? [entry.id] : [])));
+  return turn.tool.flatMap((entry, at): ConversationCard[] => {
+    const name = entry.kind === 'result' && calls.has(entry.id) ? openedIn(entry.content) : null;
+    return name === null ? [] : [{ id: `${id}.open${at}`, kind: 'card', text: '', asks: false, line: true, icon: 'arrow-right', title: t('assistant.open.line', { name }) }];
+  });
+}
+
 /** Whether he kept or discarded the view of that card. */
 export type ViewDecided = (id: string) => boolean;
 
@@ -114,5 +124,5 @@ function goOnCards({ id, turn, next }: ModelTurn): ConversationCard[] {
 
 /** The Assistant's cards of one answer. */
 export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn, decided: ViewDecided = () => false): ModelTurnCards {
-  return { before: [...contextCards(at), ...newsCards(at)], steps: taskCards(at), written: writtenCards(at), under: [...memoryCards(at), ...abilityCards(at), ...reportCards(at), ...viewCards(at, decided), ...questionCards(at), ...webCards(at), ...goOnCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
+  return { before: [...contextCards(at), ...newsCards(at)], steps: taskCards(at), written: writtenCards(at), under: [...openedLines(t, at), ...memoryCards(at), ...abilityCards(at), ...reportCards(at), ...viewCards(at, decided), ...questionCards(at), ...webCards(at), ...goOnCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
 }

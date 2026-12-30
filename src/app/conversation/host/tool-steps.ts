@@ -58,6 +58,7 @@ const ICONS: Readonly<Record<string, string>> = {
   [WEB_TAB_READ_TOOL_NAME]: 'globe',
   [WEB_TAB_USE_TOOL_NAME]: 'globe',
   question: 'message-square',
+  open: 'arrow-right',
   guide_read: 'book-open',
   owner_skill_read: 'book-open',
   skill_draft: 'file-text',
@@ -100,6 +101,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   [WEB_TAB_READ_TOOL_NAME]: 'conversation.step.verb.read_tab',
   [WEB_TAB_USE_TOOL_NAME]: 'conversation.step.verb.used_tab',
   question: 'conversation.step.verb.asked',
+  open: 'conversation.step.verb.opened',
   guide_read: 'conversation.step.verb.read_guide',
   owner_skill_read: 'conversation.step.verb.read_skill',
   skill_draft: 'conversation.step.verb.wrote_skill',
@@ -130,6 +132,7 @@ const WANTED: Readonly<Record<string, MessageKey>> = {
   [WEB_PAGE_OPEN_TOOL_NAME]: 'conversation.step.wanted.open_in_tab',
   [WEB_PAGE_USE_TOOL_NAME]: 'conversation.step.wanted.use_page',
   [WEB_TAB_USE_TOOL_NAME]: 'conversation.step.wanted.use_tab',
+  open: 'conversation.step.wanted.open',
   skill_draft: 'conversation.step.wanted.write_skill',
   propose: 'conversation.step.wanted.propose',
 };
@@ -174,6 +177,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   [WEB_TAB_READ_TOOL_NAME]: 'conversation.step.summary.web_tab_read',
   [WEB_TAB_USE_TOOL_NAME]: 'conversation.step.summary.web_tab_use',
   question: 'conversation.step.summary.question',
+  open: 'conversation.step.summary.open',
   guide_read: 'conversation.step.summary.guide_read',
   owner_skill_read: 'conversation.step.summary.skill_read',
   skill_draft: 'conversation.step.summary.skill_draft',
@@ -299,7 +303,7 @@ export function stepMeta(t: Translate, name: string, result: string | undefined)
 export function stepTarget(rawArgs: unknown): string | null {
   try {
     const args = argsOf(rawArgs);
-    const path = typeof args['path'] === 'string' ? args['path'] : typeof args['from'] === 'string' ? args['from'] : null;
+    const path = typeof args['path'] === 'string' ? args['path'] : typeof args['from'] === 'string' ? args['from'] : typeof args['kind'] === 'string' && typeof args['name'] === 'string' ? args['name'] : null;
     if (path === null) {
       const sought = soughtName(args);
       if (sought !== null) {

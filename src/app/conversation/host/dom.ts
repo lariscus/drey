@@ -47,6 +47,7 @@ export type IconName =
   | 'text-select'
   // req-693: the head's back arrow (Lucide "arrow-left", the base's document-history glyph).
   | 'arrow-left'
+  | 'arrow-right'
   // An answer's Details (Lucide "ellipsis", the base's `more-horizontal`).
   | 'more-horizontal'
   // req-875: the attach menu's vault images and files from this computer (Lucide "image", "upload").
@@ -101,6 +102,7 @@ const ICON_PATHS: Record<IconName, readonly string[]> = {
   // req-490: the selection chip (board ui-redesign/boards/selection-chip.html).
   'text-select': ['M5 4h4M7 4v16M5 20h4', 'M13 7h6M13 12h6M13 17h4'],
   'arrow-left': ['m12 19-7-7 7-7', 'M19 12H5'],
+  'arrow-right': ['M5 12h14', 'm12 5 7 7-7 7'],
   image: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M7 9a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'],
   upload: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm17 8-5-5-5 5', 'M12 3v12'],
 };

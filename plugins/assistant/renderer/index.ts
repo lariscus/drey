@@ -19,6 +19,8 @@ import { latestDocChat } from './doc-chat.js';
 import { docKeyOf, noteTitleOf } from './work.js';
 import { answerBuildCall } from './build-call.js';
 import { answerViewCall } from './view-call.js';
+import { afterAnswer } from './after-answer.js';
+import { answerOpenCall } from './open-call.js';
 import { drawingShown, followFocus } from './follow-focus.js';
 import { turnCards } from './turn-cards.js';
 import { EffortPicks } from './effort-picks.js';
@@ -69,13 +71,19 @@ const plugin: PluginRendererModule = {
     api.conversations.registerResponder(assistantModels.responder());
     // req-883 (SDK 1.163): the document's chats, as a context provider.
     const viewChoices = new Map<string, ViewChoice>();
+    // Calls that were on their way to this window before it started over are answered by nobody: main lets them go. It
+    // says which window this is; without that, an answer opens nothing here.
+    const windowId = api.backend.invoke('chat:windowStarted').then(
+      (id) => (typeof id === 'number' ? { window: id } : {}),
+      () => ({}),
+    );
     const ports: AssistantPorts = {
       effort,
       profiles,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
       openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
       turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn, (id) => ['kept', 'discarded'].includes(viewChoices.get(id)?.kind ?? '')),
-      turnParts: (request) => {
+      turnParts: async (request) => {
         // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
         // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
         // req-684: with a crew there, the call also carries `build` (its work comes back here, `chat:build`).
@@ -84,7 +92,7 @@ const plugin: PluginRendererModule = {
         const crewPlugin = api.editor.workPlugin();
         const crew = api.editor.takesOrders() ? 'elsewhere' : crewAnswer !== null ? 'absent' : undefined;
         // req-746: what a proposed view may name now rides the ask, so `propose_view` is handed this call's lists.
-        return askTurnParts(api, { ...request, ...(crew === undefined ? {} : { crew }), ...(crewAnswer === null ? {} : { crewAnswer }), ...(crewPlugin === null ? {} : { crewPlugin }), views: api.ui.viewProposals.facts() }).then(({ parts, vaultsUnread }) => ({
+        return askTurnParts(api, { ...request, ...(crew === undefined ? {} : { crew }), ...(crewAnswer === null ? {} : { crewAnswer }), ...(crewPlugin === null ? {} : { crewPlugin }), views: api.ui.viewProposals.facts(), ...(await windowId) }).then(({ parts, vaultsUnread }) => ({
           parts,
           ...(vaultsUnread ? { notice: api.i18n.t('assistant.ask.vaults_unread') } : {}),
         }));
@@ -201,8 +209,11 @@ const plugin: PluginRendererModule = {
     // req-684: the `build` tool's work — the hand-over seam runs the bar's very Build; the outcome goes back.
     api.backend.on('chat:build', (data) => void answerBuildCall(api, data));
     api.backend.on('chat:view', (data) => void answerViewCall(api, data));
-    // Calls that were on their way to this window before it started over are answered by nobody: main lets them go.
-    void api.backend.invoke('chat:windowStarted');
+    const chats = {
+      list: () => (state.chatsFailed() ? null : [...state.chats()].sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? ''))),
+      openAfterAnswer: (path: string) => afterAnswer(state, () => chat.open(path)),
+    };
+    api.backend.on('chat:open', (data) => void answerOpenCall({ api, chats }, data));
     void shared.refreshWeb();
     // An ability that came or went may be the only thing the Web button opens.
     void unread.read();

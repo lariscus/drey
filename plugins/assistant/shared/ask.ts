@@ -140,6 +140,8 @@ export interface AskRequest {
    * the renderer at send time. Present: the call carries `propose_view`, its lists filled from these. Absent = not attached.
    */
   views?: ViewProposalFacts;
+  /** ADR-0224: the window he wrote in, by its id in main. Absent: the answer opens nothing there. */
+  window?: number;
   /**
    * req-699 (D5): the owner replied in a comment thread — the thread and the changes he rejected since the
    * last answer. Rides the user message as a `COMMENT REPLY` block after the question; the persisted turn
@@ -330,6 +332,7 @@ export function parseAskPayload(payload: unknown): {
       ...(shape['again'] === true ? { again: true as const } : {}),
       ...(shape['goOn'] === true ? { goOn: true as const } : {}),
       ...(views !== undefined ? { views } : {}),
+      ...(typeof shape['window'] === 'number' ? { window: shape['window'] } : {}),
       ...(skills.length > 0 ? { skills } : {}),
       ...(about === undefined ? {} : { about }),
       ...(things.length > 0 ? { things } : {}),
