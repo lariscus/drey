@@ -19,7 +19,8 @@ Restoring is careful too. **Restore** puts the old text into the tab, not into t
 | Who writes | A version of the replaced text |
 |---|---|
 | You, with a save | not if the note already has a version from the last five minutes, whoever caused it |
-| A coding agent of Crew | once per run: the text before its first change. Once more if another writer's version came in between |
+| A coding agent of Crew, through Drey's note tools | once per run: the text before its first change. Once more if another writer's version came in between |
+| A coding agent of Crew, with its own program | when the program ends, for each note that is another one now, was moved or was deleted: the text from before. Also before each message to the agent, so that what you wrote in between is kept |
 | Everybody else: the Assistant, a plugin, your phone, a link update, *Save as…* onto a note, your answer to a conflict | every time |
 
 A version that would be equal to the newest one is not written. Line endings do not count: a tab gives its text without the carriage returns of the file.
@@ -37,7 +38,9 @@ Some texts are in no file yet, only in a tab. The window has them kept (`DocDisk
 - Chat notes and drafts, because they save themselves all the time.
 - Notes over 2 MB.
 - Anything written while the history is switched off in Settings → *Vault*.
-- What other programs replace, including git and an agent that edits a file itself, unless an open tab of the note follows the change.
+- What other programs replace, including git, unless an open tab of the note follows the change.
+
+The own program of an agent writes past Drey, so nobody can keep a version in the moment before. Instead, Drey Service copies the notes in the folders the agent is told of before the program starts, and compares them afterwards. A note anywhere else is not covered.
 
 If a version cannot be written, your own save goes on. The phone and Crew's agents are refused instead: nobody sits in front of them who would notice the loss.
 
@@ -91,6 +94,8 @@ All work of one process runs in a queue. The lock of the vault's history keeps t
 ```
 history/
   .locks/                         the locks, for notes and histories
+  .before-runs/<run>/             the notes as they were before an agent's program; gone when it is over
+  .before-runs/aside/             texts from there that have no version: over 2 MB, or not UTF-8
   <vault id>/
     index.json                    path of the note -> folder id
     index.last.json               the same once more
@@ -123,7 +128,7 @@ If `entries.json` of a note is damaged or missing, the versions are found again 
 
 ### When a note moves
 
-`VaultManager.renameEntry` calls `rename` after every rename or move in Drey, also for a whole folder and into another vault. If the new path already has a history from an earlier note, the two lists are merged. A move by one of Crew's agents does the same.
+`VaultManager.renameEntry` calls `rename` after every rename or move in Drey, also for a whole folder and into another vault. If the new path already has a history from an earlier note, the two lists are merged. A move by one of Crew's agents through Drey's note tools does the same.
 
 A rename by another program or by git is not noticed. The note then begins a new history, and the old one stays under the old path until it expires. This holds for notes and for folders inside a vault. If the folder of a vault itself was moved, its notes find their versions again once you show Drey the new place ([the vault layer](../../building-blocks/vault-layer/README.md#workspacemanager-workspaces)). A copy also begins without a history. If the note had unsaved changes when you copied it, the copy gets this text, and its first version is the saved text of the note.
 

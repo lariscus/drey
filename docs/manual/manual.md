@@ -1957,6 +1957,11 @@ shows what differs. **Restore** puts a version into the editor; saving makes it
 permanent. The text you discard with Git is kept here too, as *Before its changes
 were discarded*.
 
+If an agent of Crew changes, moves or deletes notes in the folders of its
+workspace, the text from before is here as soon as its session is over, as
+*Before a write by* and its name. For a note that is gone, create one with the
+same name in the same folder and open its **History…**.
+
 ![The history dialog](img/dialog-history.png)
 
 Drey keeps versions for 30 days and at most 50 per note; you can change both in
