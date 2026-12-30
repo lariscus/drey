@@ -42,7 +42,19 @@ export const SKILL_MODEL: ScriptedRule[] = [
   {
     name: 'ask',
     when: { afterTool: 'skill_draft' },
-    reply: { toolCalls: [{ name: 'question', args: { question: 'How should a report point to its sources?', options: ['A number in the text, the list at the end', 'Author and year in the text', 'Footnotes'], recommended: 0 } }] },
+    reply: {
+      toolCalls: [{ name: 'question', args: {
+        question: 'How should a report point to its sources?',
+        about: 'Each statement in your reports says where it is from. The skill has to say how that looks in the text, so that all reports do it the same way.',
+        if_nothing: 'Reports use a number in the text.',
+        options: [
+          { label: 'A number in the text, the list at the end', reason: 'The text stays easy to read.' },
+          { label: 'Author and year in the text', reason: 'You see at once who says it.' },
+          { label: 'Footnotes', reason: 'The source stands on the same page.' },
+        ],
+        recommended: 0,
+      } }],
+    },
   },
   { name: 'made', when: { afterTool: 'question' }, reply: { content: 'A first draft is open beside this chat, and you can already try it. Tell me what does not fit, or change it yourself.' } },
   {
