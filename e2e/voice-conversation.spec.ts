@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import { test, expect, type ElectronApplication, type Page } from './fixtures/drey';
+import { microphoneIs } from './fixtures/microphone';
 import { workerPort } from './fixtures/worker-port';
 import { FAKE_RECOGNIZER } from '../test-support/fake-recognizer';
 import { writeFakeModel } from '../test-support/fake-speech';
@@ -86,6 +87,7 @@ test('a pause sends, the answer is read, and the microphone goes on again', asyn
   const [recognizer, model] = [testInfo.outputPath('recognizer.cjs'), testInfo.outputPath('model')];
   fs.writeFileSync(recognizer, FAKE_RECOGNIZER);
   await writeFakeModel(model);
+  await microphoneIs(electronApp, 'granted');
   await standIns(electronApp, { list: fakeRecognition(hosts), port: hosts.port, recognizer, program: process.execPath, model });
   const composer = page.locator('.assistant-composer');
   const [talk, voice, mic, box, empty] = ['.talk-button', '.voice-button', '.mic', '.composer-box', '.composer-placeholder'].map((part) => composer.locator(part)) as [ReturnType<Page['locator']>, ReturnType<Page['locator']>, ReturnType<Page['locator']>, ReturnType<Page['locator']>, ReturnType<Page['locator']>];

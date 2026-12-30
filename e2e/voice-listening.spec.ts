@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from './fixtures/drey';
+import { microphoneIs } from './fixtures/microphone';
 import { FAKE_RECOGNIZER } from '../test-support/fake-recognizer';
 import { fakeRecognition } from '../test-support/recognition-files';
 import { VoiceHosts } from '../test-support/voice-hosts';
@@ -63,6 +64,7 @@ test('the recognition is installed, writes down what is said, and gives the micr
   }
   const recognizer = testInfo.outputPath('recognizer.cjs');
   fs.writeFileSync(recognizer, FAKE_RECOGNIZER);
+  await microphoneIs(electronApp, 'granted');
   await standIns(electronApp, { list: fakeRecognition(hosts), port: hosts.port, recognizer });
   const composer = page.locator('.assistant-composer');
   const mic = composer.locator('.mic');
