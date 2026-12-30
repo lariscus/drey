@@ -59,7 +59,7 @@ describe('Settings, web search: one key per search provider', () => {
     window.dispatchEvent(new Event('focus'));
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
-    expect([row().textContent, row().classList.contains('status-error')]).toEqual(['Line 7, "harborbank", is not a site. The Assistant reads no page and no tab.', true]);
+    expect([row().textContent, row().classList.contains('status-error')]).toEqual(['Line 7, "harborbank", is not a site. Pia reads no page and no tab.', true]);
   });
 
   it('switching shows the key of the new provider or an empty field, and back needs no new entry', async () => {
