@@ -4,6 +4,7 @@ import { isUnasked, thingOfKey, type ConversationMeta, type ThingRef } from '../
 import type { AbilityAsk, AbilityThing, OwnerChat, OwnerChatCard, OwnerChatRow, OwnerChatTurn } from '../../../shared/plugin-api';
 import { seenOf } from '../shared/ability-card.js';
 import type { ChatCardEntry, ChatNoteTurn } from '../shared/chat-note.js';
+import { askingIn } from './away-message';
 
 /** All the card says, as a mark a page can hand back: the call's input stays here. */
 export const markOf = (ask: AbilityAsk): string => createHash('sha256').update(seenOf(ask)).digest('hex');
@@ -21,7 +22,7 @@ export interface AwayViewPorts {
 }
 
 export async function awayTurns(turns: readonly ChatNoteTurn[], ports: AwayViewPorts): Promise<readonly OwnerChatTurn[]> {
-  const asking = turns.filter((turn) => !isUnasked(turn)).at(-1);
+  const asking = askingIn(turns);
   const read = new Map<string, Promise<AbilityThing | null>>();
   const thing = (ref: ThingRef): Promise<AbilityThing | null> => {
     const key = JSON.stringify([ref.ability, ref.id]);
@@ -31,7 +32,7 @@ export async function awayTurns(turns: readonly ChatNoteTurn[], ports: AwayViewP
   };
   return Promise.all(turns.map(async (turn): Promise<OwnerChatTurn> => {
     const pictures = turn.attachments.filter(({ kind }) => kind === 'image').length;
-    const questions = turn === asking && turn.role === 'assistant' ? (turn.meta.questions ?? []) : [];
+    const questions = turn === asking ? (turn.meta.questions ?? []) : [];
     return {
       by: turn.role === 'user' ? 'owner' : isUnasked(turn) ? 'said' : 'assistant',
       at: turn.at,

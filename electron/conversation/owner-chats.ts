@@ -28,6 +28,8 @@ export class OwnerChatsDoor {
       list: () => held((chats) => chats.list(), []),
       read: (chat) => held((chats) => chats.read(chat), null),
       send: (message) => held((chats) => chats.send(ownThings(pluginId, message)), { kind: 'refused', why: 'off', text: this.ports.off() }),
+      waiting: () => held((chats) => chats.waiting(), []),
+      answer: (answering) => held((chats) => chats.answer(answering), { kind: 'refused', why: 'off', text: this.ports.off() }),
       stop: (chat) => held((chats) => chats.stop(chat), false),
       seen: (chat) => held((chats) => chats.seen(chat), undefined),
       click: (click) => held((chats) => chats.click(click), { kind: 'refused' }),

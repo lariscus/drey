@@ -35,6 +35,7 @@ import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
 import { AwayChats } from './away-chats';
+import { DESK_ANSWER, DESK_ANSWERED, DeskAnswers } from './desk-answers.js';
 import { AwayProfiles } from './away-profiles';
 import { handleAway } from './away-ipc';
 import { handleProfile } from './profile-ipc';
@@ -258,6 +259,8 @@ const plugin: MainPluginModule = {
     const buildRelay = new BuildRelay((call) => ctx.ipc.emit('chat:build', call));
     // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
     const pictureCalls = new WindowCalls<boolean>('picture', false);
+    // ADR-0223: an answer to her questions given in a window beside the chat goes out through a window's own turn.
+    const deskAnswers = new DeskAnswers((answer) => ctx.ipc.emit(DESK_ANSWER, answer));
     const viewRelay = new ViewRelay((call) => ctx.ipc.emit('chat:view', call));
     const promptLayers = new AssistantPromptLayers({
       newWorkspacesIn: async () => (await ctx.vault.newWorkspacesIn?.()) ?? null,
@@ -293,6 +296,7 @@ const plugin: MainPluginModule = {
       cards: abilityCards,
       abilities: ctx.abilities,
       run: (turn, sink) => ctx.conversations.runRemote(ASSISTANT_RESPONDER_ID, turn, sink),
+      atDesk: (answer) => deskAnswers.run(answer),
       stop: (turnId) => ctx.conversations.stopRemote(turnId),
       book: new SentBook(ctx.config),
       told: (chat) => ctx.ipc.emit(NEWS_TOLD, chat),
@@ -559,12 +563,14 @@ const plugin: MainPluginModule = {
       settle?.(insert === true);
       return settle !== undefined;
     });
+    ctx.ipc.handle(DESK_ANSWERED, (payload) => deskAnswers.settle(payload));
     ctx.ipc.handle('chat:viewResult', (payload) => viewRelay.settle(payload));
     // A window that starts, or starts over, answers no call from before: none of them waits any longer.
     ctx.ipc.handle('chat:windowStarted', () => {
       buildRelay.windowStarted();
       viewRelay.windowStarted();
       pictureCalls.windowStarted();
+      deskAnswers.windowStarted();
     });
 
     // req-945: the chat list, a note's read (with the manifests, the responder's annotations) and its truncation are

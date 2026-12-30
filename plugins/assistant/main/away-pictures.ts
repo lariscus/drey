@@ -27,7 +27,7 @@ export class AwayPictures {
   ) {}
 
   /** Leaves no file behind where one cannot be written. */
-  static async keep({ chat, pictures = [] }: OwnerChatMessage, files: PictureFiles, home: () => Promise<{ readonly vaultId: string; readonly chatsDir: string } | null>): Promise<AwayPictures> {
+  static async keep({ chat, pictures = [] }: Pick<OwnerChatMessage, 'chat' | 'pictures'>, files: PictureFiles, home: () => Promise<{ readonly vaultId: string; readonly chatsDir: string } | null>): Promise<AwayPictures> {
     const { vaultId, chatsDir } = (pictures.length === 0 ? null : await home()) ?? { vaultId: '', chatsDir: '' };
     // A new chat has no note yet; it will lie in the same folder.
     const beside = chat ?? `${chatsDir}/new.md`;

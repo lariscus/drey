@@ -15,6 +15,7 @@ import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/c
 import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
 import { SentBook } from '../../plugins/assistant/main/sent-book';
 import type { AwayRun } from '../../plugins/assistant/shared/away';
+import { askBlocks } from '../../plugins/assistant/shared/ask-turn';
 import { abilityHost, recorded, things, tool } from '../abilities/ability-double.spec-support';
 import { AttachmentGate, ConversationTurns, OwnerChatsDoor, TurnProfiles } from '../conversation';
 import { callTools, type ToolDeps } from './call-tools';
@@ -141,6 +142,10 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       cards: new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), ran: () => undefined, changed: () => undefined, log: () => undefined }),
       abilities: double.host,
       run: (turn, sink) => turns.runRemote('assistant', turn, sink, 'assistant'),
+      atDesk: ({ turnId, chat, text, answers }) => {
+        const request = { question: text, note: null, extraFiles: [], images: [], chatPath: chat, noteKey: null, vaultIds: ['v1'], web: true, answers: [...answers], typed: true as const };
+        return turns.runDesk('assistant', { turnId, conversation: { id: chat }, text, vaults: ['v1'], web: true, blocks: askBlocks(request) }, { delta: () => undefined, reasoning: () => undefined, step: () => undefined }, 'assistant');
+      },
       stop: (turnId) => void (turns.cancel(turnId) || stops.get(turnId)?.abort(Object.assign(new Error('stopped'), { name: 'AbortError' }))),
       runs: (runs) => void (seen.runs = runs),
       pictures: {

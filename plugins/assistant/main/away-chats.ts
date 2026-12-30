@@ -4,20 +4,21 @@
  */
 import { randomUUID } from 'node:crypto';
 import { keyOfThing, type ChatNoteStore, type TurnRequest, type TurnResult, type TurnSink } from '../../../shared/conversation';
-import type { OwnerChat, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatMessage, OwnerChatProfiles, OwnerChatSent, OwnerChatView, OwnerChats, OwnerChatsState, PluginAbilities, VaultChangeEvent } from '../../../shared/plugin-api';
+import type { OwnerChat, OwnerChatAnswered, OwnerChatAnswering, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatMessage, OwnerChatProfiles, OwnerChatSent, OwnerChatView, OwnerChatWaiting, OwnerChats, OwnerChatsState, PluginAbilities, VaultChangeEvent } from '../../../shared/plugin-api';
 import { isChatNotePath } from '../../../shared/structural-folders';
 import { seenOf } from '../shared/ability-card.js';
 import type { AwayAsk } from '../shared/ask-turn.js';
 import type { AwayRun } from '../shared/away.js';
-import { findCard, type ChatNoteView } from '../shared/chat-note.js';
+import { findCard, type ChatAnswerMeta, type ChatNoteView } from '../shared/chat-note.js';
 import type { NewsTold } from '../shared/news.js';
 import type { AbilityCards } from './ability-cards';
-import { foundAt, wordsOf } from './away-message';
+import { askingIn, foundAt, wordsOf } from './away-message';
 import { AwayPictures, type PictureFiles, type RefusedWords } from './away-pictures';
 import { awayChat, awayTurns, markOf } from './away-view';
 import { AskRefused } from './chat-engine';
 import { ChatTurns } from './chat-turns';
 import type { SentBook, SentPlace } from './sent-book';
+import { WaitingQuestions } from './waiting-questions';
 
 export type AwayAnswering = Pick<OwnerChatView, 'model' | 'profiles' | 'refused'>;
 
@@ -37,6 +38,8 @@ export interface AwayChatsDeps {
   readonly abilities: Pick<PluginAbilities, 'pressedAway' | 'thing'>;
   /** Drey runs the turn on the Assistant's own responder. */
   readonly run: (turn: TurnRequest, sink: TurnSink) => Promise<TurnResult>;
+  /** A window runs his answer to her questions, as one he sends there. */
+  readonly atDesk: (turn: DeskAnswer) => Promise<TurnResult>;
   readonly stop: (turnId: string) => void;
   readonly book: SentBook;
   /** A window that shows the chat reads it again. */
@@ -48,9 +51,18 @@ export interface AwayChatsDeps {
   readonly log: (message: string) => void;
 }
 
+export interface DeskAnswer {
+  readonly turnId: string;
+  readonly chat: string;
+  readonly text: string;
+  readonly answers: readonly ChatAnswerMeta[];
+}
+
 /** A turn of a page, from its message to its end. */
 interface AwayTurn {
   readonly key: string;
+  /** His whole message. */
+  readonly text: string;
   readonly ask: AwayAsk;
   readonly pictures: AwayPictures;
   /** Null: its question stands in no chat yet. */
@@ -63,11 +75,13 @@ interface AwayTurn {
 export class AwayChats implements OwnerChats {
   private readonly turns = new Map<string, AwayTurn>();
   private readonly running: ChatTurns;
-  private readonly sending = new Map<string, Promise<OwnerChatSent>>();
+  private readonly sending = new Map<string, Promise<OwnerChatAnswered>>();
+  private readonly questions: WaitingQuestions;
   private readonly listeners = new Set<(event: OwnerChatEvent) => void>();
 
   constructor(private readonly deps: AwayChatsDeps) {
     this.running = new ChatTurns(deps.runs);
+    this.questions = new WaitingQuestions(deps.store);
   }
 
   state(): Promise<OwnerChatsState> {
@@ -94,13 +108,24 @@ export class AwayChats implements OwnerChats {
     return { chat: awayChat(view.meta, { unread: unread.includes(chat), running: this.deps.answering(chat) }), ...answering, turns };
   }
 
+  waiting(): Promise<readonly OwnerChatWaiting[]> {
+    return this.questions.list();
+  }
+
   send(message: OwnerChatMessage): Promise<OwnerChatSent> {
-    const { key } = message;
+    return this.once(message.key, () => this.sendOnce(message));
+  }
+
+  answer(answering: OwnerChatAnswering): Promise<OwnerChatAnswered> {
+    return this.once<OwnerChatAnswered>(answering.key, () => this.answerOnce(answering));
+  }
+
+  private once<T extends OwnerChatAnswered>(key: string, work: () => Promise<T>): Promise<T | OwnerChatSent> {
     const running = this.sending.get(key);
     if (running !== undefined) {
-      return running;
+      return running as Promise<T>;
     }
-    const sent = this.sendOnce(message)
+    const sent = work()
       .catch((error: unknown): OwnerChatSent => {
         this.deps.log(`a message from a page was not taken: ${String(error)}`);
         return { kind: 'refused', why: 'failed', text: this.deps.sentence('assistant.away.failed') };
@@ -210,6 +235,7 @@ export class AwayChats implements OwnerChats {
     if (path === undefined) {
       this.tell({ kind: 'chats' });
     } else if (home !== null && (vaultId ?? home.vaultId) === home.vaultId && isChatNotePath(path, home.chatsDir)) {
+      this.questions.forget(path);
       this.tell({ kind: 'chat', chat: path });
       this.tell({ kind: 'chats' });
     }
@@ -230,13 +256,8 @@ export class AwayChats implements OwnerChats {
     if (message.chat !== null && !(await this.isChat(message.chat))) {
       return { kind: 'refused', why: 'failed', text: sentence('assistant.away.failed') };
     }
-    const { text, answers } = wordsOf(message, message.chat === null ? [] : (await this.deps.store.read(message.chat)).turns);
+    const { text, answers } = wordsOf(message, message.chat === null ? null : askingIn((await this.deps.store.read(message.chat)).turns));
     const pictures = await AwayPictures.keep(message, this.deps.pictures, this.deps.home);
-    // Before the turn: a Drey that ends in it must not begin it a second time.
-    await book.set(message.key, null).catch(async (error: unknown) => {
-      await Promise.all([book.drop(message.key).catch(() => undefined), pictures.drop()]);
-      throw error;
-    });
     const own: AwayAsk = {
       typed: true,
       // Another profile brings its own model and effort.
@@ -246,22 +267,60 @@ export class AwayChats implements OwnerChats {
       ...(answers.length === 0 ? {} : { answers }),
       ...pictures.ask(),
     };
-    return this.run(message, { key: message.key, ask: own, pictures, place: null, noted: Promise.resolve() }, text);
+    return this.run(message.chat, { key: message.key, text, ask: own, pictures, place: null, noted: Promise.resolve() }, false);
   }
 
-  private async run({ chat }: OwnerChatMessage, turn: AwayTurn, text: string): Promise<OwnerChatSent> {
+  /** Nothing goes into a chat that went on: its turns are read last, and from there to the start of the turn nothing is awaited. */
+  private async answerOnce({ key, chat, at, answers, desk }: OwnerChatAnswering): Promise<OwnerChatAnswered> {
+    const { book, sentence, store } = this.deps;
+    const before = await book.placeOf(key);
+    const pictures = await AwayPictures.keep({ chat }, this.deps.pictures, this.deps.home);
+    const turns = (await this.isChat(chat)) ? (await store.read(chat)).turns : [];
+    const asked = turns.find((turn) => turn.role === 'assistant' && turn.at === at && turn.meta.questions !== undefined) ?? null;
+    const words = wordsOf({ text: '', answers }, asked);
+    const open = asked !== null && askingIn(turns) === asked && words.text !== '';
+    if (before !== undefined) {
+      const stood = before === null ? null : await this.standing(before, words.text);
+      if (stood !== null && (stood.kind === 'answered' || stood.chat !== null)) {
+        return stood;
+      }
+      // It was cut before it stood in the chat: while the questions wait it can go once more.
+      if (!open) {
+        return { kind: 'cut', chat: null };
+      }
+    }
+    if (this.deps.model() === null) {
+      return { kind: 'refused', why: 'models-off', text: sentence('assistant.away.models_off') };
+    }
+    // What runs there is his next message.
+    if (!open || this.running.of(chat).length > 0) {
+      return { kind: 'over' };
+    }
+    return this.run(chat, { key, text: words.text, ask: { typed: true, answers: words.answers }, pictures, place: null, noted: Promise.resolve() }, desk === true);
+  }
+
+  private async run(chat: string | null, turn: AwayTurn, desk: boolean): Promise<OwnerChatSent> {
     const turnId = randomUUID();
+    const { text } = turn;
+    const { book } = this.deps;
     this.turns.set(turnId, turn);
     this.running.begin(turnId, chat, true);
     try {
-      const result = await this.deps.run({ turnId, conversation: { id: chat }, text, vaults: [], web: true }, this.sinkOf(turn));
+      // Before the turn: a Drey that ends in it must not begin it a second time.
+      await book.set(turn.key, null).catch(async (error: unknown) => {
+        await Promise.all([book.drop(turn.key).catch(() => undefined), turn.pictures.drop()]);
+        throw error;
+      });
+      const result = await (desk && chat !== null
+        ? this.deps.atDesk({ turnId, chat, text, answers: turn.ask.answers ?? [] })
+        : this.deps.run({ turnId, conversation: { id: chat }, text, vaults: [], web: true }, this.sinkOf(turn)));
       await turn.noted;
       if (result.conversationId !== undefined && result.error === undefined && result.cancelled !== true) {
         this.deps.told({ chat: result.conversationId, day: false });
         const left = turn.pictures.left(result.refused ?? [], this.deps.sentence);
         return { kind: 'answered', chat: result.conversationId, ...(left === '' ? {} : { left }) };
       }
-      return await this.refusedOf(turn, result, text);
+      return await this.refusedOf(turn, result);
     } finally {
       this.turns.delete(turnId);
       this.running.end(turnId);
@@ -272,14 +331,14 @@ export class AwayChats implements OwnerChats {
    * The engine takes a message without an answer out of the chat again, and the page may send it anew under the same key.
    * Where it could not (the note changed meanwhile), the key is kept: sent again, it would stand there twice.
    */
-  private async refusedOf(turn: AwayTurn, result: TurnResult, text: string): Promise<OwnerChatSent> {
+  private async refusedOf(turn: AwayTurn, result: TurnResult): Promise<OwnerChatSent> {
     if (result.cancelled !== true) {
       this.deps.log(`a message from a page has no answer: ${result.error ?? 'no reason given'}`);
     }
     const { place } = turn;
     if (place !== null) {
       this.deps.told({ chat: place.chat, day: false });
-      if (await this.stands(place, text)) {
+      if (await this.stands(place, turn.text)) {
         return { kind: 'cut', chat: place.chat };
       }
     }
@@ -301,7 +360,7 @@ export class AwayChats implements OwnerChats {
     };
   }
 
-  private async standing(place: NonNullable<SentPlace>, text: string): Promise<OwnerChatSent> {
+  private async standing(place: NonNullable<SentPlace>, text: string): Promise<Exclude<OwnerChatSent, { kind: 'refused' }>> {
     const { chat } = place;
     const found = foundAt((await this.deps.store.read(chat).catch(() => null))?.turns ?? [], place, text);
     return found === 'answered' ? { kind: 'answered', chat } : { kind: 'cut', chat: found === 'open' ? chat : null };

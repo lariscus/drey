@@ -7,6 +7,7 @@
  */
 // eslint-disable-next-line drey/module-barrel -- the barrel leads inside Drey, which the types of the SDK must not
 import type { ThingRef } from '../conversation/thing-key';
+import type { DecisionDraft } from '../cards';
 import type { Unsubscribe } from './main-plugin-api';
 
 /**
@@ -139,6 +140,38 @@ export interface OwnerChatAnswer {
   readonly own?: string;
 }
 
+/** SDK 1.282: a question of Pia's that waits for him in a chat, in the form of every question to the owner. */
+export interface OwnerChatWaiting {
+  readonly chat: string;
+  /** What the chat is called. */
+  readonly title: string;
+  /** When she asked. With `chat` it names the answer that asks; what he picks in one answer goes back together. */
+  readonly at: string;
+  /** `ask.question` names the question in {@link OwnerChatAnswer}. */
+  readonly ask: DecisionDraft & { readonly title: string; readonly question: string };
+  /** She left something out and was asked this often to complete it. */
+  readonly returns?: number;
+}
+
+/** SDK 1.282: his answers to the questions of one answer of Pia's, given beside the chat. */
+export interface OwnerChatAnswering {
+  /** As {@link OwnerChatMessage.key}. */
+  readonly key: string;
+  readonly chat: string;
+  /** {@link OwnerChatWaiting.at}. */
+  readonly at: string;
+  /** All he answers of them: his message closes the others, as in the chat. */
+  readonly answers: readonly OwnerChatAnswer[];
+  /**
+   * He pressed Send in a window of Drey. Then a window runs the turn, with all that a message from there may do.
+   * Absent: he answered on a page of yours, and the turn is one of {@link OwnerChats.send}.
+   */
+  readonly desk?: true;
+}
+
+/** `over`: the questions no longer wait there, and nothing was sent. */
+export type OwnerChatAnswered = OwnerChatSent | { readonly kind: 'over' };
+
 export type OwnerChatSent =
   /** The turn is over and stands in the chat. `left`: which pictures Pia did not get and why, in the owner's words. */
   | { readonly kind: 'answered'; readonly chat: string; readonly left?: string }
@@ -184,6 +217,13 @@ export interface OwnerChats {
   read(chat: string): Promise<OwnerChatView | null>;
   /** Resolves when the turn is over; a window and a page on one chat wait for each other. */
   send(message: OwnerChatMessage): Promise<OwnerChatSent>;
+  /**
+   * SDK 1.282: the questions of Pia's that wait in the chats of {@link list}. One is over when he wrote in the chat after
+   * it, or the chat is gone. `chats` of {@link onChange} says that there may be others.
+   */
+  waiting(): Promise<readonly OwnerChatWaiting[]>;
+  /** SDK 1.282: sends his answers into the chat as one message, once. Resolves when Pia's answer to it is over. */
+  answer(answering: OwnerChatAnswering): Promise<OwnerChatAnswered>;
   /** Ends what runs in the chat, a turn of a window too. False: nothing does. */
   stop(chat: string): Promise<boolean>;
   /** He sees the chat. */
