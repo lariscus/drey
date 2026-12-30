@@ -25,7 +25,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v[0-9]*'] # not the tag of the voice program, `voice-program-1`
   pull_request:
     branches: [main]
   workflow_dispatch:
