@@ -22,6 +22,17 @@ describe('findLines', () => {
     expect(findLines(note, { kind: 'words', terms: ['sail', 'tyres'], caseSensitive: false })).toEqual([]);
   });
 
+  it('compares as Search does: umlauts written out, a phrase staying whole', () => {
+    const umlauts = '# Bank\ndie \u00dcberweisung an M\u00fcller\n';
+    const lines = (...terms: string[]): number[] => findLines(umlauts, { kind: 'words', terms, caseSensitive: false }).map((hit) => hit.line);
+    expect(lines('Ueberweisung')).toEqual([2]);
+    expect(lines('an Mueller')).toEqual([2]);
+    expect(lines('Mueller an')).toEqual([]);
+    expect(lines('Mueller', 'Bank')).toEqual([1, 2]);
+    expect(lines('Muller', 'die')).toEqual([2]);
+    expect(lines('die an')).toEqual([]);
+  });
+
   it('matches a regular expression line by line', () => {
     expect(findLines(note, { kind: 'regex', regex: /^new/ }).map((hit) => hit.line)).toEqual([2, 5]);
   });

@@ -4,6 +4,7 @@
  * heading-delimited section; a regular expression matches line by line.
  */
 import { splitSections } from './heading-sections';
+import { Words } from './section-search';
 
 /** Matching lines shown per section in word mode; the section is the hit. */
 const LINES_PER_SECTION = 3;
@@ -61,8 +62,8 @@ export function findLines(
     return matched.map((at) => ({ line: at + 1, heading: headingAt(at + 1) }));
   }
 
-  const fold = (text: string): string => (mode.caseSensitive ? text : text.toLowerCase());
-  const terms = mode.terms.map(fold);
+  // Compared as Search compares: accents aside, umlauts also written out.
+  const words = new Words(mode.terms, { caseSensitive: mode.caseSensitive, wholeWord: false });
   // Section bounds: from its first line to the line before the next one.
   // Text before the first heading is a section of its own.
   const starts = sections.map((section) => section.line);
@@ -73,15 +74,13 @@ export function findLines(
   for (let s = 0; s < starts.length; s++) {
     const from = starts[s]!;
     const to = s + 1 < starts.length ? starts[s + 1]! - 1 : lines.length;
-    const body = fold(lines.slice(from - 1, to).join('\n'));
-    if (!terms.every((term) => body.includes(term))) {
+    if (!words.allIn(() => lines.slice(from - 1, to).join('\n'))) {
       continue;
     }
     const heading = headingAt(from);
     let shown = 0;
     for (let line = from; line <= to && shown < LINES_PER_SECTION; line++) {
-      const text = fold(lines[line - 1]!);
-      if (terms.some((term) => text.includes(term))) {
+      if (words.placesIn(lines[line - 1]!).length > 0) {
         hits.push({ line, heading });
         shown++;
       }
