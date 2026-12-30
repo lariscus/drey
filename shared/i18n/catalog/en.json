@@ -1304,7 +1304,7 @@
   "service_window.view.raw": "Raw JSON",
   "service_window.kind.system": "system",
   "service_window.kind.user": "user",
-  "service_window.kind.assistant": "{pia}",
+  "service_window.kind.assistant": "assistant",
   "service_window.kind.tool": "tool",
   "service_window.kind.error": "error",
   "service_window.kind.usage": "usage",

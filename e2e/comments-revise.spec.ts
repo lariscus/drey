@@ -149,7 +149,7 @@ test('a reply in a thread goes to the Assistant once sent; its answer lands in t
   const sidecar = path.join(vaultDir, `${NOTE_PATH}.review.yaml`);
   await expect.poll(() => fs.readFileSync(sidecar, 'utf-8'), { timeout: 30_000 }).toContain(REPLY);
   const written = fs.readFileSync(sidecar, 'utf-8');
-  expect(written).toMatch(/author: Assistant[\s\S]*reply_to: c3/);
+  expect(written).toMatch(/author: Pia[\s\S]*reply_to: c3/);
   expect(fs.readFileSync(path.join(vaultDir, NOTE_PATH), 'utf-8')).toBe(NOTE);
 
   // The call carried the thread with his reply last; the thread tools rode the call, the tool to open a new

@@ -109,7 +109,7 @@ test('req-491: Settings pages are cards of rows, the nav splits Core and Plugins
 
   // Pia's page: her switch, name and parts. The model has a page of its own.
   await openPage(page, 'Pia');
-  await expect(page.locator('app-settings-assistant .sc-head > span').first()).toHaveText('Pia');
+  await expect(page.locator('app-settings-assistant #pia-on')).toBeVisible();
   await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(OUT, 'settings-cards.assistant.png') });
 
