@@ -7,14 +7,24 @@
  * candidate sets are a vault's file list and a few dozen commands.
  */
 
-import { foldText, foldWithPositions } from '../../../shared/section-search';
+import { foldText, foldWithPositions, hasUmlaut, spelledWithPositions, typedWord, type Folded } from '../../../shared/section-search';
 
 const WORD_BREAK = /[\s/\\._-]/;
 
 /** The match score of `query` in `text` (higher is better), or null when it does not match. */
 export function fuzzyScore(query: string, text: string): number | null {
-  const q = foldText(query);
-  const folded = foldWithPositions(text);
+  const plain = subsequenceScore(foldText(query), foldWithPositions(text), text);
+  const { spelled } = typedWord(query);
+  if (spelled === null || !hasUmlaut(text)) {
+    return plain;
+  }
+  const written = subsequenceScore(spelled, spelledWithPositions(text), text);
+  // A little less, so that the name spelled as typed leads.
+  return written === null ? plain : Math.max(plain ?? -Infinity, written - 0.5);
+}
+
+/** `q` and `folded` are folded the same way. */
+function subsequenceScore(q: string, folded: Folded, text: string): number | null {
   const t = folded.text;
   /** The character of `text` behind one of `t`: folding can leave fewer. */
   const written = (at: number): string => text.charAt(folded.original(at, at + 1)[0]);

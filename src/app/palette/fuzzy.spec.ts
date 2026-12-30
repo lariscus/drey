@@ -35,6 +35,15 @@ describe('fuzzyFilter', () => {
   });
 });
 
+describe('umlauts written out', () => {
+  it('finds them either way, and ranks the name spelled as typed first', () => {
+    expect(fuzzyScore('ueberweisung', '\u00dcberweisung')).not.toBeNull();
+    expect(fuzzyScore('\u00fcberweisung', 'Ueberweisung')).not.toBeNull();
+    expect(fuzzyScore('strasse', 'Stra\u00dfe')).not.toBeNull();
+    expect(fuzzyFilter(['M\u00fcller.md', 'Mueller.md'], 'mueller', (item, q) => fuzzyScore(q, item), 5)).toEqual(['Mueller.md', 'M\u00fcller.md']);
+  });
+});
+
 describe('accents', () => {
   it('finds a name typed without them, and a capital behind a letter that folds shorter still starts a word', () => {
     expect(fuzzyScore('uberweisung', '\u00dcberweisung')).not.toBeNull();

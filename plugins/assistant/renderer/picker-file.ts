@@ -4,7 +4,7 @@ import { baseName, dirName, el } from './dom.js';
 import { pickerFrame, showAnchoredPicker } from './picker-frame.js';
 import type { MessageParts } from './message-parts.js';
 import type { VaultFileCache } from './vault-files.js';
-import { foldText } from '../../../shared/section-search/fold.js';
+import { findTyped } from '../../../shared/section-search/spelling.js';
 
 /** One selectable row: a vault file/image, or an unsaved scratch tab. */
 interface PickRow {
@@ -77,15 +77,13 @@ export function openFilePicker(
       }));
 
   const rows = (): readonly PickRow[] => {
-    const query = foldText(filter.trim());
-    const matches = (label: string, hay: string): boolean =>
-      query === '' || label.startsWith(query) || hay.includes(query);
+    const query = filter.trim();
     const vaultRows = paths
       .filter((path) => {
         if (kind === 'files' && path === notePath && parts.noteIncluded()) {
           return false; // already attached as the note chip
         }
-        return matches(foldText(baseName(path)), foldText(path));
+        return findTyped(path, query) !== null;
       })
       .map((path) => ({
         id: path,
