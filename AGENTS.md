@@ -44,6 +44,10 @@ A portable Node lives at `.tools/node/`; a bare `node`, `npm` or `npx` does not 
   session's run or delete a queue ticket, never set `DREY_TEST_QUEUE`. A raw `vitest`/`ng test` bypasses the queue.
 - Allowed red and skipped tests only shrink (`scripts/skip-baseline.json`, `e2e/baseline.json`); nothing
   is added without the owner's word.
+- **A new test has a reason.** Write one for a fixed bug; where data could be lost, private text could leave or a
+  program that is not ours could be ended; for a rule with several cases (a calculation, a parser); and one for each
+  central flow, in the running app. Extend an existing test before you add one. Labels, looks and values that are only
+  passed on get none: try them once and say so. A test that only records how the code was built goes with that code.
 - A spec sits beside the file it tests; one that needs a DOM opens with `// @vitest-environment jsdom`.
 - Background work exposes how to wait for it (`idle()`/`ready`); a spec awaits that before removing temp
   dirs: no retry loops, no clock polling. Specs that spawn git or node processes belong to `PROCESS_SPECS`.
