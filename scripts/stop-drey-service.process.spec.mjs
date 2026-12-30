@@ -115,21 +115,18 @@ describe('the uninstaller and a running Drey Service', () => {
     expect(service.exitCode).toBeNull();
   });
 
-  it.runIf(onWindows)('ends one that does not answer, in either folder, and only when it is of this install', async () => {
-    for (const [start, theirs, ours] of [
-      [() => startService('deaf'), `${ownFolder()}-other`, ownFolder()],
-      [async () => startService('deaf', await copiedProgram(), '--app', 'C:\\Program Files\\Drey\\drey.exe'), 'C:\\Program Files\\Drey dev', 'C:\\Program Files\\Drey'],
-    ]) {
-      said = '';
-      await start();
-      const gone = new Promise((resolve) => service.once('exit', resolve));
-      expect(await uninstallStep(theirs, 1)).toBe(0);
-      expect(said).not.toContain('/shutdown');
-      expect(service.exitCode).toBeNull();
-      expect(await uninstallStep(ours, 1)).toBe(0);
-      expect(said).toContain('/shutdown');
-      await gone;
-    }
+  it.runIf(onWindows).each([
+    ['its own folder', () => startService('deaf'), `${ownFolder()}-other`, ownFolder()],
+    ['the folder of its home', async () => startService('deaf', await copiedProgram(), '--app', 'C:\\Program Files\\Drey\\drey.exe'), 'C:\\Program Files\\Drey dev', 'C:\\Program Files\\Drey'],
+  ])('ends one that does not answer in %s, and only when it is of this install', async (_folder, start, theirs, ours) => {
+    await start();
+    const gone = new Promise((resolve) => service.once('exit', resolve));
+    expect(await uninstallStep(theirs, 1)).toBe(0);
+    expect(said).not.toContain('/shutdown');
+    expect(service.exitCode).toBeNull();
+    expect(await uninstallStep(ours, 1)).toBe(0);
+    expect(said).toContain('/shutdown');
+    await gone;
     expect(existsSync(path.join(home, 'runtime'))).toBe(false);
   });
 
