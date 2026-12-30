@@ -1158,6 +1158,18 @@ reviewers of a concept. Under your message the chat then says, for example,
 **Given 2 memories**. Click it to read them exactly as the model got them. The
 line comes again only when they have changed.
 
+### Let Pia open something
+
+Say *open the concept*, *show me the note about the harbour at Costs* or *open the settings for
+models*, and it opens at once. A grey line in the chat says what she opened. She can open:
+
+- a file of the workspace, a note also at a heading,
+- an earlier chat, a panel, a [view](#views) or a page of the Settings,
+- what a plugin adds.
+
+She opens only what you ask for in a message of your own, and in the window you wrote it in. What
+you have not saved stays open. If there is no such thing, she says so.
+
 ### Question cards and proposed views
 
 If Pia needs a decision from you, she may ask with a card: tick the

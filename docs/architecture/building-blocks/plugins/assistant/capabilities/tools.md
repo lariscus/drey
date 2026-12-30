@@ -42,6 +42,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `errand_write` | puts the result of an [errand](../../../../capabilities/errands.md) in place of its marker, once | only in the turn of an errand you started |
 | `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
+| `open` | [opens](#opening-what-you-ask-to-see) a file, a chat, a panel, a view or a settings page at once, and what a plugin adds | in an answer to your own message in the chat panel, not on the phone |
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
 | `build` | hands a note or an order to Crew | in the chat panel, while somebody takes orders. Crew says whether it does (`editor.takesOrders`); another conversation in the panel, such as Blender's, does not count |
 | `crew_request` | tells you in a fixed sentence where tickets are made | in the chat panel, while Crew is there. The sentence is Crew's (`editor.workAnswer`); without Crew the model hears nothing of tickets |
@@ -144,6 +145,18 @@ A plugin registers its guide with `ctx.guides`, and it goes when the plugin is s
 
 A guide reaches every model, so it names nothing from a folder that is private, denied or marked as text from others. `openTags` therefore lists a tag, or a further prefix the user colored, only if it stands in at least one note that everybody may read. For the same reason, reading a guide binds no chat. What you typed yourself, such as the description of a prefix, stands in a block marked as data.
 
+### Opening what you ask to see
+
+"Open the concept at its costs" opens the note at that heading, with one grey line under the answer and no card ([ADR-0224](../../../../../09_architecture_decisions/0224-what-the-owner-asks-to-see-opens-at-once-in-the-window-he-wrote-in.md)).
+
+1. **Only in answer to your own message.** `isHisOwn` in `open-tool.ts` decides it. A turn of a schedule, a plugin or an errand does not have the tool, so no text it read can move your window.
+2. **Only in the window you wrote in.** The message carries that window, and `OpenRelay` sends the call there. There `answerOpenCall` finds the file, chat, panel, view or settings page. Panels, views and settings come from `api.ui.places`.
+3. **Nothing unsaved is lost.** It opens as a click would: a tab with unsaved edits stays. A chat opens only when the running answer is finished, and not if you opened another one meanwhile.
+4. **Once.** The grey line is read from the tool's answer in the chat note. Opening the chat later draws the line and opens nothing.
+5. **What is not there comes back as `Error:`.** For a file the error names no other file, because a name can come from a private folder.
+
+A file of a program outside Drey, such as a Word document, is refused, because opening it would start that program.
+
 ### Plugin folders
 
 A folder in the open Agent Plugins format brings skills and tool servers without code for Drey. `AgentPlugins` in the core (`electron/agent-plugins/`) keeps an exact copy of what the owner agreed to in the settings, and only that copy counts. Its skills join the skills in use, its servers join the servers the owner typed in, under the same rules. The program of a server is not copied and starts from the folder. `readPackage` is the only place that reads the files of the format ([ADR-0204](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)).
@@ -175,6 +188,8 @@ flowchart LR
 **She speaks by herself** only of what an ability lists as waiting for you, broken or the answer you asked for ([ADR-0214](../../../../../09_architecture_decisions/0214-pia-speaks-by-herself-only-of-what-a-plugin-lists.md)). `PluginNews` reads the lists at the start and after each change, two seconds later, so that what comes together is one message. It writes the plugin's own sentence into the newest chat of the thing, or into the general chat of the day; no model runs. An answer you asked for goes into the chat you asked in, and so does what stands in its way: the call names the thing that will bring it (`AbilityAnswer.reports`), and `AskedIn` keeps the chat. While you write there or an answer is on its way, it waits and then reads the list again. `NewsBooks` keeps what was said and which chats you have not seen, over a restart. A Retry or Replay that cuts such a message out of the chat has it said again if it still waits. In the window `UnreadChats` lights the panel's icon and marks the chat in the list.
 
 If the thing of a chat cannot be found, the line under the thread says so, and the message goes out without it.
+
+**An ability can add kinds to `open`** (`PluginAbility.opens`), for example a bed of the garden by its name. Drey asks it only under the rules of [opening](#opening-what-you-ask-to-see), and a kind that is taken is refused.
 
 Abilities go along only where you see the chat: not in an errand, a reply or a review. The tools come in once the model has read the guide of their ability.
 

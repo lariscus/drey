@@ -113,6 +113,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0214](09_architecture_decisions/0214-pia-speaks-by-herself-only-of-what-a-plugin-lists.md) | Pia speaks by herself only of what a plugin lists as waiting or broken, in the plugin's sentence and without a model | Proposed |
 | [0215](09_architecture_decisions/0215-a-page-outside-drey-shows-the-same-chats-with-pia.md) | A page outside Drey shows the same chats with Pia, answered by the one engine, without Drey's own tools for notes and code | Proposed |
 | [0219](09_architecture_decisions/0219-pia-is-switched-by-the-switch-of-her-plugin-at-once.md) | Pia is switched off and on by the switch of her plugin, and it holds at once | Proposed |
+| [0224](09_architecture_decisions/0224-what-the-owner-asks-to-see-opens-at-once-in-the-window-he-wrote-in.md) | What the owner asks to see opens at once, in the window he wrote in, and only in answer to his own message | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per
