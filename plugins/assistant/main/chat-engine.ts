@@ -59,8 +59,8 @@ import { MEMORY_SPECS, MEMORY_TOOLS, memoryLayer } from './memory-tools.js';
 import { memoryOfTurn, withoutOwnMemory, type MemoryPort } from './memory-turn.js';
 import { FILE_REPORT_SPEC, FILE_REPORT_TOOL, REPORT_READY, ReportDesk } from './report-tool.js';
 import { NEEDS_WEB_RESULT, NEEDS_WEB_SPEC, NEEDS_WEB_TOOL_NAME } from './needs-web-tool.js';
-import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } from './question-tool.js';
-import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
+import { AskedQuestions, QUESTION_SPEC, QUESTION_TOOL_NAME } from './question-tool.js';
+import { questionsBlock } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
 import type { AbilityConversation, AbilityDone, AbilityRequest, AbilityState, TurnProfileRequest, AskForPicture, CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, ProfileInForce, SdkTaskRecord, WebPictureQuestion, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
@@ -953,7 +953,7 @@ export class ChatEngine {
     const opensIn = canCall && action === 'ask' && !away && abilities !== null && this.ports.opener !== undefined && request.window !== undefined && isHisOwn(request) ? { windowId: request.window, opener: this.ports.opener } : null;
     // req-810: Pia asks on a card — in every chat on a note, on a composer turn only (a reply in a thread asks nothing).
     const questionTool = canCall && action === 'ask' ? QUESTION_SPEC : null;
-    const questionsAsked: ChatQuestionMeta[] = [];
+    const questions = new AskedQuestions();
     // A report is asked about on a card whatever the rule for new notes says; where the Assistant may not write, it stays in the chat.
     const filing = action === 'ask' && vaultOn && groups.vault.write !== 'off' ? this.ports.filing?.() : undefined;
     const inReach = vaults.filter((vault) => targets.includes(vault.id));
@@ -1204,16 +1204,8 @@ export class ChatEngine {
                     return opensIn.opener.run(argsJson, { windowId: opensIn.windowId, request: abilityRequest(signal), onDone: abilities.onDone });
                   }
                   if (questionTool !== null && name === QUESTION_TOOL_NAME) {
-                    // req-810: the call returns at once; the turn keeps the question for the card under its answer.
-                    const asked = questionAskOf(argsJson);
-                    if (typeof asked === 'string') {
-                      return Promise.resolve(asked);
-                    }
-                    if (questionsAsked.length >= QUESTIONS_MAX) {
-                      return Promise.resolve(`Error: this answer already holds ${QUESTIONS_MAX} cards; ask the rest when the user has answered. No card was shown.`);
-                    }
-                    questionsAsked.push(asked);
-                    return Promise.resolve(questionResultText(questionsAsked.length));
+                    // req-810: the call returns at once; the turn keeps the question for the card under its answer, and sends one with gaps back.
+                    return Promise.resolve(questions.ask(argsJson));
                   }
                   if (name === SKILL_READ_TOOL && skills.lines.length > 0) {
                     return skills.read(argsJson);
@@ -1597,7 +1589,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(result.contextFull === true ? { contextFull: true as const } : {}),
         ...(buildStarted !== undefined ? { build: buildStarted } : {}),
         ...(viewProposed !== undefined ? { view: viewProposed } : {}),
-        ...(questionsAsked.length > 0 ? { questions: questionsAsked } : {}),
+        ...questions.meta(),
         ...(needsWeb && webMissing() ? { needsWeb: true as const } : {}),
         ...skills.meta(),
         ...(result.toolBudgetExhausted === true ? { roundsUsedUp: true as const } : {}),

@@ -4,10 +4,15 @@ import type { OwnerChatMessage } from '../../../shared/plugin-api';
 import { answerMessage, type ChatAnswerMeta, type ChatNoteTurn, type ChatQuestionMeta } from '../shared/chat-note.js';
 import type { SentPlace } from './sent-book';
 
-/** What he picked under each question of the last answer, then his words. */
-export function wordsOf({ text, answers = [] }: OwnerChatMessage, turns: readonly ChatNoteTurn[]): { readonly text: string; readonly answers: ChatAnswerMeta[] } {
+/** The turn whose questions wait: hers, and he wrote nothing after it. What Pia said by herself since closes none. */
+export function askingIn(turns: readonly ChatNoteTurn[]): ChatNoteTurn | null {
   const last = turns.filter((turn) => !isUnasked(turn)).at(-1);
-  const questions: readonly ChatQuestionMeta[] = last?.role === 'assistant' ? (last.meta.questions ?? []) : [];
+  return last?.role === 'assistant' && last.meta.questions !== undefined ? last : null;
+}
+
+/** What he picked under each of the questions, then his words. */
+export function wordsOf({ text, answers = [] }: Pick<OwnerChatMessage, 'text' | 'answers'>, asking: ChatNoteTurn | null): { readonly text: string; readonly answers: ChatAnswerMeta[] } {
+  const questions: readonly ChatQuestionMeta[] = asking?.meta.questions ?? [];
   const picked = answers.flatMap(({ question, picked: ticks, own }): ChatAnswerMeta[] => {
     const asked = questions.find(({ q }) => q === question);
     return asked === undefined ? [] : [{ q: question, ticks: ticks.filter((tick) => asked.options[tick] !== undefined), ...(own === undefined || own.trim() === '' ? {} : { own }) }];

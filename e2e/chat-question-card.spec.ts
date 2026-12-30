@@ -8,8 +8,8 @@ import { viewSwitcher } from './fixtures/view-switcher';
 import { workerPort } from './fixtures/worker-port';
 
 /**
- * req-810 in the built app: the Assistant asks with a question card. The seeded chat (signed Pia, as older files are) holds an answer that asked
- * three questions on cards — the cards stand under it, he ticks and writes, the one Send hands his message to
+ * req-810 in the built app: the Assistant asks with the card of every question to the owner (ADR-0148). The seeded chat (signed Pia, as older files are) holds an answer that asked
+ * three questions on cards without a form; the cards stand under it, he ticks and writes, the one Send hands his message to
  * the composer's way, and the scripted model that answers is told which questions he answered. Then he asks
  * on, the model asks two questions through the `question` tool, and their cards stand under its answer.
  *
@@ -55,13 +55,34 @@ const CHAT = [
   '',
 ].join('\n');
 
+const form = (about: string, if_nothing: string) => ({ about, if_nothing });
+const PLATFORM_ASK = {
+  question: PLATFORM,
+  ...form('The frame puts windows in their places, and each system has a way of its own to move one. The first system decides how the rest is built.', 'I plan the frame for both and build macOS first.'),
+  options: [
+    { label: 'macOS', reason: 'You write on it every day.' },
+    { label: 'Linux', reason: 'Its window managers let a program place windows.' },
+    { label: 'Both', reason: 'The part that remembers the places is the same on both.' },
+  ],
+  recommended: 2,
+};
+const HOLLOW_ASK = {
+  question: 'Who assigns the hollow?',
+  ...form('Each project gets a place of its own on the screen, a hollow. Somebody has to say which project lives where before the first window moves.', ''),
+  options: [
+    { label: 'A rule I write', reason: 'It holds for every new project as well.' },
+    { label: 'Drag and drop', reason: 'You see at once where a project goes.' },
+  ],
+  recommended: 1,
+};
+
 /** The text of a message's content, whatever shape the provider's wire uses. */
 const textOf = (content: unknown): string =>
   typeof content === 'string' ? content : Array.isArray(content) ? content.map((part) => (typeof part === 'object' && part !== null && typeof (part as { text?: unknown }).text === 'string' ? (part as { text: string }).text : '')).join('\n') : '';
 
 /** How many results of `question` a request carries. */
 const askedSoFar = (request: ModelRequest): number =>
-  request.messages.filter((message) => message.role === 'tool' && /card under your answer/.test(textOf(message.content))).length;
+  request.messages.filter((message) => message.role === 'tool' && /card under your answer|has gaps/.test(textOf(message.content))).length;
 
 const rules = (): ScriptedRule[] => [
   // His answers from the cards: the block rides this call's message.
@@ -79,8 +100,8 @@ const rules = (): ScriptedRule[] => [
     times: 1,
     reply: {
       toolCalls: [
-        { name: 'question', args: { question: OPENED[0]!.q, options: OPENED[0]!.options, recommended: 2 } },
-        { name: 'question', args: { question: 'Who assigns the hollow?', options: ['A rule I write', 'Drag and drop'] } },
+        { name: 'question', args: PLATFORM_ASK },
+        { name: 'question', args: HOLLOW_ASK },
       ],
     },
   },
@@ -134,7 +155,7 @@ async function piaAlone(page: Page): Promise<Locator> {
   await reloadApp(page);
   await showDockPanel(page, 'assistant', 'Pia');
   const panel = panelOf(page);
-  await expect(panel.locator('.assistant-thread .qc').first()).toBeVisible({ timeout: 30_000 });
+  await expect(panel.locator('.assistant-thread .dc').first()).toBeVisible({ timeout: 30_000 });
   return panel;
 }
 
@@ -151,24 +172,25 @@ async function shots(page: Page, panel: Locator, name: string): Promise<void> {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
 }
 
-const optionOf = (card: Locator, label: string): Locator => card.locator('.qc-option', { hasText: label }).first();
+const optionOf = (card: Locator, label: string): Locator => card.locator('.dc-option', { hasText: label }).first();
 
 test('req-810: the cards of three questions, his answers sent as one message, and the model asking through the tool', async ({ page }) => {
   test.setTimeout(300_000);
   const panel = await piaAlone(page);
-  const cards = panel.locator('.assistant-thread .qc');
+  const cards = panel.locator('.assistant-thread .dc');
+  const answered = panel.locator('.assistant-thread .qc');
   const bar = panel.locator('.question-send-bar');
 
   // A · Three questions, three cards, nothing answered: the Send rests and says so.
   await expect(cards).toHaveCount(3);
-  await expect(cards.nth(0).locator('.qc-title')).toHaveText(PLATFORM);
-  // req-899: the one card — her recommendation is the first row, nothing ticked in advance.
-  await expect(cards.nth(0).locator('.qc-label')).toHaveText(['Both · Recommended', 'macOS', 'Linux']);
-  await expect(cards.locator('.qc-option[aria-checked="true"]')).toHaveCount(0);
-  await expect(cards.nth(0).locator('.qc-rec')).toHaveCount(1);
-  await expect(cards.nth(1).locator('.qc-rec')).toHaveCount(0);
-  await expect(cards.locator('.qc-send')).toHaveCount(0);
-  await expect(cards.nth(2).locator('.qc-title')).toHaveText(VISIT);
+  await expect(cards.nth(0).locator('.dc-title')).toHaveText(PLATFORM);
+  // Her recommendation is the first row, nothing ticked in advance.
+  await expect(cards.nth(0).locator('.dc-label')).toHaveText([/^Both/, 'macOS', 'Linux']);
+  await expect(cards.locator('.dc-option[aria-checked="true"]')).toHaveCount(0);
+  await expect(cards.nth(0).locator('.dc-rec')).toHaveCount(1);
+  await expect(cards.nth(1).locator('.dc-rec')).toHaveCount(0);
+  await expect(cards.locator('.dc-gaps')).toHaveCount(0);
+  await expect(cards.nth(2).locator('.dc-title')).toHaveText(VISIT);
   await expect(cards.locator('textarea')).toHaveCount(3);
   await expect(bar.locator('button')).toHaveText('Send answers');
   await expect(bar.locator('button')).toBeDisabled();
@@ -177,10 +199,10 @@ test('req-810: the cards of three questions, his answers sent as one message, an
   await expect(panel.locator('.assistant-thread .tx-reply').last()).toContainText('Three things are open');
   await shots(page, panel, 'chat-question-cards');
 
-  // B · Two boxes and a line of his own: the Send is ready and names what it sends; Enter in the field sends.
-  await optionOf(cards.nth(0), 'macOS').click();
+  // B · A pick and a line of his own: the Send is ready and names what it sends; Enter in the field sends.
   await optionOf(cards.nth(0), 'Linux').click();
-  await expect(cards.nth(0).locator('.qc-option[aria-checked="true"]')).toHaveCount(2);
+  await optionOf(cards.nth(0), 'macOS').click();
+  await expect(cards.nth(0).locator('.dc-option[aria-checked="true"]')).toHaveText([/^macOS/]);
   const own = cards.nth(0).locator('textarea');
   await own.click();
   await own.pressSequentially('Windows too, later');
@@ -196,12 +218,12 @@ test('req-810: the cards of three questions, his answers sent as one message, an
   await expect(panel.locator('.assistant-thread .tx-you').last()).toContainText(PLATFORM);
   await expect(panel.locator('.assistant-thread .tx-you').last()).toContainText('Windows too, later');
   await expect(panel.locator('.assistant-thread .tx-reply').last()).toContainText('Agreed: macOS and Linux', { timeout: 60_000 });
-  await expect(cards.nth(0)).toHaveClass(/is-answered/);
-  await expect(cards.nth(0).locator('.qc-answer-line')).toHaveText(['macOS', 'Linux', 'Windows too, later']);
+  await expect(cards).toHaveCount(0);
+  await expect(answered).toHaveCount(1);
+  await expect(answered).toHaveClass(/is-answered/);
+  await expect(answered.locator('.qc-answer-line')).toHaveText(['macOS', 'Windows too, later']);
   // The two he left: the question alone, quiet.
-  await expect(cards).toHaveCount(1);
   await expect(panel.locator('.assistant-thread .question-left')).toHaveText([KEEPER, VISIT]);
-  await expect(cards.nth(0).locator('.qc-option')).toHaveCount(0);
   await expect(bar).toHaveCount(0);
   // The model was told which of its questions he answered, and which he did not.
   const continued = model.answersOf('continue');
@@ -209,7 +231,7 @@ test('req-810: the cards of three questions, his answers sent as one message, an
   const message = lastOf(continued[0]!, 'user');
   expect(message).toContain(`Answered: ${PLATFORM}`);
   expect(message).toContain(`Not answered: ${KEEPER} / ${VISIT}`);
-  expect(message).toContain('> Platform \u2014 macOS, Linux, or both?\nmacOS\nLinux\nWindows too, later');
+  expect(message).toContain('> Platform \u2014 macOS, Linux, or both?\nmacOS\nWindows too, later');
   await shots(page, panel, 'chat-question-closed');
 
   // C · He asks on; she asks two questions through the tool, and their cards stand under her answer.
@@ -217,10 +239,14 @@ test('req-810: the cards of three questions, his answers sent as one message, an
   await page.keyboard.type('What else is open?');
   await page.keyboard.press('Enter');
   await expect(panel.locator('.assistant-thread .tx-reply').last()).toContainText('Two things are open before I can propose the frame.', { timeout: 90_000 });
-  const open = panel.locator('.assistant-thread .qc:not(.is-answered)');
-  await expect(open).toHaveCount(2, { timeout: 30_000 });
-  await expect(open.nth(0).locator('.qc-title')).toHaveText(PLATFORM);
-  await expect(open.nth(1).locator('.qc-title')).toHaveText('Who assigns the hollow?');
+  await expect(cards).toHaveCount(2, { timeout: 30_000 });
+  await expect(cards.nth(0).locator('.dc-title')).toHaveText(PLATFORM);
+  await expect(cards.nth(0)).toContainText(PLATFORM_ASK.about);
+  await expect(cards.nth(0).locator('.dc-why')).toHaveText(['The part that remembers the places is the same on both.', 'You write on it every day.', 'Its window managers let a program place windows.']);
+  await expect(cards.nth(0).locator('.dc-gaps')).toHaveCount(0);
+  // She ended the turn without completing the second: he gets it with the gap named.
+  await expect(cards.nth(1).locator('.dc-title')).toHaveText('Who assigns the hollow?');
+  await expect(cards.nth(1).locator('.dc-gaps')).toContainText('Missing: what happens if you do nothing.');
   await expect(panel.locator('.assistant-thread .question-send-bar')).toHaveCount(1);
   await expect(panel.locator('.assistant-thread .question-send-bar button')).toBeDisabled();
   const asked = model.answersOf('ask');

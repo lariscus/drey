@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseChatNote } from '../shared/chat-note';
 import { ChatEngine, type ChatEnginePorts } from './chat-engine';
 import { composeLayers, OWNER_WRITING, parseLayerFile, PLAIN_WRITING } from '../../../packages/workspace/src/prompts';
 import { VaultChatNoteStore, type ChatNoteVaultPorts } from '../../../shared/conversation/vault-store';
@@ -764,8 +765,10 @@ describe('ChatEngine -- propose_view (req-746)', () => {
 
 describe('ChatEngine -- question (req-810)', () => {
   type Tools = { tools?: ToolSpec[]; onToolCall?: (name: string, argsJson: string) => Promise<string> };
-  const ASK = { question: 'Platform — macOS, Linux, or both?', options: ['macOS', 'Linux', 'Both'], recommended: 2 };
-  const OTHER = { question: 'Who is the keeper?', options: ['The family as a whole', 'Individual squirrels'] };
+  const FORM = { about: 'The frame differs from system to system, and the first one decides how the rest is built.', if_nothing: 'Nothing is built.' };
+  const reasoned = (...labels: string[]) => labels.map((label) => ({ label, reason: `Why ${label}.` }));
+  const ASK = { question: 'Platform — macOS, Linux, or both?', ...FORM, options: reasoned('macOS', 'Linux', 'Both'), recommended: 2 };
+  const OTHER = { question: 'Who is the keeper?', ...FORM, options: reasoned('The family as a whole', 'Individual squirrels'), recommended: 0 };
   const toolNames = (h: Harness, call = 0): string[] => ((h.calls[call]?.options as Tools).tools ?? []).map((tool) => tool.name);
   const promptOf = (h: Harness, call = 0): string => String(h.calls[call]?.messages[0]?.content);
   /** The calls of the exchange, without the title calls: the ones that carry tools — the question card rides every one. */
@@ -781,7 +784,7 @@ describe('ChatEngine -- question (req-810)', () => {
     for (const h of [bare, onNote]) {
       expect(toolNames(h)).toContain('question');
       expect(promptOf(h)).toContain('- question: to ask the owner something whose answers you can name, call it once per question');
-      expect(promptOf(h)).toContain('Ask every open question of this kind in one answer, then end the turn.');
+      expect(promptOf(h)).toContain('ask every open question of this kind in one answer, then end the turn.');
     }
   });
 
@@ -825,31 +828,25 @@ describe('ChatEngine -- question (req-810)', () => {
       },
     });
     await h.engine.ask(askRequest());
-    expect(answers[0]).toBe(
-      'The question is on a card under your answer; the owner answers there and the answers come with the next message. Ask your other open questions the same way, one call each, then end the turn.',
-    );
+    expect(answers[0]).toMatch(/^The question is on a card under your answer/);
     expect(answers[1]).toContain('one call each, then end the turn.');
-    expect(noteOf(h)).toContain(
-      '"questions":[{"q":"Platform — macOS, Linux, or both?","options":["macOS","Linux","Both"],"recommended":2},{"q":"Who is the keeper?","options":["The family as a whole","Individual squirrels"]}]',
-    );
+    expect(parseChatNote(noteOf(h)).turns.at(-1)?.meta.questions).toMatchObject([
+      { q: ASK.question, options: ['macOS', 'Linux', 'Both'], recommended: 2, form: { about: FORM.about, ifNothing: FORM.if_nothing } },
+      { q: OTHER.question, options: ['The family as a whole', 'Individual squirrels'], recommended: 0 },
+    ]);
   });
 
-  it('a refused call goes back as an Error and leaves no card; the fifth card is the last of an answer', async () => {
-    const answers: string[] = [];
+  it('a call with gaps goes back as an Error; what she leaves so stands on its card with the gaps named', async () => {
+    let answer = '';
     const h = makeHarness({
       reply: async (options) => {
-        answers.push((await options.onToolCall?.('question', '{"question":"Which?","options":["only one"]}')) ?? '');
-        for (let i = 1; i <= 6; i += 1) {
-          answers.push((await options.onToolCall?.('question', JSON.stringify({ question: `Question ${i}?`, options: ['a', 'b'] }))) ?? '');
-        }
+        answer = (await options.onToolCall?.('question', JSON.stringify({ ...ASK, if_nothing: '' }))) ?? '';
         return { text: 'Open.' };
       },
     });
     await h.engine.ask(askRequest());
-    expect(answers[0]).toBe('Error: a card takes 2 to 5 answers to pick, and this call names 1. No card was shown.');
-    expect(answers[5]).toContain('That is the last card of this answer (5). ');
-    expect(answers[6]).toBe('Error: this answer already holds 5 cards; ask the rest when the user has answered. No card was shown.');
-    expect(noteOf(h).match(/"q":"Question \d\?"/g)).toHaveLength(5);
+    expect(answer).toMatch(/^Error: .*\n- "If nothing" is missing/);
+    expect(parseChatNote(noteOf(h)).turns.at(-1)?.meta.questions).toMatchObject([{ q: ASK.question, form: { returns: 1 } }]);
   });
 
   /** A first turn that asks the two questions on cards. */

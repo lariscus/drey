@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseAskPayload } from './ask';
 import { parseChatNote, serializeTurn, type ChatNoteTurn } from './chat-note';
-import { answerMessage, answerText, parseAnswers, parseQuestions, questionsBlock } from './chat-question';
+import { answerMessage, answerText, draftOfQuestion, parseAnswers, parseQuestions, questionsBlock } from './chat-question';
 
 const PLATFORM = { q: 'Platform — macOS, Linux, or both?', options: ['macOS', 'Linux', 'Both'], recommended: 2 };
 const KEEPER = { q: 'Who is the keeper?', options: ['The family as a whole', 'Individual squirrels'] };
@@ -26,6 +26,21 @@ describe('the questions of her turn and the answers of his, as the note holds th
     expect(parseQuestions([{ q: 'Which?', options: ['a', 'b'], recommended: 2 }])).toBeUndefined();
     expect(parseQuestions([{ q: 'Which?', options: ['a', 7] }])).toBeUndefined();
     expect(parseQuestions('yes')).toBeUndefined();
+  });
+
+  it('reads the form around a question, one with gaps too; a question of an older chat has none and still reads', () => {
+    const whole = { ...KEEPER, recommended: 1, form: { about: 'Who looks after the store.', ifNothing: 'Nobody does.', reasons: ['Fair.', ''] } };
+    const gaps = { q: 'And now?', options: [], form: { reasons: [], returns: 2 } };
+    expect(parseQuestions([whole, gaps, KEEPER])).toEqual([whole, gaps, KEEPER]);
+    expect(parseQuestions([{ ...KEEPER, form: { about: 7, reasons: [] } }])).toBeUndefined();
+    expect(draftOfQuestion(whole)).toEqual({
+      title: KEEPER.q,
+      question: KEEPER.q,
+      about: 'Who looks after the store.',
+      ifNothing: 'Nobody does.',
+      options: [{ label: 'The family as a whole', reason: 'Fair.' }, { label: 'Individual squirrels', reason: '' }],
+      recommended: 1,
+    });
   });
 
   it('reads the answers of his turn; the same answer ticked twice is one, in order, and what he typed is his own', () => {

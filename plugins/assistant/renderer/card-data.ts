@@ -82,7 +82,7 @@ const isStatus = (value: unknown): value is ChatContextStatus =>
 const isTask = (value: unknown): value is SdkTaskRecord =>
   isObject(value) && isString(value['path']) && isString(value['text']) && typeof value['done'] === 'boolean' && typeof value['line'] === 'number' && isStrings(value['tags']);
 const isQuestion = (value: unknown): value is ChatQuestionMeta =>
-  isObject(value) && isString(value['q']) && isStrings(value['options']) && (value['recommended'] === undefined || isIndex(value['recommended']));
+  isObject(value) && isString(value['q']) && isStrings(value['options']) && (value['recommended'] === undefined || isIndex(value['recommended'])) && (value['form'] === undefined || (isObject(value['form']) && isStrings(value['form']['reasons'])));
 const isAnswer = (value: unknown): value is ChatAnswerMeta =>
   isObject(value) && isString(value['q']) && Array.isArray(value['ticks']) && value['ticks'].every(isIndex) && (value['own'] === undefined || isString(value['own']));
 const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked', 'signed-in', 'send', 'release']);

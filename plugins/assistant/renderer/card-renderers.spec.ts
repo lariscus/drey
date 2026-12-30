@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- a spec draws the real card; the plugin itself gets it as `api.ui.createQuestionCard`
-import { createQuestionCard } from '../../../libs/cards/src/question-card';
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- a spec draws the real card; the plugin itself gets it as `api.ui.createDecisionCard`
+import { createDecisionCard } from '../../../libs/cards/src/decision-card';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the spec stands in for the host, which owns the catalog at runtime
 import { i18n } from '../../../shared/i18n';
 import type { ConversationCard, ConversationCardContext, ConversationCardDrawn, ConversationCardRenderer, DreyPluginApi } from '../../../shared/plugin-api/renderer';
@@ -31,7 +31,7 @@ function setup() {
     commands: { run: (id: string, payload: unknown) => (opened.push(`${id} ${JSON.stringify(payload)}`), Promise.resolve()) },
     ui: {
       icon: () => document.createElement('span'),
-      createQuestionCard: (view: never, callbacks: never) => createQuestionCard(view, { t: i18n.t.bind(i18n) }, callbacks),
+      createDecisionCard: (view: never, callbacks: never) => createDecisionCard(view, { t: i18n.t.bind(i18n), icon: () => document.createElement('i') }, callbacks),
       viewProposals: { keep: (view: { label: string }) => (kept.push(view.label), Promise.resolve({ ok: true })) },
     },
   } as unknown as DreyPluginApi;
@@ -130,7 +130,7 @@ describe("the Assistant's rows as card renderers (req-942)", () => {
   it("shares one Send across a turn's questions: it goes out as the card's answer, and rests while a turn runs", async () => {
     const s = setup();
     const first = s.draw(CARD_RENDERER.question, { group: 'chat#t3', questions: QUESTIONS, qi: 0, state: 'open' });
-    first.querySelectorAll<HTMLElement>('.qc-option')[1]!.click();
+    first.querySelectorAll<HTMLElement>('.dc-option')[1]!.click();
     const send = { group: 'chat#t3', questions: QUESTIONS };
     expect(s.version(CARD_RENDERER.send, send)).toBe('[1,false,false]');
     s.setBusy(true);
@@ -153,9 +153,9 @@ describe('review of req-942: each card answers to the thread that drew it', () =
     const s = setup();
     const one = s.contextOf('one');
     const two = s.contextOf('two');
-    s.draw(CARD_RENDERER.question, { group: 'a#t0', questions: QUESTIONS, qi: 0, state: 'open' }, one).querySelectorAll<HTMLElement>('.qc-option')[0]!.click();
+    s.draw(CARD_RENDERER.question, { group: 'a#t0', questions: QUESTIONS, qi: 0, state: 'open' }, one).querySelectorAll<HTMLElement>('.dc-option')[0]!.click();
     const sendOne = s.draw(CARD_RENDERER.send, { group: 'a#t0', questions: QUESTIONS }, one);
-    s.draw(CARD_RENDERER.question, { group: 'b#t0', questions: QUESTIONS, qi: 0, state: 'open' }, two).querySelectorAll<HTMLElement>('.qc-option')[1]!.click();
+    s.draw(CARD_RENDERER.question, { group: 'b#t0', questions: QUESTIONS, qi: 0, state: 'open' }, two).querySelectorAll<HTMLElement>('.dc-option')[1]!.click();
     const sendTwo = s.draw(CARD_RENDERER.send, { group: 'b#t0', questions: QUESTIONS }, two);
     sendOne.querySelector<HTMLButtonElement>('.question-send')!.click();
     await Promise.resolve();

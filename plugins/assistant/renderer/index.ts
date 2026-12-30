@@ -12,12 +12,13 @@ import { registerSkillCommands } from './skill-commands.js';
 import { skillsSlashSource } from './prompt-slash.js';
 import { createVaultFileCache } from './vault-files.js';
 import { askTurnParts, createAssistantTurns } from './assistant-turns.js';
-import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
+import { ASSISTANT_RESPONDER_ID, type AskRequest } from '../shared/ask.js';
 import { createThreadAnswers } from './thread-answer.js';
 import { registerReview } from './review.js';
 import { latestDocChat } from './doc-chat.js';
 import { docKeyOf, noteTitleOf } from './work.js';
 import { answerBuildCall } from './build-call.js';
+import { answerAtDesk } from './desk-answer.js';
 import { answerViewCall } from './view-call.js';
 import { afterAnswer } from './after-answer.js';
 import { answerOpenCall } from './open-call.js';
@@ -77,26 +78,29 @@ const plugin: PluginRendererModule = {
       (id) => (typeof id === 'number' ? { window: id } : {}),
       () => ({}),
     );
+    /** What a message of the chat carries of this window. */
+    const windowFacts = (): Pick<AskRequest, 'crew' | 'crewAnswer' | 'crewPlugin' | 'views'> => {
+      // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
+      // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
+      // req-684: with a crew there, the call also carries `build` (its work comes back here, `chat:build`).
+      // Another conversation beside this chat (Blender's) is no crew: who takes orders decides.
+      const crewAnswer = api.editor.workAnswer();
+      const crewPlugin = api.editor.workPlugin();
+      const crew = api.editor.takesOrders() ? 'elsewhere' : crewAnswer !== null ? 'absent' : undefined;
+      // req-746: what a proposed view may name now rides the ask, so `propose_view` is handed this call's lists.
+      return { ...(crew === undefined ? {} : { crew }), ...(crewAnswer === null ? {} : { crewAnswer }), ...(crewPlugin === null ? {} : { crewPlugin }), views: api.ui.viewProposals.facts() };
+    };
     const ports: AssistantPorts = {
       effort,
       profiles,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
       openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
       turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn, (id) => ['kept', 'discarded'].includes(viewChoices.get(id)?.kind ?? '')),
-      turnParts: async (request) => {
-        // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
-        // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
-        // req-684: with a crew there, the call also carries `build` (its work comes back here, `chat:build`).
-        // Another conversation beside this chat (Blender's) is no crew: who takes orders decides.
-        const crewAnswer = api.editor.workAnswer();
-        const crewPlugin = api.editor.workPlugin();
-        const crew = api.editor.takesOrders() ? 'elsewhere' : crewAnswer !== null ? 'absent' : undefined;
-        // req-746: what a proposed view may name now rides the ask, so `propose_view` is handed this call's lists.
-        return askTurnParts(api, { ...request, ...(crew === undefined ? {} : { crew }), ...(crewAnswer === null ? {} : { crewAnswer }), ...(crewPlugin === null ? {} : { crewPlugin }), views: api.ui.viewProposals.facts(), ...(await windowId) }).then(({ parts, vaultsUnread }) => ({
+      turnParts: async (request) =>
+        askTurnParts(api, { ...request, ...windowFacts(), ...(await windowId) }).then(({ parts, vaultsUnread }) => ({
           parts,
           ...(vaultsUnread ? { notice: api.i18n.t('assistant.ask.vaults_unread') } : {}),
-        }));
-      },
+        })),
       attachExternal: (referenceNote) =>
         api.backend.invoke('chat:attachExternal', { referenceNote }) as Promise<{
           staged: { path: string; kind: 'file' | 'image' }[];
@@ -214,6 +218,19 @@ const plugin: PluginRendererModule = {
       openAfterAnswer: (path: string) => afterAnswer(state, () => chat.open(path)),
     };
     api.backend.on('chat:open', (data) => void answerOpenCall({ api, chats }, data));
+    api.backend.on('chat:deskAnswer', (data) =>
+      void answerAtDesk(
+        {
+          listChats: async () => (await state.refreshChats(), state.chats()),
+          noteDoc: (path, vaultId) => ports.noteDoc(path, vaultId),
+          web: () => shared.web() && shared.webAvailable(),
+          ask: async (request, taskId) => turns.ask({ ...request, ...windowFacts(), ...(await windowId) }, taskId),
+          suggestChange: (request) => ports.suggestChange(request),
+          answered: (said) => api.backend.invoke('chat:deskAnswered', said),
+        },
+        data,
+      ),
+    );
     void shared.refreshWeb();
     // An ability that came or went may be the only thing the Web button opens.
     void unread.read();
