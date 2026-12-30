@@ -59,6 +59,9 @@
   "plugins/terminal/main/run-shell.process.spec.ts": {
     ".runIf(": 1
   },
+  "plugins/voice/main/both/both-voice.process.spec.ts": {
+    ".runIf(": 1
+  },
   "scripts/stop-drey-service.process.spec.mjs": {
     ".runIf(": 10
   },
