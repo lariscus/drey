@@ -198,7 +198,9 @@ there are; the check does not ask for them yet.
 - For the pages the check asks the same code as the weaving. What would stop the weaving at that moment stands among the
   findings.
 
-`comparePage` gives a page as one list of blocks in which each block and word stays, comes or goes. Where a block
+`comparePage` gives a page as one list of blocks in which each block and word stays, comes or goes. The text of a
+paragraph, an item or a cell is compared sentence by sentence. A sentence that stays is never marked; one that is changed
+shows its changed words; one of which less than about half stays goes and comes as a whole. Where a block
 does not say what changes on it, its old and its new lines follow as blocks of kind `code`: words that are struck out, the
 number of an item, how a table is aligned, a code block that becomes live HTML, the title of a link. Lines no block is
 made of, such as the frontmatter, a link definition or a ruler, stand there as `code` too when they change. Such blocks

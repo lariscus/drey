@@ -1,18 +1,14 @@
-import { touched, type ChangedPage, type Fate, type PageBlock, type Run } from './changed-page';
+import { align } from './align';
+import { touched, type ChangedPage, type Fate, type PageBlock } from './changed-page';
+import { compareTexts, countWords, LIKE, wordsOf } from './compare-texts';
 import { compare } from './longest-common';
 import { blocksOf, type SourceBlock } from './page-blocks';
 
 const textOf = ({ cells }: PageBlock): string => cells.map((runs) => runs.map(({ text, look, href }) => `${look} ${href ?? ''} ${text}`).join('')).join('|');
 const keyOf = (block: PageBlock): string => `${block.kind} ${block.level} ${String(block.head)} ${textOf(block)} ${block.kind === 'code' ? block.mark : ''} ${block.source}`;
-const wordsOf = (runs: readonly Run[]): readonly Run[] => runs.flatMap((run) => (run.look === 'code' ? [run] : (run.text.match(/\s+|[\p{L}\p{N}_'-]+|[^\s\p{L}\p{N}_'-]/gu) ?? []).map((text) => ({ ...run, text }))));
-const isWord = ({ text }: Run): boolean => /[\p{L}\p{N}]/u.test(text);
 
-/** Below this share of common words two texts are read as another text, not as a changed one. */
-const LIKE = 0.45;
 /** Blocks with more pairs of words than this are not searched for the ones that became each other. */
 const MOST_PAIRS = 40_000_000;
-/** So few words between two changes are read more easily as part of them. */
-const ISLAND = 2;
 
 /** What changes on a page between two of its texts; null where there is no page before or after. */
 export function comparePage(path: string, before: string | null, after: string | null): ChangedPage {
@@ -69,96 +65,43 @@ function pairUp(gone: readonly SourceBlock[], come: readonly SourceBlock[]): rea
   if (sizeOf(gone) * sizeOf(come) > MOST_PAIRS) {
     return [...gone.flatMap(allGone), ...come.flatMap(allNew)];
   }
-  const blocks: SourceBlock[] = [];
-  let next = 0;
-  let waiting: SourceBlock[] = [];
-  /** What goes stands before what comes in its place. */
-  const put = (upTo: number): void => {
-    blocks.push(...gone.slice(next, upTo).flatMap(allGone), ...waiting);
-    waiting = [];
-  };
-  for (const after of come) {
-    const at = gone.findIndex((before, i) => i >= next && isLike(before, after));
-    if (at < 0) {
-      waiting.push(...allNew(after));
-    } else {
-      put(at);
-      const before = gone[at]!;
-      const isSaid = before.isFull && after.isFull && before.signs === after.signs;
-      blocks.push(merge(before, after), ...(isSaid ? [] : linesOf(before, after)));
-      next = at + 1;
+  return align(gone, come, ([before], [after]) => likeness(before!, after!)).flatMap(({ before: [before], after: [after] }) => {
+    if (before === undefined || after === undefined) {
+      return [...(before === undefined ? [] : allGone(before)), ...(after === undefined ? [] : allNew(after))];
     }
-  }
-  put(gone.length);
-  return blocks;
+    const isSaid = before.isFull && after.isFull && before.signs === after.signs;
+    return [merge(before, after), ...(isSaid ? [] : linesOf(before, after))];
+  });
 }
 
-const sizeOf = (blocks: readonly PageBlock[]): number => blocks.reduce((sum, { cells }) => sum + 1 + cells.flatMap(wordsOf).length, 0);
+const sizeOf = (blocks: readonly PageBlock[]): number => blocks.reduce((sum, block) => sum + 1 + block.cells.flatMap(wordsOf).length, 0);
+const wordsIn = ({ cells }: PageBlock): number => cells.reduce((sum, runs) => sum + countWords(runs), 0);
+const plainOf = (block: PageBlock, cells = block.cells): string => cells.map((runs) => runs.map(({ text }) => text).join('')).join('|');
 
-function isLike(before: PageBlock, after: PageBlock): boolean {
+/** How much the two have in common; 0 where one did not become the other. */
+function likeness(before: PageBlock, after: PageBlock): number {
   if (before.kind !== after.kind || before.level !== after.level || before.head !== after.head || before.cells.length !== after.cells.length) {
-    return false;
+    return 0;
   }
   if (before.kind === 'diagram') {
-    return true;
+    return 1 + compare(before.source.split('\n'), after.source.split('\n'), (line) => line.trim()).filter(({ fate }) => fate === 'same').length;
   }
-  if (before.kind === 'row' && textOf({ ...before, cells: before.cells.slice(0, 1) }) === textOf({ ...after, cells: after.cells.slice(0, 1) })) {
-    return true;
+  const kept = after.cells.map((runs, i) => compareTexts(before.cells[i]!, runs).kept);
+  const all = kept.reduce((sum, one) => sum + one, 0);
+  const more = Math.max(wordsIn(before), wordsIn(after));
+  if (before.kind === 'row') {
+    // A row is named by its first cell.
+    const isNamed = plainOf(before, before.cells.slice(0, 1)) === plainOf(after, after.cells.slice(0, 1));
+    return isNamed ? 1 + more + all : kept[0]! > 0 || all / Math.max(1, more) >= LIKE ? all : 0;
   }
-  const [a, b] = [before, after].map(({ cells }) => cells.flatMap(wordsOf).filter(isWord));
-  const common = compare(a!, b!, ({ text }) => text).filter(({ fate }) => fate === 'same').length;
-  return common / Math.max(1, Math.max(a!.length, b!.length)) >= LIKE;
+  // The same words with another look or another address are the same text.
+  return all > 0 ? all : more > 0 && plainOf(before) === plainOf(after) ? 1 : 0;
 }
 
 const as = (fate: Fate, block: SourceBlock): SourceBlock => ({ ...block, fate, cells: block.cells.map((runs) => runs.map((run) => ({ ...run, fate }))) });
 
 const merge = (before: SourceBlock, after: SourceBlock): SourceBlock => ({
   ...after,
-  cells: after.cells.map((runs, i) => compareRuns(before.cells[i] ?? [], runs)),
+  cells: after.cells.map((runs, i) => compareTexts(before.cells[i] ?? [], runs).runs),
   was: before.source === after.source ? null : before.source,
 });
-
-/** Word by word; what goes stands before what comes in its place, and equal looks are joined again. */
-function compareRuns(before: readonly Run[], after: readonly Run[]): readonly Run[] {
-  const words = compare(wordsOf(before), wordsOf(after), ({ text, look, href }) => `${look} ${href ?? ''} ${text}`);
-  const parts: { readonly same: boolean; readonly gone: Run[]; readonly come: Run[] }[] = [];
-  for (const word of words) {
-    const same = word.fate === 'same';
-    if (parts.at(-1)?.same !== same) {
-      parts.push({ same, gone: [], come: [] });
-    }
-    const part = parts.at(-1)!;
-    if (word.fate !== 'new') {
-      part.gone.push(word.before);
-    }
-    if (word.fate !== 'gone') {
-      part.come.push(word.after);
-    }
-  }
-  const joined: typeof parts = [];
-  parts.forEach((part, i) => {
-    const island = part.same && i > 0 && i < parts.length - 1 && part.come.filter(isWord).length <= ISLAND && !part.come.some(({ look }) => look === 'code');
-    const last = joined.at(-1);
-    if (last !== undefined && !last.same && (island || !part.same)) {
-      last.gone.push(...part.gone);
-      last.come.push(...part.come);
-    } else {
-      joined.push({ same: part.same, gone: [...part.gone], come: [...part.come] });
-    }
-  });
-  const fated = (runs: readonly Run[], fate: Fate): readonly Run[] => runs.map((run) => ({ ...run, fate }));
-  return joinLooks(joined.flatMap(({ same, gone, come }) => (same ? fated(come, 'same') : [...fated(gone, 'gone'), ...fated(come, 'new')])));
-}
-
-function joinLooks(runs: readonly Run[]): readonly Run[] {
-  const joined: Run[] = [];
-  for (const run of runs) {
-    const last = joined.at(-1);
-    if (last !== undefined && last.look === run.look && last.href === run.href && last.fate === run.fate && run.look !== 'code') {
-      joined[joined.length - 1] = { ...last, text: last.text + run.text };
-    } else {
-      joined.push(run);
-    }
-  }
-  return joined;
-}

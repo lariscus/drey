@@ -265,6 +265,16 @@ describe('FilesPanel keyboard navigation (bug-7)', () => {
     expect(document.activeElement).toBe(rows()[1]);
   });
 
+  it('leaves the focus to a field that took it right after the row was chosen', async () => {
+    await renderTree();
+    const field = document.body.appendChild(document.createElement('input'));
+    rows()[1].click();
+    field.focus(); // the quick switcher opens within the same moment
+    await settle();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it('keeps one tab stop: only the selected row is tabbable', async () => {
     await renderTree();
     pressKey('ArrowDown');
