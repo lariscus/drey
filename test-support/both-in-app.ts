@@ -31,6 +31,14 @@ export const putIntoApp = (app: ElectronApplication, inApp: InApp): Promise<void
     if (voices !== undefined) {
       replace(/voice[\\/]main[\\/]voice-list\.js$/, 'VOICE_LIST', voices);
     }
+    // The graphics cards are looked up once, when Drey starts: here they are looked up again.
+    const { prototype } = loaded[Object.keys(loaded).find((one) => /voice[\\/]main[\\/]both[\\/]both-reader\.js$/.test(one))!]!.exports['BothReader'] as unknown as { prototype: { check: unknown; setup(): unknown } };
+    const { setup } = prototype;
+    prototype.setup = function () {
+      this.check = null;
+      prototype.setup = setup;
+      return this.setup();
+    };
     const programs = process.getBuiltinModule('node:child_process') as unknown as Record<'spawn' | 'execFile', (program: string, args: string[], ...rest: unknown[]) => unknown>;
     const { spawn, execFile } = programs;
     programs.spawn = (program, args, ...rest) => (program.endsWith('drey-voice.exe') ? spawn(node, [script, ...args], ...rest) : spawn(program, args, ...rest));
