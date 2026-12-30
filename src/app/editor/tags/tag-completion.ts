@@ -1,7 +1,7 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { TagEntry } from '../../../../shared/plugin-api/search-types';
 import { tagChipColors } from '../../../../shared/tag-style';
-import { foldedRange, foldText } from '../../../../shared/section-search';
+import { foldedRange } from '../../../../shared/section-search';
 import { rankTags } from '../../../../shared/tag-suggest';
 import { inCompletableText, markdownContextAt } from '@markdown-surface/markdown-context';
 
@@ -66,7 +66,6 @@ export function makeTagCompletionSource(config: TagCompletionConfig) {
 
     // Narrowed above, accents aside, and in the order of use: CodeMirror's own filter knows no accents. No
     // `validFor` either, so every letter typed asks again.
-    const typed = foldText(token.text);
-    return { from: token.from, options, filter: false, getMatch: (option: Completion) => foldedRange(option.label, typed) ?? [] };
+    return { from: token.from, options, filter: false, getMatch: (option: Completion) => foldedRange(option.label, token.text) ?? [] };
   };
 }

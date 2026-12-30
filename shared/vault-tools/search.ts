@@ -10,6 +10,7 @@
  * which owns the tag grammar.
  */
 import { matchingLines, queryTerms, type LineMatcher } from '../note-search';
+import { Words } from '../section-search';
 import { unindexedNote, unreadNote } from '../swept-note-index';
 import { raceSignal } from './write-context';
 import { cleanPath, isUnder, ResolvedVaults, ToolScope } from './scope';
@@ -45,9 +46,7 @@ async function sectionMatches(
   if ('regex' in how) {
     return (await how.matchLines(section, how.regex)).length > 0;
   }
-  const fold = (text: string): string => (how.caseSensitive ? text : text.toLowerCase());
-  const body = fold(section);
-  return how.terms.every((term) => body.includes(fold(term)));
+  return new Words(how.terms, { caseSensitive: how.caseSensitive, wholeWord: false }).allIn(() => section);
 }
 
 async function searchByTags(

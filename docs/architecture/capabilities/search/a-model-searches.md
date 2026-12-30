@@ -193,7 +193,7 @@ The same words can give different hits here and in the Search panel. This is wor
 | Source | Index, and unsaved tabs | Files, and unsaved tabs in the main process |
 | Quotation marks | Ordinary characters | Keep a phrase together |
 | Whole word | Can be chosen | Not offered |
-| Accents | Make no difference, except in a regular expression | Make a difference |
+| Accents and written-out umlauts | Make no difference, except in a regular expression | The same |
 | Regular expression | On each line, then on the whole section | Line by line, on the same thread; the five seconds count for each note |
 | File name | Counts for the part before the first heading | Does not count |
 | Templates and prompts | Left out | Searched |

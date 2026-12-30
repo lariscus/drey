@@ -12,24 +12,28 @@ import type { AssistantShared } from './assistant-shared.js';
 import type { ProfilePicks } from './profile-picks.js';
 import { baseName, dirName } from './dom.js';
 import type { VaultFileCache } from './vault-files.js';
-import { foldText } from '../../../shared/section-search/fold.js';
+import { findTyped } from '../../../shared/section-search/spelling.js';
 
 /** The rows the `@` source lists at most. */
 const MENTION_ROWS = 50;
 
 /** The vault's notes for the word after `@`: names that start with it first, then paths that hold it. */
 export function fileMentions(files: readonly string[], query: string): readonly MentionItem[] {
-  const word = foldText(query);
   const byName: string[] = [];
   const byPath: string[] = [];
+  const bySpelling: string[] = [];
   for (const path of files) {
-    if (word === '' || foldText(baseName(path)).startsWith(word)) {
+    const name = findTyped(baseName(path), query);
+    if (name?.from === 0 && !name.spelled) {
       byName.push(path);
-    } else if (foldText(path).includes(word)) {
-      byPath.push(path);
+      continue;
+    }
+    const found = findTyped(path, query);
+    if (found !== null) {
+      (found.spelled ? bySpelling : byPath).push(path);
     }
   }
-  return [...byName, ...byPath].slice(0, MENTION_ROWS).map((path) => ({ label: baseName(path), detail: dirName(path), attachment: { kind: 'file', path } }));
+  return [...byName, ...byPath, ...bySpelling].slice(0, MENTION_ROWS).map((path) => ({ label: baseName(path), detail: dirName(path), attachment: { kind: 'file', path } }));
 }
 
 /** Registers the chip and the source; the returned function takes both back. */

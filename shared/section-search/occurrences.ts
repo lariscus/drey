@@ -1,4 +1,5 @@
 import { foldText, foldWithPositions } from './fold.js';
+import { hasUmlaut, spelledText, spelledWithPositions, typedWord, type Folded, type TypedWord } from './spelling.js';
 
 /** A range of a text, end excluded. */
 export interface Span {
@@ -54,30 +55,39 @@ function cutsOneCharacter(text: string, at: number): boolean {
   return letters % 2 === 1;
 }
 
-/** Where `word` stands next in a folded text, from `start` on; -1 when nowhere. Both are folded the same way. */
-function nextIn(folded: string, word: string, wholeWord: boolean, start: number): number {
-  for (let at = folded.indexOf(word, start); at !== -1; at = folded.indexOf(word, at + 1)) {
-    const end = at + word.length;
-    const inWord = wholeWord && (WORD_CHAR.test(charBefore(folded, at)) || WORD_CHAR.test(charAt(folded, end)));
-    if (!inWord && !cutsOneCharacter(folded, at) && !cutsOneCharacter(folded, end)) {
-      return at;
+/** Where `word` stands next in a folded text, from `start` on; null when nowhere. Both are folded the same way. */
+function nextIn(folded: Folded | string, word: string, wholeWord: boolean, start: number): Span | null {
+  const { text, inside } = typeof folded === 'string' ? { text: folded, inside: undefined } : folded;
+  for (let at = text.indexOf(word, start); at !== -1; at = text.indexOf(word, at + 1)) {
+    // A match does not begin in the middle of a written-out umlaut; one that ends there takes the whole letter.
+    const end = at + word.length + (inside?.(at + word.length) === true ? 1 : 0);
+    const inWord = wholeWord && (WORD_CHAR.test(charBefore(text, at)) || WORD_CHAR.test(charAt(text, end)));
+    if (inside?.(at) !== true && !inWord && !cutsOneCharacter(text, at) && !cutsOneCharacter(text, end)) {
+      return { from: at, to: end };
     }
   }
-  return -1;
+  return null;
 }
+
+/** Whether a text folded without its case can hold the word at all. */
+const mayHold = (folded: string, word: TypedWord): boolean => folded.includes(word.plain) || (word.spelled !== null && folded.includes(word.anchor));
 
 /** The words of a query as they are looked for: folded, each once, none empty. */
 export class Words {
   /** Folded without their case, to be held against the text the index keeps. */
-  private readonly lower: readonly string[];
-  private readonly words: readonly string[];
+  private readonly lower: readonly TypedWord[];
+  private readonly words: readonly TypedWord[];
 
+  /** `typed` as one text is parted at white space; a list is taken as it is, a phrase staying whole. */
   constructor(
-    text: string,
+    typed: string | readonly string[],
     private readonly mode: WordMode,
   ) {
-    const typed = text.split(/\s+/);
-    const folded = (keepCase: boolean): string[] => [...new Set(typed.map((word) => foldText(word, keepCase)).filter((word) => word !== ''))];
+    const list = typeof typed === 'string' ? typed.split(/\s+/) : typed;
+    const folded = (keepCase: boolean): TypedWord[] => {
+      const all = list.map((word) => typedWord(word, keepCase)).filter((word) => word.plain !== '');
+      return [...new Map(all.map((word) => [`${word.plain}\n${word.spelled ?? ''}`, word])).values()];
+    };
     this.lower = folded(false);
     this.words = mode.caseSensitive ? folded(true) : this.lower;
   }
@@ -89,25 +99,42 @@ export class Words {
   /** Whether each word stands somewhere in the text. `folded` is the text without its case, where it is at hand. */
   allIn(text: () => string, folded: string = foldText(text())): boolean {
     const { caseSensitive, wholeWord } = this.mode;
-    if (!caseSensitive) {
-      return this.lower.every((word) => nextIn(folded, word, wholeWord, 0) !== -1);
-    }
     // Without the case first: that text is at hand, and most sections end here.
-    if (!this.lower.every((word) => folded.includes(word))) {
+    if (!this.lower.every((word) => mayHold(folded, word))) {
       return false;
     }
-    const cased = foldText(text(), true);
-    return this.words.every((word) => nextIn(cased, word, wholeWord, 0) !== -1);
+    if (!caseSensitive && this.words.every((word) => nextIn(folded, word.plain, wholeWord, 0) !== null)) {
+      return true;
+    }
+    const original = text();
+    const plain = caseSensitive ? foldText(original, true) : folded;
+    return this.words.every((word) => nextIn(plain, word.plain, wholeWord, 0) !== null || this.spelledIn(original, word));
+  }
+
+  private spelledIn(text: string, { spelled }: TypedWord): boolean {
+    const { caseSensitive, wholeWord } = this.mode;
+    if (spelled === null || !hasUmlaut(text) || !spelledText(text, caseSensitive).includes(spelled)) {
+      return false;
+    }
+    return nextIn(spelledWithPositions(text, caseSensitive), spelled, wholeWord, 0) !== null;
   }
 
   /** Every place of every word in the original text, in order; of two that overlap the first stays, then the longer. */
   placesIn(text: string): Span[] {
-    const folded = foldWithPositions(text, this.mode.caseSensitive);
+    const { caseSensitive, wholeWord } = this.mode;
     const places: Span[] = [];
-    for (const word of this.words) {
-      for (let at = nextIn(folded.text, word, this.mode.wholeWord, 0); at !== -1; at = nextIn(folded.text, word, this.mode.wholeWord, at + word.length)) {
-        const [from, to] = folded.original(at, at + word.length);
+    const take = (folded: Folded, word: string): void => {
+      for (let found = nextIn(folded, word, wholeWord, 0); found !== null; found = nextIn(folded, word, wholeWord, found.to)) {
+        const [from, to] = folded.original(found.from, found.to);
         places.push({ from, to });
+      }
+    };
+    const plain = foldWithPositions(text, caseSensitive);
+    const spelled = hasUmlaut(text) && this.words.some((word) => word.spelled !== null) ? spelledWithPositions(text, caseSensitive) : null;
+    for (const word of this.words) {
+      take(plain, word.plain);
+      if (spelled !== null && word.spelled !== null) {
+        take(spelled, word.spelled);
       }
     }
     return withoutOverlaps(places);

@@ -678,7 +678,9 @@ In the row below the field you choose:
 
 Accents make no difference: `cafe` also finds *Café*. Only a regular expression
 tells them apart. The quick switcher, the filter fields, the lists that open
-while you type and the search in a terminal compare the same way.
+while you type and the search in a terminal compare the same way. Search, the quick switcher, the lists of
+notes that open while you type and Pia's search also read umlauts and `ß` written
+out: `Ueberweisung` finds *Überweisung*, `Straße` finds *Strasse*.
 
 `⋯` in the header has *Include chats*, to find chats with Pia
 too, and *Export results to a note*.

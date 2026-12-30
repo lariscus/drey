@@ -110,6 +110,8 @@ sequenceDiagram
 
 *Match case* keeps upper and lower case apart, and still ignores accents. Signs that are a letter of their own in the eyes of their readers are folded too, for example "й" and "и".
 
+A typed word with `ae`, `oe`, `ue`, `ss` or an umlaut or `ß` is also tried with the umlauts and `ß` of the text written out (`typedWord`, `spelledWithPositions`), so `Ueberweisung` marks "Überweisung". Only a real umlaut is written out, and a match never begins between its two letters.
+
 A regular expression is compared with the text as it is written, accents included. It is tried on each line first, and on the whole section only if no line matches.
 
 `compileSectionMatcher` returns the places together with the hit. A mark that Replace does not change is of another kind: a tag of the query, the name of the file, or a match that reaches over several lines.

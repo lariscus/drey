@@ -67,10 +67,3 @@ export function foldWithPositions(text: string, keepCase = false): FoldedText {
   starts.push(text.length);
   return { text: folded, original: (from, to) => [starts[from]!, starts[to]!] };
 }
-
-/** Where `typed`, folded already, stands in `text`, as a range of `text`: what a list marks. Null when it does not. */
-export function foldedRange(text: string, typed: string): readonly [number, number] | null {
-  const folded = foldWithPositions(text);
-  const at = folded.text.indexOf(typed);
-  return at < 0 || typed === '' ? null : folded.original(at, at + typed.length);
-}

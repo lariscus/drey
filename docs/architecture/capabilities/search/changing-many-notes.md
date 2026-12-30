@@ -125,7 +125,7 @@ The replacement is taken literally, also for a regular expression: `$1` writes a
 
 **Not every hit can be replaced.** The text before the first heading is also found by the name of its file: a search for `trip checklist` finds the start of `Trip.md`, although only "checklist" is in the text. There "checklist" is replaced and the file keeps its name. If a hit has nothing to replace, because the word stands only in the file name or a pattern reaches over a line end, the note is named in the preview and at the end. So `replaceInNote` uses the same section records and the same matcher as the search. With a matcher of its own, it would decide differently about some of the hits you see.
 
-**The search compares a folded text**, in lower case and without accents. It can be longer or shorter than the original: the Turkish `İ` becomes two characters, and an accent that is stored as a sign of its own disappears. `foldWithPositions` keeps the place of each character in the original text, so the replacement hits the right one and takes the accent with its letter.
+**The search compares a folded text**, in lower case and without accents, and for a word with umlauts also with these written out. It can be longer or shorter than the original: the Turkish `İ` becomes two characters, and an accent that is stored as a sign of its own disappears. `foldWithPositions` keeps the place of each character in the original text, so the replacement hits the right one and takes the accent with its letter.
 
 ## Rules for changes
 

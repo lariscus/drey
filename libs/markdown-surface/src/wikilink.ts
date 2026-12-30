@@ -6,7 +6,7 @@ import { frontmatterEnd } from './markdown-frontmatter';
 import { inCompletableText, insideCode, markdownContextAt } from './markdown-context';
 import { extractWikilinks } from '../../../shared/wikilinks';
 import type { WikilinkOccurrence } from '../../../shared/wikilinks';
-import { foldedRange, foldText } from '../../../shared/section-search/fold';
+import { findTyped, foldedRange } from '../../../shared/section-search/spelling';
 
 /**
  * Obsidian-style `[[wikilinks]]` (req-20), built the same way as the `#tag`
@@ -240,21 +240,27 @@ export function makeWikilinkCompletionSource(
     }
     // A bare `[[` offers nothing until completion is explicitly requested
     // (Mod-Space) -- the tag source's rule.
-    const query = foldText(token.text.slice(2));
+    const query = token.text.slice(2);
     if (query === '' && !context.explicit) {
       return null;
     }
 
     const byName: WikilinkCandidate[] = [];
     const byPath: WikilinkCandidate[] = [];
+    /** Found only with an umlaut written out: after the notes spelled as typed. */
+    const bySpelling: WikilinkCandidate[] = [];
     for (const note of getNotes()) {
-      if (foldText(note.name).startsWith(query)) {
+      const name = findTyped(note.name, query);
+      if (name?.from === 0 && !name.spelled) {
         byName.push(note);
-      } else if (foldText(note.path).includes(query)) {
-        byPath.push(note);
+        continue;
+      }
+      const path = findTyped(note.path, query);
+      if (path !== null) {
+        (path.spelled ? bySpelling : byPath).push(note);
       }
     }
-    const matches = [...byName, ...byPath].slice(0, 100);
+    const matches = [...byName, ...byPath, ...bySpelling].slice(0, 100);
     if (matches.length === 0) {
       return null;
     }
@@ -264,7 +270,7 @@ export function makeWikilinkCompletionSource(
       label: note.name,
       apply: note.insert ?? `[[${note.target}]]`,
       detail: note.dir,
-      boost: nameSet.has(note) ? 0 : -10,
+      boost: nameSet.has(note) ? 0 : bySpelling.includes(note) ? -20 : -10,
     }));
 
     // `filter: false`: CodeMirror would look for the `[[` in the names and drop every one, and it knows no accents.
