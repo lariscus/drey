@@ -48,7 +48,10 @@ const OWNER_INPUT_MS = 2000;
 const OWNER_INPUT = new Set(['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'keyUp', 'gestureTap', 'touchEnd']);
 /** Chromium's code for a load that was stopped or replaced by another: nothing failed. */
 const ERR_ABORTED = -3;
-/** A page that was never on screen is laid out as if it had this size. */
+/**
+ * A page that was never on screen is laid out as if it had this size. It is said before the view is hidden: a hidden page
+ * hears of no size, and one without any has no place where something could be pressed.
+ */
 const UNSEEN = { x: 0, y: 0, width: 1280, height: 900 };
 
 interface Entry {
@@ -159,6 +162,7 @@ export class BrowserViewManager {
       this.entries.set(tabId, entry);
 
       win.contentView.addChildView(view);
+      view.setBounds(UNSEEN);
       view.setVisible(false);
       view.setBorderRadius?.(0);
       this.wireSecurity(tabId, view.webContents);
@@ -167,7 +171,6 @@ export class BrowserViewManager {
       this.wireContextMenu(tabId, view.webContents);
       this.stripElectronFromUserAgent(view.webContents);
       if (store !== null) {
-        view.setBounds(UNSEEN);
         store.opened(tabId, view.webContents);
       } else {
         this.ownWork?.opened(tabId, view.webContents);
