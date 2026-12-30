@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createDecisionCard } from '../../../../libs/cards/src/decision-card';
 import { createQuestionCard } from '../../../../libs/cards/src/question-card';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the fault lies between the plugin's cards and the base's transcript, so the spec runs both
 import { assistantWorld, settle, type DrawnParts } from '../../../../plugins/assistant/renderer/base-host-fixtures';
@@ -21,6 +22,7 @@ function drawnParts(told: (entries: readonly TranscriptEntry[]) => void): DrawnP
   return {
     ui: {
       icon,
+      createDecisionCard: (view, callbacks, begun) => createDecisionCard(view, { t: i18n.t.bind(i18n), icon }, callbacks, begun),
       createQuestionCard: (view, callbacks) => createQuestionCard(view, { t: i18n.t.bind(i18n) }, callbacks),
       createTranscript: (options) => {
         const transcript = createTranscript(deps, options?.look === undefined ? {} : { look: options.look });
@@ -64,9 +66,9 @@ describe('his answers to question cards (D-306)', () => {
 
   it('the answered card and the questions he left stay: after the answer, the next turn, a reload, and the chat opened again', async () => {
     const w = await start({ [CHAT]: note, 'chats/other.md': OTHER });
-    const thread = (): string[] => [...w.body.querySelectorAll('.tx-column > *')].flatMap((node) => (node.matches('.qc.is-answered') ? ['answered'] : node.matches('.qc') ? ['open'] : node.matches('.question-left') ? [`left ${node.textContent}`] : node.matches('.question-send-bar') ? ['send'] : []));
+    const thread = (): string[] => [...w.body.querySelectorAll('.tx-column > *')].flatMap((node) => (node.matches('.qc.is-answered') ? ['answered'] : node.matches('.dc') ? ['open'] : node.matches('.question-left') ? [`left ${node.textContent}`] : node.matches('.question-send-bar') ? ['send'] : []));
     expect(thread()).toEqual(['open', 'open', 'open', 'send']);
-    w.body.querySelector<HTMLElement>('.qc .qc-option')!.click();
+    w.body.querySelector<HTMLElement>('.dc .dc-option')!.click();
     await settle();
     w.body.querySelector<HTMLButtonElement>('.question-send')!.click();
     await settle();
