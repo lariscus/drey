@@ -107,6 +107,7 @@ export const E2E_BLOCKS = {
   'pia-memory.spec.ts': ['plugin:assistant', 'base'],
   'pia-profiles.spec.ts': ['plugin:assistant', 'base'],
   'pia-switch.spec.ts': ['plugin:assistant', 'base'],
+  'pipeline.spec.ts': ['plugin:git', 'plugin:assistant', 'base'],
   'place-map.spec.ts': ['base'],
   'plantuml.spec.ts': ['base'],
   'plugin-abilities.spec.ts': ['plugin:assistant', 'base'],
