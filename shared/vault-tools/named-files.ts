@@ -64,7 +64,7 @@ function pathsInPiece(piece: string): readonly string[] {
   const words = piece.replace(/\\+/g, '/').split(' ').map((word) => word.replace(/^(\.\/)+/, '')).filter((word) => word !== '');
   return words.flatMap((word, at) => {
     if (!word.includes('/')) {
-      return ENDING.test(word) ? [word] : [];
+      return ENDING.test(word.replace(/\.+$/, '')) ? [word] : []; // the full stop of its sentence
     }
     return Array.from({ length: Math.min(WORDS_BEFORE, at) + 1 }, (_, back) => words.slice(at - back, at + 1).join(' '));
   });

@@ -27,6 +27,7 @@ export class OwnerChatsDoor {
       state: () => held((chats) => chats.state(), { kind: 'off' }),
       list: () => held((chats) => chats.list(), []),
       read: (chat) => held((chats) => chats.read(chat), null),
+      file: (chat, id) => held((chats) => chats.file(chat, id), null),
       send: (message) => held((chats) => chats.send(ownThings(pluginId, message)), { kind: 'refused', why: 'off', text: this.ports.off() }),
       waiting: () => held((chats) => chats.waiting(), []),
       answer: (answering) => held((chats) => chats.answer(answering), { kind: 'refused', why: 'off', text: this.ports.off() }),

@@ -29,6 +29,8 @@ export interface MarkdownViewOptions {
   readonly onOpenLink?: (href: string) => void;
   /** Opens a rendered image / diagram full-screen. */
   readonly onOpenImage?: (src: string) => void;
+  /** The addresses to try for a picture by its target in the text; none, or absent: its description stands there. */
+  readonly resolveImage?: (target: string) => readonly string[];
   /** The number of the gutter's first line, for an excerpt of a longer note (req-417). Default 1. */
   readonly firstLine?: number;
 }
@@ -37,6 +39,8 @@ export interface MarkdownViewHandle {
   readonly view: EditorView;
   setMode(mode: SurfaceMode): void;
   setEditable(editable: boolean): void;
+  /** Asks for the addresses of the pictures again: they are others now. */
+  redraw(): void;
   /** Replaces the text only where it differs — selection and scroll survive. */
   setDoc(text: string): void;
   getDoc(): string;
@@ -53,9 +57,8 @@ export function createMarkdownView(options: MarkdownViewOptions): MarkdownViewHa
   let editable = options.editable;
 
   const live = {
-    // A ticket's images are not served to the client: a candidate list of
-    // nothing shows the alt text rather than a broken request.
-    resolveImage: (): readonly string[] => [],
+    // Nothing to try shows the alt text rather than a broken request.
+    resolveImage: options.resolveImage ?? ((): readonly string[] => []),
     ...(options.onOpenImage ? { onOpenImage: options.onOpenImage, onZoomDiagram: options.onOpenImage } : {}),
   };
   const readOnlyFor = (m: SurfaceMode, e: boolean): Extension => (e && !modeForcesReadOnly(m) ? [] : readOnlyExtension);
@@ -101,6 +104,9 @@ export function createMarkdownView(options: MarkdownViewOptions): MarkdownViewHa
     setEditable(next) {
       editable = next;
       view.dispatch({ effects: readOnlyCompartment.reconfigure(readOnlyFor(mode, next)) });
+    },
+    redraw() {
+      view.dispatch({ effects: modeCompartment.reconfigure(surfaceModeExtensions(mode, live)) });
     },
     setDoc(text) {
       const old = view.state.doc.toString();

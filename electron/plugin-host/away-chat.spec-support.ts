@@ -6,10 +6,12 @@ import { mainSettingsOf } from '../../shared/config/plugin-settings';
 import { parseChatNote } from '../../shared/conversation';
 import { VaultChatNoteStore } from '../../shared/conversation/vault-store';
 import { answerText, type ChatMessage } from '../../shared/llm';
+import { PDF_NAMED } from '../../shared/pdf-text';
 import type { OwnerChatEvent, PluginAbility, PluginOwnerChats } from '../../shared/plugin-api';
 import { AbilityCards } from '../../plugins/assistant/main/ability-cards';
 import { AssistantResponder } from '../../plugins/assistant/main/assistant-responder';
 import { AwayChats } from '../../plugins/assistant/main/away-chats';
+import { AwayFiles } from '../../plugins/assistant/main/away-files';
 import { AwayProfiles } from '../../plugins/assistant/main/away-profiles';
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
 import { NewsBooks } from '../../plugins/assistant/main/news-books';
@@ -169,14 +171,21 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       stop: (turnId) => void (turns.cancel(turnId) || stops.get(turnId)?.abort(Object.assign(new Error('stopped'), { name: 'AbortError' }))),
       runs: (runs) => void (seen.runs = runs),
       pictures: {
-        save: async (bytes, ext, beside, vaultId) => {
-          const name = `attachments/${pictures.files.size + 1}.${ext}`;
+        save: async (bytes, ext, beside, vaultId, named) => {
+          const name = `attachments/${named ?? `${pictures.files.size + 1}.${ext}`}`;
           pictures.vaults.add(vaultId);
           pictures.files.set(`${beside.slice(0, beside.lastIndexOf('/') + 1)}${name}`, bytes);
           return name;
         },
         drop: async (path) => void pictures.files.delete(path),
       },
+      files: new AwayFiles({
+        vaults: async () => ['v1'],
+        judge: async (path) => ({ closed: pictures.files.has(path) ? null : 'gone', private: false }),
+        landing: async (path) => path,
+        list: async () => [...pictures.files.keys()],
+        load: async (path) => pictures.files.get(path)!,
+      }),
       book: new SentBook(books as never),
       told: ({ chat }) => void seen.windows.push(chat),
       sentence: (key, params) => (params === undefined ? key : `${key} ${params.path}`),
@@ -185,6 +194,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     const responder: AssistantResponder = new AssistantResponder({
       ask: (request, taskId, signal) => away.follow(taskId, request.chatPath, () => engine.ask(request, taskId, signal)),
       awayAsk: (turnId) => away.askOf(turnId),
+      admit: async (files) => ({ admitted: files.map((file) => ({ kind: 'file' as const, ...file, text: PDF_NAMED })), refused: [] }),
       profileOf: async (request, turnId) => {
         const as = await engine.profileOf(request);
         await profiles.within(as, async () => undefined).catch((error: Error) => {

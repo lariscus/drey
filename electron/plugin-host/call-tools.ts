@@ -7,7 +7,11 @@ import { knownContextWindow, pluginUse, type AppConfig } from '../../shared/app-
 import { activeLlm } from '../../shared/config/plugin-model';
 import { AWAY_ASKS, resultCharsFor, type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
+import { attachmentPath } from '../../shared/conversation';
+import { ATTACHMENTS_DIR } from '../../shared/asset-name';
+import { isPdfPath } from '../../shared/pdf-text';
 import { LookRoom } from '../../shared/pictures';
+import { DEFAULT_CHATS_DIR } from '../../shared/structural-folders';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
@@ -272,6 +276,17 @@ function forget({ call, pictures }: ClearedAnswer, given: GivenTexts | undefined
 export const GROUP_BOUND =
   'Error: this conversation read a Private folder, and this tool changes things without asking the user — it does not run here. Tell the user what you would have done instead.';
 
+/** All that a message from a page outside Drey may do with a file (ADR-0215): read the PDF that came with it. */
+const AWAY_TOOLS: ReadonlySet<string> = new Set(['vault_read', 'vault_look']);
+
+/** Of the files a caller names for such a message, the PDFs beside a chat: what a page sends is kept there. */
+function awayFiles(files: VaultCallOptions['files'], vaults: readonly { readonly id: string; readonly chatsDir?: string }[]): NonNullable<VaultCallOptions['files']> {
+  return (files ?? []).filter(({ vaultId, path }) => {
+    const vault = vaults.find(({ id }) => id === vaultId);
+    return vault !== undefined && isPdfPath(path) && attachmentPath(path) === path && path.startsWith(`${vault.chatsDir ?? DEFAULT_CHATS_DIR}/`) && path.split('/').at(-2) === ATTACHMENTS_DIR;
+  });
+}
+
 /** The vault set's options for one call (ADR-0071): the caller's scope, the group's rule, the reader's access. */
 function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContext, { room, ...read }: { readonly bound: () => boolean; readonly foreign: () => readonly string[]; readonly room: LookRoom }): VaultCallOptions {
   const { signal, companion, reader } = call;
@@ -307,6 +322,9 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
     ...read,
     ...(contextTokens === null ? {} : { resultChars: resultCharsFor(contextTokens) }),
   });
+  if (options?.away === true) {
+    return { ...vaultOptions, filesOnly: true, files: awayFiles(vaultOptions.files, reach.vaults) };
+  }
   // An empty scope is a call for its files alone, also where the rights name vaults.
   return options?.vaultToolsScope?.length === 0 ? { ...vaultOptions, filesOnly: true } : vaultOptions;
 }
@@ -379,9 +397,10 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   // req-817: offered only where the call reaches a vault or a file — the right's vaults count (decision 4).
   // ADR-0215: a message from a page outside Drey reaches no note, no code, no group and no server of his, whatever the caller says.
   const away = options?.away === true;
+  const reaches = options?.vaultTools === true && (!away || (vault.options.files ?? []).length > 0);
   const vaultSpecs =
-    !away && options?.vaultTools === true && deps.vaultTools !== undefined && deps.vaultTools.reaches(vault.options)
-      ? deps.vaultTools.toolSpecs(vault.options)
+    reaches && deps.vaultTools !== undefined && deps.vaultTools.reaches(vault.options)
+      ? deps.vaultTools.toolSpecs(vault.options).filter(({ name }) => !away || AWAY_TOOLS.has(name))
       : [];
   // req-611: the repository tools, read once per call — none outside a workspace or without a repository.
   const repoHost = !away && options?.repoTools === true ? deps.repoTools : undefined;

@@ -73,6 +73,11 @@ export interface OwnerChatTurn {
   readonly text: string;
   /** How many pictures went along with it. */
   readonly pictures?: number;
+  /**
+   * SDK 1.293: the files that stand in an answer and are there now, and the PDFs that came with a message from a page.
+   * {@link OwnerChats.file} gives one. An answer to a message from a page brings none that no answer at the desk named.
+   */
+  readonly files?: readonly OwnerChatFileRef[];
   readonly rows: readonly OwnerChatRow[];
   readonly cards: readonly OwnerChatCard[];
   /** What the last answer asks, until he writes. */
@@ -82,6 +87,20 @@ export interface OwnerChatTurn {
   /** The answer ended early. */
   readonly brokeOff?: true;
 }
+
+/** SDK 1.293. `picture`: it stands in the text as a picture. `file`: a picture, a PDF, a document or a calendar file to open. */
+export interface OwnerChatFileRef {
+  /** Names the file in this chat. It is no path. */
+  readonly id: string;
+  /** The name of the file. */
+  readonly name: string;
+  readonly kind: 'picture' | 'file';
+  /** What stands for it in {@link OwnerChatTurn.text}: the target of a link or a picture as it is written there. */
+  readonly refs: readonly string[];
+}
+
+/** SDK 1.293. `large`: it is over `IMAGE_DATA_TOTAL_BYTES`. */
+export type OwnerChatFile = { readonly kind: 'file'; readonly name: string; readonly mime: string; /** Base64. */ readonly data: string } | { readonly kind: 'large' };
 
 export interface OwnerChatView {
   readonly chat: OwnerChat;
@@ -117,7 +136,8 @@ export interface OwnerChatMessage {
   readonly answers?: readonly OwnerChatAnswer[];
   /**
    * Pictures for Pia, at most `IMAGE_DATA_MAX_COUNT` of `IMAGE_DATA_MAX_BYTES` each. Drey keeps them beside the chat as
-   * those of a window. One that did not reach the model is named in {@link OwnerChatSent}.
+   * those of a window. One that did not reach the model is named in {@link OwnerChatSent}. SDK 1.293: a PDF too
+   * (`application/pdf`); all of them together have `IMAGE_DATA_TOTAL_BYTES`.
    */
   readonly pictures?: readonly OwnerChatPicture[];
 }
@@ -125,7 +145,7 @@ export interface OwnerChatMessage {
 export interface OwnerChatPicture {
   /** What the owner knows it by. */
   readonly name: string;
-  /** One of `IMAGE_DATA_TYPES`. */
+  /** One of `IMAGE_DATA_TYPES`, or `application/pdf`. */
   readonly mime: string;
   /** Base64, without a `data:` prefix. */
   readonly data: string;
@@ -215,6 +235,11 @@ export interface OwnerChats {
   list(): Promise<readonly OwnerChat[]>;
   /** Null: it is not there. */
   read(chat: string): Promise<OwnerChatView | null>;
+  /**
+   * SDK 1.293: a file of {@link OwnerChatTurn.files} by its id. The chat and the place of the file are judged again. Null:
+   * no file of that id stands in the chat, or it may not be read any more.
+   */
+  file(chat: string, id: string): Promise<OwnerChatFile | null>;
   /** Resolves when the turn is over; a window and a page on one chat wait for each other. */
   send(message: OwnerChatMessage): Promise<OwnerChatSent>;
   /**

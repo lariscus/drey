@@ -251,7 +251,7 @@ export interface PluginHostDeps {
   /** req-874 (ADR-0133): the base's title service, handed to every plugin as `ctx.conversations.titles`. */
   readonly conversationTitles: ConversationTitles;
   /** req-878 (ADR-0133): the base's responder registry behind `ctx.conversations.registerResponder`; absent in specs. */
-  readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'privacy' | 'runDesk' | 'runRemote' | 'cancel' | 'stopOf'>;
+  readonly conversationTurns?: Pick<ConversationTurns, 'admit' | 'register' | 'privacy' | 'runDesk' | 'runRemote' | 'cancel' | 'stopOf'>;
   /** Whether one of the owner's chats read something *Private* (ADR-0226); absent: every record counts as a whole. */
   readonly judgeChat?: JudgeChat;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
@@ -1258,6 +1258,7 @@ export class PluginHost {
           return track(this.deps.conversationTurns.register(responder, id));
         },
         runRemote: (responderId, turn, sink) => this.deps.conversationTurns?.runRemote(responderId, turn, sink, id) ?? Promise.resolve({ text: '', error: 'this Drey runs no turns' }),
+        admitFiles: async (files, signal) => this.deps.conversationTurns?.admit(files.map(({ path }) => ({ kind: 'file' as const, path })), signal === undefined ? {} : { signal }) ?? { admitted: [], refused: files.map(({ path }) => ({ path, reason: 'no-vault' as const })) },
         runOwn: (responderId, turn, sink) => this.deps.conversationTurns?.runDesk(responderId, turn, sink, id) ?? Promise.resolve({ text: '', error: 'this Drey runs no turns' }),
         stopRemote: (turnId) => void this.deps.conversationTurns?.cancel(turnId),
         // SDK 1.199 (D-293): whether a chat of this plugin's target has read *Private* content.

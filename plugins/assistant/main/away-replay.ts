@@ -3,7 +3,8 @@
  * of the code with Drey's own tools stays on the computer, whoever may read it there. What a plugin's tool answered goes
  * along by the marks of that answer, as at the desk.
  */
-import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
+import { isPdfPath } from '../../../shared/pdf-text';
+import type { ChatNoteAttachment, ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
 import type { ReplayAccess } from './replay-access';
 import { toolSteps } from './tool-files';
 
@@ -14,6 +15,13 @@ const isServerCall = (entry: ChatToolEntry): boolean => entry.kind === 'call' &&
 
 const ofPlugin = (entry: ChatToolEntry | undefined): boolean => entry?.kind === 'card' || (entry?.kind === 'call' && entry.done !== undefined);
 
+const cameAway = ({ meta }: ChatNoteTurn, { path }: ChatNoteAttachment): boolean => meta.away === true && isPdfPath(path);
+
+/** The PDFs that came with earlier messages from such a page. */
+export function awayPdfs(turns: readonly ChatNoteTurn[], activeVaultId: string | null): readonly { readonly path: string; readonly vaultId: string }[] {
+  return turns.flatMap((turn) => turn.attachments.filter((one) => cameAway(turn, one)).flatMap(({ path, vaultId = activeVaultId }) => (vaultId === null ? [] : [{ path, vaultId }])));
+}
+
 export function awayReplay(held: ReplayAccess, turns: readonly ChatNoteTurn[]): ReplayAccess {
   const shut = (turn: number): readonly number[] => {
     const entry = turns[turn];
@@ -21,8 +29,8 @@ export function awayReplay(held: ReplayAccess, turns: readonly ChatNoteTurn[]): 
   };
   return {
     ...held,
-    // Of a picture the replay sends the name alone.
-    closed: (turn, path) => held.closed(turn, path) ?? (turns[turn]?.attachments.some((one) => one.kind === 'image' && one.path === path) === true ? null : STAYS),
+    // Of a picture the replay sends the name alone, and the PDFs that came from there she may read again.
+    closed: (turn, path) => held.closed(turn, path) ?? (turns[turn]?.attachments.some((one) => one.path === path && (one.kind === 'image' || cameAway(turns[turn], one))) === true ? null : STAYS),
     quoteClosed: (turn) => held.quoteClosed(turn) || (turns[turn]?.meta.selection !== undefined && turns[turn].meta.selection !== 'none'),
     filedOpen: () => false,
     stepsClosed: (turn) => new Set([...held.stepsClosed(turn), ...shut(turn)]),

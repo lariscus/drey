@@ -5,9 +5,11 @@
  * the engine streams under a task id goes to that turn's sink.
  */
 import {
+  type AdmittedAttachments,
   type ChatAnnotations,
   type ConversationRef,
   type ResponderImpl,
+  type TurnAttachment,
   type TurnRequest,
   type TurnResult,
   type TurnSink,
@@ -16,7 +18,7 @@ import {
   refusedImageData,
 } from '../../../shared/conversation';
 import type { TurnProfileRequest } from '../../../shared/plugin-api';
-import { ASSISTANT_RESPONDER_ID, type AskRequest } from '../shared/ask.js';
+import { ASSISTANT_RESPONDER_ID, type AskFile, type AskRequest } from '../shared/ask.js';
 import { askOfTurn, type AwayAsk } from '../shared/ask-turn.js';
 import type { ChatAskResult } from './chat-engine';
 
@@ -26,11 +28,15 @@ export interface AssistantResponderDeps {
   readonly awayAsk?: (turnId: string) => AwayAsk | undefined;
   /** The profile a message runs with; rejects with a sentence for the owner where it cannot. */
   readonly profileOf?: (request: AskRequest, turnId: string) => Promise<TurnProfileRequest>;
+  /** What the model gets of the PDFs of such a message, as main judged and described them. */
+  readonly admit?: (files: NonNullable<AwayAsk['files']>, signal: AbortSignal) => Promise<AdmittedAttachments>;
   /** Cancels the generation running (or about to run) under the task id. */
   readonly cancel: (taskId: string) => void;
   /** req-581, req-945: the turn manifests of a chat note, kept on this machine — its annotations for the base's read. */
   readonly annotations?: (chatPath: string) => Promise<ChatAnnotations | null>;
 }
+
+const askFile = (one: TurnAttachment): AskFile[] => (one.kind === 'file' && one.text !== undefined ? [{ path: one.path, body: one.text, ...(one.vaultId === undefined ? {} : { vaultId: one.vaultId }) }] : []);
 
 export class AssistantResponder implements ResponderImpl {
   readonly id = ASSISTANT_RESPONDER_ID;
@@ -65,7 +71,8 @@ export class AssistantResponder implements ResponderImpl {
     // A malformed request throws (the bug-10 rule: a visible error, never a degraded answer); the base makes it `error`.
     // req-944 (SDK 1.169): through the one rule of a remote turn (D-253); on a desk, the base's fields first
     // (attachments, the selection block, Web) and the ask in `extra` for the rest.
-    const request = askOfTurn(turn, this.deps.awayAsk?.(turn.turnId));
+    const own = this.deps.awayAsk?.(turn.turnId);
+    const asked = askOfTurn(turn, own);
     const taskId = turn.turnId;
     const onAbort = (): void => this.deps.cancel(taskId);
     if (signal.aborted) {
@@ -74,11 +81,13 @@ export class AssistantResponder implements ResponderImpl {
     signal.addEventListener('abort', onAbort, { once: true });
     this.sinks.set(taskId, sink);
     try {
+      const files = own?.files === undefined ? null : ((await this.deps.admit?.(own.files, signal)) ?? null);
+      const request = files === null ? asked : { ...asked, extraFiles: files.admitted.flatMap(askFile) };
       const result = await this.deps.ask(request, taskId, signal);
       const text = result.outcome.kind === 'answer' ? result.outcome.text : result.outcome.summary;
       // D-314: the turn is written; what failed after it rides beside the answer.
       // An image sent as data has no file in the vault: the ask cannot carry it.
-      const refused = [...(result.refused ?? []), ...refusedImageData(turnAttachments(turn))];
+      const refused = [...(files?.refused ?? []), ...(result.refused ?? []), ...refusedImageData(turnAttachments(turn))];
       return { text, conversationId: result.chatPath, detail: result, ...(refused.length === 0 ? {} : { refused }), ...(result.afterWrite === undefined ? {} : { afterWrite: result.afterWrite }) };
     } finally {
       this.sinks.delete(taskId);

@@ -1064,7 +1064,8 @@ stands in the chat after all, use *Save as note*, or say *put it into a note*.
 
 Ask Pia for the dates of a trip as calendar entries, and she makes a calendar file (`.ics`) beside
 the note. A line under her answer opens it in your calendar program, which asks whether to take
-the entries in; for a phone, send the file there. Nothing goes to a calendar by itself.
+the entries in. On a phone paired with Crew, tap the file under the same answer. Nothing goes to a
+calendar by itself.
 
 Each time is kept in the time zone of its place, so a flight ends when the clock there says so. When the
 plan changes, ask again: Pia changes the same file, and its entries keep their identity, so that a calendar
