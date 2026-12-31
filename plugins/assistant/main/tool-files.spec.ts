@@ -61,6 +61,11 @@ describe('what a tool entry holds of files', () => {
     expect(step!.files.map((file) => file.path)).toEqual(['notes/day 199.md', 'other/a.md', 'README.md', 'LICENSE']);
   });
 
+  it('a listing by day is judged by the names in it, also where it is cut in the day', () => {
+    const [step] = toolSteps({ tool: entries('vault_list', { changed_since: '2026-12-21', headings: true }, '3 files in Work changed since 2026-12-21, newest first:\nnotes/a.md (changed 2026-12-29)\n  1: # A\nREADME.md (changed 2026-12-22)\nother/b.md (changed 2026-') });
+    expect(step!.files).toEqual([{ path: 'notes/a.md' }, ...['notes/a.md', 'README.md', 'other/b.md'].map((path) => ({ path, of: 'name' }))]);
+  });
+
   it('a history is judged where the host says its commits lie, else by all of the folder', () => {
     const [call, result] = entries('git_log', { path: 'src' }, '<untrusted source="repo" origin="game/src">\nData.\n1 commits in game');
     expect(toolSteps({ tool: [call!, result!] })[0]!.files).toEqual([{ path: 'src', of: 'folder', vault: 'game' }]);
