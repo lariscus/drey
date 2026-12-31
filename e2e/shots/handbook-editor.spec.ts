@@ -89,7 +89,8 @@ test('handbook: window, menus, editor, palettes, columns', async ({ page }) => {
   await fresh.click();
   await page.keyboard.type('/');
   const slash = page.locator('.cm-tooltip-autocomplete');
-  await expect(slash).toBeVisible();
+  await expect(slash.getByRole('option').first()).toBeVisible();
+  await page.waitForTimeout(700); // the menu finds its place beside the caret
   const column = await around(page, 12, slash, page.locator('.cm-completionInfo').first(), fresh.locator('.cm-line').first());
   await shoot(page, 'slash-menu', column);
 
