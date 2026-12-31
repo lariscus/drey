@@ -26,6 +26,16 @@ describe('the line of a changed note in the chat', () => {
     expect(changes.undo).toHaveBeenCalledWith(data, { first: 's1', last: 's1' });
   });
 
+  it('names a calendar file as what it is, and opens it', () => {
+    const file = { vaultId: 'v', path: 'trips/Crete.ics' };
+    const { changes, node } = drawn(file, { ...changed, render: { renderer: 'core.changed-note', data: { ...file, created: true } } } as ConversationCard);
+    expect(node.textContent).toBe('Crete.icscalendar file');
+    const open = node.querySelector<HTMLButtonElement>('.changed-note-open')!;
+    expect(open.title).toBe('Open in your calendar program: trips/Crete.ics');
+    open.click();
+    expect(changes.openNote).toHaveBeenCalledWith(expect.objectContaining(file));
+  });
+
   it('goes on with a renamed note', () => {
     const at = { vaultId: 'w', path: 'old/trips.md' };
     const { changes, node, undo } = drawn(at);

@@ -5,7 +5,7 @@ Drey / Vault toolset
   --
   vaultList, vaultSearch, vaultRead: list, search and read
   vaultEdit, vaultWrite: edit and write, asked or applied
-  vaultDrawing, vaultDrawingChange: drawings by names
+  vaultDrawingChange, vaultCalendarFile: files made by Drey
   --
   vaultMove, vaultDelete: links kept, deletion always asked
   changeComments, suggestChange: beside the note, for the owner

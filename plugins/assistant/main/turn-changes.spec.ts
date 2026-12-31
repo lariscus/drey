@@ -29,6 +29,12 @@ describe('TurnChanges', () => {
     expect(changes.written(null)).toEqual([]);
   });
 
+  it('has a line for a file that opens in another program, also when it was changed', () => {
+    const changes = new TurnChanges();
+    changes.add({ vaultId: 'v', path: 'Crete.ics', before: 'x', after: 'y' });
+    expect(changes.written(null)).toEqual([{ kind: 'written', path: 'Crete.ics', sections: [], vault: 'v', created: true }]);
+  });
+
   it('names the sections of the attached note where no step is kept, and of no other note', () => {
     const changes = new TurnChanges();
     changes.add({ ...at, before: '# One\na\n', after: '# One\nb\n' });

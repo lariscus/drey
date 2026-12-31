@@ -178,7 +178,7 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['vault_read', reads],
   ['vault_look', reads],
   ['vault_comments', reads],
-  ...['vault_comment_reply', 'vault_comment_resolve', 'vault_comment_add', 'vault_edit', 'vault_propose', 'vault_write', 'vault_insert_picture'].map((name): [string, Finder] => [name, changes]),
+  ...['vault_comment_reply', 'vault_comment_resolve', 'vault_comment_add', 'vault_edit', 'vault_propose', 'vault_write', 'vault_calendar_file', 'vault_insert_picture'].map((name): [string, Finder] => [name, changes]),
   ['vault_drawing', reads],
   ['vault_drawing_change', changes],
   ['vault_drawing_create', made],

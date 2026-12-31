@@ -44,10 +44,12 @@ const EXTERNAL_DOCUMENT_EXTENSIONS: ReadonlySet<string> = new Set([
   // Mail items
   'msg',
   'eml',
+  // Calendar entries
+  'ics',
 ]);
 
-/** Those of them that are plain text underneath: a mail item and Rich Text can be read as they are. */
-const TEXT_DOCUMENT_EXTENSIONS: ReadonlySet<string> = new Set(['eml', 'rtf']);
+/** Those of them that are plain text underneath: a mail item, Rich Text and a calendar file can be read as they are. */
+const TEXT_DOCUMENT_EXTENSIONS: ReadonlySet<string> = new Set(['eml', 'rtf', 'ics']);
 
 /** Whether `nameOrPath` names an external document that is no text: a tool that reads text refuses it. */
 export function isBinaryDocument(nameOrPath: string): boolean {

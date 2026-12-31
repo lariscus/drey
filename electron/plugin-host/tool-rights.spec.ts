@@ -27,6 +27,7 @@ const RIGHTS: Readonly<Record<string, 'reads' | 'notes' | 'comments' | 'web' | '
   vault_insert_picture: 'notes',
   vault_drawing_change: 'notes',
   vault_drawing_create: 'notes',
+  vault_calendar_file: 'notes',
   errand_write: 'notes',
   vault_comments: 'reads',
   vault_comment_add: 'comments',

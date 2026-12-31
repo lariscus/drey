@@ -29,8 +29,8 @@
 <text x="488" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultEdit, vaultWrite</text>
 <text x="488" y="253" font-size="13" text-anchor="middle" fill="#52606D">edit and write, asked or applied</text>
 <rect x="651.3" y="208" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="802.7" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultDrawing, vaultDrawingChange</text>
-<text x="802.7" y="253" font-size="13" text-anchor="middle" fill="#52606D">drawings by names</text>
+<text x="802.7" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultDrawingChange, vaultCalendarFile</text>
+<text x="802.7" y="253" font-size="13" text-anchor="middle" fill="#52606D">files made by Drey</text>
 <rect x="22" y="282" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="252" y="309" font-size="15" text-anchor="middle" font-weight="600">vaultMove, vaultDelete</text>
 <text x="252" y="327" font-size="13" text-anchor="middle" fill="#52606D">links kept, deletion always asked</text>
