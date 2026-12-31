@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PDF_NAMED } from '../../shared/pdf-text';
 import type { OwnerChatSent } from '../../shared/plugin-api';
 import { awayWorld, recorded } from './away-chat.spec-support';
 
@@ -118,6 +119,23 @@ describe('a picture from the page', () => {
       chat: expect.any(String) as string,
       left: 'conversation.attachment.refused.malformed x.svg conversation.attachment.refused.blind cake.png',
     });
+  });
+
+  it('may be a PDF: she can read that file in this chat, and nothing else of his notes', async () => {
+    const w = awayWorld();
+    const { page, desk } = w.start();
+    const asked: { offered: readonly string[]; all: string }[] = [];
+    w.script.run = async (one) => (asked.push(one), 'Read.');
+    const chat = chatOf(await page.send({ ...message('k1', 'What is due?'), pictures: [{ name: 'Bill May.pdf', mime: 'application/pdf', data: PNG }, picture] }));
+    await page.send(message('k2', 'And until when?', chat));
+    expect(w.turns(chat)[0]!.attachments.map(({ kind, path }) => `${kind} ${path}`)).toEqual(['note chats/attachments/Bill May.pdf', 'image chats/attachments/1.png']);
+    expect(asked.map(({ offered }) => offered.filter((name) => /^(vault|repo|group|tasks)/.test(name)))).toEqual([['vault_read'], ['vault_read']]);
+    expect(asked.map(({ all }) => all.includes('chats/attachments/Bill May.pdf): [named only: PDF'))).toEqual([true, true]);
+    expect((await page.read(chat))!.turns.map(({ files }) => files?.map(({ name }) => name))).toEqual([['Bill May.pdf'], undefined, undefined, undefined]);
+    // One he attached at the desk stays there.
+    const other = (await desk('Read it', null, { extraFiles: [{ path: 'chats/attachments/Bill May.pdf', body: PDF_NAMED, vaultId: 'v1' }] })).chatPath;
+    await page.send(message('k3', 'And?', other));
+    expect(asked.at(-1)!.offered).not.toContain('vault_read');
   });
 
   it('leaves no file where nothing of its message stayed', async () => {

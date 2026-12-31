@@ -14,6 +14,7 @@ import type { InstalledPlugin, PluginInstallAnswer } from './plugin-install';
 import type { SpendReport } from '../budget';
 import type { ErrandPlace } from '../errands';
 /* eslint-disable drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs) */
+import type { AdmittedAttachments } from '../conversation/attachments';
 import type { ChatNoteStore } from '../conversation/chat-note-store';
 import type { ConversationPrivacy } from '../conversation/conversation-privacy';
 import type { ConversationTitles } from '../conversation/conversation-title';
@@ -683,7 +684,7 @@ export interface MainChatOptions {
   readonly abilities?: AbilityConversation;
   /**
    * SDK 1.276 (ADR-0215): the message came from a page outside Drey (`TurnRequest.remote`). Drey gives the call no tool of
-   * the vault, the repositories, the tool groups or his MCP servers, and asks nothing in its window: a call that would
+   * the vault but, SDK 1.293, those that read the PDFs of `vaultToolsFiles` that lie with the chats, none of the repositories, the tool groups or his MCP servers, and asks nothing in its window: a call that would
    * have to ask does not run, and the model hears that it works in Drey on the computer. The web search and the reading of
    * pages stay, as `externalTools` says.
    */
@@ -1236,6 +1237,11 @@ export interface MainPluginContext {
      * reduced to what such a page may bring (`scopedTurn`). Never rejects.
      */
     runRemote(responderId: string, turn: TurnRequest, sink: TurnSink): Promise<TurnResult>;
+    /**
+     * SDK 1.293: what of these vault files may ride a turn, judged as those a window attaches, each with its text or with
+     * the line that says what it is. Ask it inside the turn: the reader is the model that answers.
+     */
+    admitFiles(files: readonly { readonly path: string }[], signal?: AbortSignal): Promise<AdmittedAttachments>;
     /**
      * SDK 1.285 (ADR-0227): starts a turn on a responder of this plugin that no window sent, with all a turn of a window
      * may bring. Never rejects.

@@ -204,6 +204,9 @@ export function parseChatNote(noteText: string): ChatNoteView {
           if (meta['typed'] === true || typeof meta['typed'] === 'string') {
             turn.meta.typed = meta['typed'];
           }
+          if (meta['away'] === true) {
+            turn.meta.away = true;
+          }
         } catch {
           // Hand-mangled meta — ignore.
         }

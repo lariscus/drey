@@ -125,7 +125,7 @@ import { afterWrite } from './after-write';
 import { NO_IMAGES, turnImages, type ImagePorts } from './turn-images';
 import { NO_SCANS, turnScans, type ScanPorts } from './turn-scans';
 import { AbilityTurn, guidesReadIn, pointedAt, statesBlock, thingsBlock, type ToldThing } from './ability-turn';
-import { awayReplay } from './away-replay';
+import { awayPdfs, awayReplay } from './away-replay';
 import { CallVaults } from './call-vaults';
 import { TurnChanges, type TurnChange } from './turn-changes';
 import { TurnPages } from './turn-pages';
@@ -791,7 +791,7 @@ export class ChatEngine {
       role: 'user',
       at: askedAt,
       // req-810: what he answered from Pia's cards, so the cards show it; nothing when he typed freely.
-      meta: { ...(request.answers !== undefined && request.answers.length > 0 ? { answers: request.answers } : {}), ...skills.meta(), selection, ...(typed === undefined ? {} : { typed }), ...lessonsToRecord(view.turns, lessons?.given ?? []) },
+      meta: { ...(away ? { away: true as const } : {}), ...(request.answers !== undefined && request.answers.length > 0 ? { answers: request.answers } : {}), ...skills.meta(), selection, ...(typed === undefined ? {} : { typed }), ...lessonsToRecord(view.turns, lessons?.given ?? []) },
       text: question,
       attachments,
       tool: [],
@@ -866,6 +866,8 @@ export class ChatEngine {
       vaultCall && note !== null && isToolTarget(note, vaults)
         ? { vaultId: note.vaultId ?? null, path: note.path }
         : null;
+    // ADR-0215: from a page outside Drey, the PDFs that came from there, now or earlier in this chat.
+    const pdfs = !away || !vaultCall ? [] : [...awayPdfs(view.turns, activeVaultId), ...request.extraFiles.flatMap(({ path, vaultId = activeVaultId }) => (vaultId === null ? [] : [{ path, vaultId }]))];
     // req-654a: the open comments ride every turn on a saved note that has them (a count and a
     // rule in the user message), not only a Revise — read once per turn.
     const openComments =
@@ -1045,6 +1047,7 @@ export class ChatEngine {
       ...(withTools && (vaultReach || noteFile !== null)
         ? { vaultTools: true, vaultToolsScope: vaultOn ? targets : Object.keys(access?.vaults ?? {}) }
         : {}),
+      ...(withTools && pdfs.length > 0 ? { vaultTools: true, vaultToolsScope: [], vaultToolsFiles: pdfs } : {}),
       ...(withTools && (vaultReach || noteFile !== null) && action === 'reply' ? { vaultToolsExclude: REPLY_EXCLUDED_TOOLS } : {}),
       ...(withTools && (vaultReach || noteFile !== null) && action === 'review' ? { vaultToolsExclude: REVIEW_EXCLUDED_TOOLS } : {}),
       ...(withTools && back !== undefined ? { vaultToolsExclude: [...CHANGING_TOOL_NAMES] } : {}),
@@ -1214,7 +1217,7 @@ export class ChatEngine {
       const merged = this.ports.toolSpecs?.(callOptions);
       const offered = merged ?? ((callOptions as { tools?: readonly ToolSpec[] }).tools ?? []);
       const prompt = systemInput(withTools, merged);
-      naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
+      naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: away ? [...new Set(pdfs.map(({ vaultId }) => vaultId))] : vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
       ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming, scans));
       const { label } = naming;
       const asks = errand !== null && note !== null ? errandBlock(note, errand, names) : action === 'ask' ? openErrands([...(note === null ? [] : [note]), ...sent.extraFiles], names) : '';
@@ -1478,6 +1481,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(result.toolBudgetExhausted === true ? { roundsUsedUp: true as const } : {}),
         ...(brokeOff === undefined ? {} : { brokeOff }),
         ...(back === undefined ? {} : { back: back.order }),
+        ...(away ? { away: true as const } : {}),
       },
       text:
         outcome.kind === 'answer'

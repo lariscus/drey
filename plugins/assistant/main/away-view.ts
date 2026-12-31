@@ -1,7 +1,7 @@
 /** A chat as a page outside Drey shows it (ADR-0215): words, what abilities did, their things and cards. No reasoning, and no step of another tool, which could name a note. */
 import { createHash } from 'node:crypto';
 import { thingOfKey, type ConversationMeta, type ThingRef } from '../../../shared/conversation';
-import type { AbilityAsk, AbilityThing, OwnerChat, OwnerChatCard, OwnerChatRow, OwnerChatTurn } from '../../../shared/plugin-api';
+import type { AbilityAsk, AbilityThing, OwnerChat, OwnerChatCard, OwnerChatFileRef, OwnerChatRow, OwnerChatTurn } from '../../../shared/plugin-api';
 import { seenOf } from '../shared/ability-card.js';
 import type { ChatCardEntry, ChatNoteTurn } from '../shared/chat-note.js';
 import { askingIn } from './away-message';
@@ -19,6 +19,8 @@ export interface AwayViewPorts {
   readonly pressed: (ask: AbilityAsk) => boolean;
   /** The thing as it is now; null: it is gone. */
   readonly thing: (thing: ThingRef) => Promise<AbilityThing | null>;
+  /** The files of each turn the page may open. */
+  readonly files: (turns: readonly ChatNoteTurn[]) => Promise<readonly (readonly OwnerChatFileRef[])[]>;
 }
 
 export async function awayTurns(turns: readonly ChatNoteTurn[], ports: AwayViewPorts): Promise<readonly OwnerChatTurn[]> {
@@ -30,7 +32,8 @@ export async function awayTurns(turns: readonly ChatNoteTurn[], ports: AwayViewP
     read.set(key, answer);
     return answer;
   };
-  return Promise.all(turns.map(async (turn): Promise<OwnerChatTurn> => {
+  const files = await ports.files(turns);
+  return Promise.all(turns.map(async (turn, at): Promise<OwnerChatTurn> => {
     const pictures = turn.attachments.filter(({ kind }) => kind === 'image').length;
     const questions = turn === asking ? (turn.meta.questions ?? []) : [];
     return {
@@ -39,6 +42,7 @@ export async function awayTurns(turns: readonly ChatNoteTurn[], ports: AwayViewP
       ...(turn.meta.profile === undefined ? {} : { profile: turn.meta.profile }),
       text: turn.text,
       ...(pictures === 0 ? {} : { pictures }),
+      ...(files[at]!.length === 0 ? {} : { files: files[at]! }),
       rows: await rowsOf(turn, thing),
       cards: turn.tool.flatMap((entry) => (entry.kind === 'card' ? [cardOf(entry, ports)] : [])),
       ...(questions.length === 0 ? {} : { questions: questions.map(({ q, options }) => ({ text: q, options })) }),

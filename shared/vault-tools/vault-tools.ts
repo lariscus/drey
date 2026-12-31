@@ -33,6 +33,7 @@ import { companionSignature } from '../review';
 import type { DrawingEngine, TaskQueryProvider } from '../plugin-api';
 import { runTasksList } from '../tasks-list-tool';
 import { gatedTasks, heldTask } from './tasks-gate';
+import { isPdfPath } from '../pdf-text';
 import { DEFAULT_CHATS_DIR } from '../structural-folders';
 import {
   READ_TOOLS,
@@ -139,7 +140,9 @@ export class VaultTools {
     const ownDrawing = this.engine() !== null && scope.files.some(({ path }) => drawingFormat(path) !== null) ? [VAULT_DRAWING, VAULT_DRAWING_CHANGE] : [];
     const errand = options?.errand === undefined ? [] : [ERRAND_WRITE];
     if (scope.inScope.length === 0 && ownFiles) {
-      return [this.told(VAULT_READ), ...errand, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), ...ownDrawing, VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
+      // Only pictures show a scanned PDF.
+      const look = scope.files.some(({ path }) => isPdfPath(path)) && lookPort(this.deps, options?.look) !== null ? [VAULT_LOOK] : [];
+      return [this.told(VAULT_READ), ...look, ...errand, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), ...ownDrawing, VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
         (tool) => this.allows(tool.name, options),
       );
     }

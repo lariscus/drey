@@ -52,13 +52,16 @@ export function askNote(request: AskRequest): TurnNote | undefined {
 }
 
 /** What only the Assistant asks of a turn main started itself: main holds it, for a remote turn carries no blocks. */
-export type AwayAsk = Partial<Pick<AskRequest, 'back' | 'about' | 'things' | 'answers' | 'typed' | 'images' | 'imageVaults' | 'profile' | 'pickedModel' | 'effort'>>;
+export type AwayAsk = Partial<Pick<AskRequest, 'back' | 'about' | 'things' | 'answers' | 'typed' | 'images' | 'imageVaults' | 'profile' | 'pickedModel' | 'effort'>> & {
+  /** The PDFs that came with the message, where they are kept now. */
+  readonly files?: readonly { readonly path: string; readonly vaultId: string }[];
+};
 
 /**
  * The ask of a turn, through the one rule of a remote turn (D-253, `scopedTurn`). One from a page outside Drey is marked
  * so: the engine reaches no note, no code and no window of Drey for it (ADR-0215).
  */
-export function askOfTurn(request: TurnRequest, own: AwayAsk = {}): AskRequest {
+export function askOfTurn(request: TurnRequest, { files: _files, ...own }: AwayAsk = {}): AskRequest {
   const turn = scopedTurn(request);
   return turn.remote === true ? { ...askFromTurn(turn), ...own, away: true } : { ...askFromTurn(turn), ...(own.back === undefined ? {} : { back: own.back }) };
 }

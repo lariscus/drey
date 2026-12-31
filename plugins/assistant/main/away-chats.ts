@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { keyOfThing, type ChatNoteStore, type TurnRequest, type TurnResult, type TurnSink } from '../../../shared/conversation';
-import type { OwnerChat, OwnerChatAnswered, OwnerChatAnswering, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatMessage, OwnerChatProfiles, OwnerChatSent, OwnerChatView, OwnerChatWaiting, OwnerChats, OwnerChatsState, PluginAbilities, VaultChangeEvent } from '../../../shared/plugin-api';
+import type { OwnerChat, OwnerChatAnswered, OwnerChatAnswering, OwnerChatClick, OwnerChatClicked, OwnerChatEvent, OwnerChatFile, OwnerChatMessage, OwnerChatProfiles, OwnerChatSent, OwnerChatView, OwnerChatWaiting, OwnerChats, OwnerChatsState, PluginAbilities, VaultChangeEvent } from '../../../shared/plugin-api';
 import { isChatNotePath } from '../../../shared/structural-folders';
 import { seenOf } from '../shared/ability-card.js';
 import type { AwayAsk } from '../shared/ask-turn.js';
@@ -14,6 +14,7 @@ import type { NewsTold } from '../shared/news.js';
 import type { BackWork } from '../shared/own-answer.js';
 import type { AbilityCards } from './ability-cards';
 import { askingIn, foundAt, wordsOf } from './away-message';
+import type { AwayFiles } from './away-files';
 import { AwayPictures, type PictureFiles, type RefusedWords } from './away-pictures';
 import { awayChat, awayTurns, markOf } from './away-view';
 import { AskRefused } from './chat-engine';
@@ -51,6 +52,7 @@ export interface AwayChatsDeps {
   /** Every turn of a page there is, each time one begins or ends. */
   readonly runs: (runs: readonly AwayRun[]) => void;
   readonly pictures: PictureFiles;
+  readonly files: AwayFiles;
   readonly sentence: (key: Parameters<RefusedWords>[0] | 'assistant.away.models_off' | 'assistant.away.failed', params?: { path: string }) => string;
   readonly log: (message: string) => void;
 }
@@ -109,9 +111,13 @@ export class AwayChats implements OwnerChats {
     if (view === null) {
       return null;
     }
-    const turns = await awayTurns(view.turns, { pressed: (ask) => this.deps.abilities.pressedAway(ask), thing: ({ ability, id }) => this.deps.abilities.thing(ability, id) });
+    const turns = await awayTurns(view.turns, { pressed: (ask) => this.deps.abilities.pressedAway(ask), thing: ({ ability, id }) => this.deps.abilities.thing(ability, id), files: (all) => this.deps.files.of(chat, all) });
     const answering = await this.deps.answers?.(view);
     return { chat: awayChat(view.meta, { unread: unread.includes(chat), running: this.deps.answering(chat) }), ...answering, turns };
+  }
+
+  async file(chat: string, id: string): Promise<OwnerChatFile | null> {
+    return (await this.isChat(chat)) ? this.deps.files.open(chat, (await this.deps.store.read(chat)).turns, id) : null;
   }
 
   waiting(): Promise<readonly OwnerChatWaiting[]> {
@@ -264,6 +270,7 @@ export class AwayChats implements OwnerChats {
 
   /** Something in a vault changed. */
   async changed({ path, vaultId }: Pick<VaultChangeEvent, 'path' | 'vaultId'>): Promise<void> {
+    this.deps.files.changed();
     const home = await this.deps.home();
     if (path === undefined) {
       this.tell({ kind: 'chats' });

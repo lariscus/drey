@@ -166,8 +166,9 @@
  * 1.288: `RailItemSpec.creates` puts an item behind the plus of the rail. A view's strips hold the icons of the panels it names, the others wait behind the strip's `⋯`, and a preset on the frame may name its own strips (`ViewPresetLayout.left`, `right`). `PluginSettingsPageContrib.placement` is gone, for every plugin's settings have a page; removed under a minor as in 1.203, as only own plugins used it.
  * 1.289: `SdkTaskRecord.remind`: the day and time a task reminds the owner; `due` is that day where the line has no due date of its own.
  * 1.292: `MainChatOptions.guidedTools`: tools of a call that come once the model read a guide. What handed a document over from a chat is gone, for Crew takes orders through its ability: `editor.handOverAction`, `handOverOrder`, `takesOrders`, `workAnswer`, `workPlugin`, the fields of `HandOverExtras` but `open`, the `note` of `ConversationMessage.handOver`, `MetaBarAction` and `MainChatOptions.finalTools`; removed under a minor as in 1.203, as nobody called them. `editor.registerHandOver` stays: a click on a chat's build line opens the ticket through it.
+ * 1.293 (ADR-0215): files on a page outside Drey: `OwnerChatTurn.files` and `OwnerChats.file` (`OwnerChatFileRef`, `OwnerChatFile`), and a PDF among `OwnerChatMessage.pictures`. `MainChatOptions.away` leaves the reading of the PDFs that came from there. `ctx.conversations.admitFiles` judges and describes files as those of a window. `resolveImage` and `redraw` of `@drey/ui`'s Markdown view.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 292 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 293 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

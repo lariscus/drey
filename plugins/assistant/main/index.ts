@@ -36,6 +36,7 @@ import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
 import { AwayChats } from './away-chats';
+import { AwayFiles } from './away-files';
 import { DESK_ANSWER, DESK_ANSWERED, DeskAnswers } from './desk-answers.js';
 import { AwayProfiles } from './away-profiles';
 import { handleAway } from './away-ipc';
@@ -61,7 +62,7 @@ import { skillDraftOf } from './skill-draft-wiring';
 import { DEFAULT_CHATS_DIR } from '../../../shared/structural-folders';
 import { formatDateTime } from '../../../shared/timestamp';
 import { templateAt } from './template-place';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { app } from 'electron';
 import * as path from 'node:path';
 
@@ -306,7 +307,14 @@ const plugin: MainPluginModule = {
       book: new SentBook(ctx.config),
       told: (chat) => ctx.ipc.emit(NEWS_TOLD, chat),
       runs: (runs) => ctx.ipc.emit(AWAY_RUNS, runs),
-      pictures: { save: (bytes, ext, beside, vaultId) => ctx.vault.saveAsset(bytes, ext, beside, { vaultId }), drop: (path, vaultId) => ctx.vault.delete(path, { vaultId }) },
+      pictures: { save: (bytes, ext, beside, vaultId, name) => ctx.vault.saveAsset(bytes, ext, beside, { vaultId, ...(name === undefined ? {} : { name }) }), drop: (path, vaultId) => ctx.vault.delete(path, { vaultId }) },
+      files: new AwayFiles({
+        vaults: async () => (await vaultInfos()).filter(({ exists }) => exists).sort((a, b) => Number(b.active) - Number(a.active)).map(({ id }) => id),
+        judge: hostReadJudge(ctx.vault),
+        landing: (file, vaultId) => ctx.vault.landingOf(file, { vaultId }),
+        list: async (vaultId) => flattenFileTree(await ctx.vault.list({ vaultId })),
+        load: (file, vaultId, max) => loadWithin(ctx.vault.resolveAssetPath(file, { vaultId }), max),
+      }),
       sentence: (key, params?: { path: string }) => ctx.i18n.t(key, params),
       log: (message) => ctx.log(message, 'warn'),
     });
@@ -320,6 +328,7 @@ const plugin: MainPluginModule = {
     const responder = new AssistantResponder({
       ask: (request, taskId, signal) => away.follow(taskId, request.chatPath, () => chatEngine.ask(request, taskId, signal)),
       awayAsk: (turnId) => away.askOf(turnId),
+      admit: (files, signal) => ctx.conversations.admitFiles(files, signal),
       profileOf: async (request, turnId) => {
         const as = await chatEngine.profileOf(request);
         await ctx.conversations.withProfile(as, () => Promise.resolve()).catch((error: unknown) => {
@@ -625,6 +634,14 @@ async function seedPrompts(ctx: MainPluginContext): Promise<void> {
   } catch (error) {
     ctx.log('prompts not seeded: ' + (error instanceof Error ? error.message : String(error)), 'warn');
   }
+}
+
+/** The bytes of a file; null where it has more than `max`. */
+async function loadWithin(file: string | null, max: number): Promise<Uint8Array | null> {
+  if (file === null) {
+    throw new Error('the file lies in no vault');
+  }
+  return (await stat(file)).size > max ? null : new Uint8Array(await readFile(file));
 }
 
 /** One staged external file: the vault path it landed on, and its chip kind. */

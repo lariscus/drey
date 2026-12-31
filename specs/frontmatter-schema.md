@@ -300,7 +300,8 @@ carries `"view":{"label":…,"layout":…,"plan":…,"sentence":…}` in its met
 comment — the name, the layout as clamped, the plan the card draws and her
 sentence (left out when she gave none); the panel draws the card under the
 answer, and *Keep as view* hands `label` and `layout` to the host again. A
-mangled one is ignored on read. A turn nobody asked for (ADR-0214) carries
+mangled one is ignored on read. `"away":true` marks both turns of a message that came from a page outside Drey, such as the
+phone's (ADR-0215). A turn nobody asked for (ADR-0214) carries
 `"news":[{"ability":…,"id":…,"why":"waits"|"broken"|"done"}]`: the things of plugins it speaks of, its text a paragraph
 for each in the same order; `"closed":true` marks one whose sentence was held back from the model of the chat. `"foreign":[…]` names whose words
 a sentence holds. The sentences are plain text, so what Markdown would read as formatting is escaped with a backslash. An answer she gave by herself once all he

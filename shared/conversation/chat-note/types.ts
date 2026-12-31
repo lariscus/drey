@@ -82,6 +82,8 @@ export interface ChatTurnMeta {
   selection?: ChatSelectionMeta | 'none';
   /** On the owner's turn: what of it he typed himself (`TurnRequest.typed`); absent = not known. */
   typed?: true | string;
+  /** ADR-0215: the message of this turn, or the one it answers, came from a page outside Drey. */
+  away?: true;
 }
 
 /** The file of a quoted selection: its vault-relative path and vault id; both absent = not known. */
