@@ -6,7 +6,7 @@
  */
 import type { TurnRequest } from '../../../shared/plugin-api/renderer';
 import { BASE_SELECTION_CONTEXT } from '../../../shared/conversation';
-import { isPdfPath } from '../../../shared/pdf-text';
+import { isDescribedPath } from '../../../shared/described-file';
 import { truncateFileBody, type AskRequest, type SelectionFile } from '../shared/ask.js';
 import type { ScratchChip } from './attached-files.js';
 
@@ -66,7 +66,7 @@ export async function gatherFiles(reader: FileReader, parts: Pick<AskParts, 'fil
   }
   const missing: string[] = [];
   for (const path of parts.files) {
-    if (isPdfPath(path)) {
+    if (isDescribedPath(path)) {
       extraFiles.push({ path, body: '' }); // main says what it is
       continue;
     }

@@ -1,5 +1,5 @@
 /**
- * Reads PDFs in a program of its own, one start for each reading, so that nothing a file does reaches Drey. The program
+ * Reads files of others (PDF, Word, Excel) in a program of its own, one start for each reading, so that nothing a file does reaches Drey. The program
  * may read its own folder and nothing else, starts no program and no thread, gets none of Drey's environment and compiles
  * no text to code; the network stays open to it. The limits are kept from here where that can be: the clock is Drey's, and
  * V8 ends the program at half the memory. Only the memory beside V8's own is watched by the program itself.
@@ -8,13 +8,21 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { cancelledError } from '../../shared/abort';
-import { PDF_MAX_BYTES, type PdfReader, type PdfReading, type PdfSource, type PdfWindow } from '../../shared/pdf-text';
-import { PDF_LIMITS, TOO_HARD, type PdfLimits } from './pdf-limits';
+import { FILE_LIMITS, TOO_HARD, type FileLimits } from './file-limits';
+
+/** Why nothing was read, as far as the one who starts the program knows. */
+interface Unread {
+  readonly kind: 'unreadable';
+  readonly fault: 'too-large' | 'too-hard' | 'failed';
+}
+
+/** The file, or how to load it: asked for only when its turn has come. Null: it is too large. */
+type Source = Uint8Array | (() => Promise<Uint8Array | null>);
 
 /** So many files are read side by side; the others wait. */
 const AT_ONCE = 2;
 
-/** More text than this in the pages of one window is no document. */
+/** More text than this in one answer is no document. */
 const ANSWER_MAX = 16 * 1024 * 1024;
 
 /** V8 ends a program whose heap is full with this number on Windows, elsewhere with a signal. */
@@ -27,24 +35,26 @@ const rightsOf = (script: string): string[] => ['--permission', `--allow-fs-read
 /** Windows adds the few names every program gets. */
 const bareEnv = (): NodeJS.ProcessEnv => ({ ELECTRON_RUN_AS_NODE: '1', ...(process.env['SystemRoot'] === undefined ? {} : { SystemRoot: process.env['SystemRoot'] }) });
 
-const failed: PdfReading = { kind: 'unreadable', fault: 'failed' };
+const failed: Unread = { kind: 'unreadable', fault: 'failed' };
 
-export class PdfProcess implements PdfReader {
+/** `Window`: what is asked of a file, as the program takes it; `Reading`: what it answers. */
+export class FileProcess<Window, Reading> {
   private running = 0;
   private readonly waiting: (() => void)[] = [];
 
-  /** `script`: the built `pdf-program.js`, where a program can read it by its path. */
+  /** `script`: the built program, where another one can read it by its path. `maxBytes`: a larger file is not opened. */
   constructor(
     private readonly script: string,
-    private readonly limits: PdfLimits = PDF_LIMITS,
+    private readonly maxBytes: number,
+    private readonly limits: FileLimits = FILE_LIMITS,
   ) {}
 
-  async read(source: PdfSource, window: PdfWindow, signal?: AbortSignal): Promise<PdfReading> {
+  async read(source: Source, window: Window, signal?: AbortSignal): Promise<Reading | Unread> {
     await this.turn(signal);
     try {
       // Loaded only now: files that wait take no memory.
       const bytes = typeof source === 'function' ? await source() : source;
-      return bytes === null || bytes.byteLength > PDF_MAX_BYTES ? { kind: 'unreadable', fault: 'too-large' } : await this.run(bytes, window, signal);
+      return bytes === null || bytes.byteLength > this.maxBytes ? { kind: 'unreadable', fault: 'too-large' } : await this.run(bytes, window, signal);
     } finally {
       this.running -= 1;
       this.waiting.shift()?.();
@@ -73,7 +83,7 @@ export class PdfProcess implements PdfReader {
     this.running += 1;
   }
 
-  private run(bytes: Uint8Array, window: PdfWindow, signal: AbortSignal | undefined): Promise<PdfReading> {
+  private run(bytes: Uint8Array, window: Window, signal: AbortSignal | undefined): Promise<Reading | Unread> {
     return new Promise((resolve, reject) => {
       if (signal?.aborted === true) {
         reject(cancelledError());
@@ -88,7 +98,7 @@ export class PdfProcess implements PdfReader {
         stop();
       };
       const clock = setTimeout(tooHard, this.limits.ms);
-      const over = (reading: PdfReading): void => {
+      const over = (reading: Reading | Unread): void => {
         clearTimeout(clock);
         signal?.removeEventListener('abort', stop);
         if (signal?.aborted === true) {
@@ -107,22 +117,22 @@ export class PdfProcess implements PdfReader {
         }
       });
       child.on('error', () => over(failed));
-      child.on('close', (code, killed) => over(ended || outOfMemory(code, killed) ? { kind: 'unreadable', fault: 'too-hard' } : code === 0 ? readingOf(Buffer.concat(said)) : failed));
+      child.on('close', (code, killed) => over(ended || outOfMemory(code, killed) ? { kind: 'unreadable', fault: 'too-hard' } : code === 0 ? readingOf<Reading>(Buffer.concat(said)) : failed));
       child.stdin.on('error', () => undefined); // it ended before it had the whole file; its exit says why
       child.stdin.end(bytes);
     });
   }
 
-  private start(window: PdfWindow): ChildProcessByStdio<Writable, Readable, null> {
+  private start(window: Window): ChildProcessByStdio<Writable, Readable, null> {
     const { megabytes } = this.limits;
     const flags = [...rightsOf(this.script), `--max-old-space-size=${Math.floor(megabytes / 2)}`];
     return spawn(process.execPath, [...flags, this.script, JSON.stringify({ window, megabytes })], { env: bareEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   }
 }
 
-function readingOf(said: Buffer): PdfReading {
+function readingOf<Reading>(said: Buffer): Reading | Unread {
   try {
-    return JSON.parse(said.toString('utf8')) as PdfReading;
+    return JSON.parse(said.toString('utf8')) as Reading;
   } catch {
     return failed;
   }

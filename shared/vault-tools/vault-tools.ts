@@ -17,6 +17,7 @@
  *  - `vault_edit`, `vault_write`, `vault_move`, `vault_delete` — change;
  *  - `vault_insert_picture`: a picture of a web page the conversation opened, after the owner's press;
  *  - `vault_calendar_file`: a calendar file, written by Drey from the entries a model names;
+ *  - `vault_word_create`, `vault_excel_create`: a new Word or Excel file, where the host makes them;
  *  - `vault_propose`: a change that waits for the owner, offered to a conversation, where `vault_edit` writes;
  *  - `tasks_list` — the task index (offered to MCP clients here; the
  *    assistant attaches it itself).
@@ -38,6 +39,7 @@ import {
   TASKS_LIST,
   UNTAGGED_READ_TOOLS,
   forChats,
+  forOffice,
   forPdf,
   VAULT_EDIT,
   VAULT_READ,
@@ -70,6 +72,9 @@ import {
   VaultToolDeps,
   VaultWriteRule,
 } from './types';
+import { MAKE_OFFICE_TOOLS } from './make-office-defs';
+import { makeExcel, makeWord } from './make-office';
+import { notAsText, officeMaker, officePort } from './read-office';
 import { pdfPort } from './read-pdf';
 import { lookPort, VAULT_LOOK, vaultLook } from './look';
 import { ERRAND_WRITE, errandWrite, IN_AN_ERRAND } from './errand';
@@ -99,13 +104,13 @@ function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
-export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAULT_LOOK, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_CALENDAR_FILE, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
+export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAULT_LOOK, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_CALENDAR_FILE, ...MAKE_OFFICE_TOOLS, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
 
 /** The tools that read and write a file as text. */
 const TEXT_TOOLS: ReadonlySet<string> = new Set(['vault_read', 'vault_edit', 'vault_write', 'vault_propose']);
 
 /** The tools that change something in a vault. */
-export const CHANGING_TOOL_NAMES: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_CALENDAR_FILE, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE].map((tool) => tool.name));
+export const CHANGING_TOOL_NAMES: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_CALENDAR_FILE, ...MAKE_OFFICE_TOOLS, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE].map((tool) => tool.name));
 
 export class VaultTools {
   constructor(private readonly deps: VaultToolDeps) {}
@@ -146,6 +151,7 @@ export class VaultTools {
       ...editToolsFor(writing, options),
       ...(writing === WRITE_TOOLS ? [VAULT_CALENDAR_FILE] : []),
       ...(writing === WRITE_TOOLS && this.inserts(options) !== null ? [VAULT_INSERT_PICTURE] : []),
+      ...(writing === WRITE_TOOLS && officeMaker(this.deps) !== null ? MAKE_OFFICE_TOOLS : []),
       ...(this.engine() === null ? [] : writing === WRITE_TOOLS ? DRAWING_TOOLS : ownDrawing.length > 0 ? ownDrawing : [VAULT_DRAWING]),
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
@@ -157,7 +163,8 @@ export class VaultTools {
 
   /** A tool with what it does besides on this host. */
   private told(tool: McpToolDef): McpToolDef {
-    const read = pdfPort(this.deps) === null ? tool : forPdf(tool);
+    const pdf = pdfPort(this.deps) === null ? tool : forPdf(tool);
+    const read = officePort(this.deps) === null ? pdf : forOffice(pdf);
     return this.deps.documents === undefined ? read : forDocuments(read);
   }
 
@@ -355,6 +362,12 @@ export class VaultTools {
     return fail('Error: a draw.io drawing is not written as text, so nothing was changed. Change it with vault_drawing_change, or make a new one with vault_drawing_create.');
   }
 
+  /** A text tool that would write into a Word or Excel file. */
+  private officeAsText(name: string, args: Record<string, unknown>, scope: ToolScope): McpToolResult | null {
+    const at = TEXT_TOOLS.has(name) && name !== 'vault_read' ? scope.locate(args['path'], args['vault']) : null;
+    return at === null || 'error' in at ? null : notAsText(at.path, officeMaker(this.deps));
+  }
+
   private async run(name: string, args: Record<string, unknown>, call: { write: WriteContext; comments: CommentCall; options: VaultCallOptions | undefined }): Promise<McpToolResult> {
     const { deps } = this;
     const { write, comments, options } = call;
@@ -362,6 +375,10 @@ export class VaultTools {
     const drawn = await this.drawing(name, args, write);
     if (drawn !== null) {
       return drawn;
+    }
+    const office = this.officeAsText(name, args, scope);
+    if (office !== null) {
+      return office;
     }
     switch (name) {
       case 'vault_list':
@@ -388,6 +405,11 @@ export class VaultTools {
         return await vaultCalendarFile(write, args);
       case 'vault_write':
         return await vaultWrite(write, args);
+      case 'vault_word_create':
+      case 'vault_excel_create': {
+        const maker = officeMaker(deps);
+        return maker === null ? fail(`Error: there is no tool "${name}".`) : await (name === 'vault_word_create' ? makeWord : makeExcel)(write, maker, args);
+      }
       case 'vault_move':
         return await vaultMove(write, args);
       case 'vault_delete':

@@ -6,6 +6,8 @@
  * fs/dialog work lives in the plugin main's `chat:attachExternal` handler.
  */
 
+import { isDescribedPath } from '../../../shared/described-file';
+
 /** Text-ish extensions copied name-preserving as file attachments. */
 export const STAGE_TEXT_EXTENSIONS = new Set([
   'md',
@@ -30,8 +32,8 @@ export const STAGE_TEXT_EXTENSIONS = new Set([
 /** Image extensions staged through the hash-named asset path. */
 export const STAGE_IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif']);
 
-/** `pdf` is a file whose bytes are copied as they are. */
-export type StagedFileKind = 'file' | 'image' | 'pdf';
+/** `bytes` is a file copied as it is: a PDF, a Word or an Excel file. */
+export type StagedFileKind = 'file' | 'image' | 'bytes';
 
 /** Lowercased extension of `path`/name (`''.log` → 'log'), no dot. */
 export function extensionOf(path: string): string {
@@ -46,8 +48,8 @@ export function externalFileKind(path: string): StagedFileKind | null {
   if (STAGE_IMAGE_EXTENSIONS.has(ext)) {
     return 'image';
   }
-  if (ext === 'pdf') {
-    return 'pdf';
+  if (isDescribedPath(path)) {
+    return 'bytes';
   }
   if (STAGE_TEXT_EXTENSIONS.has(ext)) {
     return 'file';

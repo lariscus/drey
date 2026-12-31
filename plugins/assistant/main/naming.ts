@@ -6,7 +6,7 @@
  */
 import { readableByName, readablePath, ridesAlong, type RefusedAttachment } from '../../../shared/conversation';
 import { drawingFormat } from '../../../shared/drawing/drawing-file';
-import { isPdfPath } from '../../../shared/pdf-text';
+import { isDescribedPath } from '../../../shared/described-file';
 import type { LlmChatResult, ToolSpec } from '../../../shared/llm';
 import type { AskFile, AskRequest } from '../shared/ask';
 import type { SystemPromptInput } from './system-prompt';
@@ -49,9 +49,9 @@ export function namingOf({ withTools, offered, document, request, vaults }: Nami
   return { document: document?.named === true, files: names.map((name, index) => (rides[index] === true ? null : name)), label };
 }
 
-/** The request as its model gets it: without the PDFs it has no tool to open, which only their line would name, but for those it is shown (`scans`). */
+/** The request as its model gets it: without the PDFs, Word and Excel files it has no tool to open, which only their line would name, but for those it is shown (`scans`). */
 export function withoutUnread<R extends Pick<AskRequest, 'extraFiles'>>(request: R, naming: Naming, scans: TurnScans = NO_SCANS): { readonly request: R; readonly naming: Naming; readonly refused: readonly RefusedAttachment[] } {
-  const kept = request.extraFiles.map((file, index) => !isPdfPath(file.path) || typeof naming.files[index] === 'string' || scans.lines.has(index));
+  const kept = request.extraFiles.map((file, index) => !isDescribedPath(file.path) || typeof naming.files[index] === 'string' || scans.lines.has(index));
   const extraFiles = request.extraFiles.map((file, index) => (scans.lines.has(index) ? { ...file, body: scans.lines.get(index)! } : file)).filter((_, index) => kept[index]);
   return {
     request: extraFiles.length === request.extraFiles.length && scans.lines.size === 0 ? request : { ...request, extraFiles },

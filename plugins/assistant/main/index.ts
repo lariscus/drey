@@ -5,6 +5,7 @@ import type {
   TaskQueryProvider,
 } from '../../../shared/plugin-api';
 import type { VaultStatus } from '../../../shared/plugin-api/vault-types';
+import { OFFICE_ENDINGS } from '../../../shared/office-files';
 import { linkedPictures } from '../../../shared/drawn-pictures';
 import type { ChatNoteView, ChatSummary } from '../shared/chat-note.js';
 import { SEEDED_VAULTS_KEY, folderExists, promptsToSeed } from '../shared/seed-prompts.js';
@@ -584,7 +585,7 @@ const plugin: MainPluginModule = {
     ctx.ipc.handle('chat:attachExternal', (payload) => {
       // Files NOT yet in the vault: a native multi-select dialog, then each
       // pick is staged into the vault (images hash-named via saveAsset,
-      // text files and PDFs copied name-preserving under the reference note's
+      // text files, PDFs, Word and Excel files copied name-preserving under the reference note's
       // attachments/) so the chat note's attachment links resolve and a
       // replay re-reads them like any other attachment (ADR-0048).
       const { referenceNote } = shape(payload) as { referenceNote?: unknown };
@@ -646,7 +647,7 @@ async function stageExternalFiles(
     title: 'Attach files to the chat',
     multiple: true,
     filters: [
-      { name: 'Text, PDF and images', extensions: [...STAGE_DIALOG_EXTENSIONS] },
+      { name: 'Text, PDF, Word, Excel and images', extensions: [...STAGE_DIALOG_EXTENSIONS] },
       { name: 'All files', extensions: ['*'] },
     ],
   });
@@ -681,8 +682,8 @@ async function stageExternalFiles(
       }
       const unique = uniqueStagedName(name, [...existing].map((p) => p.split('/').pop() ?? p));
       const target = `${targetDir}/${unique}`;
-      if (kind === 'pdf') {
-        const saved = await ctx.vault.saveAsset(new Uint8Array(await readFile(absolute)), 'pdf', referenceNote, { name: unique });
+      if (kind === 'bytes') {
+        const saved = await ctx.vault.saveAsset(new Uint8Array(await readFile(absolute)), extensionOf(name), referenceNote, { name: unique });
         const kept = stagedAsset(referenceNote, saved);
         ctx.vault.announceChanges({ vaultId, changedPaths: [kept] });
         staged.push({ path: kept, kind: 'file' });
@@ -701,6 +702,7 @@ async function stageExternalFiles(
 
 /** The dialog filter union — staging itself routes per file via `externalFileKind`. */
 const STAGE_DIALOG_EXTENSIONS = [
+  ...OFFICE_ENDINGS,
   ...'pdf md markdown mdx txt csv json ts js py c h cpp cs xml yaml yml log'.split(' '),
   ...'png jpg jpeg webp gif'.split(' '),
 ];

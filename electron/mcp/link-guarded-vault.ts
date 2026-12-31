@@ -19,12 +19,13 @@ import { LinkRewriter, type LinkWriteOptions, type RenameVault, type TravelTest 
 import { assertLandsInside, entryExistsIn, landingRefusal, linkedIn } from './landing';
 
 /** What the guard wraps: the tool port and the rename port with every optional method present (`VaultManager`). */
-export type GuardedVault = Required<Omit<ToolVault, 'entryExists' | 'linked' | 'otherEncoding' | 'fileSize' | 'readBytes' | 'replaceBytes'>> &
+export type GuardedVault = Required<Omit<ToolVault, 'entryExists' | 'linked' | 'otherEncoding' | 'fileSize' | 'readBytes' | 'replaceBytes' | 'createBytes'>> &
   Pick<ToolVault, 'otherEncoding' | 'fileSize' | 'readBytes'> &
   Required<Omit<RenameVault, 'takeCommentsLeft' | 'ignoreTest'>> &
   Pick<RenameVault, 'ignoreTest'> & {
     listAllVaults?(): VaultStatus[];
     writeBinaryFile?(relativePath: string, bytes: Uint8Array, vaultId: string | undefined, opts: { readonly replaces: Uint8Array }): Promise<number>;
+    createBinaryFile?(relativePath: string, bytes: Uint8Array, vaultId: string): Promise<boolean>;
     readFile(relativePath: string, vaultId: string | undefined, options: { readonly singleLink: true }): Promise<{ content: string; modifiedMs: number }>;
   };
 
@@ -126,6 +127,11 @@ export class LinkGuardedVault implements ToolVault, RenameVault {
   async replaceBytes(relativePath: string, vaultId: string, bytes: Uint8Array, replaces: Uint8Array): Promise<void> {
     await this.assertMayWrite(relativePath, vaultId);
     await this.vault.writeBinaryFile!(relativePath, bytes, vaultId, { replaces });
+  }
+
+  async createBytes(relativePath: string, vaultId: string, bytes: Uint8Array): Promise<boolean> {
+    await this.assertMayWrite(relativePath, vaultId);
+    return this.vault.createBinaryFile!(relativePath, bytes, vaultId);
   }
 
   async writeFile(relativePath: string, content: string, vaultId?: string, opts?: LinkWriteOptions): Promise<number> {

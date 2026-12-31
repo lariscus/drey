@@ -53,6 +53,8 @@ describe('what a tool entry holds of files', () => {
     expect(files('vault_drawing_change', { path: 'a.drawio', changes: [] }, 'Error: the drawing has no box "9".')).toEqual([{ path: 'a.drawio' }]);
     const made = 'Created p/attachments/b.drawio.svg. This line shows it in p/a.md:\n![diagram](attachments/b.drawio.svg)';
     expect(files('vault_drawing_create', { note: 'p/a.md', name: 'b', mermaid: 'graph LR' }, made)).toEqual([{ path: 'p/a.md' }, { path: 'p/attachments/b.drawio.svg' }]);
+    expect(files('vault_word_create', { path: 'p/a.docx', from: 'p/a.md' }, 'Created p/a-2.docx. Tell the user')).toEqual([{ path: 'p/a.md' }, { path: 'p/a-2.docx' }]);
+    expect(files('vault_excel_create', { path: 'p/a.xlsx', sheets: [] }, 'Error: two sheets are called "A". Nothing was written.')).toEqual([{ path: 'p/a.xlsx' }]);
   });
 
   it('a listing is asked about by folder, whatever it holds', () => {

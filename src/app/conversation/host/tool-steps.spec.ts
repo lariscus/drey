@@ -90,4 +90,10 @@ describe('stepMeta', () => {
     expect(stepMeta(t, 'web_fetch', '<untrusted>\n[page 3]\nx\n[https://a.example/p.pdf: page 3 of 3.]\n</untrusted>')).toBe('page 3');
     expect(stepMeta(t, 'vault_read', '1: [x: pages 1 to 2 of 3.]')).toBeNull();
   });
+
+  it('counts the rows of a workbook that were read', () => {
+    const rows = '[sheet "Costs": filled to column B, row 2]\n1 | A: Item | B: Euro\n2 | A: Boat | B: 40\n[costs.xlsx: 1 sheet, "Costs".]';
+    expect(stepMeta(t, 'vault_read', rows)).toBe('2 rows');
+    expect(readNote('vault_read', { path: 'costs.xlsx' }, rows)).toBeNull();
+  });
 });

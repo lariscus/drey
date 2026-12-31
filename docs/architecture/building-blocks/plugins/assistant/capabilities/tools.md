@@ -28,6 +28,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | Notes: `vault_list`, `vault_search`, `vault_read`, `vault_edit`, `vault_propose`, `vault_write`, `vault_move`, `vault_delete` | find, read and change notes | the turn has a vault or an attached note. Those that change something only if Settings allow writing |
 | Drawings: `vault_drawing`, `vault_drawing_change`, `vault_drawing_create` | read a draw.io drawing as a list of names, change it by names, make one from Mermaid text ([Vault toolset](../../../vault-toolset/README.md)) | as the notes, while the plugin Diagrams is on |
 | Calendar file: `vault_calendar_file` | makes an `.ics` file from the entries she names ([Vault toolset](../../../vault-toolset/README.md)) | with the changing tools of the notes; left out in an answer to a comment and in a review |
+| Word and Excel: `vault_word_create`, `vault_excel_create` | make a new file from a note, from Markdown or from rows ([Vault toolset](../../../vault-toolset/README.md)); `vault_read` reads one | as the notes; never over a file that is there |
 | Comments: `vault_comments`, `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` | read and write comments beside a note | the turn has a vault or an attached note, also when Settings do not allow writing |
 | `tasks_list` | your tasks, from the vaults of the turn | the Tasks plugin is on, the group is on in Settings |
 | Code: `repo_list`, `repo_grep`, `repo_read`, `git_log` | read the repositories of the workspace | the workspace has one. They can only read |

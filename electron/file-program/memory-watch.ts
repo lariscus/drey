@@ -1,6 +1,6 @@
 /**
- * Ends a program that takes more memory than it may. V8 holds only its own heap to a limit; what a PDF unpacks to lies
- * outside of it, in buffers, and while PDF.js unpacks no timer runs. So each new buffer is asked for here: before a
+ * Ends a program that takes more memory than it may. V8 holds only its own heap to a limit; what a file unpacks to lies
+ * outside of it, in buffers, and while it is unpacked no timer runs. So each new buffer is asked for here: before a
  * large one is made, and again after every few megabytes of small ones. What is unpacked by Node itself runs beside the
  * program, and a timer sees that.
  */

@@ -2,7 +2,7 @@
  * `vault_read` (ADR-0071): one file as numbered lines — whole when it is
  * short, otherwise a range, with a last line that says how to continue.
  * A file that is open in the editor is read as its tab shows it, unsaved
- * changes included. A PDF is read by its pages (`read-pdf.ts`).
+ * changes included. A PDF is read by its pages (`read-pdf.ts`), a workbook by its sheets (`read-office.ts`).
  */
 import { spokenChat } from '../conversation';
 import { isReadAsText } from '../external-document';
@@ -13,6 +13,8 @@ import { errandsSeen } from './errand';
 import type { GivenTexts } from './given';
 import { isPdfPath } from '../pdf-text';
 import { isPicturePath } from '../pictures';
+import { isOfficePath } from '../office-files';
+import { officePort, readOffice } from './read-office';
 import { pdfPort, readPdf } from './read-pdf';
 import { ToolScope } from './scope';
 import { fail, McpToolResult, ok, refuse, VaultToolDeps } from './types';
@@ -69,7 +71,7 @@ export function sectionRange(
 }
 
 export async function vaultRead(
-  deps: Pick<VaultToolDeps, 'vault' | 'openDocs' | 'pdf'>,
+  deps: Pick<VaultToolDeps, 'vault' | 'openDocs' | 'pdf' | 'office'>,
   scope: ToolScope,
   args: Record<string, unknown>,
   { given, errandNames, signal, resultChars }: { readonly resultChars?: number; readonly given?: GivenTexts; readonly errandNames?: readonly string[]; readonly signal?: AbortSignal } = {},
@@ -87,6 +89,10 @@ export async function vaultRead(
   const pdf = isPdfPath(path) ? pdfPort(deps) : null;
   if (pdf !== null) {
     return readPdf(pdf, scope, { vault: target, path, chars: room.chars }, args, signal);
+  }
+  const office = isOfficePath(path) ? officePort(deps) : null;
+  if (office !== null) {
+    return readOffice(office, scope, { vault: target, path, chars: room.chars }, args, { shownLines: (text) => shownLines(path, text, args, room), ...(signal === undefined ? {} : { signal }) });
   }
   if (scope.looks && isPicturePath(path)) {
     return fail(`Error: ${path} is a picture. Look at it with vault_look.`);
@@ -115,27 +121,36 @@ export async function vaultRead(
   }
   // Of a chat what was said, not what its tools read (ADR-0226).
   const content = scope.isChat(target.id, path) ? spokenChat(current.text).lines.join('\n') : current.text;
-  const lines = content.split('\n');
-  // A file ends with a line break: the empty piece after it is not a line.
-  const total = lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
   const waiting = await waitingBeside(deps, scope, { vaultId: target.id, path, current });
   if (content === '') {
     return ok(`${path} is empty.${waiting}`);
   }
+  const shown = shownLines(path, content, args, room);
+  if ('error' in shown) {
+    return fail(shown.error);
+  }
+  given?.asked(args, target.id, path);
+  given?.part(target.id, path, content, shown.from, shown.last);
+  return ok(`${shown.text}${waiting}${errandsSeen(content, errandNames, shown.from, shown.last)}`);
+}
 
+/** The numbered lines a call asks for, with the last line that says how to go on. */
+function shownLines(path: string, content: string, args: Record<string, unknown>, room: ReturnType<typeof readRoom>): { readonly text: string; readonly from: number; readonly last: number } | { readonly error: string } {
+  const lines = content.split('\n');
+  // A file ends with a line break: the empty piece after it is not a line.
+  const total = lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
   let from = positiveInt(args['start_line']) ?? 1;
   let count = Math.min(room.lines, positiveInt(args['line_count']) ?? room.unasked);
   let section = '';
   if (typeof args['heading'] === 'string' && args['heading'].trim() !== '') {
     const range = sectionRange(content, args['heading']);
     if ('headings' in range) {
-      return fail(
-        range.headings.length === 0
-          ? `Error: ${path} has no headings — read it by line range instead.`
-          : `Error: no heading "${args['heading'].trim()}" in ${path}. Its headings: ${range.headings
-              .map((heading) => `"${heading}"`)
-              .join(', ')}.`,
-      );
+      return {
+        error:
+          range.headings.length === 0
+            ? `Error: ${path} has no headings — read it by line range instead.`
+            : `Error: no heading "${args['heading'].trim()}" in ${path}. Its headings: ${range.headings.map((heading) => `"${heading}"`).join(', ')}.`,
+      };
     }
     from = range.from;
     count = Math.min(room.lines, range.to - range.from + 1);
@@ -145,7 +160,7 @@ export async function vaultRead(
     }
   }
   if (from > total) {
-    return fail(`Error: ${path} has only ${total} lines — start_line ${from} is past its end.`);
+    return { error: `Error: ${path} has only ${total} lines — start_line ${from} is past its end.` };
   }
 
   const out: string[] = [];
@@ -162,12 +177,10 @@ export async function vaultRead(
     last = line;
   }
   const whole = from === 1 && last === total;
-  given?.asked(args, target.id, path);
-  given?.part(target.id, path, content, from, last);
   const footer = whole
     ? `[${path}${section} — all ${total} lines]`
     : last < total
       ? `[${path}${section} — lines ${from}–${last} of ${total}. Continue with start_line=${last + 1}.]`
       : `[${path}${section} — lines ${from}–${last} of ${total}, the end of the file.]`;
-  return ok(`${out.join('\n')}\n${footer}${waiting}${errandsSeen(content, errandNames, from, last)}`);
+  return { text: `${out.join('\n')}\n${footer}`, from, last };
 }

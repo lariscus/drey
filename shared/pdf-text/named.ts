@@ -1,4 +1,5 @@
 /** The line a PDF stands as in a message: what it is, never its text. The model reads that with `vault_read`. Prompt text. */
+import { sizeWords } from '../file-size';
 import { faultWords, whyNoText, withoutText } from './answer';
 import { isPdfPath, type PdfReading, type PdfWindow } from './types';
 
@@ -12,8 +13,6 @@ export const PDF_NAMED = `${BEGINNING}]`;
 
 /** Whether the text of the file at `path` in a message is such a line. A note may begin with the same words. */
 export const isPdfLine = (path: string, text: string): boolean => isPdfPath(path) && text.startsWith(BEGINNING);
-
-const sizeOf = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 const WITHOUT_TEXT = ' no text Drey can read: ';
 
@@ -32,7 +31,7 @@ export const PDF_ATTACHED = '[PDF, attached to this message as a file]';
 
 /** `bytes`: the size of the file, null where it is not known. */
 export function pdfLine(bytes: number | null, reading: PdfReading): string {
-  const size = bytes !== null ? `, ${sizeOf(bytes)}` : '';
+  const size = bytes !== null ? `, ${sizeWords(bytes)}` : '';
   if (reading.kind === 'unreadable') {
     return `${BEGINNING}${size}. It ${faultWords(reading.fault)}]`;
   }

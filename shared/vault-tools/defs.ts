@@ -229,6 +229,28 @@ export function forPdf(tool: McpToolDef): McpToolDef {
   return { ...tool, description: `${tool.description}${words}`, inputSchema: { ...tool.inputSchema, properties } };
 }
 
+/** What the reading tools say besides on a host that reads Word and Excel files. */
+const OFFICE_WORDS: Readonly<Record<string, string>> = {
+  [VAULT_READ.name]:
+    ' A Word document (.docx) is read as Markdown; comments and changes that are not accepted stand in it in brackets, each with its author. ' +
+    'A workbook (.xlsx) is read by its sheets, each row as `<row> | <column>: <value as shown> (=<formula>)`: the last line names the sheets and says how to go on.',
+  [VAULT_SEARCH.name]: ' Word and Excel files are not searched either: find one by its name.',
+};
+
+/** `tool` for a host that reads Word and Excel files. */
+export function forOffice(tool: McpToolDef): McpToolDef {
+  const words = OFFICE_WORDS[tool.name];
+  if (words === undefined) {
+    return tool;
+  }
+  const sheets = {
+    sheet: { type: 'string', description: 'Only for a workbook: the name of the sheet. Default the first ones, as many as fit.' },
+    range: { type: 'string', description: 'Only for a workbook: the cells of that sheet to return, e.g. "A1:F50" or "200:400" for whole rows.' },
+  };
+  const properties = tool.name === VAULT_READ.name ? { ...tool.inputSchema.properties, ...sheets } : tool.inputSchema.properties;
+  return { ...tool, description: `${tool.description}${words}`, inputSchema: { ...tool.inputSchema, properties } };
+}
+
 /** `vault_search` for a call that may look into the owner's chats (ADR-0226). */
 export function forChats(tool: McpToolDef): McpToolDef {
   if (tool.name !== VAULT_SEARCH.name) {

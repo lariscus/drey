@@ -4,7 +4,7 @@
  * The words for the model stand here too: this turn has one task and one place.
  */
 import { errandAt, errandNames, findErrands, type FoundErrand } from '../../../shared/errands';
-import { isPdfPath } from '../../../shared/pdf-text';
+import { isDescribedPath } from '../../../shared/described-file';
 import { errandsSeen } from '../../../shared/vault-tools';
 import type { AskFile, AskRequest } from '../shared/ask';
 import { foreignOf, judgeOne, type ReadJudge } from './replay-access.js';
@@ -76,7 +76,7 @@ export function errandBlock(note: AskFile, errand: FoundErrand, names: readonly 
 /** What is said of the files of an ordinary message that hold errands; '' when none does. */
 export function openErrands(files: readonly AskFile[], names: readonly string[]): string {
   return files
-    .filter(({ path }) => !isPdfPath(path)) // an errand is what stands in a document he writes himself
+    .filter(({ path }) => !isDescribedPath(path)) // an errand is what stands in a document he writes himself
     .flatMap(({ path, body }) => {
       const seen = errandsSeen(body, names).trim();
       return seen === '' ? [] : [`\`${path}\`: ${seen}`];

@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { pluginsOffByDefault } from '../plugins-off';
 
 /** Files as the fixtures take them: relative path to content. */
-export type Files = Readonly<Record<string, string>>;
+export type Files = Readonly<Record<string, string | Buffer>>;
 
 export function writeFiles(folder: string, files: Files): void {
   for (const [relativePath, content] of Object.entries(files)) {

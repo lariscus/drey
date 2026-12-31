@@ -32,6 +32,7 @@ import { AwayRuns } from './away-runs.js';
 import { UnreadChats } from './unread-chats.js';
 import { AssistantState, type AssistantPorts } from './state.js';
 import { createAssistantShared } from './assistant-shared.js';
+import { OFFICE_ENDINGS } from '../../../shared/office-files';
 import { STAGE_IMAGE_EXTENSIONS } from '../shared/stage.js';
 import { registerErrands } from './errands/index.js';
 import { registerDefaultPrompts } from './default-prompt-source.js';
@@ -167,8 +168,8 @@ const plugin: PluginRendererModule = {
     for (const renderer of assistantCardRenderers(api, shared, reports, viewChoices)) {
       api.conversations.registerCardRenderer(renderer);
     }
-    const files = createVaultFileCache(api, '.md', '.pdf');
-    // req-944 (SDK 1.169): the Web chip and the vault's notes and PDFs for `@`, on the base's composer seams.
+    const files = createVaultFileCache(api, '.md', '.pdf', ...OFFICE_ENDINGS.map((ending) => `.${ending}`));
+    // req-944 (SDK 1.169): the Web chip and the vault's notes, PDFs, Word and Excel files for `@`, on the base's composer seams.
     const offComposerSeams = registerComposerSeams(api, shared, files, profiles);
     const state = new AssistantState(ports, shared);
     // req-881 (SDK 1.164): the skills and prompt files in the `/` menu; a chat's commands are the base host's.

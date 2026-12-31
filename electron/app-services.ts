@@ -8,7 +8,8 @@ import { ownerName } from './owner-name';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
 import { DailyNoteManager } from './daily-note';
-import { attachedPdfLine, PDF_MAX_BYTES } from '../shared/pdf-text';
+import { attachedOfficeLine, OFFICE_MAX_BYTES, type OfficeReader, type OfficeReading, type OfficeWindow } from '../shared/office-files';
+import { attachedPdfLine, isPdfPath, PDF_MAX_BYTES, type PdfReader, type PdfReading, type PdfWindow } from '../shared/pdf-text';
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
@@ -23,7 +24,8 @@ import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, Vault
 import { noteMcpKeyUse } from './mcp-keys';
 import type { ClosedToTools } from '../shared/vault-tools';
 import { isLinked, judgeOutside } from './access/outside-path';
-import { PdfProcess } from './pdf-text/pdf-process';
+import { FileProcess } from './file-program/file-process';
+import { OfficeFiles } from './office-write/office-files';
 import { ReadPoint } from './access/read-point';
 import { AssistantToolbox, McpClientManager, createMcpClientManager } from './mcp-client';
 import { BlockedSitesFile } from './web-tabs/blocked-sites-file';
@@ -294,8 +296,10 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     moved: async (from, to) => void (await Promise.all([changeSteps.rename(from, to), skills.shelf.rename(from, to)])),
     gone: async (at) => void (await Promise.all([changeSteps.forget(at), skills.shelf.forget(at)])),
   });
-  // A PDF is read in a program of its own, never here: it may be anybody's.
-  const pdfs = new PdfProcess(path.join(__dirname, 'pdf-text', 'pdf-program.js').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'));
+  // A PDF, a Word or an Excel file is read in a program of its own, never here: it may be anybody's.
+  const programFile = (...at: string[]): string => path.join(__dirname, ...at).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
+  const pdfs: PdfReader = new FileProcess<PdfWindow, PdfReading>(programFile('pdf-text', 'pdf-program.js'), PDF_MAX_BYTES);
+  const officeFiles: OfficeReader = new FileProcess<OfficeWindow, OfficeReading>(programFile('office-read', 'office-program.js'), OFFICE_MAX_BYTES);
   // Nor is a picture: it is drawn anew in a window nobody sees, before a model is shown it.
   const pictures = new ModelPictures({
     page: deskDistDir,
@@ -308,6 +312,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const vaultTools = new VaultTools({
     vault: toolVault,
     pdf: pdfs,
+    office: { reader: officeFiles, maker: new OfficeFiles() },
     pictures: pictures.maker,
     steps: changeSteps,
     wroteAfterForeign: (note, sources) => skills.shelf.noteForeign(note, sources),
@@ -504,7 +509,10 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     access: (mayReadPrivate) => readPoint.access(mayReadPrivate),
     realPath: (vaultId, path) => vaultManager.realPath(path, vaultId),
     readFile: async (vaultId, path) => (await vaultManager.readFile(path, vaultId, { singleLink: true })).content,
-    pdfLine: (vaultId, path, signal) => attachedPdfLine(pdfs, () => vaultManager.readBytes(path, vaultId, PDF_MAX_BYTES), signal),
+    fileLine: (vaultId, path, signal) =>
+      isPdfPath(path)
+        ? attachedPdfLine(pdfs, () => vaultManager.readBytes(path, vaultId, PDF_MAX_BYTES), signal)
+        : attachedOfficeLine(officeFiles, { path, load: () => vaultManager.readBytes(path, vaultId, OFFICE_MAX_BYTES) }, signal),
     otherNames: async (vaultId, path) => {
       const absolute = vaultManager.resolveAssetPath(path, vaultId);
       return absolute === null || isLinked(absolute);

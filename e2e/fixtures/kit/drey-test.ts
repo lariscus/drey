@@ -47,7 +47,7 @@ export interface DreyFixtures {
    * indexes (tasks/tags) and the file tree see them from the first build,
    * with no in-app refresh needed. `null`: no vault at all, the first start of a new user.
    */
-  seedVault: Record<string, string> | null;
+  seedVault: Record<string, string | Buffer> | null;
   /**
    * More registered vaults next to the seeded one: `{ vaultName: { relativePath:
    * content } }`, created under the test's output dir and registered (ids

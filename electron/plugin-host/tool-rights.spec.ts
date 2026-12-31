@@ -28,6 +28,8 @@ const RIGHTS: Readonly<Record<string, 'reads' | 'notes' | 'comments' | 'web' | '
   vault_drawing_change: 'notes',
   vault_drawing_create: 'notes',
   vault_calendar_file: 'notes',
+  vault_word_create: 'notes',
+  vault_excel_create: 'notes',
   errand_write: 'notes',
   vault_comments: 'reads',
   vault_comment_add: 'comments',
@@ -68,8 +70,8 @@ describe('the right each tool of Pia rests on', () => {
   });
 
   it('holds for the vault set: with Read only none that writes is there, and none that reads is missing', () => {
-    const vault = { listVaults: () => [{ id: 'v1', name: 'Home', path: '/v', exists: true, active: true }], getActiveVaultId: () => 'v1', saveAsset: async () => '' };
-    const tools = new VaultTools({ vault, getSearchProvider: () => null, getConfig: () => ({ mcp: { yolo: false } }), drawings: () => ({}), pictures: {} } as unknown as VaultToolDeps);
+    const vault = { listVaults: () => [{ id: 'v1', name: 'Home', path: '/v', exists: true, active: true }], getActiveVaultId: () => 'v1', saveAsset: async () => '', createBytes: async () => true };
+    const tools = new VaultTools({ vault, getSearchProvider: () => null, getConfig: () => ({ mcp: { yolo: false } }), drawings: () => ({}), pictures: {}, office: { maker: {} } } as unknown as VaultToolDeps);
     const offered = (write: 'off' | 'auto') => tools.toolSpecs({ write, scope: ['v1'], steps: {}, suggest: {}, insert: {}, errandNames: [] } as unknown as VaultCallOptions);
     const [all, less] = [offered('auto'), offered('off').map(({ name }) => name)];
     expect(all.map(({ name }) => name).filter((name) => !less.includes(name)).sort()).toEqual(resting('notes').filter((name) => VAULT_TOOL_NAMES.has(name) && name !== 'errand_write').sort());

@@ -24,6 +24,7 @@ export const E2E_BLOCKS = {
   'assistant-long-chat.spec.ts': ['plugin:assistant', 'base'],
   'assistant-opens.spec.ts': ['plugin:assistant', 'base'],
   'assistant-own-tabs.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
+  'assistant-office.spec.ts': ['plugin:assistant', 'base'],
   'assistant-pdf.spec.ts': ['plugin:assistant', 'base'],
   'assistant-pictures.spec.ts': ['plugin:assistant', 'base'],
   'assistant-web-picture.spec.ts': ['plugin:assistant', 'base'],
