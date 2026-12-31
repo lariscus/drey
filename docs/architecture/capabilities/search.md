@@ -625,8 +625,8 @@ A note saved between two rounds is judged by the rules that the last round read.
 | **An index holds nothing that is not in the notes, and is not written to disk.** | It could be wrong after the notes have changed outside Drey. | *Nothing.* |
 | **An index reads all notes only through `sweepNotes`.** | Each further loop would read the whole vault once more. | *Nothing* for the rule. `note-sweeper.spec.ts` checks that a shared round reads each note once. |
 | **A save or a deletion during a round beats the round.** | The old text would come back. | `swept-note-index.spec.ts` |
-| **The changes of one vault are taken in order.** | A deleted note would stay in the index. | `shown-vault.spec.ts`, `first-round.spec.ts` of Search, Tasks and Backlinks |
-| **A vault outside the open workspace gets no index.** | A search over the whole workspace would show foreign notes. | `other-workspace.spec.ts` of Search, Tasks and Backlinks |
+| **The changes of one vault are taken in order.** | A deleted note would stay in the index. | `shown-vault.spec.ts`, `first-round.spec.ts` of Search and Backlinks, `tasks-main.spec.ts` |
+| **A vault outside the open workspace gets no index.** | A search over the whole workspace would show foreign notes. | `other-workspace.spec.ts` of Search and Backlinks, `tasks-main.spec.ts` |
 | **The Search panel never says "No matches" while an index is being built or something could not be read.** | The owner would believe that the note does not exist. | `find-panel.spec.ts` |
 | **After a switch no search finds a note of the workspace that was left.** | The owner would see, or replace, text in the wrong project. | `shown-indexes.spec.ts`, `other-workspace.spec.ts` of Search |
 | **What git ignores is judged in one place, `GitIgnoredPaths`.** | Drey, Drey Service and the phone would find different notes. | `git-ignored-paths.spec.ts` and `vault-listing.spec.ts` for the rules; *nothing* stops another walk from judging for itself |

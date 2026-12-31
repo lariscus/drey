@@ -1,146 +1,83 @@
-/**
- * The `Mod+Enter` checkbox toggle (was `src/app/editor/markdown-commands.ts`
- * `toggleTaskDone`): flips the checkbox of every line the selection
- * touches, upgrades a bare list item to a checkbox, and turns any other
- * non-empty line into a checkbox item.
- *
- * Built from the HOST's CodeMirror module instances only (`api.editor.cm`,
- * ADR-0044 rule 1); the @codemirror imports below are type-only.
- */
-import type { ChangeSpec } from '@codemirror/state';
+import type { ChangeSpec, Line, Text, Transaction, TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { CodeMirrorModules } from '../../../shared/plugin-api/renderer';
-import { LIST_MARKER, syncCompletionDateOnLineText } from '../shared/tasks.js';
+import { dateTickedLine, LIST_MARKER } from '../shared/task-line.js';
 
-const TASK_RE = new RegExp(String.raw`^(\s*${LIST_MARKER}\s+)\[( |x|X)\]\s`);
-const LIST_RE = new RegExp(String.raw`^(\s*${LIST_MARKER}\s+)`);
+/** 1 = up to the text or the box, 2 = what is in the box. */
+const LIST_ITEM = new RegExp(String.raw`^(\s*${LIST_MARKER}\s+)(?:\[([ xX])\]\s)?`);
 
-/** The surface the user focused last -- the Selection-menu row targets it. */
-let focusedView: EditorView | null = null;
-
-/**
- * The extension: the `Mod+Enter` keymap plus a focus tracker so the
- * Selection-menu row can act on the surface the user last had focused
- * (the same "EditTargetService last saw focused" semantics the base menu
- * row had).
- */
-export function taskToggleExtension(cm: CodeMirrorModules): unknown {
-  const trackFocus = cm.view.EditorView.domEventHandlers({
-    focus: (_event, view) => {
-      focusedView = view;
-      return false;
-    },
-  });
-  const modEnter = cm.view.keymap.of([
-    { key: 'Mod-Enter', run: (view) => toggleTaskDone(cm, view) },
-  ]);
-  return [trackFocus, modEnter, completionDateSync(cm)];
+/** Ctrl+Enter, and the completion date that goes with every box the editor ticks. `run` does the same for the menu. */
+export function taskToggle(cm: CodeMirrorModules): { readonly extension: unknown; run(): void } {
+  const { EditorView: View, keymap } = cm.view;
+  /** The menu takes the focus away, so the editor that had it last is meant. */
+  let focused: EditorView | null = null;
+  return {
+    extension: [
+      View.domEventHandlers({ focus: (_event, view) => void (focused = view) }),
+      keymap.of([{ key: 'Mod-Enter', run: toggleTasks }]),
+      cm.state.EditorState.transactionFilter.of(withDates),
+    ],
+    run: () => focused !== null && toggleTasks(focused),
+  };
 }
 
-/**
- * Keeps the completion date in step with every editor checkbox toggle
- * (57d): `Mod+Enter` here and the base Live Preview checkbox click both
- * tag their transaction `input.toggleTask…`; this filter appends the
- * `✅ today` stamp (or its removal) to that same transaction, so the flip
- * and the date are one undo step — the same line shape the Tasks panel's
- * row toggle writes through `setDoneOnLine`.
- */
-function completionDateSync(cm: CodeMirrorModules): unknown {
-  return cm.state.EditorState.transactionFilter.of((tr) => {
-    if (!tr.docChanged || !tr.isUserEvent('input.toggleTask')) {
-      return tr;
+/** Every line the ranges touch, once. */
+function linesOf(doc: Text, ranges: readonly { readonly from: number; readonly to: number }[]): Line[] {
+  const numbers = new Set<number>();
+  for (const { from, to } of ranges) {
+    for (let at = doc.lineAt(from).number; at <= doc.lineAt(to).number; at++) {
+      numbers.add(at);
     }
-    const changes: ChangeSpec[] = [];
-    const seen = new Set<number>();
-    tr.changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
-      const first = tr.newDoc.lineAt(fromB).number;
-      const last = tr.newDoc.lineAt(toB).number;
-      for (let n = first; n <= last; n++) {
-        if (seen.has(n)) {
-          continue;
-        }
-        seen.add(n);
-        const line = tr.newDoc.line(n);
-        const next = syncCompletionDateOnLineText(line.text);
-        if (next === line.text) {
-          continue;
-        }
-        // The minimal splice, so the caret keeps its place on the line.
-        let prefix = 0;
-        const max = Math.min(line.text.length, next.length);
-        while (prefix < max && line.text[prefix] === next[prefix]) {
-          prefix++;
-        }
-        let suffix = 0;
-        while (
-          suffix < max - prefix &&
-          line.text[line.text.length - 1 - suffix] === next[next.length - 1 - suffix]
-        ) {
-          suffix++;
-        }
-        changes.push({
-          from: line.from + prefix,
-          to: line.to - suffix,
-          insert: next.slice(prefix, next.length - suffix),
-        });
-      }
-    });
-    return changes.length === 0 ? tr : [tr, { changes, sequential: true }];
-  });
+  }
+  return [...numbers].map((at) => doc.line(at));
 }
 
-/** Toggles the task boxes on the selected line(s) of `view`. */
-export function toggleTaskDone(cm: CodeMirrorModules, view: EditorView): boolean {
-  // A read-only surface (the reading view, D-100: it can hold focus now) takes no toggle.
-  if (view.state.readOnly) {
-    return false;
-  }
-  const changes: ChangeSpec[] = [];
-  const seen = new Set<number>();
-
-  for (const range of view.state.selection.ranges) {
-    const firstLine = view.state.doc.lineAt(range.from).number;
-    const lastLine = view.state.doc.lineAt(range.to).number;
-    for (let n = firstLine; n <= lastLine; n++) {
-      if (seen.has(n)) {
-        continue;
-      }
-      seen.add(n);
-      const line = view.state.doc.line(n);
-      const task = TASK_RE.exec(line.text);
-      if (task) {
-        const boxStart = line.from + task[1].length + 1;
-        const checked = task[2] === ' ' ? 'x' : ' ';
-        changes.push({ from: boxStart, to: boxStart + 1, insert: checked });
-        continue;
-      }
-      const list = LIST_RE.exec(line.text);
-      if (list) {
-        const insertAt = line.from + list[1].length;
-        changes.push({ from: insertAt, insert: '[ ] ' });
-        continue;
-      }
-      if (line.text.trim() === '') {
-        continue;
-      }
-      changes.push({ from: line.from, insert: '- [ ] ' });
-    }
-  }
-
+/** Ticks or clears the boxes of the selected lines; a line without one gets one. */
+function toggleTasks(view: EditorView): boolean {
+  const { state } = view;
+  const changes = state.readOnly ? [] : linesOf(state.doc, state.selection.ranges).flatMap(toggled);
   if (changes.length === 0) {
     return false;
   }
-  view.dispatch(
-    view.state.update({
-      changes,
-      scrollIntoView: true,
-      userEvent: 'input.toggleTask',
-    }),
-  );
+  view.dispatch({ changes, scrollIntoView: true, userEvent: 'input.toggleTask' });
   return true;
 }
 
-/** The Selection-menu row: act on the last focused surface, if any. */
-export function toggleInFocusedSurface(cm: CodeMirrorModules): boolean {
-  return focusedView !== null && toggleTaskDone(cm, focusedView);
+function toggled({ from, text }: Line): ChangeSpec[] {
+  const [, start, box] = LIST_ITEM.exec(text) ?? [];
+  if (start === undefined) {
+    return text.trim() === '' ? [] : [{ from, insert: '- [ ] ' }];
+  }
+  const at = from + start.length;
+  return [
+    box === undefined ? { from: at, insert: '[ ] ' } : { from: at + 1, to: at + 2, insert: box === ' ' ? 'x' : ' ' },
+  ];
+}
+
+/** Adds the date to the step that ticked a box, or takes it off: here, or at a click on a box in Live Preview. */
+function withDates(tr: Transaction): TransactionSpec | readonly TransactionSpec[] {
+  if (!tr.docChanged || !tr.isUserEvent('input.toggleTask')) {
+    return tr;
+  }
+  const touched: { from: number; to: number }[] = [];
+  tr.changes.iterChangedRanges((_fromA, _toA, from, to) => touched.push({ from, to }));
+  const changes = linesOf(tr.newDoc, touched).flatMap((line) => difference(line, dateTickedLine(line.text)));
+  return changes.length === 0 ? tr : [tr, { changes, sequential: true }];
+}
+
+/** Only what differs is written, so the caret keeps its place on the line. */
+function difference({ from, to, text }: Line, next: string): ChangeSpec[] {
+  if (next === text) {
+    return [];
+  }
+  const shorter = Math.min(text.length, next.length);
+  let start = 0;
+  while (start < shorter && text[start] === next[start]) {
+    start++;
+  }
+  let end = 0;
+  while (end < shorter - start && text.at(-1 - end) === next.at(-1 - end)) {
+    end++;
+  }
+  return [{ from: from + start, to: to - end, insert: next.slice(start, next.length - end) }];
 }

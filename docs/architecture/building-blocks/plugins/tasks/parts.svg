@@ -22,7 +22,7 @@
 <text x="182.7" y="195" font-size="15" text-anchor="middle" font-weight="600">TasksPanel</text>
 <text x="182.7" y="213" font-size="13" text-anchor="middle" fill="#52606D">filter, scope and list</text>
 <rect x="341.3" y="168" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="488" y="195" font-size="15" text-anchor="middle" font-weight="600">taskToggleExtension</text>
+<text x="488" y="195" font-size="15" text-anchor="middle" font-weight="600">taskToggle</text>
 <text x="488" y="213" font-size="13" text-anchor="middle" fill="#52606D">tick a line, pick dates and priorities</text>
 <rect x="646.7" y="168" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="793.3" y="195" font-size="15" text-anchor="middle" font-weight="600">startReminders</text>

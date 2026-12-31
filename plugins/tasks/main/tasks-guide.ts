@@ -1,4 +1,7 @@
-/** The guide `tasks` (ADR-0175): how a task is written, after the grammar in `plugins/tasks/shared/tasks.ts`. Prompt text. */
+/**
+ * The guide `tasks` (ADR-0175): how a task is written, after the grammar in `plugins/tasks/shared/task-line.ts`. Prompt
+ * text.
+ */
 import type { PluginGuide } from '../../../shared/plugin-api';
 
 const TEXT = `# Tasks
@@ -21,6 +24,8 @@ A task is one line in a note. There is no other place for it: the Tasks panel li
 
 When the owner asks to mark one as done, change only its line, and leave its words as they are.`;
 
-export function tasksGuide(): PluginGuide {
-  return { id: 'tasks', when: 'how a task is written in a note: box, due date, priority, done', text: () => TEXT };
-}
+export const tasksGuide: PluginGuide = {
+  id: 'tasks',
+  when: 'how a task is written in a note: box, due date, priority, done',
+  text: () => TEXT,
+};

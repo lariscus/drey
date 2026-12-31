@@ -6,7 +6,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
 }
 
 /** A button of the panel; `label` is its tooltip and what a screen reader says where it shows no text of its own. */
-export function button(className: string, onClick: (button: HTMLButtonElement) => void, label?: string): HTMLButtonElement {
+export function button(
+  className: string,
+  onClick: (button: HTMLButtonElement) => void,
+  label?: string,
+): HTMLButtonElement {
   const node = el('button', className);
   node.type = 'button';
   if (label !== undefined) {

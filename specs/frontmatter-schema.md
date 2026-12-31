@@ -91,7 +91,7 @@ updated: '2026-09-05T14:32:00'
   emojis stay human-legible annotations — unlike the rejected
   `#task/id:` scheme, they carry no opaque ids, and notes remain fully
   interoperable with Obsidian's Tasks plugin. Grammar:
-  `plugins/tasks/shared/tasks.ts`.
+  `plugins/tasks/shared/task-line.ts`.
 - **Completion date** (Obsidian-Tasks compatible): a
   completed task line carries `✅ YYYY-MM-DD`. Unlike the due date it is
   **written by the app**: every done toggle (Tasks panel row, the

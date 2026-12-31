@@ -2,7 +2,7 @@ above: Shell: shows the panel in a dock | Vault toolset: lists tasks for models 
 Drey / Plugins / Tasks
   In the window [entry]
     TasksPanel: filter, scope and list
-    taskToggleExtension: tick a line, pick dates and priorities
+    taskToggle: tick a line, pick dates and priorities
     startReminders: one notification a day about due tasks
   --
   In the main process

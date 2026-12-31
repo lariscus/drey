@@ -1,50 +1,30 @@
-import type { OpenTabChange } from '../../../shared/change-in-tab';
-import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
+import type { MainPluginContext, MainPluginModule, SdkTaskRecord } from '../../../shared/plugin-api';
 import { rereadNote, shownVaultRounds, unreadNames } from '../../../shared/shown-indexes';
 import { shownVaultQueue } from '../../../shared/shown-vault';
 import { unindexedVaults, unreadPlacesOf } from '../../../shared/swept-note-index';
-import { TaskIndex } from './task-index';
-import { changeTask } from './change-task';
-import { createTaskQueryProvider } from './task-provider';
-import { tasksGuide } from './tasks-guide';
-import type { TaskChange } from '../shared/task-change';
+import type { TaskChange } from '../shared/task-line';
 import type { TaskRecord } from '../shared/tasks';
+import { changeTask } from './change-task';
+import { TaskIndex } from './task-index';
+import { queryTasks } from './task-provider';
+import { tasksGuide } from './tasks-guide';
 
 /**
- * The Tasks plugin's main entry (ADR-0033, converted in ADR-0044,
- * per-vault since milestone 34): owns one task index per registered vault
- * and keeps them current through the save-hook and vault-change registries.
- * Since SDK 1.11 it also registers the base `TaskQueryProvider` — the
- * assistant's `tasks_list` tool and MCP `tasks_list` read (and complete)
- * through it; the grammar stays plugin-local.
+ * The main half: the index of all tasks, kept current, and what the panel and a model read from it and change in a
+ * closed note.
  */
 const plugin: MainPluginModule = {
   async activate(ctx: MainPluginContext) {
-    const index = new TaskIndex(
-      (request) => ctx.vault.sweepNotes(request),
-      () => [ctx.appConfig.get().templates.dir, ctx.appConfig.get().templates.promptsDir],
-    );
+    const index = new TaskIndex(ctx);
+    /** The panel reads its list again. */
+    const announce = (): void => ctx.ipc.emit('index-updated', { tasks: index.all().length });
 
-    /** Every push point: the panel re-pulls its vault / all-vaults list. */
-    const announce = (): void => {
-      ctx.ipc.emit('index-updated', { tasks: index.all().length });
-    };
+    const vaultIds = async (only?: string): Promise<string[]> =>
+      (await ctx.vault.listVaults()).map(({ id }) => id).filter((id) => only === undefined || id === only);
 
-    const ports = {
-      openTab: (path: string, vaultId: string) => ctx.vault.openTab(path, { vaultId }),
-      writeOpenTab: (path: string, change: OpenTabChange, vaultId: string) => ctx.vault.writeOpenTab(path, change, { vaultId }),
-      rewrite: (path: string, change: (text: string) => string | null, vaultId: string) =>
-        ctx.vault.rewrite(path, change, { vaultId }),
-      reindex: (vaultId: string, path: string, content: string) => index.reindexFile(vaultId, path, content),
-      announce,
-    };
-    /** The active workspace's vaults a query covers. */
-    const coveredIds = async (vaultId?: string): Promise<string[]> =>
-      (await ctx.vault.listVaults()).filter((v) => vaultId === undefined || v.id === vaultId).map((v) => v.id);
-
-    /** Waits for their first round; the ids of those that could not be indexed. */
+    /** Waits for the first round; the ids of the vaults that could not be indexed. */
     const whenIndexed = async (vaultId?: string): Promise<string[]> => {
-      const ids = await coveredIds(vaultId);
+      const ids = await vaultIds(vaultId);
       const waits = ids.some((id) => index.state(id) !== 'ready');
       const failed = await unindexedVaults(ids, (id) => index.ready(id));
       if (waits) {
@@ -52,10 +32,23 @@ const plugin: MainPluginModule = {
       }
       return failed;
     };
-    ctx.tasks.registerTaskQuery(createTaskQueryProvider({ ...ports, all: () => index.all(), whenIndexed, unread: async (vaultId) => unreadPlacesOf(await coveredIds(vaultId), index) }));
 
-    ctx.guides.register(tasksGuide());
+    // The index learns the new text at once, so a question right after the change is answered from it.
+    const change = (task: TaskRecord, how: TaskChange): Promise<TaskRecord> =>
+      changeTask(ctx.vault, task, how, (content) => {
+        index.reindexFile(task.vaultId, task.path, content);
+        announce();
+      });
 
+    ctx.tasks.registerTaskQuery({
+      whenIndexed,
+      unread: async (vaultId) => unreadPlacesOf(await vaultIds(vaultId), index),
+      query: async (options) => queryTasks(index.all(), options),
+      setDone: async (task: SdkTaskRecord, done) => ({ ...(await change(task, { kind: 'done', done })), done }),
+    });
+    ctx.guides.register(tasksGuide);
+
+    ctx.ipc.handle('list', () => index.all());
     // The panel does not wait: it shows what there is, says so, and pulls again on `index-updated`.
     ctx.ipc.handle('index-state', async () => {
       const vaults = await ctx.vault.listVaults();
@@ -63,20 +56,20 @@ const plugin: MainPluginModule = {
       if (building) {
         void whenIndexed();
       }
-      // By vault: the panel shows them for the scope it is in.
-      const unread = Object.fromEntries(
-        vaults.map((vault) => [vault.id, unreadNames([vault], index, (count) => ctx.i18n.t('search.unread_more', { count }))]).filter(([, names]) => names!.length > 0),
-      ) as Record<string, string[]>;
-      return { building, unread };
+      const names = vaults.map(
+        (vault) =>
+          [vault.id, unreadNames([vault], index, (count) => ctx.i18n.t('search.unread_more', { count }))] as const,
+      );
+      return { building, unread: Object.fromEntries(names.filter(([, unread]) => unread.length > 0)) };
     });
-
-    ctx.ipc.handle('ignored-notes', async (payload) => index.ignoredAmong((payload as { notes: readonly { vaultId: string; path: string }[] }).notes));
-
+    ctx.ipc.handle('ignored-notes', async (payload) =>
+      index.ignoredAmong((payload as { notes: readonly { vaultId: string; path: string }[] }).notes),
+    );
     // The panel's change of a task in a note that is not open: whether it was made.
     ctx.ipc.handle('change', async (payload): Promise<boolean> => {
-      const { task, change } = payload as { task: TaskRecord; change: TaskChange };
+      const { task, change: how } = payload as { task: TaskRecord; change: TaskChange };
       try {
-        await changeTask(ports, task, change);
+        await change(task, how);
         return true;
       } catch (error) {
         ctx.log(`task not changed: ${error instanceof Error ? error.message : String(error)}`);
@@ -84,69 +77,37 @@ const plugin: MainPluginModule = {
       }
     });
 
-    // note:save -> incremental re-index of that vault's map (the
-    // `templates/` exclusion lives in the index). Fires for EVERY vault —
-    // the per-vault maps made the old mirror-the-active-vault guard
-    // (`indexVaultId`) unnecessary.
-    const inOrder = shownVaultQueue(ctx.vault, (message) => ctx.log(message, 'error'));
-    ctx.save.onNoteSaved((event) => {
-      inOrder(event.vaultId, () => {
-        index.reindexFile(event.vaultId, event.path, event.content);
-        announce();
-      });
-    });
-
-    // Vault lifecycle. Scoped events (`vaultId` present) touch exactly that
-    // vault's map; the registry-level round (a vault-less `refresh`, a
-    // rename — content moved in or out of index scope) rebuilds every vault
-    // and drops the indexes of unregistered ones.
-    const rebuildAll = shownVaultRounds(ctx.vault, index, announce);
-
-    ctx.vault.onChanged((event) => {
-      const { vaultId } = event;
-      if (event.kind === 'delete' && event.path !== undefined && vaultId !== undefined) {
-        const gone = event.path;
-        inOrder(vaultId, () => {
-          index.removeFile(vaultId, gone);
-          announce();
-        });
-        return;
-      }
-      if (event.kind === 'write' && event.path !== undefined && vaultId !== undefined) {
-        // A raw vault write (a task changed in a closed note, an MCP write)
-        // bypasses note:save -- re-read just that file.
-        const { path } = event;
-        // The renderer's vault:changed pull can outrun this async
-        // re-read and render a stale row: the push after the
-        // mutation lets it re-pull the settled state.
-        inOrder(vaultId, () => rereadNote(ctx.vault, index, { vaultId, path }).then(announce));
-        return;
-      }
-      // A round scoped to one vault (a rename, a folder delete, a copy)
-      // re-sweeps that vault alone (D-161); a vault-less round is the
-      // registry's and rebuilds every vault.
-      if (vaultId !== undefined) {
-        inOrder(vaultId, () => {
-          void index.requestRebuild(vaultId, { force: event.force === true }).then(() => announce());
-        });
-        return;
-      }
-      void rebuildAll(event.force === true);
-    });
-
-    // The renderer panel's vault / all-vaults list: every record carries
-    // its `vaultId`; the panel scopes client-side (the active vault is
-    // resolved there at pull time).
-    ctx.ipc.handle('list', () => index.all());
-
+    keepCurrent(ctx, index, announce);
+    // No first round here: a scan of all notes must not hold up the start. The `refresh` that follows it begins one.
     ctx.log('activated');
-
-    // No initial build here: activation must not block on a full-vault
-    // scan. The registry-level refresh round that follows activation (the
-    // vault-less `refresh` above) kicks off the boot builds in the
-    // background; each finished sweep pushes `index-updated` so the
-    // renderer re-pulls the list.
   },
 };
+
+/** Saves, writes and deletes touch one note, a round of one vault that vault, and any other round all of them. */
+function keepCurrent(ctx: MainPluginContext, index: TaskIndex, announce: () => void): void {
+  const inOrder = shownVaultQueue(ctx.vault, (message) => ctx.log(message, 'error'));
+  const rebuildAll = shownVaultRounds(ctx.vault, index, announce);
+  ctx.save.onNoteSaved(({ vaultId, path, content }) =>
+    inOrder(vaultId, () => {
+      index.reindexFile(vaultId, path, content);
+      announce();
+    }),
+  );
+  ctx.vault.onChanged(({ kind, vaultId, path, force }) => {
+    if (vaultId === undefined) {
+      void rebuildAll(force === true);
+    } else if (kind === 'delete' && path !== undefined) {
+      inOrder(vaultId, () => {
+        index.removeFile(vaultId, path);
+        announce();
+      });
+    } else if (kind === 'write' && path !== undefined) {
+      inOrder(vaultId, () => rereadNote(ctx.vault, index, { vaultId, path }).then(announce));
+    } else {
+      // Not waited for: what comes after a round need not wait until it read the whole vault.
+      inOrder(vaultId, () => void index.requestRebuild(vaultId, { force: force === true }).then(announce));
+    }
+  });
+}
 
 export default plugin;
