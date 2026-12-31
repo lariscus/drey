@@ -1,6 +1,6 @@
 /**
  * Local plugin installation from a .zip package: the Settings →
- * All plugins "Install from file…" flow and the matching Remove for
+ * All plugins "From file…" flow and the matching Remove for
  * user-installed plugins.
  *
  * A package is the zip of a built plugin folder — `plugin.json` at the
@@ -106,7 +106,12 @@ export class PluginInstaller {
       return err('io', `Could not read "${path.basename(zipPath)}": ${asString(error)}`);
     }
 
-    return readPackage(archive, path.basename(zipPath), {
+    return this.judge(archive, path.basename(zipPath));
+  }
+
+  /** The same for a package that is in memory; `name` is what a message calls it. */
+  judge(archive: Buffer, name: string): ReadPackage | { readonly problem: PackageProblem } {
+    return readPackage(archive, name, {
       versions: hostVersions(this.deps.dreyVersion),
       isBuiltin: (id) => this.deps.pluginHost.pluginById(id)?.builtin === true,
     });

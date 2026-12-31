@@ -96,6 +96,7 @@ flowchart LR
     OM["Map pictures (OpenStreetMap)"]
     VS["Voice sources (GitHub, Hugging Face, npm registry)"]
     BT["Build tools for plugins (nodejs.org, npm registry, GitHub)"]
+    PL["Publisher's plugins (a private repository on GitHub)"]
     OS["Operating system and other programs"]
     OW -->|writes, searches, asks| D
     PA -->|plugin packages| D
@@ -109,10 +110,11 @@ flowchart LR
     D -.->|squares of a map, after a press| OM
     D -.->|listed files, on a press| VS
     D -.->|Node, packages, on a press| BT
+    D -.->|list; a package, on a press| PL
     D <-->|files, trash, file associations| OS
 ```
 
-Dashed lines exist only after the owner switched the feature on or pressed for it, or for the update check, which runs by itself.
+Dashed lines exist only after the owner switched the feature on or pressed for it, or for the update check and the look at the publisher's list, which run by themselves.
 
 | Neighbour | What crosses the boundary | Direction and who starts | Contract |
 |---|---|---|---|
@@ -127,6 +129,7 @@ Dashed lines exist only after the owner switched the feature on or pressed for i
 | Map pictures | The squares of the map the owner looks at, and Drey's name and version | The window, after a press or the owner's setting | [ADR-0229](../09_architecture_decisions/0229-a-note-draws-a-map-of-places-from-openstreetmap-after-a-press.md) |
 | Voice sources | The speech program, its voices and the speech recognition, from fixed lists | The owner presses *Install* | [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) |
 | Build tools for plugins | Node, the packages of the dev kit's lock file and the Electron a plugin is tried in, as far as they are missing | The owner presses *Create plugin* | [ADR-0197](../09_architecture_decisions/0197-drey-makes-a-plugin-project-and-a-plugin-may-ask-for-an-installation.md) |
+| Publisher's plugins | The list of the publisher's plugins; on the owner's word a package. The owner's Git fetches both with its own sign-in | Drey starts the look | [Plugin list](../../specs/plugin-list.md), [ADR-0233](../09_architecture_decisions/0233-drey-offers-the-publishers-own-plugins-from-a-private-repository.md) |
 | Operating system and other programs | Files handed to Drey, documents handed back to their own program, the trash, dictation | Either side | [ADR-0066](../09_architecture_decisions/0066-office-documents-open-in-their-own-program.md) |
 
 Crew is delivered on its own and has its own document. Drey Service is Drey's own background process, and Crew runs in it as a part (chapter 7). The plugins delivered with Drey are not neighbours: they are building blocks (chapter 5). Their own neighbours (git, Blender, the shells they start) are reached through them and appear here as the operating system and other programs. What Crew takes from the core is explained in its own document.
@@ -252,7 +255,7 @@ Each paragraph says what a block is responsible for and what stays outside. The 
 *Components:* `McpHttpTransport`, the HTTP endpoint; a bridge for clients that start a process; `createVaultMcpServer`, the protocol; `PluginMcpTools`; `McpWriteBridge` and `ToolApprovalBridge`, which ask the owner; `syncMcpHttpTransport`, the switch.
 
 **[Plugin host](building-blocks/plugin-host/README.md).** Finds plugins, checks and starts them, and gives each one its own limited interface to the core. It exists in both processes. It keeps registries of its own, such as the one for kinds of tabs, and fills those of the Shell and the conversation core. A plugin that fails while it starts is set aside, and the others go on.
-*Components:* in the window `PluginHostService`, `PluginApiFactory`, registries such as `DocKindRegistry`, and `PluginWidgetHost`; in the main process `discoverPlugins`, `PluginInstaller`, `AskedInstalls`, `PluginProjects`, `PluginHost`, the context with `buildVaultContext` and `buildLlmContext`, and registries such as `DocumentRoutes`; between them the plugin SDK.
+*Components:* in the window `PluginHostService`, `PluginApiFactory`, registries such as `DocKindRegistry`, and `PluginWidgetHost`; in the main process `discoverPlugins`, `PluginInstaller`, `AskedInstalls`, `OfferedPlugins`, `PluginProjects`, `PluginHost`, the context with `buildVaultContext` and `buildLlmContext`, and registries such as `DocumentRoutes`; between them the plugin SDK.
 
 **[Conversation core](building-blocks/conversation-core/README.md).** Owns the conversations between the owner and a model: the input, the display, the run of a turn, what may be attached, and the chat notes. It does not answer; a responder of a plugin does. Today the Assistant is the only responder. The SDK still has the older way, a conversation target in the window (chapter 11, row 3).
 *Components:* `mountComposer`, the input; `ModelConversations`, the open chats; `createTranscript`, the display; `ConversationTurnsService` and `ConversationTurns`, which send and run a turn; `ComposerRegistryService`, where plugins dock; `AttachmentGate`; `ConversationTitleService`; `ConversationTools`; `VaultChatNoteStore`; `assemble`, which fits a prompt into a budget.
@@ -528,7 +531,7 @@ Verified by: [access.spec.ts](../../shared/vault-tools/access.spec.ts) (a connec
 
 #### INV-SYS-06 Nothing leaves the machine unasked
 
-**Target:** Drey opens no connection that leaves the machine on its own, apart from the update check and Crew reading how much of the allowance is used, of its accounts and of the sign-ins of agent programs it finds on the computer, and no note content reaches a model, web tool, tool server or program the owner did not switch on. The owner decides each.
+**Target:** Drey opens no connection that leaves the machine on its own, apart from the update check, the look at the publisher's plugin list that goes with it, and Crew reading how much of the allowance is used, of its accounts and of the sign-ins of agent programs it finds on the computer, and no note content reaches a model, web tool, tool server or program the owner did not switch on. The owner decides each.
 
 A feature quietly fetches a page or posts a note to a hosted model on first start. Notes are the owner's private writing; once content has left, no later setting takes it back. Because a script of the window cannot connect (INV-SYS-03), every outbound path but the pictures of a page is in the main process and can be listed.
 

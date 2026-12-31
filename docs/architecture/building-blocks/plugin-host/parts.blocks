@@ -10,7 +10,7 @@ Drey / Plugin host
   --
   In the main process
     discoverPlugins: finds and checks plugin folders
-    PluginInstaller etc.: packages, and projects of new plugins
+    PluginInstaller etc.: packages, projects, what the publisher offers
     PluginHost: starts plugins, isolates failures, routes calls
     MainPluginContext: what one plugin may use
     DocumentRoutes etc. [store]: providers, hooks, claims, settings

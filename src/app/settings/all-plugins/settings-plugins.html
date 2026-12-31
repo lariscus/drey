@@ -1,6 +1,16 @@
 <!-- i18n: catalog -->
 <app-settings-pane [title]="'settings.widgets.title' | t" [description]="'settings.widgets.description' | t">
- <app-set-card [title]="'settings.widgets.section.plugins' | t" section="plugins">
+  @if (restartAtTop()) {
+    <div class="callout" data-plugin-restart-hint><ng-container *ngTemplateOutlet="restartLine" /></div>
+  }
+  @if (rows.offered().length > 0) {
+    <app-set-card [title]="'settings.offered.title' | t" section="offered">
+      @for (row of rows.offered(); track row.id) {
+        <ng-container *ngTemplateOutlet="pluginRow; context: { $implicit: row }" />
+      }
+    </app-set-card>
+  }
+  <app-set-card [title]="'settings.widgets.section.plugins' | t" section="plugins">
     <button
       sc-head
       type="button"
@@ -11,65 +21,78 @@
     >
       {{ 'settings.widgets.install' | t }}
     </button>
-    @if (restartPending()) {
-      <div class="sc-block callout" data-plugin-restart-hint>
-        <span>{{ restartMessage() | t }}</span>
-        <button type="button" class="ghost small" (click)="restartNow()">
-          {{ 'settings.widgets.restart_now' | t }}
-        </button>
-      </div>
+    @if (restartBelow()) {
+      <div class="sc-block callout" data-plugin-restart-hint><ng-container *ngTemplateOutlet="restartLine" /></div>
     }
-    @for (row of pluginRows(); track row.id) {
-      <app-set-row [for]="'plugin-' + row.id" [label]="row.name">
-        @if (row.problem && row.error) {
-          <p sc-desc class="sc-desc" data-plugin-reason>{{ row.error }}</p>
-        } @else if (row.stillRuns || row.description || row.keepsLine) {
-          <p
-            sc-desc
-            class="sc-desc sc-one-line"
-            [attr.data-plugin-runs]="row.stillRuns ? '' : null"
-            [title]="row.stillRuns || row.description"
-          >{{ row.stillRuns || row.description || '\u00a0' }}</p>
-        }
-        @if (row.problem; as problem) {
-          <span
-            class="badge plugin-status status-error"
-            [attr.data-status]="row.status"
-            >{{ problem | t }}</span
-          >
-        }
-        @if (row.version) {
-          <span class="badge plugin-status" data-plugin-version>{{ row.version }}</span>
-        }
-        @if (row.developmentFolder; as folder) {
-          <span class="badge plugin-status" data-plugin-development [title]="folder">{{
-            row.developmentLabel | t
-          }}</span>
-        }
-        @if (row.pending) {
-          <span class="badge plugin-status" data-plugin-pending>{{ 'settings.widgets.restart_row' | t }}</span>
-        }
-        @if (row.removable) {
-          <button
-            type="button"
-            class="link-danger"
-            [attr.data-plugin-remove]="row.id"
-            (click)="onRemovePlugin(row.id, row.name)"
-          >
-            {{ 'settings.widgets.remove' | t }}
-          </button>
-        }
-        <input
-          [id]="'plugin-' + row.id"
-          type="checkbox"
-          role="switch"
-          class="sc-switch"
-          [checked]="row.enabled"
-          (change)="onPluginToggle(row.id, $any($event.target).checked, row.offByDefault)"
-        />
-      </app-set-row>
+    @for (row of rows.others(); track row.id) {
+      <ng-container *ngTemplateOutlet="pluginRow; context: { $implicit: row }" />
     } @empty {
       <div class="sc-block">{{ 'settings.widgets.no_plugins' | t }}</div>
     }
   </app-set-card>
 </app-settings-pane>
+
+<ng-template #restartLine>
+  <span>{{ restartMessage() | t }}</span>
+  <button type="button" class="ghost small" (click)="restartNow()">{{ 'settings.widgets.restart_now' | t }}</button>
+</ng-template>
+
+<ng-template #pluginRow let-row>
+  <app-set-row [for]="'plugin-' + row.id" [label]="row.name">
+    @if (row.problem && row.error) {
+      <p sc-desc class="sc-desc" data-plugin-reason>{{ row.error }}</p>
+    } @else if (row.stillRuns || row.description || row.keepsLine) {
+      <p
+        sc-desc
+        class="sc-desc sc-one-line"
+        [attr.data-plugin-runs]="row.stillRuns ? '' : null"
+        [class.status-error]="row.offer?.failed"
+        [title]="row.stillRuns || row.description"
+      >{{ row.stillRuns || row.description || '\u00a0' }}</p>
+    }
+    @if (row.offer; as offer) {
+      <div sc-desc class="sc-bar" [attr.data-bar]="offer.bar === null ? 'none' : 'moves'"><span [style.width.%]="offer.bar ?? 0"></span></div>
+    }
+    @if (row.problem; as problem) {
+      <span
+        class="badge plugin-status status-error"
+        [attr.data-status]="row.status"
+        >{{ problem | t }}</span
+      >
+    }
+    @if (row.version) {
+      <span class="badge plugin-status" data-plugin-version>{{ row.version }}</span>
+    }
+    @if (row.developmentFolder; as folder) {
+      <span class="badge plugin-status" data-plugin-development [title]="folder">{{
+        row.developmentLabel | t
+      }}</span>
+    }
+    @if (row.pending) {
+      <span class="badge plugin-status" data-plugin-pending>{{ 'settings.widgets.restart_row' | t }}</span>
+    }
+    @if (row.offer?.press; as press) {
+      <button type="button" class="ghost sc-steady" [attr.data-offer]="row.id" [disabled]="press.disabled" [title]="press.title" (click)="onOffer(row.id, press.act)">{{ press.label }}</button>
+    }
+    @if (row.removable) {
+      <button
+        type="button"
+        class="link-danger"
+        [attr.data-plugin-remove]="row.id"
+        (click)="onRemovePlugin(row.id, row.name)"
+      >
+        {{ 'settings.widgets.remove' | t }}
+      </button>
+    }
+    @if (row.installed) {
+      <input
+        [id]="'plugin-' + row.id"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="row.enabled"
+        (change)="onPluginToggle(row.id, $any($event.target).checked, row.offByDefault)"
+      />
+    }
+  </app-set-row>
+</ng-template>

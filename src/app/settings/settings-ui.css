@@ -720,6 +720,53 @@
   padding: 14px 0;
 }
 
+/* A callout stays the one line it is everywhere, also as the first row of a card. */
+:where(.settings-ui) .sc-block.callout {
+  flex-direction: row;
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+}
+
+/* The quiet fill of a card's buttons cannot be seen on the fill of a callout. */
+:where(.settings-ui) .sc-block.callout button.ghost {
+  border-color: var(--field-border);
+  background: none;
+}
+
+/* At the top of a page it stands clear of the description. */
+:where(.settings-ui) .pane > .callout:first-child {
+  margin-top: var(--space-3);
+}
+
+/* How far a download is. Its place is kept while there is nothing to show. */
+:where(.settings-ui) .sc-bar {
+  height: 4px;
+  margin: var(--space-1) 0;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+:where(.settings-ui) .sc-bar[data-bar='none'] {
+  visibility: hidden;
+}
+
+:where(.settings-ui) .sc-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--dur-toast) ease-out;
+}
+
+:where(.settings-ui) .sc-bar[data-bar='stands'] > span {
+  background: var(--text-4);
+}
+
+/* A button that becomes another one keeps its width, so that nothing moves. */
+:where(.settings-ui) .sc-ctl > .sc-steady {
+  min-width: 68px;
+}
+
 /* The switch: a native checkbox (`role="switch"`) drawn 36 x 20; on = the accent (req-491). */
 :where(.settings-ui) input[type='checkbox'].sc-switch { /* guard: a switch, drawn by its own rules */
   position: relative;

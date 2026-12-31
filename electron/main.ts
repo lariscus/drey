@@ -543,6 +543,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       announceVaultChange: (changes) => vaultAnnouncer.announceExternal(changes),
       pluginHost,
       pluginInstaller: built.pluginInstaller,
+      offeredPlugins: built.offeredPlugins.plugins,
       pluginProjects: built.pluginProjects,
       updateService: built.updateService,
     });
@@ -629,7 +630,19 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     // at the GitHub releases once the workspace is up — never during
     // boot, never in dev (the service is inert unpackaged), and a failed
     // check stays in the log.
-    setTimeout(() => void built.updateService.runStartupCheck(), 10_000);
+    const lookForPlugins = (): void => {
+      if (built.offeredPlugins.atStart && appConfig.get().updates.checkOnStartup) {
+        void built.offeredPlugins.plugins.look();
+      }
+    };
+    setTimeout(() => {
+      void built.updateService.runStartupCheck();
+      lookForPlugins();
+    }, 10_000);
+    // The first start offers the publisher's plugins in its empty window, which the first folder ends.
+    if (vaultManager.listVaults().length === 0) {
+      lookForPlugins();
+    }
 
     app.on('activate', () => {
       // `mainWindow`, not `getAllWindows().length`: the splash also is a

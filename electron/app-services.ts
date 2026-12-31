@@ -43,6 +43,7 @@ import { TabReleases } from './web-tabs/tab-releases';
 import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
+import { createOfferedPlugins, type OfferedAtStart } from './offered-plugins';
 import { createPluginProjects, type PluginProjects } from './plugin-projects';
 import { AskedInstalls, DocumentRoutes, DREY_TOOL_NAMES, judgeRead, ManagedVaults, PluginConfigStore, PluginDialogs, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
 import { SessionBackupStore } from './session';
@@ -143,6 +144,8 @@ export interface AppServices {
   readonly blockedSites: BlockedSitesFile;
   readonly pluginHost: PluginHost;
   readonly pluginInstaller: PluginInstaller;
+  /** The publisher's own plugins (ADR-0233). */
+  readonly offeredPlugins: OfferedAtStart;
   /** *New plugin…* (ADR-0197). */
   readonly pluginProjects: PluginProjects;
   readonly spellcheck: SpellcheckService;
@@ -693,6 +696,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     running: (id) => host.listForRenderer().find((plugin) => plugin.id === id && plugin.status === 'active')?.version ?? null,
     restart: deps.restart,
   });
+  const offeredPlugins = createOfferedPlugins({ host, installer: pluginInstaller, gitProgram, log: consoleLog });
   const pluginProjects = createPluginProjects({ workspaces, gitProgram, pluginNamed: async (id) => (await host.pluginNames()).get(id) ?? null, log: consoleLog });
   void pluginProjects.sweep().catch((error: unknown) => consoleLog(`new plugin: ${String(error)}`, 'warn'));
   const noteManager = new NoteManager(vaultManager, {
@@ -766,6 +770,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     blockedSites,
     pluginHost: host,
     pluginInstaller,
+    offeredPlugins,
     pluginProjects,
     spellcheck,
     plantuml,

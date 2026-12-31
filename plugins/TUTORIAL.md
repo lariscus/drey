@@ -182,7 +182,7 @@ If you build a package without Drey's build script, the main side must be Common
 
 ## Step 6: install, upgrade, remove
 
-Open **Settings → All plugins → Install…**, choose the `.zip` and restart.
+Open **Settings → All plugins → From file…**, choose the `.zip` and restart.
 
 - **Install** puts the plugin into Drey's own data folder. It runs from the next start on.
 - **Upgrade** by installing again. The files of the package are replaced; the settings and every other file the plugin wrote into its folder stay. Stop programs that run from the folder first, or Drey refuses.

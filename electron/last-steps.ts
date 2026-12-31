@@ -5,7 +5,7 @@ export const QUIT_WAITS_MS = 5_000;
 
 export interface LastParts {
   /** Null when Drey ends before its services were there. */
-  readonly services: Pick<AppServices, 'appConfig' | 'mcpHttp' | 'mcpClients' | 'plantuml' | 'vaultWatcher' | 'pluginHost' | 'dreyService' | 'updateService' | 'ownVersions' | 'pluginProjects'> | null;
+  readonly services: Pick<AppServices, 'appConfig' | 'mcpHttp' | 'mcpClients' | 'plantuml' | 'vaultWatcher' | 'pluginHost' | 'dreyService' | 'updateService' | 'ownVersions' | 'offeredPlugins' | 'pluginProjects'> | null;
   readonly endRunningClis: () => void;
   readonly shortcuts: { unregisterAll(): void };
   readonly splash: { close(): void } | null;
@@ -20,6 +20,7 @@ export async function lastSteps({ services, endRunningClis, shortcuts, splash }:
   void services?.mcpHttp.stop();
   void services?.mcpClients.dispose();
   services?.plantuml.dispose();
+  services?.offeredPlugins.plugins.close();
   void services?.vaultWatcher.stop();
   // Plugin will-quit hooks first (native teardown, e.g. the browser
   // plugin's WebContentsViews), then deactivate.

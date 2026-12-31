@@ -31,6 +31,8 @@ export function launchEnvironment(from: NodeJS.ProcessEnv, places: LaunchPlaces,
   env['DREY_SERVICE_TRAY'] = 'off';
   // The teardown ends the service before the app: a Drey that brought it back would leave one behind.
   env['DREY_SERVICE_REVIVAL'] = 'off';
+  // No list of plugins: a test that opens Settings must not ask GitHub. One about the list names its own.
+  env['DREY_E2E_PLUGIN_LIST'] = '';
   // The seeded vault sits under `test-results/` INSIDE a checkout (so a failure uploads it), which makes git's upward
   // discovery find that repository: every test vault would pose as a Git vault of its sources, in CI a full clone with
   // real branches, one confirmed dialog away from merging inside the checkout (bug-12). The git specs init their

@@ -142,6 +142,8 @@ The check and the download are requests to GitHub for the releases of Drey. No n
 
 The look at start is the one thing in this flow that happens without you, and *Check for updates on start* switches it off. It is on unless you do.
 
+With the look at start, and under the same switch, goes one for the publisher's own plugins ([`OfferedPlugins`](../building-blocks/plugin-host/README.md#offeredplugins-the-publishers-own-plugins)). Your Git asks GitHub for their list, with the account it is signed in with. No note and no setting goes with it, and nothing is installed without a press.
+
 Crew's part of Drey Service is another matter: it reads how much of its allowance an account at a model provider has used.
 
 ## Rules for changes
@@ -168,6 +170,7 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 ## Architecture decisions
 
 - [ADR-0074](../../09_architecture_decisions/0074-github-releases-auto-update.md): updates from GitHub Releases, asked before download and install.
+- [ADR-0233](../../09_architecture_decisions/0233-drey-offers-the-publishers-own-plugins-from-a-private-repository.md) (proposed): the publisher's own plugins come from a private repository, looked for with the update check.
 - [ADR-0157](../../09_architecture_decisions/0157-development-states-are-pre-releases.md) (proposed): the owner may choose development states, which are pre-releases.
 - [ADR-0165](../../09_architecture_decisions/0165-own-versions-come-as-updates-with-a-way-back.md) (proposed): versions of your own come from a folder, with a way back.
 - [ADR-0164](../../09_architecture_decisions/0164-drey-service-runs-from-a-folder-of-its-own.md) (proposed): an update leaves a service alone that it does not change.

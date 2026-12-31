@@ -27,30 +27,6 @@
   display: none;
 }
 
-/* How far a language is loaded. Its place is kept while there is nothing to show. */
-.voice-bar {
-  height: 4px;
-  margin: var(--space-1) 0;
-  border-radius: 999px;
-  background: var(--fill);
-  overflow: hidden;
-}
-
-.voice-bar[data-bar='none'] {
-  visibility: hidden;
-}
-
-.voice-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transition: width var(--dur-toast) ease-out;
-}
-
-.voice-bar[data-bar='stands'] > span {
-  background: var(--text-4);
-}
-
 /* A line for each program and its model. */
 .voice-credit-lines {
   display: grid;

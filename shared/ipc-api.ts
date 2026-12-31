@@ -53,6 +53,7 @@ import type { AgentPluginsIpc } from './ipc/agent-plugins';
 import type { MemoryIpc } from './ipc/memory';
 import type { ProfilesIpc } from './ipc/profiles';
 import type { NotesIpc } from './ipc/notes';
+import type { OfferedPluginsIpc } from './ipc/offered-plugins';
 import type { PluginProjectsIpc } from './ipc/plugin-projects';
 import type { PluginsIpc } from './ipc/plugins';
 import type { ReviewIpc } from './ipc/review';
@@ -81,6 +82,7 @@ export type * from './ipc/spelling';
 export type * from './ipc/plantuml';
 export type * from './ipc/mcp';
 export type * from './ipc/plugins';
+export type * from './ipc/offered-plugins';
 export type * from './ipc/plugin-projects';
 export type * from './ipc/updates';
 export type * from './ipc/review';
@@ -119,6 +121,7 @@ export interface DreyApi
     PlantUmlIpc,
     McpIpc,
     PluginsIpc,
+    OfferedPluginsIpc,
     PluginProjectsIpc,
     UpdatesIpc,
     ReviewIpc,

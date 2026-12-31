@@ -26,6 +26,8 @@ import { McpClientManager } from '../mcp-client';
 import { NoteManager } from '../note-manager';
 import { PluginHost, PluginInstaller } from '../plugin-host';
 import type { PluginProjects } from '../plugin-projects';
+import type { OfferedPlugins } from '../offered-plugins';
+import { registerOfferedPluginHandlers } from './offered-plugin-handlers';
 import { registerPluginProjectHandlers } from './plugin-project-handlers';
 import { SessionBackupStore } from '../session';
 import { SpellcheckService } from '../spellcheck';
@@ -142,6 +144,7 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   announceVaultChange: (changes: ExternalVaultChanges) => void;
   pluginHost: PluginHost;
   pluginInstaller: PluginInstaller;
+  offeredPlugins: OfferedPlugins;
   pluginProjects: PluginProjects;
   updateService: UpdateService;
 }
@@ -179,6 +182,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerAgentPluginsHandlers(deps);
   registerMemoryHandlers(deps);
   registerPluginHandlers(deps);
+  registerOfferedPluginHandlers(deps);
   registerPluginProjectHandlers(deps);
   registerUpdateHandlers(deps);
 }
