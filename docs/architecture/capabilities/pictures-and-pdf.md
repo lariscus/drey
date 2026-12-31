@@ -8,7 +8,7 @@ You paste a screenshot into a note, open a PDF that lies beside it, and later se
 
 **Drey brings no viewer library of its own.** Drey runs on Chromium, the engine of a web browser. Chromium draws pictures, and its built-in PDF viewer draws PDF files. Drey adds only what is missing around them: zoom, pan and a full view for pictures. A model gets the text of a PDF, and the pictures of its pages, by other ways: the text by the [PDF program](../building-blocks/vault-toolset/README.md#pdfprocess-the-text-of-a-pdf), the pages [as below](#the-pages-of-a-scan).
 
-**The window never gets a file path to read from.** It asks for `drey-asset://` plus the vault and the path inside it. The main process turns that address into a file and refuses one that leaves the vault.
+**The window never gets a file path to read from.** It asks for `drey-asset://` plus the vault and the path inside it. The main process turns that address into a file and refuses one that leaves the vault. A plugin can have the same done for a folder outside the vaults that the user chose (`ShownFolders`). That folder stands under a random name in the address, so no note can name a file in it. A video is asked for in parts, so it plays at once and can be sought in, whatever its size.
 
 **The PDF export is a second drawing of the note, made for paper.** It does not photograph the editor. It builds a new web page from the note's text, lets a hidden window lay it out and prints that page.
 
@@ -32,7 +32,7 @@ flowchart TB
 | Component | Decides | Does not decide |
 |---|---|---|
 | `resolveAssetRef` | which files a reference in a note may mean, in which order | whether one of them exists |
-| the `drey-asset` handler | whether a path is served, and with which content type | what is drawn |
+| the `drey-asset` handler | whether a path is served, which part of the file, and with which content type | what is drawn |
 | `ImageViewer` | scale and position of one picture | which picture is shown |
 | `ImageLightbox` | when the full view opens and closes | |
 | `PdfTab` | that a PDF address is one of Drey's own | anything inside the viewer: its keys and buttons are Chromium's |

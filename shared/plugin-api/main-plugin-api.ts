@@ -45,6 +45,7 @@ import type { PluginMemory } from './memory';
 import type { PluginModels } from './models';
 import type { PluginSkills } from './skills';
 import type { AskOptions, PickFileOptions } from './dialogs';
+import type { PluginFiles } from './files';
 import type {
   SectionSearchPage,
   SectionSearchPageRequest,
@@ -788,6 +789,9 @@ export type TakeCertificateRequest = (request: {
 export interface MainPluginContext {
   readonly pluginId: string;
   readonly manifest: PluginManifest;
+
+  /** SDK 1.284: files outside the vaults: shown in the window, moved into the recycle bin. */
+  readonly files: PluginFiles;
 
   /** SDK 1.264 (ADR-0197): the installed plugins. */
   readonly plugins: {

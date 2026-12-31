@@ -3,11 +3,13 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CAPTURE_HOST } from '../shared/ipc-api';
 import { captureDistDir, rendererDistDir, rendererOrigin } from './app-paths';
+import { servePart } from './asset-range';
 import { buildCapturePagePolicy, buildContentSecurityPolicy, buildPluginPagePolicy, CSP_HEADER, isAppDocument } from './content-security-policy';
 import { isPathInside } from './path-guard';
 import type { LookedPictures } from './pictures';
 import type { PluginHost } from './plugin-host';
 import { isHashedAsset, serveWithCaching } from './protocol-cache';
+import type { ShownFolders } from './shown-folders';
 import type { VaultManager } from './vault-manager';
 
 /**
@@ -83,7 +85,7 @@ export function registerPrivilegedSchemes(): void {
 /** Installs the handlers of all three schemes; called once the app is ready. */
 export function registerProtocolHandlers(vaultManager: VaultManager, pluginHost: PluginHost, looked: LookedPictures): void {
   registerAppProtocol();
-  registerAssetProtocol(vaultManager, looked);
+  registerAssetProtocol(vaultManager, looked, pluginHost.shownFolders);
   registerPluginProtocol(pluginHost);
 }
 
@@ -124,10 +126,13 @@ function registerAppProtocol(): void {
  * plain 404. The renderer only ever builds these URLs from
  * `resolveVaultImageUrl`, which already normalises the path.
  *
+ * A host of `ShownFolders` stands for a folder outside the vaults that a plugin shows, under the same guard.
+ * A request for a range gets that part, so a video plays and is sought in without being read whole.
+ *
  * `drey-asset://<vaultId>/looked/<hash>/<path>` -> the very picture a model was shown of that file (`lookedUrl`), a 404
  * once the file gives another one.
  */
-function registerAssetProtocol(vaultManager: VaultManager, looked: LookedPictures): void {
+function registerAssetProtocol(vaultManager: VaultManager, looked: LookedPictures, shownFolders: ShownFolders): void {
   protocol.handle('drey-asset', async (request) => {
     const url = new URL(request.url);
     // host = the vault id; `/asset/<path>` = the vault-relative path.
@@ -141,9 +146,13 @@ function registerAssetProtocol(vaultManager: VaultManager, looked: LookedPicture
     const relativePath = decodeURIComponent(url.pathname)
       .replace(/^\/asset\/?/, '')
       .replace(/^\/+/, '');
-    const filePath = vaultManager.resolveAssetPath(relativePath, vaultId || undefined);
+    const filePath = shownFolders.resolve(vaultId, relativePath) ?? vaultManager.resolveAssetPath(relativePath, vaultId || undefined);
     if (!filePath) {
       return new Response('Not found', { status: 404 });
+    }
+    const part = await servePart(request, filePath, rendererOrigin);
+    if (part !== null) {
+      return part;
     }
     return net.fetch(pathToFileURL(filePath).toString()).then((response) => {
       const headers = new Headers(response.headers);
