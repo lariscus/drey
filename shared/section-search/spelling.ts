@@ -50,6 +50,9 @@ export function typedWord(typed: string, keepCase = false): TypedWord {
 /** Whether a text has anything to write out. */
 export const hasUmlaut = (text: string): boolean => HAS_UMLAUT.test(text);
 
+/** Whether writing out can find more than the plain fold: the typed word had something to write out, or the text has. */
+export const readsSpelled = (text: string, { plain, spelled }: TypedWord): boolean => spelled !== null && (spelled !== plain || hasUmlaut(text));
+
 /** The folded text with umlauts and ß written out, for a look that needs no positions. */
 export function spelledText(text: string, keepCase = false): string {
   const written = text.replace(UMLAUTS, (found: string, base: string | undefined, at: number) => writtenOut(found, base, text.charAt(at + found.length)));
@@ -97,7 +100,7 @@ export function findTyped(text: string, typed: string): { readonly from: number;
     const [from, to] = word.plain === '' ? [0, 0] : foldWithPositions(text).original(at, at + word.plain.length);
     return { from, to, spelled: false };
   }
-  if (word.spelled === null || !hasUmlaut(text)) {
+  if (word.spelled === null || !readsSpelled(text, word)) {
     return null;
   }
   const folded = spelledWithPositions(text);

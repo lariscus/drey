@@ -81,6 +81,57 @@ describe('how the text of a query matches', () => {
   });
 });
 
+describe('other forms of a word', () => {
+  const forms = (text: string): TagSearchQuery => words(text, { forms: true });
+  const search = (note: string, query: TagSearchQuery) => runTagSearch(sectionRecordsFor('a.md', `# H\n${note}\n`), query);
+  const marked = (line: string, query: TagSearchQuery): string[] =>
+    search(line, query).flatMap((hit) => (hit.marks ?? []).filter(({ kind }) => kind === 'form').map(({ from, to }) => hit.snippet.slice(from, to)));
+
+  it.each<[string, string, string[]]>([
+    ['Rechnungen', 'Rechnung, Rechen, Rechnungswesen', ['Rechnung']],
+    ['Häuser', 'Haus, Hauses, Hausen', ['Haus', 'Hauses']],
+    ['Hauses', 'Häuser Hauser', ['Häuser']],
+    ['Tagen', 'Tag tag Tages', ['Tag', 'Tages']],
+    ['Seiten', 'Seite, seit', ['Seite']],
+    ['Kunden', 'Kunde Kundin', ['Kunde']],
+    ['Kundinnen', 'Kundin Kunde', ['Kundin']],
+    ['Wanderung', 'Wand wandern', []],
+    ['wichtiger', 'wichtig wichtige', ['wichtig', 'wichtige']],
+    ['bestellte', 'bestellt bestellen', ['bestellt', 'bestellen']],
+    ['Mächte', 'machen', []],
+    ['Lager', 'Lage', []],
+    ['invoices', 'invoice', ['invoice']],
+    ['companies', 'company', ['company']],
+    ['changing', 'change changed', ['change', 'changed']],
+    ['universities', 'universe university', ['university']],
+    ['dies', 'die', []],
+    ['string', 'str', []],
+  ])('%s in "%s"', (typed, line, found) => {
+    expect(marked(line, forms(typed))).toEqual(found);
+  });
+
+  it('are left out where the words are taken as written', () => {
+    for (const match of [{ forms: false }, { caseSensitive: true }, { wholeWord: true }, { regex: true }]) {
+      expect(search('Rechnung', words('Rechnungen', { forms: true, ...match }))).toEqual([]);
+    }
+    expect(search('"neue Rechnung heute"', forms('"neue Rechnungen heute"'))).toEqual([]);
+  });
+
+  it('are never replaced, not even beside a word that is', () => {
+    const note = '# A\nRechnung\n# B\nRechnungen, Rechnung\n';
+    expect(replaceInNote('a.md', note, forms('Rechnungen'), 'X')).toEqual({
+      patch: { before: note, after: '# A\nRechnung\n# B\nX, Rechnung\n', occurrences: 1, sections: 1 },
+      unreplaced: 0,
+    });
+  });
+
+  it('come after every note that holds the word as typed, and after it in its note', () => {
+    const notes = { 'a.md': '# 1\nRechnung\n', 'b.md': '# 1\nRechnung\n# 2\nRechnung\n\nRechnungen\n' };
+    const hits = runTagSearch(Object.entries(notes).flatMap(([path, text]) => sectionRecordsFor(path, text)), forms('Rechnungen'));
+    expect(hits.map(({ path, matchLine, form }) => [path, matchLine, form])).toEqual([['b.md', 6, undefined], ['b.md', 2, true], ['a.md', 2, true]]);
+  });
+});
+
 describe('what is marked is exactly what is replaced', () => {
   const E = 'e\u0301'; // é in two characters
   it.each<[string, string, string, string[], string, TagSearchQuery['match']?]>([
@@ -112,6 +163,7 @@ describe('what is marked is exactly what is replaced', () => {
     ['a typed ü finds ue, and ü as before', 'Überweisung Ueberweisung Uberweisung', 'überweisung', ['Überweisung', 'Ueberweisung', 'Uberweisung'], 'X X X'],
     ['ae, oe and ss alike, in one word', 'Größenmaß und Umlaut ü', 'groessenmass', ['Größenmaß'], 'X und Umlaut ü'],
     ['a typed ß finds ss', 'Strasse Straße', 'Straße', ['Strasse', 'Straße'], 'X X'],
+    ['a typed ß finds ss, with no umlaut beside it', 'Strasse', 'Straße', ['Strasse'], 'X'],
     ['a typed ss finds ß', 'Strasse Straße', 'strasse', ['Strasse', 'Straße'], 'X X'],
     ['an umlaut in two characters', 'U\u0308bung', 'uebung', ['U\u0308bung'], 'X'],
     ['ue stays ue, and stands for no plain u', 'neue Steuer blue blu', 'blue', ['blue'], 'neue Steuer X blu'],

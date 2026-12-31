@@ -1,5 +1,6 @@
-import { foldText, foldWithPositions } from './fold.js';
-import { hasUmlaut, spelledText, spelledWithPositions, typedWord, type Folded, type TypedWord } from './spelling.js';
+import { foldText, foldWithPositions, type FoldedText } from './fold.js';
+import { readsSpelled, spelledText, spelledWithPositions, typedWord, type Folded, type TypedWord } from './spelling.js';
+import { formsOf, WordForms } from './word-forms.js';
 
 /** A range of a text, end excluded. */
 export interface Span {
@@ -7,10 +8,20 @@ export interface Span {
   readonly to: number;
 }
 
+/** A place of a word. `form`: another form of it stands there. */
+export interface WordPlace extends Span {
+  readonly form?: true;
+}
+
+/** Whether all words stand in a text as they were typed, or one of them only in another form. */
+export type FoundAs = 'typed' | 'form';
+
 /** How plain words are compared. */
 export interface WordMode {
   readonly caseSensitive: boolean;
   readonly wholeWord: boolean;
+  /** The words that are also looked for in other forms, neither with the case nor as whole words. Absent: none. */
+  readonly forms?: readonly string[];
 }
 
 /** A whole word neither follows nor precedes one of these. */
@@ -77,6 +88,8 @@ export class Words {
   /** Folded without their case, to be held against the text the index keeps. */
   private readonly lower: readonly TypedWord[];
   private readonly words: readonly TypedWord[];
+  /** The other forms of a word, by its folded text. */
+  private readonly forms = new Map<string, WordForms>();
 
   /** `typed` as one text is parted at white space; a list is taken as it is, a phrase staying whole. */
   constructor(
@@ -90,6 +103,12 @@ export class Words {
     };
     this.lower = folded(false);
     this.words = mode.caseSensitive ? folded(true) : this.lower;
+    for (const word of mode.caseSensitive || mode.wholeWord ? [] : (mode.forms ?? [])) {
+      const forms = formsOf(word);
+      if (forms.size > 0) {
+        this.forms.set(foldText(word), new WordForms(forms));
+      }
+    }
   }
 
   get none(): boolean {
@@ -111,16 +130,39 @@ export class Words {
     return this.words.every((word) => nextIn(plain, word.plain, wholeWord, 0) !== null || this.spelledIn(original, word));
   }
 
-  private spelledIn(text: string, { spelled }: TypedWord): boolean {
+  /** The same with room for other forms; null when a word is missing. */
+  foundIn(text: () => string, folded: string = foldText(text())): FoundAs | null {
+    if (this.allIn(text, folded)) {
+      return 'typed';
+    }
+    const may = (word: TypedWord): boolean => mayHold(folded, word) || this.forms.get(word.plain)?.mayStandIn(folded) === true;
+    if (this.forms.size === 0 || !this.lower.every(may)) {
+      return null;
+    }
+    const original = text();
+    let positions: FoldedText | undefined;
+    const written = (from: number, to: number): string => original.slice(...(positions ??= foldWithPositions(original)).original(from, to));
+    const stands = (word: TypedWord): boolean =>
+      nextIn(folded, word.plain, false, 0) !== null ||
+      this.forms.get(word.plain)?.placesIn(folded, written).next().done === false ||
+      (mayHold(folded, word) && this.spelledIn(original, word));
+    return this.lower.every(stands) ? 'form' : null;
+  }
+
+  private spelledIn(text: string, word: TypedWord): boolean {
     const { caseSensitive, wholeWord } = this.mode;
-    if (spelled === null || !hasUmlaut(text) || !spelledText(text, caseSensitive).includes(spelled)) {
+    const { spelled } = word;
+    if (spelled === null || !readsSpelled(text, word) || !spelledText(text, caseSensitive).includes(spelled)) {
       return false;
     }
     return nextIn(spelledWithPositions(text, caseSensitive), spelled, wholeWord, 0) !== null;
   }
 
-  /** Every place of every word in the original text, in order; of two that overlap the first stays, then the longer. */
-  placesIn(text: string): Span[] {
+  /**
+   * Every place of every word in the original text, in order; of two that overlap the first stays, then the longer. Another
+   * form gives way to a word as it was typed.
+   */
+  placesIn(text: string): WordPlace[] {
     const { caseSensitive, wholeWord } = this.mode;
     const places: Span[] = [];
     const take = (folded: Folded, word: string): void => {
@@ -130,14 +172,21 @@ export class Words {
       }
     };
     const plain = foldWithPositions(text, caseSensitive);
-    const spelled = hasUmlaut(text) && this.words.some((word) => word.spelled !== null) ? spelledWithPositions(text, caseSensitive) : null;
+    const spelled = this.words.some((word) => readsSpelled(text, word)) ? spelledWithPositions(text, caseSensitive) : null;
     for (const word of this.words) {
       take(plain, word.plain);
       if (spelled !== null && word.spelled !== null) {
         take(spelled, word.spelled);
       }
     }
-    return withoutOverlaps(places);
+    const typed = withoutOverlaps(places);
+    const forms = this.words.flatMap((word): WordPlace[] =>
+      [...(this.forms.get(word.plain)?.placesIn(plain.text, (from, to) => text.slice(...plain.original(from, to))) ?? [])].map(({ from, to }) => {
+        const [start, end] = plain.original(from, to);
+        return { from: start, to: end, form: true };
+      }),
+    );
+    return forms.length === 0 ? typed : withoutOverlaps([...typed, ...forms.filter((form) => !typed.some((word) => word.from < form.to && form.from < word.to))]);
   }
 }
 

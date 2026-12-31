@@ -6,7 +6,7 @@
 import { sweepOver } from '../../shared/swept-note-index.spec-support';
 import { describe, expect, it } from 'vitest';
 import type { SectionSearchScope } from '../../shared/plugin-api';
-import { compareSectionHits, SECTION_PAGE_MAX } from '../../shared/section-search-page';
+import { inHitOrder, SECTION_PAGE_MAX } from '../../shared/section-search-page';
 import type { TagSearchQuery } from '../../shared/section-search';
 import { runTagSearch, type TagSearchHit } from '../../shared/section-search';
 import { SectionIndex } from './section-index';
@@ -48,11 +48,10 @@ const searchSectionPage = (index: SectionIndex, ...page: Parameters<SectionSearc
 
 /** The whole result, ordered path, vault, line, without text. */
 function wholeResult(index: SectionIndex, query: TagSearchQuery, scope: SectionSearchScope | undefined): object[] {
-  return index
+  const hits = index
     .filesInScope(scope, 'v1')
-    .flatMap(({ vaultId, files }) => runTagSearch([...files.values()].flat(), query).map((hit): TagSearchHit => ({ ...hit, vaultId })))
-    .sort(compareSectionHits)
-    .map(({ text: _text, ...hit }) => hit);
+    .flatMap(({ vaultId, files }) => runTagSearch([...files.values()].flat(), query).map((hit): TagSearchHit => ({ ...hit, vaultId })));
+  return inHitOrder(hits).map(({ text: _text, ...hit }) => hit);
 }
 
 describe('searchSectionPage', () => {

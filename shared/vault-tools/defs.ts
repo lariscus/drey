@@ -51,7 +51,8 @@ export const VAULT_SEARCH: McpToolDef = {
   description:
     'Find text in notes by exact matching, like a search field. `query` is one or more words: ' +
     'a note section matches when it contains ALL of them (any order, upper or lower case), ' +
-    'and the lines that carry them come back as `path`, heading and `line: text`. Put a ' +
+    'and the lines that carry them come back as `path`, heading and `line: text`. Other forms of a ' +
+    'word (invoices, invoice) follow after the exact hits. Put a word or ' +
     'phrase in double quotes to match it as written. Set `regex` to treat `query` as a ' +
     'JavaScript regular expression matched line by line. ' +
     TAGS_SENTENCE +

@@ -13,6 +13,8 @@ const LINES_PER_SECTION = 3;
 export interface LineHit {
   line: number;
   heading: string;
+  /** A word stands in its section only in another form. */
+  form?: true;
 }
 
 /** `query` as the terms to look for: quoted phrases stay whole, the rest splits on spaces. */
@@ -39,10 +41,10 @@ export function matchingLines(text: string, regex: RegExp): number[] {
 /** Works out {@link matchingLines}, maybe on another thread; rejects when the expression takes too long. */
 export type LineMatcher = (text: string, regex: RegExp) => Promise<readonly number[]>;
 
-/** The lines of `content` that match, in order. `mode` decides how; `lines` are those a regular expression matched already. */
+/** The lines of `content` that match, in order. `mode` decides how; `lines` are those a regular expression matched already, `forms` the words that may stand in another form. */
 export function findLines(
   content: string,
-  mode: { kind: 'regex'; regex: RegExp } | { kind: 'lines'; lines: readonly number[] } | { kind: 'words'; terms: string[]; caseSensitive: boolean },
+  mode: { kind: 'regex'; regex: RegExp } | { kind: 'lines'; lines: readonly number[] } | { kind: 'words'; terms: string[]; caseSensitive: boolean; forms?: readonly string[] },
 ): LineHit[] {
   const lines = content.split('\n');
   const sections = splitSections(content);
@@ -63,7 +65,7 @@ export function findLines(
   }
 
   // Compared as Search compares: accents aside, umlauts also written out.
-  const words = new Words(mode.terms, { caseSensitive: mode.caseSensitive, wholeWord: false });
+  const words = new Words(mode.terms, { caseSensitive: mode.caseSensitive, wholeWord: false, forms: mode.forms });
   // Section bounds: from its first line to the line before the next one.
   // Text before the first heading is a section of its own.
   const starts = sections.map((section) => section.line);
@@ -74,14 +76,15 @@ export function findLines(
   for (let s = 0; s < starts.length; s++) {
     const from = starts[s]!;
     const to = s + 1 < starts.length ? starts[s + 1]! - 1 : lines.length;
-    if (!words.allIn(() => lines.slice(from - 1, to).join('\n'))) {
+    const as = words.foundIn(() => lines.slice(from - 1, to).join('\n'));
+    if (as === null) {
       continue;
     }
     const heading = headingAt(from);
     let shown = 0;
     for (let line = from; line <= to && shown < LINES_PER_SECTION; line++) {
-      if (words.placesIn(lines[line - 1]!).length > 0) {
-        hits.push({ line, heading });
+      if (words.placesIn(lines[line - 1]!).some(({ form }) => as === 'form' || form !== true)) {
+        hits.push({ line, heading, ...(as === 'form' ? { form: true } : {}) });
         shown++;
       }
     }

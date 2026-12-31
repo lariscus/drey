@@ -15,7 +15,7 @@ import type {
 } from '../../../shared/plugin-api/renderer';
 import { chatsDirsOf, filterChatHits, patternError } from '../../../shared/section-search';
 import { frontVaultIds } from '../../../shared/front-vaults';
-import { compareSectionHits } from '../../../shared/section-search-page';
+import { inHitOrder } from '../../../shared/section-search-page';
 import { mergeLoadedHits } from './hit-list';
 import { NoteTexts } from './note-texts';
 import { unsavedNotes } from '../../../shared/note-changes/open-tab-changes';
@@ -196,6 +196,8 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
       caseSensitive: prefs.matchCase,
       wholeWord: prefs.wholeWord,
       regex: prefs.regex,
+      // Replace changes only what he typed, so the list holds nothing else while it is open.
+      forms: !prefs.replaceOpen,
     },
   });
 
@@ -383,9 +385,7 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
     if (token !== runToken) {
       return;
     }
-    const buffer = filterChatHits(inTabs, prefs.includeChats, chatsDirs)
-      .map((hit) => ({ ...hit, unsaved: true }))
-      .sort(compareSectionHits);
+    const buffer = filterChatHits(inTabs, prefs.includeChats, chatsDirs).map((hit) => ({ ...hit, unsaved: true }));
     paging = { query, scope, request, buffer, disk: [...page.hits], total: page.total, files: page.files };
     showPaged(paging);
     tellIndex(index);

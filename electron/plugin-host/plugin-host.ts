@@ -860,6 +860,7 @@ export class PluginHost {
               ...(match.caseSensitive === true ? { caseSensitive: true } : {}),
               ...(match.wholeWord === true ? { wholeWord: true } : {}),
               ...(match.regex === true ? { regex: true } : {}),
+              ...(match.forms === true ? { forms: true } : {}),
             },
           }
         : {}),

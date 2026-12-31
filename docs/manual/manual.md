@@ -705,6 +705,13 @@ while you type and the search in a terminal compare the same way. Search, the qu
 notes that open while you type and Pia's search also read umlauts and `ß` written
 out: `Ueberweisung` finds *Überweisung*, `Straße` finds *Strasse*.
 
+Search and Pia's search in your notes also find other forms of a German or
+English word: `Rechnungen` finds *Rechnung*, `Häuser` finds *Haus*, `companies`
+finds *company*. They stand after the notes that hold the word as you typed it.
+Drey goes by the ending, so it misses irregular forms such as *mice* for `mouse`.
+*Match case*, *Whole word*, a regular expression and words in quotation marks
+look only for what you typed, and so does the list while **Replace** is open.
+
 `⋯` in the header has *Include chats*, to find chats with Pia
 too, and *Export results to a note*.
 

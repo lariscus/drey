@@ -1,10 +1,10 @@
 /** What the Search panel does to a list of hits before it draws them: the hits of open tabs come in, one group per note. No DOM. */
 import type { HitMark, SectionHit } from '../../../shared/plugin-api/renderer';
-import { compareSectionHits } from '../../../shared/section-search-page';
+import { inHitOrder } from '../../../shared/section-search-page';
 
 /**
  * The loaded disk hits with the buffer hits folded in at their place in
- * the order (path, vault, line). While pages remain, a buffer hit that
+ * the order (`inHitOrder`). While pages remain, a buffer hit that
  * sorts after the last loaded disk hit waits for the page it belongs to.
  */
 export function mergeLoadedHits(
@@ -12,12 +12,16 @@ export function mergeLoadedHits(
   buffer: readonly SectionHit[],
   complete: boolean,
 ): SectionHit[] {
-  const last = disk.at(-1);
-  const shown = complete || last === undefined ? buffer : buffer.filter((hit) => compareSectionHits(hit, last) <= 0);
-  if (shown.length === 0) {
+  if (buffer.length === 0) {
     return [...disk];
   }
-  return [...disk, ...shown].sort(compareSectionHits);
+  const all = inHitOrder([...disk, ...buffer]);
+  const last = disk.at(-1);
+  if (complete || last === undefined) {
+    return all;
+  }
+  const [end, loaded] = [all.indexOf(last), new Set(disk)];
+  return all.filter((hit, at) => at <= end || loaded.has(hit));
 }
 
 export interface HitGroup {
@@ -28,10 +32,10 @@ export interface HitGroup {
   readonly hits: SectionHit[];
 }
 
-/** The hits per file, files sorted by path; hits keep their order. */
+/** The hits per file, in the order of the hits. */
 export function groupHits(hits: readonly SectionHit[]): HitGroup[] {
   const groups = new Map<string, { path: string; vaultId: string | null; hits: SectionHit[] }>();
-  for (const hit of hits) {
+  for (const hit of inHitOrder(hits)) {
     const key = `${hit.vaultId ?? ''} ${hit.path}`;
     let group = groups.get(key);
     if (group === undefined) {
@@ -40,9 +44,7 @@ export function groupHits(hits: readonly SectionHit[]): HitGroup[] {
     }
     group.hits.push(hit);
   }
-  return [...groups.entries()]
-    .map(([key, group]) => ({ key, ...group }))
-    .sort((a, b) => a.path.localeCompare(b.path) || (a.key < b.key ? -1 : 1));
+  return [...groups.entries()].map(([key, group]) => ({ key, ...group }));
 }
 
 /** One run of a hit's text: plain, or a match with the kind of its mark. */

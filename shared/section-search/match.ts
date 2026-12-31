@@ -1,8 +1,10 @@
 import { compileSearchPattern } from '../search-pattern.js';
+import { inHitOrder } from '../section-search-page.js';
 import { foldText } from './fold.js';
-import { patternPlaces, withoutOverlaps, Words, type Span } from './occurrences.js';
+import { patternPlaces, withoutOverlaps, Words, type FoundAs, type Span, type WordPlace } from './occurrences.js';
 import { cutSnippet } from './snippet.js';
 import type { HitMark, SearchableSection, TagSearchHit, TagSearchQuery } from './types.js';
+import { unquotedWords } from './word-forms.js';
 
 /** The marks of one section, in its original text. The marks without a `kind` are what Replace changes. */
 export interface SectionMarks {
@@ -16,15 +18,17 @@ export interface SectionMarks {
  */
 export interface SectionMatcher {
   matches(section: SearchableSection): boolean;
+  /** Null for no hit; `form` where a word stands only in another form. */
+  foundAs(section: SearchableSection): FoundAs | null;
   marks(section: SearchableSection): SectionMarks;
   hit(section: SearchableSection): Omit<TagSearchHit, 'text'>;
 }
 
 /** The text half of a query. */
 interface TextFinder {
-  matches(section: SearchableSection): boolean;
+  foundIn(section: SearchableSection): FoundAs | null;
   /** The places in one line, or in a text of several. */
-  placesIn(text: string): readonly Span[];
+  placesIn(text: string): readonly WordPlace[];
   /** Places that run over a line's end, where no line has one of its own. */
   acrossLines?(section: SearchableSection): readonly Span[];
 }
@@ -50,7 +54,10 @@ export function compileSectionMatcher(query: TagSearchQuery): SectionMatcher | n
   }
   const tagPattern = tags.length === 0 ? null : new RegExp(tags.map((tag) => `#${escapeRegex(tag)}(?![\\p{L}\\p{N}_-])`).join('|'), 'giu');
   const marksIn = (text: string, kind?: HitMark['kind']): HitMark[] => {
-    const words = (finder?.placesIn(text) ?? []).map((place): HitMark => (kind === undefined ? place : { ...place, kind }));
+    const words = (finder?.placesIn(text) ?? []).map(({ from, to, form }): HitMark => {
+      const as = kind ?? (form === true ? 'form' : undefined);
+      return as === undefined ? { from, to } : { from, to, kind: as };
+    });
     const named = tagPattern === null ? [] : patternPlaces(tagPattern, text).map((place): HitMark => ({ ...place, kind: 'tag' }));
     // A word that Replace changes goes before the tag it stands in.
     return withoutOverlaps([...words, ...named.filter((tag) => !words.some((word) => word.from < tag.to && tag.from < word.to))]);
@@ -61,10 +68,12 @@ export function compileSectionMatcher(query: TagSearchQuery): SectionMatcher | n
     const across = [...heading, ...text].some((mark) => mark.kind !== 'tag') ? [] : (finder?.acrossLines?.(section) ?? []);
     return { heading, text: across.length === 0 ? text : across.map((place): HitMark => ({ ...place, kind: 'lines' })) };
   };
+  const foundAs = (section: SearchableSection): FoundAs | null => (!carriesTags(section, tags) ? null : finder === null ? 'typed' : finder.foundIn(section));
   return {
-    matches: (section) => carriesTags(section, tags) && (finder?.matches(section) ?? true),
+    matches: (section) => foundAs(section) !== null,
+    foundAs,
     marks,
-    hit: (section) => shape(section, marks(section)),
+    hit: (section) => ({ ...shape(section, marks(section)), ...(foundAs(section) === 'form' ? { form: true as const } : {}) }),
   };
 }
 
@@ -72,10 +81,11 @@ function textFinder(query: TagSearchQuery): TextFinder | 'broken' | null {
   const caseSensitive = query.match?.caseSensitive === true;
   const text = query.text.trim();
   if (query.match?.regex !== true) {
-    const words = new Words(text, { caseSensitive, wholeWord: query.match?.wholeWord === true });
+    const forms = query.match?.forms === true ? unquotedWords(text) : [];
+    const words = new Words(text, { caseSensitive, wholeWord: query.match?.wholeWord === true, forms });
     return words.none
       ? null
-      : { matches: (section) => words.allIn(() => hayOf(section), section.foldedHay), placesIn: (line) => words.placesIn(line) };
+      : { foundIn: (section) => words.foundIn(() => hayOf(section), section.foldedHay), placesIn: (line) => words.placesIn(line) };
   }
   if (text === '') {
     return null;
@@ -100,8 +110,8 @@ function patternFinder(pattern: RegExp): TextFinder {
     return patternPlaces(pattern, hayOf(section)).flatMap(({ from, to }) => (to <= start ? [] : [{ from: Math.max(0, from - start), to: to - start }]));
   };
   return {
-    matches: (section) =>
-      [headingOf(section), ...section.text.split('\n')].some((line) => patternPlaces(pattern, line).length > 0) || acrossLines(section).length > 0,
+    foundIn: (section) =>
+      [headingOf(section), ...section.text.split('\n')].some((line) => patternPlaces(pattern, line).length > 0) || acrossLines(section).length > 0 ? 'typed' : null,
     placesIn,
     acrossLines,
   };
@@ -117,7 +127,8 @@ function carriesTags(section: SearchableSection, tags: readonly string[]): boole
 }
 
 function shape(section: SearchableSection, { heading, text }: SectionMarks): Omit<TagSearchHit, 'text'> {
-  const first = text.find((mark) => mark.kind !== 'tag') ?? (heading.length > 0 ? undefined : text[0]);
+  // A word as it was typed goes before another form of one, and both before a tag.
+  const first = text.find(({ kind }) => kind !== 'tag' && kind !== 'form') ?? (heading.length > 0 ? undefined : (text.find(({ kind }) => kind !== 'tag') ?? text[0]));
   const snippet = cutSnippet(section.text, text, first ?? text[0]);
   return {
     path: section.path,
@@ -138,10 +149,7 @@ export function runTagSearch(sections: readonly SearchableSection[], query: TagS
   const matcher = compileSectionMatcher(query);
   return matcher === null
     ? []
-    : sections
-        .filter((section) => matcher.matches(section))
-        .map((section) => ({ ...matcher.hit(section), text: section.text }))
-        .sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line);
+    : inHitOrder(sections.filter((section) => matcher.matches(section)).map((section) => ({ ...matcher.hit(section), text: section.text })));
 }
 
 /** What the index keeps of a section, so that a query does not fold the whole workspace again. */

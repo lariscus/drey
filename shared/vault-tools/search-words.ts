@@ -70,11 +70,20 @@ export interface WordSearch {
   readonly how: { readonly kind: 'regex'; readonly regex: RegExp } | Extract<Parameters<typeof findLines>[1], { kind: 'words' }>;
 }
 
+interface NoteHits {
+  readonly vault: ScopedVault;
+  readonly file: string;
+  readonly content: string;
+  readonly hits: readonly LineHit[];
+}
+
 /** What the search has found and left out so far. */
 interface Found {
   readonly out: string[];
   readonly gated: string[];
   readonly gaps: SearchGaps;
+  /** Hits in other forms of the words, shown after all others if there is room. */
+  readonly forms: NoteHits[];
   lines: number;
   scanned: number;
   capped: boolean;
@@ -135,7 +144,7 @@ async function textOf(search: WordSearch, vault: ScopedVault, file: string, unsa
   }
 }
 
-/** Adds the hits of one note; the limit may be reached in it. */
+/** Finds the hits of one note. Those that hold the words as asked are shown at once, the others wait. */
 async function addHits(search: WordSearch, vault: ScopedVault, file: string, whole: string, found: Found): Promise<void> {
   found.scanned++;
   if (whole.length > SCAN_MAX_CHARS_PER_FILE) {
@@ -143,7 +152,17 @@ async function addHits(search: WordSearch, vault: ScopedVault, file: string, who
   }
   const content = whole.slice(0, SCAN_MAX_CHARS_PER_FILE);
   const { how, deps } = search;
-  let hits = findLines(content, how.kind === 'words' ? how : { kind: 'lines', lines: await (deps.matchLines ?? matchingLines)(content, how.regex) });
+  const hits = findLines(content, how.kind === 'words' ? how : { kind: 'lines', lines: await (deps.matchLines ?? matchingLines)(content, how.regex) });
+  const forms = hits.filter(({ form }) => form === true);
+  if (forms.length > 0 && found.forms.length < search.limit) {
+    found.forms.push({ vault, file, content, hits: forms });
+  }
+  await showHits(search, { vault, file, content, hits: hits.filter(({ form }) => form !== true) }, found);
+}
+
+/** Shows the hits of one note; the limit may be reached in it. */
+async function showHits(search: WordSearch, { vault, file, content, hits: all }: NoteHits, found: Found): Promise<void> {
+  let hits = all;
   // Judged again before a hit is shown: the way to the file may have become a link after the first look.
   if (hits.length === 0 || (await search.scope.readRefusal(vault.id, file, false)) !== null) {
     return;
@@ -152,12 +171,29 @@ async function addHits(search: WordSearch, vault: ScopedVault, file: string, who
     hits = hits.slice(0, search.limit - found.lines);
     found.capped = true;
   }
+  if (hits.length === 0) {
+    return;
+  }
   found.lines += hits.length;
   if (found.out.length > 0) {
     found.out.push('');
   }
   await search.scope.discloseText(vault.id, file);
   found.out.push(...formatFile(search.scope.label(vault, file, search.resolved.labelled), content, hits, search.context));
+}
+
+/** After the last note: the other forms, as far as the limit has room. */
+async function showForms(search: WordSearch, found: Found): Promise<void> {
+  const typed = found.out.length;
+  for (const note of found.forms) {
+    if (found.capped) {
+      break;
+    }
+    await showHits(search, note, found);
+  }
+  if (found.out.length > typed) {
+    found.out.splice(typed, typed === 0 ? 0 : 1, ...(typed === 0 ? [] : ['']), 'Other forms of the words:', '');
+  }
 }
 
 /** Searches one vault; false when it could not be listed. */
@@ -205,13 +241,16 @@ export async function searchByWords(search: WordSearch): Promise<McpToolResult> 
   // What an open tab holds unsaved is searched in place of its file, so
   // the line numbers match what vault_read shows next.
   const unsaved = await unsavedTexts(deps);
-  const found: Found = { out: [], gated: [], gaps: new SearchGaps(SCAN_MAX_CHARS_PER_FILE), lines: 0, scanned: 0, capped: false };
+  const found: Found = { out: [], gated: [], gaps: new SearchGaps(SCAN_MAX_CHARS_PER_FILE), forms: [], lines: 0, scanned: 0, capped: false };
   let listed = 0;
   for (const vault of resolved.vaults) {
     listed += (await searchVault(search, vault, unsaved, found)) ? 1 : 0;
     if (found.capped) {
       break;
     }
+  }
+  if (!found.capped) {
+    await showForms(search, found);
   }
   const missing = [...found.gaps.lines(), ...search.gone];
   if (listed === 0 && missing.length > 0) {

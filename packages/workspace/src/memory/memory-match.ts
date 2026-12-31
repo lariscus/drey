@@ -3,6 +3,7 @@
  * puts right. Words are compared as Drey's search compares them, with room for an ending and for a German word inside
  * a longer one. Plain text, no model. Pure.
  */
+import { formsOf } from '../../../../shared/section-search/word-forms';
 import { alike, wordsIn } from './own-words/word-match';
 
 interface Matched {
@@ -28,10 +29,10 @@ const PART_FROM = 4;
 
 /** Whether `asked` stands among `words`: the same, with another ending, with a slip, or as a part of a longer word. */
 function stands(words: readonly string[], asked: string): boolean {
-  return words.some((word) => alike(word, asked) || (asked.length >= PART_FROM && word.includes(asked)) || (word.length > PART_FROM && asked.includes(word)) || stemOf(word) === stemOf(asked));
+  // The words are folded, so nobody knows whether this one had an umlaut.
+  const forms = formsOf(asked, true);
+  return words.some((word) => alike(word, asked) || (asked.length >= PART_FROM && word.includes(asked)) || (word.length > PART_FROM && asked.includes(word)) || forms.has(word));
 }
-
-const stemOf = (word: string): string => (word.length > PART_FROM + 1 ? word.replace(/(?:en|er|es|em|e|n|s)$/, '') : word);
 
 const telling = (text: string): readonly string[] => [...new Set(wordsIn(text))].filter((word) => !COMMON.has(word));
 const subjectOf = (text: string): readonly string[] => telling(text).filter((word) => !FACT.test(word) && !CORRECTS.has(word));
