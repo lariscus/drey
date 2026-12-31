@@ -5,6 +5,7 @@
  * when it names them, else from Settings (several Blenders, one per
  * project). Paths are always resolved inside the vault.
  */
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { MainPluginContext } from '../../../shared/plugin-api';
@@ -151,7 +152,13 @@ export class ProjectContext {
     const p = (n: number): string => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
     const dir = project.proof.out.replace(/\\/g, '/').replace(/\/+$/, '');
-    return this.resolve(`${dir === '' ? '' : `${dir}/`}${prefix}-${stamp}.png`);
+    // Two renders of one second, such as variants to choose from: the second does not take the place of the first.
+    for (let at = 1; ; at += 1) {
+      const file = this.resolve(`${dir === '' ? '' : `${dir}/`}${prefix}-${stamp}${at === 1 ? '' : `-${at}`}.png`);
+      if (file === null || !existsSync(file.absolute)) {
+        return file;
+      }
+    }
   }
 
   /** The Blender program: the project's, else Settings', else the newest under Program Files. */

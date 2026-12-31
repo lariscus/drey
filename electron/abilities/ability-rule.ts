@@ -1,6 +1,7 @@
 /**
  * The rule of one call of an ability's tool (ADR-0204): what the plugin says the call leaves behind and lets out, and
- * from that whether it runs, waits for the owner's click, or does not run. Pure; the plugin can only make it stricter.
+ * from that whether it runs, waits for the owner's click, or does not run. Pure. A plugin can make it stricter, and take a
+ * card away only by putting the question itself (`asksItself`).
  */
 import type { AbilityArgs, AbilityEffect, AbilityOutside, AbilityTool } from '../../shared/plugin-api';
 

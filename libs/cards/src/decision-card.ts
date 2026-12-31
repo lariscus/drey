@@ -256,6 +256,7 @@ class DecisionCard implements DecisionCardHandle {
       const button = el('button', 'dc-picture', image);
       button.type = 'button';
       button.title = this.deps.t('cards.decision.picture', { name: label });
+      button.setAttribute('aria-label', button.title);
       button.disabled = this.deps.enlarge === undefined;
       button.addEventListener('click', () => this.deps.enlarge?.(src));
       image.addEventListener('error', () => button.replaceWith(el('p', 'dc-picture is-gone', this.deps.t('cards.decision.picture_gone'))));

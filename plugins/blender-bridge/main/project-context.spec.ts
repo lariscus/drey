@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MainPluginContext } from '../../../shared/plugin-api';
+import { DEFAULT_PROJECT } from '../shared/project-file';
 import { ProjectContext, type ReadVerdict } from './project-context';
 
 let vault = '';
@@ -68,4 +69,17 @@ describe('ProjectContext: the scene open in Blender', () => {
       expect(await project.judgeScene(blend, false)).toEqual({ closed: false, private: false, files: [] });
     }
   });
+});
+
+it('two renders of one second keep a file each', async () => {
+  vi.useFakeTimers({ now: new Date(2026, 4, 3, 10, 0, 0), toFake: ['Date'] });
+  try {
+    const project = await context(() => Promise.reject(new Error('not asked')));
+    const first = project.proofTarget('proof', DEFAULT_PROJECT)!;
+    mkdirSync(path.dirname(first.absolute), { recursive: true });
+    writeFileSync(first.absolute, 'one');
+    expect([first.path, project.proofTarget('proof', DEFAULT_PROJECT)!.path]).toEqual(['proof/proof-20260503-100000.png', 'proof/proof-20260503-100000-2.png']);
+  } finally {
+    vi.useRealTimers();
+  }
 });
