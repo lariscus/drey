@@ -49,6 +49,12 @@ app-scroll-strip {
   color: var(--toggle-on);
 }
 
+/* Its menu is open. */
+.more[aria-expanded='true'] {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
 /* A closed panel with news carries a peach dot, never a coloured icon. */
 .strip-led {
   position: absolute;
