@@ -6,9 +6,7 @@ import type { SeenDocument } from './document-seen-store';
 import {
   TASKS_LIST_SPEC,
   hydrateTaskRecords,
-  matchTasksInAnswer,
   runTasksListTool,
-  taskArgsCarryScopeRestriction,
 } from './tasks-tool';
 import { DEFAULT_APP_CONFIG, normalizeAppConfig, AppConfig } from '../../../shared/app-config';
 import type { LlmChatResult, ChatMessage, LlmCapabilities, ToolSpec } from '../../../shared/llm';
@@ -42,7 +40,6 @@ interface ChatHarness {
   tasksTool: {
     spec: ToolSpec;
     run(argsJson: string): Promise<string>;
-    query(opts?: { includeDone?: boolean; vaultId?: string }): Promise<readonly SdkTaskRecord[]>;
   } | null;
   setConfig(patch: Partial<AppConfig['llm']>): void;
   /** The live config object the engine reads -- tests flip tool groups on it. */
@@ -389,7 +386,6 @@ describe('assistant plugin chat engine — persistence (bug-10b)', () => {
     h.tasksTool = {
       spec: { name: 'tasks_list', description: 'd', parameters: { type: 'object', properties: {} } },
       run: async () => '',
-      query: async () => [],
     };
     await h.engine.ask({ ...ASK, note: null });
     expect((h.calls[0].opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['tasks_list', 'question', 'needs_web']); // req-810: the question card rides every composer turn
@@ -844,7 +840,6 @@ describe('assistant plugin chat engine — tasks_list tool (SDK 1.11)', () => {
     h.tasksTool = {
       spec: TASKS_LIST_SPEC,
       run: async () => `${JSON.stringify(TASK)}`,
-      query: async () => [],
     };
 
     await h.engine.ask(ASK);
@@ -894,7 +889,6 @@ describe('assistant plugin chat engine — tasks_list tool (SDK 1.11)', () => {
     h.tasksTool = {
       spec: TASKS_LIST_SPEC,
       run: async () => `${JSON.stringify(TASK)}`,
-      query: async () => [TASK],
     };
 
     const { chatPath } = await h.engine.ask(ASK);
@@ -999,247 +993,6 @@ describe('assistant plugin tasks tool — runner + hydration (SDK 1.11)', () => 
   });
 });
 
-describe('assistant plugin tasks tool — answer matching (57b)', () => {
-  /** Invented records in the form a meeting import writes; German, because the words of the answer are matched. */
-  const FRIDA: SdkTaskRecord = {
-    path: 'meetings/2026-09-15-nuss-notizen.md',
-    vaultId: 'v1',
-    line: 22,
-    text: 'Frida: Notiz "Vorrat in der Eiche" anlegen (Stichworte: winter stock, Aspekt, Buchecker als Winter-Marker)',
-    done: false,
-    kind: 'checkbox',
-    heading: 'Aufgaben',
-    tags: [],
-    due: '2026-09-25',
-    priority: null,
-  };
-  const ROBERT: SdkTaskRecord = {
-    path: 'meetings/2026-09-15-nuss-notizen.md',
-    vaultId: 'v1',
-    line: 21,
-    text: 'Robert: Summarize-Test über den Tag #nussverzeichnis laufen lassen und Ergebnis im Nusskreis vorstellen',
-    done: false,
-    kind: 'checkbox',
-    heading: 'Aufgaben',
-    tags: ['nussverzeichnis'],
-    due: '2026-10-02',
-    priority: null,
-  };
-
-  it('a two-sentence answer matches the tasks it paraphrases', () => {
-    const answer =
-      'Die wichtigsten derzeit offenen Tasks sind diejenigen mit den nächsten ' +
-      'Fälligkeitsdaten: Frida muss bis zum 25.09. eine Notiz zu „Vorrat in der Eiche" ' +
-      'anlegen, und Robert hat am 02.10. einen Summarize-Test über das Thema ' +
-      'Nussverzeichnis durchzuführen.';
-    const matched = matchTasksInAnswer(answer, [FRIDA, ROBERT]);
-    expect(matched.map((t) => t.text.slice(0, 6))).toEqual(['Frida:', 'Robert']);
-  });
-
-  it('a prose answer about the topic (not tasks) triggers nothing', () => {
-    const answer =
-      'Das Nussverzeichnis ist eine ausführliche Liste über den Winter. ' +
-      'Robert hat in der Debatte die Reihenfolge der Verstecke erläutert.';
-    expect(matchTasksInAnswer(answer, [ROBERT])).toEqual([]);
-  });
-
-  it('noise rows with too few significant tokens never match', () => {
-    const answer = 'Der Test ist erledigt und war erfolgreich.';
-    expect(matchTasksInAnswer(answer, [{ ...ROBERT, text: 'Test' }])).toEqual([]);
-  });
-
-  it('a mixed-language answer quoting the task title still matches', () => {
-    // Models keep proper titles verbatim even when the surrounding prose
-    // switches language — that is what the matcher anchors to. (A fully
-    // translated PARAPHRASE with zero shared words stays under the
-    // threshold — documented matcher limit.)
-    const answer = 'Frida muss die Notiz "Vorrat in der Eiche" anlegen — create it by 25.09.';
-    expect(matchTasksInAnswer(answer, [FRIDA]).map((t) => t.line)).toEqual([22]);
-  });
-});
-
-describe('assistant plugin chat engine — post-hoc task block (57b)', () => {
-  const FRIDA: SdkTaskRecord = {
-    path: 'meetings/2026-09-15-nuss-notizen.md',
-    vaultId: 'v1',
-    line: 22,
-    text: 'Frida: Notiz "Vorrat in der Eiche" anlegen (Stichworte: winter stock, Aspekt, Buchecker als Winter-Marker)',
-    done: false,
-    kind: 'checkbox',
-    heading: 'Aufgaben',
-    tags: [],
-    due: '2026-09-25',
-    priority: null,
-  };
-  const ROBERT: SdkTaskRecord = {
-    path: 'meetings/2026-09-15-nuss-notizen.md',
-    vaultId: 'v1',
-    line: 21,
-    text: 'Robert: Summarize-Test über den Tag #nussverzeichnis laufen lassen und Ergebnis im Nusskreis vorstellen',
-    done: false,
-    kind: 'checkbox',
-    heading: 'Aufgaben',
-    tags: ['nussverzeichnis'],
-    due: '2026-10-02',
-    priority: null,
-  };
-
-  function tasksHarness(
-    answer: string,
-    records: readonly SdkTaskRecord[],
-    options: {
-      /** A tasks_list call in the model's trace: its args + result content. */
-      traceTasksCall?: { args: string; result?: string };
-    } = {},
-  ) {
-    const call = options.traceTasksCall;
-    const h = chatHarness(() => ({
-      text: answer,
-      ...(call !== undefined
-        ? {
-            toolTrace: [
-              {
-                role: 'assistant',
-                content: null,
-                tool_calls: [
-                  { id: 'real1', type: 'function', function: { name: 'tasks_list', arguments: call.args } },
-                ],
-              },
-              {
-                role: 'tool',
-                tool_call_id: 'real1',
-                content: call.result ?? records.map((r) => JSON.stringify(r)).join('\n'),
-              },
-            ],
-          }
-        : {}),
-    }));
-    const queryOpts: Array<Record<string, unknown>> = [];
-    h.tasksTool = {
-      spec: TASKS_LIST_SPEC,
-      run: async () => records.map((r) => JSON.stringify(r)).join('\n'),
-      query: async (opts?: Record<string, unknown>) => {
-        queryOpts.push({ ...(opts ?? {}) });
-        return records;
-      },
-    };
-    return { h, queryOpts };
-  }
-
-  it('a task-shaped answer gets its MATCHED subset persisted as a synthetic pair', async () => {
-    const answer =
-      'Die wichtigsten offenen Tasks: Frida muss die Notiz "Vorrat in der Eiche" anlegen.';
-    const { h, queryOpts } = tasksHarness(answer, [FRIDA, ROBERT]);
-
-    const { chatPath } = await h.engine.ask(ASK);
-    // The post-hoc query asks for the deterministic importance view of
-    // the open set (57c).
-    expect(queryOpts).toEqual([{ includeDone: false, sort: 'importance' }]);
-    const view = parseChatNote(h.files.get(chatPath)!);
-    const tool = view.turns[1].tool;
-    expect(tool).toHaveLength(2);
-    expect(tool[0]).toMatchObject({ kind: 'call', name: 'tasks_list' });
-    expect(tool[1]?.kind).toBe('result');
-    if (tool[1]?.kind !== 'result') {
-      return;
-    }
-    // The block is SCOPED to what the answer discusses (57c): Frida's
-    // task only — not the full index the query returned.
-    const lines = tool[1].content.split('\n');
-    expect(lines).toHaveLength(1);
-    expect(JSON.parse(lines[0])).toMatchObject({ line: 22 });
-  });
-
-  it('an answer covering the whole set keeps the full block', async () => {
-    const answer =
-      'Robert soll den Summarize-Test über den Tag #nussverzeichnis laufen lassen und das ' +
-      'Ergebnis im Nusskreis vorstellen; Frida legt die Notiz "Vorrat in der Eiche" an ' +
-      '(winter stock, Aspekt, Buchecker als Winter-Marker) bis zum Stichwort.';
-    const { h } = tasksHarness(answer, [FRIDA, ROBERT]);
-    const { chatPath } = await h.engine.ask(ASK);
-    const tool = parseChatNote(h.files.get(chatPath)!).turns[1].tool;
-    expect(tool[1]?.kind).toBe('result');
-    if (tool[1]?.kind !== 'result') {
-      return;
-    }
-    expect(tool[1].content.split('\n')).toHaveLength(2);
-  });
-
-  it('a non-task answer stays fence-free', async () => {
-    const { h } = tasksHarness('Das Nussverzeichnis ist eine ausführliche Liste über den Winter.', [
-      FRIDA,
-      ROBERT,
-    ]);
-    const { chatPath } = await h.engine.ask(ASK);
-    expect(parseChatNote(h.files.get(chatPath)!).turns[1].tool).toEqual([]);
-  });
-
-  it('no synthetic pair when the model called the tool itself', async () => {
-    const answer = 'Die wichtigsten offenen Tasks: Frida muss die Notiz "Vorrat in der Eiche" anlegen.';
-    const { h } = tasksHarness(answer, [FRIDA, ROBERT], {
-      traceTasksCall: { args: '{"text":"Frida"}' },
-    });
-    const { chatPath } = await h.engine.ask(ASK);
-    const tool = parseChatNote(h.files.get(chatPath)!).turns[1].tool;
-    // Exactly the real trace pair (id real1), nothing synthetic appended —
-    // and a RESTRICTED call's result is never touched.
-    expect(tool.map((e) => ('id' in e ? e.id : null))).toEqual(['real1', 'real1']);
-    expect(tool[1]?.kind).toBe('result');
-    if (tool[1]?.kind === 'result') {
-      expect(tool[1].content.split('\n')).toHaveLength(2);
-    }
-  });
-
-  it('an UNRESTRICTED model call is trimmed to the answer-scoped subset (57c)', async () => {
-    // The exact live failure: the model called {} on a "tasks of Robert"
-    // question and the block listed everything. The refine deterministically
-    // scopes the persisted result to what the answer discusses.
-    const answer =
-      'Die wichtigsten Tasks von Robert: der Summarize-Test über den Tag #nussverzeichnis ' +
-      'läuft über den Tag und das Ergebnis wird im Nusskreis vorgestellt.';
-    const { h } = tasksHarness(answer, [FRIDA, ROBERT], { traceTasksCall: { args: '{}' } });
-    const { chatPath } = await h.engine.ask(ASK);
-    const tool = parseChatNote(h.files.get(chatPath)!).turns[1].tool;
-    expect(tool.map((e) => ('id' in e ? e.id : null))).toEqual(['real1', 'real1']);
-    expect(tool[1]?.kind).toBe('result');
-    if (tool[1]?.kind !== 'result') {
-      return;
-    }
-    const lines = tool[1].content.split('\n');
-    expect(lines).toHaveLength(1);
-    expect(JSON.parse(lines[0])).toMatchObject({ line: 21 }); // Robert
-  });
-
-  it('an unrestricted call with a whole-set answer stays untouched', async () => {
-    // Both tasks named with enough of their own words — the answer IS the
-    // whole scope, so the refine must not trim.
-    const answer =
-      'Robert soll den Summarize-Test über den Tag #nussverzeichnis laufen lassen und das ' +
-      'Ergebnis im Nusskreis vorstellen; Frida legt die Notiz "Vorrat in der Eiche" an — ' +
-      'Stichworte: winter, stock, Aspekt, Buchecker als Winter-Marker.';
-    const { h } = tasksHarness(answer, [FRIDA, ROBERT], { traceTasksCall: { args: '{}' } });
-    const { chatPath } = await h.engine.ask(ASK);
-    const tool = parseChatNote(h.files.get(chatPath)!).turns[1].tool;
-    expect(tool[1]?.kind).toBe('result');
-    if (tool[1]?.kind === 'result') {
-      expect(tool[1].content.split('\n')).toHaveLength(2);
-    }
-  });
-
-  it('an index failure never fails the ask', async () => {
-    const h = chatHarness(() => ({ text: 'Tasks: Frida muss die Notiz "Vorrat in der Eiche" anlegen.' }));
-    h.tasksTool = {
-      spec: TASKS_LIST_SPEC,
-      run: async () => '',
-      query: async () => {
-        throw new Error('index gone');
-      },
-    };
-    const { outcome } = await h.engine.ask(ASK);
-    expect(outcome.kind).toBe('answer');
-  });
-});
-
 describe('assistant plugin — task evaluation fixes (57d)', () => {
   const ENTROPIE: SdkTaskRecord = {
     path: 'daily/2026/09/2026-09-18.md',
@@ -1266,14 +1019,6 @@ describe('assistant plugin — task evaluation fixes (57d)', () => {
     ];
   }
 
-  it('a short task matches when the answer carries ALL of its words', () => {
-    // The live miss: three significant words could never reach SHARED_MIN.
-    const answer = 'Als Nächstes solltest du die Entropie-Notiz fertigstellen.';
-    expect(matchTasksInAnswer(answer, [ENTROPIE])).toEqual([ENTROPIE]);
-    // Two of three words is topic talk, not the task.
-    expect(matchTasksInAnswer('Die Entropie-Notiz ist lesenswert.', [ENTROPIE])).toEqual([]);
-  });
-
   it('runTasksListTool maps status / completedSince onto the done view', async () => {
     const seen: Array<Record<string, unknown>> = [];
     const provider = {
@@ -1297,16 +1042,9 @@ describe('assistant plugin — task evaluation fixes (57d)', () => {
     expect(seen[2]).toEqual({ includeDone: false, status: 'all', sort: 'due' });
   });
 
-  it('a done-only call is a scoped view the refine never trims', () => {
-    expect(taskArgsCarryScopeRestriction('{"status":"done"}')).toBe(true);
-    expect(taskArgsCarryScopeRestriction('{"completedSince":"2026-09-26"}')).toBe(true);
-    expect(taskArgsCarryScopeRestriction('{"status":"all"}')).toBe(false);
-    expect(taskArgsCarryScopeRestriction('{"includeDone":true}')).toBe(false);
-  });
-
   it('the system prompt carries the task rule', async () => {
     const h = chatHarness();
-    h.tasksTool = { spec: TASKS_LIST_SPEC, run: async () => '', query: async () => [] };
+    h.tasksTool = { spec: TASKS_LIST_SPEC, run: async () => '' };
     await h.engine.ask(ASK);
     const system = String(h.calls[0]?.messages[0]?.content);
     expect(system).toContain('is answered from this tool');
@@ -1333,36 +1071,23 @@ describe('assistant plugin — task evaluation fixes (57d)', () => {
       text: 'Hier sind die erledigten Aufgaben.\n\n````document\n# Titel\n\n- [x] Etwas\n````',
       toolTrace: traceOf('{"status":"done"}', JSON.stringify({ ...ENTROPIE, done: true })),
     }));
-    h.tasksTool = { spec: TASKS_LIST_SPEC, run: async () => '', query: async () => [] };
+    h.tasksTool = { spec: TASKS_LIST_SPEC, run: async () => '' };
     const { outcome, chatPath } = await h.engine.ask({ ...ASK, question: 'ja dann mach das' });
     expect(outcome).toEqual({ kind: 'answer', text: 'Hier sind die erledigten Aufgaben.' });
     const turn = parseChatNote(h.files.get(chatPath)!).turns[1];
     expect(turn.text).toBe('Hier sind die erledigten Aufgaben.');
-    // The done view stays whole: a restricted call is never refined.
     expect(turn.tool.map((e) => e.kind)).toEqual(['call', 'result']);
   });
 
-  it('the post-hoc block falls back to completed tasks for an answer about finished work', async () => {
-    const done = { ...ENTROPIE, done: true, completed: '2026-10-09' };
-    const h = chatHarness(() => ({ text: 'Zuletzt hast du die Entropie-Notiz fertigstellen können.' }));
-    const queries: Array<Record<string, unknown>> = [];
-    h.tasksTool = {
-      spec: TASKS_LIST_SPEC,
-      run: async () => '',
-      query: async (opts?: Record<string, unknown>) => {
-        queries.push({ ...(opts ?? {}) });
-        return opts?.['status'] === 'done' ? [done] : [];
-      },
-    };
+  it('the list of a call stays as it was called, and an answer that names tasks without one gets none', async () => {
+    const two = [ENTROPIE, { ...ENTROPIE, line: 8, text: 'Robert den Zettel geben' }].map((task) => JSON.stringify(task)).join('\n');
+    const h = chatHarness(() => ({ text: 'Zuerst die Entropie-Notiz fertigstellen.', ...(h.calls.length === 1 ? { toolTrace: traceOf('{}', two) } : {}) }));
+    h.tasksTool = { spec: TASKS_LIST_SPEC, run: async () => two };
     const { chatPath } = await h.engine.ask({ ...ASK, note: null });
-    expect(queries).toEqual([
-      { includeDone: false, sort: 'importance' },
-      { status: 'done', sort: 'completed' },
-    ]);
-    const tool = parseChatNote(h.files.get(chatPath)!).turns[1].tool;
-    expect(tool[1]?.kind === 'result' && JSON.parse(tool[1].content)).toMatchObject({
-      completed: '2026-10-09',
-    });
+    await h.engine.ask({ ...ASK, note: null, chatPath });
+    const turns = parseChatNote(h.files.get(chatPath)!).turns;
+    expect(turns[1].tool.find((entry) => entry.kind === 'result')).toMatchObject({ content: two });
+    expect(turns[3].tool).toEqual([]);
   });
 });
 

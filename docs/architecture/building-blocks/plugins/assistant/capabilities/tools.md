@@ -98,7 +98,7 @@ flowchart TB
 
 Each of them has a file of its own that describes the tool for the model and forms the text of the result.
 
-- **Tasks.** `runTasksListTool` asks the task list of the Tasks plugin. The same file finds the tasks an answer talks about, which are then attached to it.
+- **Tasks.** `runTasksListTool` asks the task list of the Tasks plugin. The list a call brought stands under the answer, complete.
 - **Templates.** `createTemplateTools` reads and writes the templates. Before that, `templateJudging` asks which of them this model may see, and whether a write has to be asked.
 - **Question card.** `AskedQuestions` holds the questions of a turn. The check that every question to the owner passes (`askFaultsOf`) names what is missing, and the question goes back to Pia at most twice. After that the card stands with its gaps named. The window draws it with `createQuestionCards`, and your answer goes along with your next message. A plugin can show the questions that wait and hand your answer back (`WaitingQuestions`, [ADR-0223](../../../../../09_architecture_decisions/0223-a-question-of-pias-can-be-answered-beside-its-chat.md)).
 - **Proposed view and build.** Both can be carried out only by the window. `ViewRelay` and `BuildRelay` send the call there and bring the outcome back. Both wait through `WindowCalls`, so that Stop, or a window that starts anew, ends the wait. A proposed view may contain only files that the model has seen in this conversation; `ChatEngine` keeps them in `SeenFiles`.

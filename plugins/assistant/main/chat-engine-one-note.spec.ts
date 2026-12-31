@@ -54,7 +54,7 @@ function harness(over: { workspaces?: AccessWorkspace[]; tools?: Partial<AppConf
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
-    tasksTool: () => ({ spec: spec('tasks_list'), run: async () => '', query: async () => [] }),
+    tasksTool: () => ({ spec: spec('tasks_list'), run: async () => '' }),
     templateTools: () => ({ specs: [spec('template_list')], names: new Set(['template_list']), run: async () => '' }),
     companion: () => ({
       layers: async () => [{ id: 'identity', group: 'identity' as const, text: '## Who Pia is' }],

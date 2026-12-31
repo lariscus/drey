@@ -434,7 +434,7 @@ const plugin: MainPluginModule = {
             return null;
           }
           // req-817: the tasks of a folder that is not released are not hers to see — the index is asked
-          // through the gate, so `tasks_list` and the task block answer from released folders only.
+          // through the gate, so `tasks_list` answers from released folders only.
           // H1 (round 3): and a task of a note the read deny list holds back is not listed either. Round 4: by the one
           // rule of the vault tool set's `tasks_list` (Never read, a conversation's record, the app's own folders), and
           // under the turn's right (H3).
@@ -471,7 +471,6 @@ const plugin: MainPluginModule = {
               const names = await vaultNames();
               return runTasksListTool(provider, argsJson, { signal, vaultName: (id) => names.get(id) ?? id });
             },
-            query: (opts) => provider.query(opts),
           };
         },
         // Live at call time too: the folder is user-configurable

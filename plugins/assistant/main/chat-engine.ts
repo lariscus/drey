@@ -113,8 +113,6 @@ import type { WebClosed } from './web-reach';
 import { templateAt, templateRule, type TemplateTools } from './template-tools';
 import {
   TASKS_LIST_TOOL_NAME,
-  matchTasksInAnswer,
-  refineTasksEntries,
 } from './tasks-tool.js';
 import { DEFAULT_CHATS_DIR, isAutoSavePath } from '../../../shared/structural-folders';
 import { isAbort, normalizeDoc } from './doc-reply';
@@ -255,8 +253,7 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   /**
    * The `tasks_list` tool (SDK 1.11): the spec rides the
    * call's tool set and `run` executes one call against the base task
-   * index; `query` reads the index directly (the post-hoc block). `null` =
-   * no task provider registered — the tool stays unattached and the
+   * index. `null` = no task provider registered — the tool stays unattached and the
    * prompts don't mention it. `access` (review round 4, H3): the right of the TURN's model, read per query;
    * `onPrivate`: a query showed a task of a *Private* folder — the turn read Private (the conversation binding).
    * `vaultIds`: the vaults the turn began with; a project opened while it runs is none of them. `foreign` is told of a
@@ -265,12 +262,6 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   tasksTool(access: TurnAccess, onPrivate: () => Promise<void>, vaultIds: ReadonlySet<string>, foreign: ForeignTurn): {
     spec: ToolSpec;
     run(argsJson: string, signal?: AbortSignal): Promise<string>;
-    query(opts?: {
-      includeDone?: boolean;
-      status?: 'open' | 'done' | 'all';
-      vaultId?: string;
-      sort?: 'file' | 'due' | 'priority' | 'importance' | 'completed';
-    }): Promise<readonly SdkTaskRecord[]>;
   } | null;
   /**
    * The template_* tools (SDK 1.14): list/read/write/
@@ -1462,55 +1453,10 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       throw error;
     });
     outcome = words.outcome;
-    // What the user reads — the task matching below anchors to it, never
-    // to a rejected fence's document text.
+    // What the user reads — never a rejected fence's document text.
     const answerText = outcome.kind === 'edit' ? result.text : outcome.text;
 
-    // 5b · The post-hoc task block (57b/57c): when the answer talks about
-    // tasks — matched against the live index by word overlap, no question
-    // keywords, no model discretion — the engine attaches a synthetic
-    // `tasks_list` pair carrying the MATCHED subset (importance order).
-    // The block is therefore scoped to what the answer discusses: a
-    // "tasks of Robert" question yields Robert's tasks even when the
-    // model never called the tool. A model call is refined the same way
-    // (see refineTasksEntries): an unfiltered call's result is trimmed to
-    // the answer's subset. Best-effort overall: an index failure never
-    // fails the ask.
-    const posthocEntries: ChatToolEntry[] = [];
-    let toolEntries = withoutTabTexts(callVaults.kept(abilities?.kept(toolEntriesFromTrace(result.toolTrace)) ?? toolEntriesFromTrace(result.toolTrace)));
-    if (tasksTool !== null && answerText.trim() !== '') {
-      toolEntries = refineTasksEntries(toolEntries, answerText);
-      if (!modelCalledTasks) {
-        try {
-          // Open tasks first; an answer about finished work (57d) falls
-          // back to the completed ones, newest first — never a mixed list.
-          const open = await tasksTool.query({ includeDone: false, sort: 'importance' });
-          let matched = matchTasksInAnswer(answerText, open);
-          if (matched.length === 0) {
-            const done = await tasksTool.query({ status: 'done', sort: 'completed' });
-            matched = matchTasksInAnswer(answerText, done);
-          }
-          if (matched.length > 0) {
-            const id = `tasks-posthoc-${startedAt}`;
-            posthocEntries.push(
-              {
-                kind: 'call',
-                id,
-                name: TASKS_LIST_TOOL_NAME,
-                arguments: '{"posthoc":true}',
-              },
-              {
-                kind: 'result',
-                id,
-                content: matched.map((task) => JSON.stringify(task)).join('\n'),
-              },
-            );
-          }
-        } catch {
-          // Best-effort: the answer stands without the block.
-        }
-      }
-    }
+    const toolEntries = withoutTabTexts(callVaults.kept(abilities?.kept(toolEntriesFromTrace(result.toolTrace)) ?? toolEntriesFromTrace(result.toolTrace)));
 
     // 6 · The assistant turn: text, meta, and the tool trace as drey-tool
     // entries — this is what makes the NEXT turn able to replay the loop.
@@ -1558,7 +1504,6 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(abilities?.cards() ?? []),
         ...(memory?.entries() ?? []),
         ...changed.written(attachedAt),
-        ...posthocEntries,
       ],
       context: [],
       contextStatus: null,
