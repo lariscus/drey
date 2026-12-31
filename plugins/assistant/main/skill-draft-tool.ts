@@ -1,7 +1,7 @@
 /**
  * The Assistant's `skill_draft` (ADR-0181): a first draft of a skill as a file of the prompts folder, open beside the
  * chat. It has no force until the owner presses *Use this version*, so making it asks nothing; only a conversation that
- * read text from others or a *Private* folder asks first, as for every change. It only makes: a skill that is there is
+ * read text from others or a *Private* folder asks first, as for every new file. It only makes: a skill that is there is
  * changed like any note. Prompt text.
  */
 import type { ToolSpec } from '../../../shared/llm';

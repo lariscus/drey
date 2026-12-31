@@ -55,7 +55,7 @@ export interface McpToolResult {
   private?: true;
   /**
    * The folders with text from others this call let something of through, by the names the owner reads (ADR-0152): the
-   * conversation asks before every change from then on. Never sent to an MCP client.
+   * conversation then asks before a change that cannot be taken back (ADR-0225). Never sent to an MCP client.
    */
   foreign?: readonly string[];
   /** The id of the one vault this call worked in; absent: in several, or in none. Never sent to an MCP client. */

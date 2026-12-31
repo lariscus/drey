@@ -86,7 +86,7 @@ const WEB: WebPages = {
 describe('a conversation that read one of the owner’s own tabs', () => {
   const chat = { chat: 'chats/a.md', page: () => undefined, typed: () => [] };
 
-  it('is marked with it, asks for every change, and opens no address of its own making, in the same turn', async () => {
+  it('is marked with it, asks for a change without a way back, and opens no address of its own making, in the same turn', async () => {
     const w = world({ webTabs: chat, vaultToolsForeign: () => [] });
     expect(await w.call('web_fetch', { url: 'https://example.org/a' })).toBe('a page');
     await w.call('web_tabs_list');

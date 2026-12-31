@@ -58,7 +58,7 @@ export interface NoteFilingApi {
   create(place: FilingPlace, text: string, reads: Pick<FilingReads, 'mayReadPrivate'>): Promise<FilingResult>;
   /**
    * The text as a section at the end of the note that is there. It is kept as a step he can take back, and asked with the
-   * comparison after a *Private* read or text from others, as every change of a note is.
+   * comparison after a *Private* read, or where the note acts as an instruction later and text from others was read (ADR-0225).
    */
   append(place: FilingPlace, text: string, reads: FilingReads): Promise<FilingResult>;
 }

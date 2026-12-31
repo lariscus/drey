@@ -1965,9 +1965,9 @@ touch screen still presses what it touches. `↑` goes to the element around it,
 inside, `←` and `→` to the one beside it, and `Enter` picks it. `Esc` ends
 pointing. Then write what should change and send it. *Send to* names the chat
 that is open, or a new one; the chat gets your words, a picture of the element
-and its description, and from then on asks before every change. If the page
-is a development build that says so, the file and line are in the description
-too.
+and its description, and from then on counts as one that read
+[text from others](#access). If the page is a development build that says so,
+the file and line are in the description too.
 
 Drey leaves out what stands in form fields and paints over them in the picture. If
 it cannot tell where they are, the note goes without a picture. Text that a page

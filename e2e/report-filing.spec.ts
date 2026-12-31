@@ -176,12 +176,10 @@ test('a report asks where it goes, is written there, and joins an existing note 
   await shot(page, panel, '3-name-exists');
   await second.getByRole('button', { name: 'Add to that note' }).click();
   const note = at('Research', 'AI', 'Small models.md');
-  // After text from others a change to an existing note is shown and asked, like any other.
-  const dialog = page.locator('[role="dialog"], dialog').filter({ hasText: 'Small models' }).last();
-  await expect(dialog).toBeVisible({ timeout: 30_000 });
-  expect(fs.readFileSync(note, 'utf8')).toBe('# Small models\n\nHis own words.\n');
-  await shot(page, page.locator('body'), '3b-asked-before-adding');
-  await dialog.locator('button.primary, button[type="submit"], .btn-primary').last().click();
+  // His press names the note, and the text before is kept: nothing more is asked, also after text from others (ADR-0225).
   await expect.poll(() => fs.readFileSync(note, 'utf8')).toMatch(/^# Small models\n\nHis own words\.\n[\s\S]*Measure it on your own card\./);
   await expect(panel.locator('.report-card')).toHaveCount(0);
+  await expect(page.locator('app-confirm-dialog .dialog')).toHaveCount(0);
+  await panel.locator('.changed-note').last().locator('.changed-note-undo').click();
+  await expect.poll(() => fs.readFileSync(note, 'utf8')).toBe('# Small models\n\nHis own words.\n');
 });
