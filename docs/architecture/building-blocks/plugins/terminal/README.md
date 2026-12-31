@@ -11,7 +11,7 @@ This page opens the block *Terminal* of [Drey](../../../README.md#5-building-blo
 **It is responsible for**
 
 - the panel with tabs and splits, and its settings page,
-- finding the shells of the computer and the owner's own profiles,
+- finding the shells of the computer, the hosts of his ssh config and the owner's own profiles,
 - deciding whether a shell may start, in which folder, and which window may use it,
 - deciding whether a paste goes to the shell and whether a program may write to the clipboard,
 - running the shells in a process of their own and keeping their output in bounds,

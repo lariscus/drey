@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeDetectionHost } from './fake-detection-host';
 import { powershellProfiles } from './powershell-source';
+import { sshHostNames, sshProfiles } from './ssh-source';
 import { parseVswhere, visualStudioProfiles } from './visual-studio-source';
 import { fragmentProfiles, gitBashProfile, parseJsonc, windowsTerminalProfiles, wtEntries } from './windows-terminal-source';
 import { parseLxssQuery, parseWslList, wslProfiles } from './wsl-source';
@@ -144,5 +145,41 @@ describe('fragments and Windows Terminal settings', () => {
     const bash = 'C:\\Program Files\\Git\\bin\\bash.exe';
     expect(gitBashProfile(fakeDetectionHost({ env: ENV, files: { [bash]: '' } }))[0]).toMatchObject({ id: 'git-bash', file: bash });
     expect(gitBashProfile(fakeDetectionHost({ env: ENV }))).toEqual([]);
+  });
+});
+
+describe('ssh hosts of ~/.ssh/config', () => {
+  const HOME = 'C:\\Users\\dev';
+  const SSH = 'C:\\Windows\\System32\\OpenSSH\\ssh.exe';
+  const CONFIG = [
+    '# Host commented',
+    'Include config.d/*.conf ~/.ssh/extra',
+    'Host build build-mirror "with space"  # Host trailing',
+    '  HostName 10.0.0.1',
+    'host=equals',
+    'Host *.example.com web? !secret -oProxyCommand=calc *',
+    'Match host build',
+    'Include config missing',
+  ].join('\r\n');
+  const files = {
+    [SSH]: '',
+    [`${HOME}\\.ssh\\config`]: CONFIG,
+    [`${HOME}\\.ssh\\config.d\\b.conf`]: 'Host second',
+    [`${HOME}\\.ssh\\config.d\\a.conf`]: 'Host first build',
+    [`${HOME}\\.ssh\\config.d\\notes.txt`]: 'Host never',
+    [`${HOME}\\.ssh\\extra`]: 'Host extra',
+  };
+
+  it('takes every name of every Host line, through Include, without patterns and option-like names', () => {
+    const names = sshHostNames(fakeDetectionHost({ env: ENV, files }), HOME, 'win32');
+    expect(names).toEqual(['first', 'build', 'second', 'extra', 'build-mirror', 'with space', 'equals']);
+  });
+
+  it('starts ssh with the name as its one argument, and offers nothing without ssh or a config', () => {
+    const found = sshProfiles(fakeDetectionHost({ env: ENV, files }), HOME, 'win32');
+    expect(found.find((p) => p.name === 'with space')).toMatchObject({ id: 'ssh:with space', source: 'ssh', file: SSH, args: ['with space'] });
+    const { [SSH]: _ssh, ...without } = files;
+    expect(sshProfiles(fakeDetectionHost({ env: ENV, files: without }), HOME, 'win32')).toEqual([]);
+    expect(sshProfiles(fakeDetectionHost({ env: ENV, files: { [SSH]: '' } }), HOME, 'win32')).toEqual([]);
   });
 });

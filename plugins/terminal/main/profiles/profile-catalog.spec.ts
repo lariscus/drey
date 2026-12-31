@@ -38,6 +38,13 @@ describe('the profile catalog (req-601c)', () => {
     expect(off.map((p) => p.profile.name)).not.toContain('Dev');
   });
 
+  it('offers ssh hosts last, one with the name of a shell too, and never as the default by itself', async () => {
+    const files = { 'C:\\Windows\\System32\\OpenSSH\\ssh.exe': '', 'C:\\Users\\dev\\.ssh\\config': 'Host cmd\nHost PowerShell-7\nHost prod' };
+    const list = await catalog({}, files).catalog.list();
+    expect(list.map((p) => p.profile.id)).toEqual(['pwsh', 'windows-powershell', 'cmd', 'ssh:cmd', 'ssh:PowerShell-7', 'ssh:prod']);
+    expect(list[0]!.profile.isDefault).toBe(true);
+  });
+
   it('adds own profiles with their folder and variables, and skips one whose program is not here', async () => {
     const own = readOwnProfiles([
       { id: 'dev', name: 'Dev shell', program: 'dev.exe', args: '-x "a b"', startIn: 'home', folder: '', env: 'NODE_ENV=dev\nbroken' },

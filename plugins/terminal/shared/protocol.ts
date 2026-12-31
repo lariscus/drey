@@ -19,10 +19,10 @@ export type TerminalProfileKind = 'pwsh' | 'powershell' | 'cmd' | 'gitbash' | 'w
  * Where a profile came from (req-601c): the built-ins, one of
  * Windows Terminal's generators (PowerShell, Visual Studio, WSL), a JSON
  * fragment another installer left, Git Bash next to the installed git, the
- * owner's custom profiles in Windows Terminal's `settings.json`, or an own
+ * hosts of `~/.ssh/config`, the owner's custom profiles in Windows Terminal's `settings.json`, or an own
  * profile from Settings → Terminal.
  */
-export type TerminalProfileSource = 'builtin' | 'powershell' | 'visualstudio' | 'wsl' | 'git' | 'fragment' | 'windowsterminal' | 'own';
+export type TerminalProfileSource = 'builtin' | 'powershell' | 'visualstudio' | 'wsl' | 'git' | 'fragment' | 'windowsterminal' | 'ssh' | 'own';
 
 export interface TerminalProfile {
   readonly id: string;

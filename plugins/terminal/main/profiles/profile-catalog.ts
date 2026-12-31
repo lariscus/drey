@@ -4,6 +4,7 @@ import type { DetectionHost } from './detection-host';
 import { readOwnProfiles, ownProfiles, type OwnProfileConfig } from './own-profiles';
 import { powershellProfiles } from './powershell-source';
 import type { FoundProfile, ResolvedProfile } from './resolved-profile';
+import { sshProfiles } from './ssh-source';
 import { visualStudioProfiles } from './visual-studio-source';
 import { fragmentProfiles, gitBashProfile, windowsTerminalProfiles } from './windows-terminal-source';
 import { wslProfiles } from './wsl-source';
@@ -36,7 +37,10 @@ export interface ProfileCatalogDeps {
   readonly settings: () => Promise<ProfileSettings>;
 }
 
-/** The same shell twice (a Windows Terminal entry for Command Prompt, say): same name, or same program and arguments. */
+/**
+ * The same shell twice (a Windows Terminal entry for Command Prompt, say): same name, or same program and arguments.
+ * An ssh host is another machine, whatever its name.
+ */
 function dedupe(found: readonly FoundProfile[]): FoundProfile[] {
   const names = new Set<string>();
   const commands = new Set<string>();
@@ -44,7 +48,7 @@ function dedupe(found: readonly FoundProfile[]): FoundProfile[] {
   for (const profile of found) {
     const name = profile.name.toLowerCase();
     const command = [profile.file, ...profile.args].join('\u0000').toLowerCase();
-    if (names.has(name) || commands.has(command)) {
+    if ((profile.source !== 'ssh' && names.has(name)) || commands.has(command)) {
       continue;
     }
     names.add(name);
@@ -113,12 +117,13 @@ export class ProfileCatalog {
   private async detect(): Promise<readonly FoundProfile[]> {
     const host = this.deps.host;
     const builtins = builtinProfiles(host.env, this.deps.platform);
+    const ssh = sshProfiles(host, this.deps.homedir, this.deps.platform);
     if (this.deps.platform !== 'win32') {
-      return builtins;
+      return [...builtins, ...ssh];
     }
     const [vs, wsl] = await Promise.all([visualStudioProfiles(host), wslProfiles(host)]);
     const fragments = fragmentProfiles(host);
     const gitFallback = fragments.some((profile) => profile.kind === 'gitbash') ? [] : gitBashProfile(host);
-    return [...powershellProfiles(host), ...builtins, ...vs, ...wsl, ...fragments, ...gitFallback, ...windowsTerminalProfiles(host)];
+    return [...powershellProfiles(host), ...builtins, ...vs, ...wsl, ...fragments, ...gitFallback, ...windowsTerminalProfiles(host), ...ssh];
   }
 }

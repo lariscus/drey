@@ -10,6 +10,7 @@ const SOURCE_TAG: Partial<Record<TerminalProfileSource, Parameters<DreyPluginApi
   git: 'terminal.source.git',
   fragment: 'terminal.source.fragment',
   windowsterminal: 'terminal.source.windows_terminal',
+  ssh: 'terminal.source.ssh',
   own: 'terminal.source.own',
 };
 

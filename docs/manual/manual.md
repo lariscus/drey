@@ -1969,7 +1969,8 @@ plugins* and restart Drey.
   repository of the workspace, or the main folder.
 - The arrow beside it lists the shells found on your computer: PowerShell,
   Command Prompt, Git Bash, WSL and those of Windows Terminal; on Linux your
-  login shell.
+  login shell. The hosts of your `~/.ssh/config` follow them: each one starts
+  `ssh` to that host.
 - `Alt+Shift+=` and `Alt+Shift+-` split a tab, `Alt` with an arrow key moves
   between the parts, `Ctrl+Shift+W` closes one.
 - `Ctrl+C` copies when text is selected, otherwise it interrupts the program.
