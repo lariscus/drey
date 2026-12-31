@@ -20,7 +20,6 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   askForPicture: async () => false,
   webTabs: { chat: 'chats/a.md', page: noop, typed: () => [] },
   repoTools: true,
-  finalTools: ['build'],
   toolGroups: ['writes'],
   guides: true,
   away: true,

@@ -638,12 +638,6 @@ export interface MainChatOptions {
    */
   readonly repoTools?: boolean;
   /**
-   * Tools whose answer ends this ONE call (SDK 1.112, req-677): when one of them answers without
-   * `Error:`, its result is the call's text, word for word, and the model gets no further round. For
-   * a tool whose answer is a fixed sentence the owner reads as it stands (the Assistant's `crew_request`).
-   */
-  readonly finalTools?: readonly string[];
-  /**
    * The plugin's OWN tool specs for this ONE call (ADR-0049): the model may
    * call them before its final answer, and `onToolCall` runs each one.
    * Merged with the vault tool set when `vaultTools` is also set — on a

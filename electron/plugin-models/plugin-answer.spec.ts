@@ -195,15 +195,6 @@ describe('an answer of a model a plugin brings', () => {
     expect(await world(source).ask()).toEqual({ text: 'Yes.', usage: { outputTokens: 2, rounds: 1 } });
   });
 
-  it('a tool that ends the turn is the answer', async () => {
-    const source = sourceOf(async function* ({ tools }) {
-      yield { kind: 'text', text: 'I hand it over.' };
-      await call(tools, 'look', { at: 'crew' });
-      yield* says('More words.');
-    });
-    expect((await world(source).ask({ tools: [LOOK], onToolCall: async () => 'Crew has it.', finalTools: ['look'] })).text).toBe('Crew has it.');
-  });
-
   it('two answers at once have a server each, and one ends without the other', async () => {
     const source = sourceOf(async function* ({ tools, signal }: ModelRequest) {
       yield* says(await call(tools, 'look', { at: 'x' }, signal));

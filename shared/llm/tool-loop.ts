@@ -53,12 +53,6 @@ export interface ToolLoopOptions {
   /** An answer of this loop no longer goes to the model whole (`LoopRoom`): the host forgets that the model has it. */
   onCleared?: (cleared: ClearedAnswer) => void;
   /**
-   * Tools whose answer ends the turn (req-677): when one of them answers without `Error:`, its result
-   * is the turn's text, word for word — the model gets no round to add to it. For a tool whose answer
-   * is a fixed sentence the owner must read as it stands.
-   */
-  finalTools?: readonly string[];
-  /**
    * A call that did not run: an unlisted tool, arguments that failed the check, a reply cut off mid-call. `answer`
    * is what the loop would tell the model; the host returns what the model gets instead (its own guard against a
    * model that repeats the same refused call). Absent = `answer`, as before.
@@ -364,7 +358,6 @@ export async function runToolLoop(
       };
       convo.push(assistantTurn);
       toolTrace.push(assistantTurn);
-      let final: string | null = null;
       const shown: ChatAttachment[] = [];
       for (const call of toolCalls) {
         const answer = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runToolCall(call, specsNow(), options);
@@ -374,14 +367,6 @@ export async function runToolLoop(
         shown.push(...(room.full ? [] : pictures));
         convo.push(toolTurn);
         toolTrace.push(toolTurn);
-        if (final === null && (options.finalTools ?? []).includes(call.function.name) && !result.startsWith('Error:')) {
-          final = result;
-        }
-      }
-      if (final !== null) {
-        // req-677: the tool's answer is the turn's text; a lead-in the round streamed is superseded.
-        roundEmitted = false;
-        return finish(final);
       }
       const picturesOfRound = picturesTurn(shown);
       if (picturesOfRound !== null) {

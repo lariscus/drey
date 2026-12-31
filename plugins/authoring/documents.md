@@ -8,7 +8,7 @@ Part of the [plugin guide](../AUTHORING.md). The types are in [`shared/plugin-ap
 - [Extending the editor](#extending-the-editor), [the line above a document](#the-line-above-a-document), [frontmatter](#frontmatter)
 - [Links](#links)
 - [Comments and suggested changes](#comments-and-suggested-changes)
-- [Handing a document over](#handing-a-document-over), [taking a note about an element of a web page](#taking-a-note-about-an-element-of-a-web-page)
+- [Opening the work a chat names](#opening-the-work-a-chat-names), [taking a note about an element of a web page](#taking-a-note-about-an-element-of-a-web-page)
 
 ## Which document
 
@@ -184,14 +184,9 @@ host.append(list.page(content));
 - A thread's `lines` stand under it, for example that the passage changed. A thread whose passage is gone stands at its part as *Detached*.
 - `start()` opens the field for the whole document, `reveal(thread)` brings a passage on screen.
 
-## Handing a document over
+## Opening the work a chat names
 
-*Hand over* means: this document describes work, let somebody do it. The plugin that knows somebody registers `editor.registerHandOver(provider, extras)`; the Crew does. Everybody else asks: `editor.handOverAction` for a document, `editor.handOverOrder` for a plain sentence.
-
-- The provider answers an action, a refusal in one sentence, or null when the document is not its business. Without a provider's answer, the primary button of the [line above the document](#the-line-above-a-document) counts.
-- An action's `run` can answer a `HandOverOutcome`. The conversation panel opens what its `ref` names, or draws it as a card that keeps itself current; the provider's `extras` do both.
-- Ask `editor.takesOrders()` before you offer an order: it says whether somebody is there to do it now. A provider answers it from its present setup.
-- `extras.workAnswer` is the sentence a chat of the Assistant answers when the user asks for work that only your own places do. Say where it is done, or what is missing. Without it the Assistant offers no such request.
+A chat can hold the line of a build that a plugin started from a note. `editor.registerHandOver(() => Promise.resolve(null), { open })` says what a click on the line opens: `open` gets the `ref` the line names. The Crew registers it. What a chat should start or read for the user is an [ability](models.md#abilities).
 
 ## Taking a note about an element of a web page
 

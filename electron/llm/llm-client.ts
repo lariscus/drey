@@ -54,8 +54,6 @@ export interface LlmChatOptions {
   room?: ContextRoom;
   /** An answer of the loop no longer goes to the model (`ToolLoopOptions.onCleared`). */
   onCleared?: (cleared: ClearedAnswer) => void;
-  /** req-677: tools whose answer ends the turn as its text (`ToolLoopOptions.finalTools`). */
-  finalTools?: readonly string[];
   /** Progress of the tool loop: one `start` and one `end` per tool call. */
   onToolEvent?: (event: ToolCallEvent) => void;
   /**

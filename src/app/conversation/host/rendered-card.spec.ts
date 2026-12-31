@@ -135,7 +135,7 @@ describe('the thread draws rendered cards and steps (req-942)', () => {
         createTranscript: () => ({ element: document.createElement('div'), update: (next: readonly TranscriptEntry[]) => void (entries = next), dispose: () => undefined }),
         createQuestionCard: () => ({ element: document.createElement('div'), update: () => undefined }),
       },
-      editor: { handOverCard: () => null },
+      editor: {},
       conversations: {
         cardRenderer: (id: string) => renderers.get(id) ?? null,
         onCardRenderers: (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)),

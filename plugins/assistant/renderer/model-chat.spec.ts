@@ -150,13 +150,11 @@ const FULL = chatTurn('assistant', 'Done.', {
 });
 
 describe('a full turn, in the order the thread drew it (req-943)', () => {
-  it('chip, thinking, steps, written row, build card, reply, comments line', () => {
+  it('chip, thinking, steps, written row, build line, reply, comments line', () => {
     const w = modelChatWorld({ turns: [FULL] });
     expect(keys(w.entries())).toEqual(['0.ctx.card0', '0.think', '0.tools', '0.card0', 'card:0.build', '0.a.text', '0.a.card0', '0.a.card1']);
     expect(drawn(w.entry('0.ctx.card0')).classList.contains('context-chip')).toBe(true);
     expect(drawn(w.entry('0.card0')).textContent).toContain('Plan');
-    expect(drawn(w.entry('card:0.build'))).toBe(w.proposal);
-    expect(w.calls.handOver).toEqual([['T-0012', 'nuts.md']]);
     const reply = w.entry('0.a.text');
     expect(reply?.kind === 'reply' ? reply.metaNode?.().classList.contains('tx-details') : null).toBe(true);
   });
@@ -193,9 +191,9 @@ describe('a full turn, in the order the thread drew it (req-943)', () => {
   });
 });
 
-describe('a build line no plugin draws as a card (review of req-943)', () => {
+describe('a build line (review of req-943)', () => {
   it('stands as a quiet row that still opens the work', () => {
-    const w = modelChatWorld({ turns: [chatTurn('assistant', 'Started.', { meta: { build: { ticket: 'T-0012', note: 'nuts.md' } }, tool: [{ kind: 'call', id: 'w', name: 'vault_section_write', arguments: { path: 'a.md', heading: 'Goals' } }, { kind: 'result', id: 'w', content: 'ok' }] } as never)], noHandOverCards: true });
+    const w = modelChatWorld({ turns: [chatTurn('assistant', 'Started.', { meta: { build: { ticket: 'T-0012', note: 'nuts.md' } }, tool: [{ kind: 'call', id: 'w', name: 'vault_section_write', arguments: { path: 'a.md', heading: 'Goals' } }, { kind: 'result', id: 'w', content: 'ok' }] } as never)] });
     const row = drawn(w.entry('card:0.build'));
     expect(row.tagName).toBe('BUTTON');
     row.click();

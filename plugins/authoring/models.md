@@ -45,7 +45,6 @@ For one call, pass `tools` and `onToolCall`:
 - **A failure is a text that starts with `Error:`** and says how to correct the call: `Error: no note at "x.md". List the folder first.` The model, the loop and the screen recognise a failure by this prefix. A throw becomes such a text.
 - A result is cut after 20,000 characters. Return less yourself: a range or a limit, and a line on how to get the rest.
 - `maxToolRounds` limits the rounds; without it the user's setting counts. When they are used up, the model answers once more without tools, and the result has `toolBudgetExhausted`. `toolsDropped` means that the model does not take tools and answered without them.
-- `finalTools` names tools whose answer ends the call word for word.
 - A tool that waits for the user listens to the `signal` and rejects when it aborts.
 
 If a name appears twice, your tools win over the vault tools, those over the repository tools, then come groups and external tools.

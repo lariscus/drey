@@ -271,7 +271,7 @@ const plugin: PluginRendererModule = {
       },
     });
     // req-686 (board P1): Build pressed on the bar — its line goes into the chat open in the panel (a new chat when
-    // none is), where the order's proposal card then appears. Reached through the base command registry.
+    // none is), and a click on it opens the ticket. Reached through the base command registry.
     api.commands.register({
       id: 'assistant.appendBuildLine',
       label: api.i18n.t('assistant.command.build'),

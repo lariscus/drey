@@ -551,7 +551,7 @@ const plugin: MainPluginModule = {
     // the base's (`conversation:chats:*`).
 
     // req-686 (board P1): Build pressed on the bar puts its line into the chat open in the panel — or a new chat
-    // when none is — so the proposal card appears there, as if "build it" had been said. A turn of Pia's with no
+    // when none is; a click on it opens the ticket. A turn of Pia's with no
     // words and the build in its meta; never part of a model's history (an empty answer is skipped by the replay).
     ctx.ipc.handle('chat:appendBuild', async (payload) => {
       const { path, ticket, note } = shape(payload) as { path?: unknown; ticket?: unknown; note?: unknown };

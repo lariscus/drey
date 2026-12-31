@@ -165,8 +165,6 @@ export type ChatFn = (
     askForPicture?: AskForPicture;
     /** req-611: the read-only repository tools over the open workspace's repositories (SDK 1.111). */
     repoTools?: boolean;
-    /** req-677: tools whose answer ends the call as its text (SDK 1.112). */
-    finalTools?: readonly string[];
     /** req-883: the registered tool groups the call takes (SDK 1.163). */
     toolGroups?: readonly string[] | 'all';
     /** ADR-0175: the call may read the guides (SDK 1.243). */

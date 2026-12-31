@@ -10,7 +10,7 @@
  * there and which is needed. An older minor runs; `minor` tells a plugin whether an optional surface is there.
  *
  * Removals under a minor in the list below (1.26, 1.175, 1.185, 1.188, 1.192, 1.193, 1.203) are older than this rule.
- * So are those of 1.210. 1.281 removes too: only Crew called what it takes away, and Crew is changed with it.
+ * So are those of 1.210. 1.281 removes too: only Crew called what it takes away, and Crew is changed with it. 1.292 removes what nobody called.
  * 1.142 (req-830): `CommentPlaceInfo`, `CommentThreadInfo.suggestion.places`, `CommentSuggestRequest.why`.
  * 1.143 (req-848): transcript `tool.step` / `fold.steps` (the turn's line), `notice.since`, `reply.metaNode`, `ConversationCard.line`.
  * 1.144 (req-849): `CommentReviseRequest.send` — the owner's comments go to Pia on his word, many threads at once; `reply` deprecated.
@@ -165,8 +165,9 @@
  * 1.287: `MainAppSettings.tools.templates` is gone, for a model changes a template like any note; removed under a minor as in 1.203, as only the Assistant read it.
  * 1.288: `RailItemSpec.creates` puts an item behind the plus of the rail. A view's strips hold the icons of the panels it names, the others wait behind the strip's `⋯`, and a preset on the frame may name its own strips (`ViewPresetLayout.left`, `right`). `PluginSettingsPageContrib.placement` is gone, for every plugin's settings have a page; removed under a minor as in 1.203, as only own plugins used it.
  * 1.289: `SdkTaskRecord.remind`: the day and time a task reminds the owner; `due` is that day where the line has no due date of its own.
+ * 1.292: What handed a document over from a chat is gone, for Crew takes orders through its ability: `editor.handOverAction`, `handOverOrder`, `takesOrders`, `workAnswer`, `workPlugin`, the fields of `HandOverExtras` but `open`, the `note` of `ConversationMessage.handOver`, `MetaBarAction` and `MainChatOptions.finalTools`; removed under a minor as in 1.203, as nobody called them. `editor.registerHandOver` stays: a click on a chat's build line opens the ticket through it.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 289 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 292 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

@@ -829,10 +829,10 @@ export interface ConversationMessage {
    */
   readonly usage?: ConversationUsage;
   /**
-   * SDK 1.117 (req-686): the message is a build's line — the Assistant draws the hand-over provider's card for
-   * `ref` in its place, and the line as written when no provider draws one.
+   * SDK 1.117 (req-686): the message is a build's line: a row that opens the work `ref` names
+   * (`editor.registerHandOver`).
    */
-  readonly handOver?: { readonly ref: string; readonly note?: string };
+  readonly handOver?: { readonly ref: string };
   /**
    * A plain line (SDK 1.64): `time` is the stamp the target already formatted. The Assistant draws the message's
    * `text` dim, one line, the time before it, without a card, an author or buttons.
@@ -2344,8 +2344,7 @@ export interface MetaBarItem {
     readonly labelKey: string;
     /**
      * SDK 1.116 (req-684): the action exists, not right now. The host draws the button disabled and without the
-     * accent, with this catalog message (the item's `params`) as its tooltip; the hand-over seam does not
-     * offer it.
+     * accent, with this catalog message (the item's `params`) as its tooltip.
      */
     readonly disabledKey?: string;
     /** SDK 1.106 (req-654): drawn as the bar's one primary action (*Release for implementation*). */
@@ -2369,66 +2368,13 @@ export interface MetaBarItem {
   }[];
 }
 
-/**
- * A document's one primary meta-bar action (SDK 1.112, req-677): the button's catalog message (with the
- * item's `params`) and its own callback. The hand-over seam offers it elsewhere, and a click runs exactly
- * what the bar's button runs.
- */
-export interface MetaBarAction {
-  readonly labelKey: string;
-  readonly params?: Readonly<Record<string, string | number | boolean | Date | null | undefined>>;
-  run(): void;
-}
+/** Answered null by every plugin: nothing hands a document over from a chat any more (SDK 1.292). */
+export type HandOverProvider = () => Promise<null>;
 
-/**
- * What hands a document over for implementation (SDK 1.113, req-677, `editor.handOverAction`): an action —
- * the bar's primary one (`source: 'bar'`) or the one a plugin offers for a note its bar shows nothing for
- * (`source: 'plugin'`, the first Decompose) — or that plugin's refusal sentence (`refused`).
- */
-export type HandOverAnswer =
-  | { readonly kind: 'action'; readonly source: 'bar' | 'plugin'; readonly labelKey: string; readonly params?: MetaBarAction['params']; run(): void | Promise<HandOverOutcome | null> }
-  | { readonly kind: 'refused'; readonly sentence: string };
-
-/**
- * SDK 1.116 (req-684): what a hand-over came to, for a caller that says it in its own words (the Assistant's
- * `build` tool): the work's reference (a ticket id, which the provider opens) and whether it
- * started, or the sentence that says why nothing did. A `run` that answers nothing said it itself.
- */
-export type HandOverOutcome =
-  | { readonly ok: true; readonly ref: string; readonly started: boolean }
-  | { readonly ok: false; readonly sentence: string };
-
-/** A plugin's hand-over for one document (SDK 1.113): its action, its refusal, or null when it has nothing to say. */
-export type HandOverProvider = (doc: { readonly vaultId: string; readonly path: string }) => Promise<
-  | { readonly kind: 'action'; readonly labelKey: string; readonly params?: MetaBarAction['params']; run(): void | Promise<HandOverOutcome | null> }
-  | { readonly kind: 'refused'; readonly sentence: string }
-  | null
->;
-
-/** SDK 1.116 (req-684): what a hand-over provider offers beside a document's action. */
+/** What a plugin does with the work a chat's build line names. */
 export interface HandOverExtras {
-  /** Opens what an outcome's `ref` names (the ticket). */
+  /** Opens what the line's `ref` names (the ticket). */
   open?(ref: string): void;
-  /** Hands over a plain order in the owner's words, with no document. */
-  order?(text: string): Promise<HandOverOutcome>;
-  /** SDK 1.202: whether there is somebody to do an order's work now (the crew is set up); absent = always. */
-  takesOrders?(): boolean;
-  /**
-   * SDK 1.215: what a chat answers, word for word, when it is asked for work that only this plugin's own places do
-   * (change a ticket, start a run): one sentence that says where, or what is missing. Read when a message is sent.
-   */
-  workAnswer?(): string;
-  /**
-   * SDK 1.117 (req-686): the card a chat draws for what an outcome's `ref` started — the tickets plugin's proposal
-   * card, which keeps itself current. `note` is the concept the build took (absent for a plain order).
-   */
-  card?(ref: string, note?: string): HandOverCard;
-}
-
-/** SDK 1.117 (req-686): a provider's card for a hand-over's `ref`, mounted by the caller; `dispose` when it goes. */
-export interface HandOverCard {
-  readonly element: HTMLElement;
-  dispose(): void;
 }
 
 /** A read-only before/after comparison for `ui.showDiff` (SDK 1.17). */
@@ -3137,26 +3083,8 @@ export interface DreyPluginApi {
     markdownTree(text: string): import('@lezer/common').Tree;
     /** Replaces this plugin's menu in the head of one document (SDK 1.245); `null` removes it, and it goes as a line does. */
     setMetaBarMenu(vaultId: string, path: string, menu: MetaBarMenu | null): void;
-    /**
-     * Offers the hand-over of a document whose bar shows no primary action (SDK 1.113, req-677): the tickets
-     * plugin's first Decompose, under the palette command's own checks. One provider per plugin.
-     */
+    /** Says what opens the work a chat's build line names (`HandOverExtras.open`); a click on the line calls it. */
     registerHandOver(provider: HandOverProvider, extras?: HandOverExtras): Unsubscribe;
-    /**
-     * What hands a document over now (SDK 1.113, req-677): the first registered provider's answer — since
-     * SDK 1.116 (req-684) it comes first, because it knows why the action is off and answers the outcome —
-     * else the bar's primary action, else null. Read at the moment of use; `run` is the owner's own action
-     * (the bar's button, the palette command), never a second path.
-     */
-    handOverAction(vaultId: string, path: string): Promise<HandOverAnswer | null>;
-    /** SDK 1.116 (req-684): hands over a plain order in the owner's words; null when no provider takes orders. */
-    handOverOrder(text: string): Promise<HandOverOutcome | null>;
-    /** SDK 1.202: whether a provider takes a plain order now, so work is offered only where somebody does it. */
-    takesOrders(): boolean;
-    /** SDK 1.215: the sentence for work only a provider's own places do; null when no provider has one. */
-    workAnswer(): string | null;
-    /** SDK 1.278: the plugin that takes orders, or that has the sentence where none does; null: none. */
-    workPlugin(): string | null;
     /**
      * Items appended to the editor context menu, re-evaluated per open.
      * The callback receives the click target (embedded image vs image tab
