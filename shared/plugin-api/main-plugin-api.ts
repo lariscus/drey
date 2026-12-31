@@ -267,8 +267,10 @@ export interface SdkTaskRecord {
   readonly heading: string | null;
   /** Distinct inline `#tags` of the task's heading section, lower-cased. */
   readonly tags: readonly string[];
-  /** Due date as written (`YYYY-MM-DD`), or `null`. */
+  /** Due date as written (`YYYY-MM-DD`), else the day of the reminder, or `null`. */
   readonly due: string | null;
+  /** When the owner is reminded of it, by the clock of the computer (`YYYY-MM-DD HH:MM`), or `null` (SDK 1.289). */
+  readonly remind?: string | null;
   /** The line's priority glyph, or `null` (= normal). */
   readonly priority: 'highest' | 'high' | 'low' | null;
   /**

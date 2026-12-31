@@ -46,7 +46,7 @@ export function taskListNode(
     const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
     const overdue = !task.done && task.due < todayStr;
     const soon = !task.done && task.due === todayStr;
-    return el('span', `task-due${overdue ? ' overdue' : soon ? ' today' : ''}`, task.due);
+    return el('span', `task-due${overdue ? ' overdue' : soon ? ' today' : ''}`, task.remind ?? task.due);
   };
 
   const renderRows = (): void => {

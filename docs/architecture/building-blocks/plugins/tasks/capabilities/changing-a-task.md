@@ -9,7 +9,7 @@ The list shows "Order new fenders" from line 4 of `boats/Trip.md`. You have sinc
 So the list never sends "tick line 4". It sends "tick the task *Order new fenders*, which was last seen in line 4". Drey then looks at the text as it is now:
 
 1. Was there only one task with this text when the list was read, and is there exactly one now? Then that is the one, whether it has moved or not.
-2. Were there several equal ones when the list was read, and do all of them, and no others, still stand in the same lines? Then it is the one in line 4, if its heading, due date and priority are still the same.
+2. Were there several equal ones when the list was read, and do all of them, and no others, still stand in the same lines? Then it is the one in line 4, if its heading, due date, reminder and priority are still the same.
 3. Otherwise Drey cannot know which one you mean. Nothing is changed, and you are told.
 
 Two equal lines `- [ ] Buy milk` are no problem as long as nothing moved. If one of them moved or is gone, or a further one was added, the change is refused, because ticking the wrong one would be worse. For this the list remembers the lines of all equal tasks (`twinLines`). One line number would not be enough: the first task may have moved to exactly where the second one was.
@@ -105,7 +105,7 @@ A task in a tab that belongs to no vault can be ticked in the tab as well. There
 
 **3. Without a tab**, the main-process part gets the task and the change. `rewrite` reads the file and asks `changeTaskIn` for the new text. It writes only if the file has not changed since it was read. The task provider, which other plugins call, comes to this part for every note: for an open one it changes the text of the tab (`openTab`, `writeOpenTab`) and saves it from there. The tab takes the change only while it still holds the text that was read. If you typed in between, the task is looked up again in the new text, once. The tab does not come to the front, so what you type goes on where it was. When the save ended with the version on disk, or the window did not answer in time, the task is not reported as changed.
 
-**4. The line is changed.** Ticking sets the `x` or adds `#task/done`, and writes the day as `✅`. Opening the task again removes both, and a `done:` word from imported meeting notes with them. If `#task/done` was the only tag that made the line a task, `#task` takes its place. Due date and priority are replaced, added or removed. A due date also takes the place of a `due:` word: otherwise the line would carry two dates. The rest of the line stays as it is.
+**4. The line is changed.** Ticking sets the `x` or adds `#task/done`, and writes the day as `✅`. Opening the task again removes both, and a `done:` word from imported meeting notes with them. If `#task/done` was the only tag that made the line a task, `#task` takes its place. Due date, reminder and priority are replaced, added or removed. A due date also takes the place of a `due:` word: otherwise the line would carry two dates. The rest of the line stays as it is.
 
 **5. The index is updated directly** with the text that was written. The core announces the write as well, and the index would follow by itself, but a moment later. Someone who ticks a task and asks for the list right away must not get the old state.
 

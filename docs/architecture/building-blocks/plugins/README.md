@@ -62,7 +62,7 @@ A plugin has a part in the window, a part in the main process, or both. The wind
 |---|---|---|
 | **Views over notes** | | |
 | [Tags](tags/README.md) | Gives tags their colors and roles, renames and merges a tag in all notes | both |
-| [Tasks](tasks/README.md) | Collects the task lines of all notes in a panel, changes a task in its line, reminds once a day of due tasks | both |
+| [Tasks](tasks/README.md) | Collects the task lines of all notes in a panel, changes a task in its line, reminds at the time of a task and once a day of due ones | both |
 | [Backlinks](backlinks/README.md) | Indexes the links of all notes and shows which notes lead to the open one | both |
 | [Outline](outline/README.md) | Shows the headings of the open tab as a tree, with marks other plugins set on sections | window |
 | [Templates](templates/README.md) | Lists the templates of a vault and inserts one at the caret | both |

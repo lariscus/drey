@@ -475,3 +475,87 @@ describe('the daily reminder', () => {
     expect(drey.notified).toEqual([]);
   });
 });
+
+describe('a reminder at a time', () => {
+  const NOTE = '# Car\n- [ ] Call the garage ⏰ 2026-10-10 17:00';
+  const at = async (hour: number, minute = 0, date = 10): Promise<void> => {
+    vi.setSystemTime(new Date(2026, 9, date, hour, minute));
+    drey.change({ kind: 'refresh', vaultId: 'home' });
+    await settle();
+  };
+  const told = (): string[] => drey.notified.map(({ title, body: says }) => `${title}: ${says}`);
+
+  /** Ends the window and starts it anew over the same notes and settings. */
+  const restart = async (now: Date): Promise<void> => {
+    const { files, settings } = drey;
+    drey.end();
+    vi.setSystemTime(now);
+    await start(files, { before: (d) => settings.forEach((value, key) => d.settings.set(key, value)) });
+  };
+
+  it('comes at its time, once, and opens the line where it stands by then', async () => {
+    await start({ home: { 'car.md': NOTE } });
+    await at(16, 59);
+    expect(told()).toEqual([]);
+    await at(17);
+    expect(told()).toEqual(['Call the garage: 17:00']);
+    drey.files['home']!['car.md'] = `Moved down\n${NOTE}`;
+    await at(17, 1);
+    drey.notified[0]!.onClick!();
+    expect(drey.opened).toEqual([['car.md', 3, { vaultId: 'home' }]]);
+    drey.files['home']!['car.md'] = NOTE.replace('garage', 'new garage');
+    await at(18);
+    await restart(new Date(2026, 9, 10, 19));
+    expect(told()).toEqual([]);
+  });
+
+  it('looks at the very time, not only once a minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date(2026, 9, 10, 16, 59, 20) });
+    await start({ home: { 'car.md': NOTE } });
+    vi.advanceTimersByTime(40_000);
+    await settle();
+    expect(told()).toEqual(['Call the garage: 17:00']);
+  });
+
+  it('comes at the next start with its time when Drey was closed, once', async () => {
+    await start({ home: { 'car.md': NOTE } });
+    await restart(new Date(2026, 9, 10, 20));
+    expect(told()).toEqual(['Call the garage: Was due 17:00']);
+    await restart(new Date(2026, 9, 11, 8));
+    expect(told()).toEqual(['Overdue tasks: 1 task is overdue']);
+  });
+
+  it('names the day when it was missed on another one', async () => {
+    await start({ home: { 'car.md': NOTE } });
+    await restart(new Date(2026, 9, 11, 8));
+    expect(told()).toContain('Call the garage: Was due Oct 10 17:00');
+  });
+
+  it('comes again for a new time, and not for a task that is done', async () => {
+    await start({ home: { 'car.md': NOTE } });
+    await at(17);
+    drey.files['home']!['car.md'] = NOTE.replace('17:00', '18:00');
+    await at(18);
+    expect(told()).toEqual(['Call the garage: 17:00', 'Call the garage: 18:00']);
+    drey.files['home']!['car.md'] = NOTE.replace('[ ]', '[x]').replace('17:00', '19:00');
+    await at(19);
+    expect(told()).toHaveLength(2);
+  });
+
+  it('is silent about what was past when a vault is first seen', async () => {
+    await start({ home: { 'old.md': '- [ ] Old ⏰ 2025-01-01 09:00\n- [ ] Soon ⏰ 2026-10-10 13:00' } });
+    await at(13);
+    expect(told().filter((one) => !one.startsWith('Overdue'))).toEqual(['Soon: 13:00']);
+  });
+
+  it('shows its time in the row, and moves to another day at the same time', async () => {
+    await start({ home: { 'car.md': NOTE } });
+    const badge = row('Call').querySelector<HTMLElement>('.find-badge')!;
+    expect([badge.className, badge.textContent, badge.querySelector('i')!.id]).toEqual(['find-badge today', 'Today 17:00', 'icon-bell']);
+    expect(row('Call').querySelectorAll('.find-badge')).toHaveLength(1);
+    badge.click();
+    drey.picks[0]!.onCommit('2026-10-12');
+    await settle();
+    expect(drey.files['home']!['car.md']).toBe(NOTE.replace('10-10', '10-12'));
+  });
+});

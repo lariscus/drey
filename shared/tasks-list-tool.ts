@@ -24,7 +24,7 @@ export const TASKS_LIST_SPEC: ToolSpec = {
   description:
     "List the owner's tasks from the app's task index (checkbox and #task lines, with " +
     'due dates and priorities, across all vaults or one vault). One JSON object per ' +
-    'line: path, vaultId, line, text, done, kind, heading, tags, due, priority, ' +
+    'line: path, vaultId, line, text, done, kind, heading, tags, due, remind (day and time of a reminder), priority, ' +
     'completed; already sorted by importance (due date first; completed tasks ' +
     'newest first). Returns OPEN tasks unless status says otherwise. Use it ' +
     'for any question about tasks, to-dos or deadlines, and always answer from this ' +

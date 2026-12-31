@@ -4,6 +4,7 @@ Drey / Plugins / Tasks
     TasksPanel: filter, scope and list
     taskToggle: tick a line, pick dates and priorities
     startReminders: one notification a day about due tasks
+    startTimedReminders: one notification at the time of a task
   --
   In the main process
     TaskQueryProvider: answers task queries of other readers

@@ -70,8 +70,12 @@ function resolveTaskLine(content: string, task: TaskRecord): number | null {
   }
   const unmoved = same.map(({ line }) => line).join() === task.twinLines.join();
   const found = same.find(
-    ({ line, heading, due, priority }) =>
-      line === task.line && heading === task.heading && due === task.due && priority === task.priority,
+    ({ line, heading, due, remind, priority }) =>
+      line === task.line &&
+      heading === task.heading &&
+      due === task.due &&
+      remind === (task.remind ?? null) &&
+      priority === task.priority,
   );
   return unmoved && found !== undefined ? task.line : null;
 }

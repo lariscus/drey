@@ -46,12 +46,14 @@ export interface DueLabel {
   readonly state: 'late' | 'today' | 'later';
 }
 
-export function dueLabel(texts: Texts, due: string, now: Date): DueLabel {
+/** `Today`, `Dec 22`, and with the time where the task reminds him that day. */
+export function dueLabel(texts: Texts, due: string, now: Date, remind?: string | null): DueLabel {
   const today = formatDate(now);
   const state = due < today ? 'late' : due === today ? 'today' : 'later';
   const year = due.startsWith(String(now.getFullYear())) ? {} : { year: 'numeric' as const };
   const date = new Intl.DateTimeFormat(texts.locale, { month: 'short', day: 'numeric', ...year }).format(dateOf(due));
-  return { text: state === 'today' ? texts.t('topic.today') : date, state };
+  const time = remind?.startsWith(due) === true ? remind.slice(due.length) : '';
+  return { text: `${state === 'today' ? texts.t('topic.today') : date}${time}`, state };
 }
 
 /** The task without the topic itself, which the page's title says. */

@@ -1,7 +1,7 @@
 // i18n: catalog
 import type { DreyPluginApi, PluginSettingsPageContrib } from '../../../shared/plugin-api/renderer';
 import { formatDate } from '../../../shared/timestamp.js';
-import { dueState } from './marks.js';
+import { dayOf, dueState } from './marks.js';
 import type { TaskList } from './task-list.js';
 
 /** Whether the owner wants the reminder; absent = yes. */
@@ -33,7 +33,10 @@ export function startReminders(
       ) {
         return;
       }
-      const states = list.onDisk.flatMap(({ done, due }) => (done || due === null ? [] : [dueState(due)]));
+      // One that reminds him today at its time has a notification of its own.
+      const states = list.onDisk.flatMap(({ done, due, remind }) =>
+        done || due === null || (due === today && remind && dayOf(remind) === today) ? [] : [dueState(due)],
+      );
       const count = (state: string): number => states.filter((other) => other === state).length;
       const [dueToday, overdue] = [count('today'), count('overdue')];
       // A day on which nothing is due yet is not used up. Once sent it is, whatever the system does with it.

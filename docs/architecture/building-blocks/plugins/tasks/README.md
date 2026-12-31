@@ -1,6 +1,6 @@
 # Tasks
 
-The Tasks plugin collects the task lines of all notes into one list, changes a task in its line and reminds the owner once a day of what is due. A task is a line in a note and nothing else: whether it is done, when it is due and how urgent it is are marks on that line. It is a block of its own because the core can draw and tick a checkbox, but knows no due date and no priority; a list of all tasks needs a grammar and an index over all notes.
+The Tasks plugin collects the task lines of all notes into one list, changes a task in its line and reminds the owner at the time a task names and once a day of what is due. A task is a line in a note and nothing else: whether it is done, when it is due, when it reminds and how urgent it is are marks on that line. It is a block of its own because the core can draw and tick a checkbox, but knows no due date and no priority; a list of all tasks needs a grammar and an index over all notes.
 
 This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-view), inside [Plugins](../README.md#the-plugins).
 
@@ -32,7 +32,7 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 | `TaskQueryProvider` | Assistant, vault toolset (also for programs on Drey's MCP server) | List tasks by filter and order; complete one |
 | Guide `tasks` | A model of the Assistant, or a program over MCP | [How a task line is written](../assistant/capabilities/tools.md#guides) |
 | Panel `tasks` and command `tasks.open` | Owner | See, filter and change the tasks |
-| Editor extensions and a menu row | Editor | Tick a line, pick a date or priority |
+| Editor extensions and a menu row | Editor | Tick a line, pick a date, reminder or priority |
 | Settings page | Owner | Switch the digest on or off |
 
 **Uses**
@@ -45,7 +45,7 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 
 ## Building block view
 
-![Tasks consists of the panel, the editor extensions and the digest in the window, of the TaskQueryProvider and TaskIndex in the main process, and of changeTask and the task line rules that both use](parts.svg)
+![Tasks consists of the panel, the editor extensions, the digest and the reminders in the window, of the TaskQueryProvider and TaskIndex in the main process, and of changeTask and the task line rules that both use](parts.svg)
 
 *The window part draws and handles open tabs; the main process part holds the index and changes closed notes.*
 
@@ -55,13 +55,17 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 
 ### `taskToggle`, `taskCompletionExtension` and `taskMarksExtension`: help in the editor
 
-These editor extensions work on the line in the open text. With the first, `Ctrl+Enter` and a row in the Selection menu tick a checkbox or make a line a task, and add or remove the completion date in the same undo step. The second offers dates and priorities when you type `due` or `prio` on a task line. The third shows the marks: as badges in Live Preview and in the reading view, and coloured where the text shows as written. A click on either opens the picker of the list. Nothing is saved by them.
+These editor extensions work on the line in the open text. With the first, `Ctrl+Enter` and a row in the Selection menu tick a checkbox or make a line a task, and add or remove the completion date in the same undo step. The second offers dates, reminders and priorities when you type `due`, `remind` or `prio` on a task line. The third shows the marks: as badges in Live Preview and in the reading view, and coloured where the text shows as written. A click on either opens the picker of the list. Nothing is saved by them.
 
 What is due depends on today. So when the day changes (`onDayChange`), the marks are drawn again, and the list is drawn again too.
 
 ### `startReminders`: the daily digest
 
-`startReminders` sends at most one notification a day, with the number of tasks due today, overdue, or both. It looks after each fetch of the list and once a minute, so that a change of day is noticed. It waits until the first reading round of every vault is over, because a count from half of the notes would use up the day. It counts the open tasks of all vaults as they stand in the files, and stores the day only when it sent something. The digest owns its timer, and the switch and the day in the plugin's configuration. The switch stands on the settings page (`reminderSettings`).
+`startReminders` sends at most one notification a day, with the number of tasks due today, overdue, or both. It looks after each fetch of the list and once a minute, so that a change of day is noticed. It waits until the first reading round of every vault is over, because a count from half of the notes would use up the day. It counts the open tasks of all vaults as they stand in the files, without those that remind today at their own time, and stores the day only when it sent something. The digest owns its timer, and the switch and the day in the plugin's configuration. The switch stands on the settings page (`reminderSettings`).
+
+### `startTimedReminders`: a task with a time
+
+`startTimedReminders` sends one notification for each open task whose time (`⏰`) has come. It looks after each fetch of the list, once a minute, and at the very time of the next one. What fell while Drey was closed or the computer slept is therefore sent at the next look, with the time it was due. What was sent is kept in the plugin's configuration with its time, note and text, so that nothing comes twice; a new time is a new reminder. The times that lie in the past when a vault is first seen are not sent, because an old collection of notes would send them all at once. A click opens the note at the line where the task stands by then.
 
 ### `TaskQueryProvider`: answers for other readers
 
@@ -77,7 +81,7 @@ They apply one change to one task where its text lives. Each part of the plugin 
 
 ### `scanTasks` and `resolveTaskLine`: what a task line is
 
-These two functions and the rules for one line in `shared/task-line.ts` say what a task line is. They say what a task is: a checkbox in a list with `-`, `*`, `+` or a number (`1.`, `1)`), or any other line with the tag `#task` (done with `#task/done`), except a heading. Lines in a fenced code block do not count. The marks are a due date `📅`, a priority `🔺`, `⏫` or `🔽` and a completion date `✅`, in the form of the Tasks plugin for Obsidian; `due:` and `done:` from imported meeting notes are read but never written. Setting or removing a due date in the list also removes the `due:` word, and opening a task again removes `done:`. `scanTasks` finds the tasks of a note, `resolveTaskLine` finds one of them again. A new mark or another rule for finding a line belongs here.
+These two functions and the rules for one line in `shared/task-line.ts` say what a task line is. They say what a task is: a checkbox in a list with `-`, `*`, `+` or a number (`1.`, `1)`), or any other line with the tag `#task` (done with `#task/done`), except a heading. Lines in a fenced code block do not count. The marks are a due date `📅`, a reminder `⏰` with day and time, a priority `🔺`, `⏫` or `🔽` and a completion date `✅`, in the form of the Tasks and Reminder plugins for Obsidian; `due:` and `done:` from imported meeting notes are read but never written. Setting or removing a due date in the list also removes the `due:` word, and opening a task again removes `done:`. `scanTasks` finds the tasks of a note, `resolveTaskLine` finds one of them again. A new mark or another rule for finding a line belongs here.
 
 ## Runtime view
 
@@ -116,12 +120,13 @@ A task names its note and quotes its line, so it can be private text. The gate (
 | Task index | Memory of the main process | Built again from the notes |
 | Scope, shown done, kinds, order | Storage of the window | Defaults apply |
 | Digest switch and day of the last digest | The plugin's configuration | The switch is on again, and the digest of today may come twice |
+| Vaults seen and reminders sent | The plugin's configuration | What lies in the past is not sent again |
 
 ### Rules
 
 ##### INV-TASKS-01 A task change lands on its line or nowhere
 
-A change to a task (done, due date, priority) is made on the line of its own note that still has the same text and kind. If no such line can be found, or if several could be meant, nothing is written. Equal tasks are changed only while all of them stand where the list saw them.
+A change to a task (done, due date, reminder, priority) is made on the line of its own note that still has the same text and kind. If no such line can be found, or if several could be meant, nothing is written. Equal tasks are changed only while all of them stand where the list saw them.
 
 The list may say "line 4" although another program has added two lines at the top meanwhile. The text alone is not enough either, because two lines can read the same. [Ticking a task from the list](capabilities/changing-a-task.md) shows how the line is found.
 
