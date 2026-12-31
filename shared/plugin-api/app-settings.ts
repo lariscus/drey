@@ -37,7 +37,7 @@ export interface TemplateFolders {
 /** The keys by the provider and the address each was entered for. */
 export type SettingsKeys = Readonly<Record<string, string>>;
 
-/** The main process's part: the connection with its keys, and the switches of the tools. SDK 1.286: templates have none of their own. */
+/** The main process's part: the connection with its keys, and the switches of the tools. SDK 1.287: templates have none of their own. */
 export interface MainAppSettings {
   /** SDK 1.278. The profile in force: that of the running turn, else the default one. */
   readonly profile?: ProfileInForce;

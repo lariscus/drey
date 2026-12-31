@@ -704,13 +704,13 @@ export interface LinkHint {
  * The first layout of a view preset (SDK 1.39): which panels sit in which
  * dock. Panel ids are dock widget ids (`ui.registerWidget`, or a core
  * panel's). Unknown ids are skipped; a panel named nowhere stays in its
- * default dock, closed, behind the strip's `⋯` (SDK 1.287). Only used the first time the view is shown --
+ * default dock, closed, behind the strip's `⋯` (SDK 1.288). Only used the first time the view is shown --
  * afterwards the user's own arrangement is what is saved.
  */
 export interface ViewPresetLayout {
   /**
    * SDK 1.212: the view stands on the frame of Notes, at its two widths (`leftW` and `rightW` are not read) and, where
-   * `left` or `right` is absent, with its strip on that side. A strip it does name (SDK 1.287) holds the icons of
+   * `left` or `right` is absent, with its strip on that side. A strip it does name (SDK 1.288) holds the icons of
    * these panels in this order. A panel no strip names stands after them in its default dock, by its `order`.
    * `open` names what is open, the plugin's own panels too. A panel in the bottom dock waits there folded, unless
    * `folded` is given: then only the docks it names are folded at first (`[]`: none).
@@ -2017,7 +2017,7 @@ export interface RailItemSpec {
   readonly order?: number;
   readonly opens: RailItemTarget;
   /**
-   * SDK 1.287: the item makes something new. It is a row of the menu behind the plus at the top of the rail, by its
+   * SDK 1.288: the item makes something new. It is a row of the menu behind the plus at the top of the rail, by its
    * `order`, and has no button of its own; its `label` names only the thing: "Diagram".
    */
   readonly creates?: true;

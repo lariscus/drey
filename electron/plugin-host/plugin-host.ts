@@ -15,11 +15,13 @@ import type { PrepareWorkspace } from '../../shared/plugin-api/workspace-types';
 import type { NoteHistoryPlace } from '../../packages/workspace/src/note-history/note-history-store';
 import { pathToFileURL } from 'node:url';
 import * as path from 'node:path';
-import { app, webContents, type BrowserWindow } from 'electron';
+import { app, shell, webContents, type BrowserWindow } from 'electron';
 import { i18n, withOwnedNames, type Catalog } from '../../shared/i18n';
 import { readPluginCatalog, TextAreas } from './plugin-catalog';
 import { developmentStandIns, standInsOf } from '../development-stand-ins';
 import { PluginDialogs } from './plugin-dialogs';
+import { moveFileToBin } from './plugin-files';
+import { ShownFolders } from '../shown-folders';
 import { settleExchanges } from './plugin-exchange';
 import type { ServiceOpenTarget } from '../../shared/service-open';
 import { refuseTaken } from '../../shared/taken-id';
@@ -364,6 +366,8 @@ export class PluginHost {
     turnOff: (id) => this.turnOff(id),
     failed: (error) => this.deps.log(`Pia could not be switched: ${String(error)}`, 'error'),
   });
+  /** SDK 1.284: what `drey-asset:` serves beside the vaults. */
+  readonly shownFolders = new ShownFolders();
   private readonly dialogs = new PluginDialogs(() => this.deps.getMainWindow());
   /** SDK 1.177: the one command runner (the terminal plugin's). */
   private readonly commandRunners = new CommandRunnerSlot((message) => this.deps.log(message, 'warn'));
@@ -1190,6 +1194,13 @@ export class PluginHost {
       pluginId: id,
       manifest: plugin.discovered.manifest,
       plugins: this.deps.pluginsFor(plugin.discovered.manifest.name),
+      files: {
+        show: (folder) => {
+          const shown = this.shownFolders.show(folder);
+          return { address: shown.address, end: track(shown.end) };
+        },
+        moveToBin: (file) => moveFileToBin(file, (path) => shell.trashItem(path)),
+      },
       app: this.buildAppContext(plugin, track),
       vault: this.buildVault(plugin, track),
       appConfig: {

@@ -12,7 +12,7 @@ export interface DecisionCardOption {
   readonly label: string;
   readonly reason?: string;
   readonly effort?: AskEffort;
-  /** SDK 1.285 (ADR-0228): the address of a picture of it. Answers with pictures stand side by side; a click shows one large. */
+  /** SDK 1.286 (ADR-0228): the address of a picture of it. Answers with pictures stand side by side; a click shows one large. */
   readonly picture?: string;
 }
 

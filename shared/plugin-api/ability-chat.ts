@@ -34,7 +34,7 @@ export interface AbilityDone {
   readonly shows?: readonly string[];
   /** SDK 1.277: the things that bring him an answer later (`AbilityAnswer.reports`). */
   readonly reports?: readonly string[];
-  /** SDK 1.285: the picture the model was shown with the answer. `vaultId` is `ability` where it lies in no file. */
+  /** SDK 1.286: the picture the model was shown with the answer. `vaultId` is `ability` where it lies in no file. */
   readonly picture?: { readonly vaultId: string; readonly path: string; readonly hash: string };
   /** The files its answer holds something of: they are judged again when the answer is sent again. */
   readonly files: readonly AbilityFile[];
@@ -111,7 +111,7 @@ export interface AbilityNewsSaid extends Pick<AbilityNews, 'id' | 'why' | 'key'>
   readonly foreign: readonly string[];
 }
 
-/** SDK 1.284: what came of a thing he ordered, judged for the reader. */
+/** SDK 1.285: what came of a thing he ordered, judged for the reader. */
 export interface AbilityOutcome {
   /** Null: held back from this reader, or the plugin has nothing to read. */
   readonly text: string | null;
@@ -163,7 +163,7 @@ export interface PluginAbilities {
   states(request: AbilityRequest): Promise<readonly AbilityState[]>;
   /** SDK 1.275: what waits or is broken by now, of every ability that says so. */
   news(request: AbilityRequest): Promise<readonly AbilityNewsList[]>;
-  /** SDK 1.284: what came of a thing. Null: it is still at work, or nobody can say now. */
+  /** SDK 1.285: what came of a thing. Null: it is still at work, or nobody can say now. */
   outcome(ability: string, id: string, request: AbilityRequest): Promise<AbilityOutcome | null>;
   press(press: AbilityPress): Promise<AbilityPressed>;
   /** A thing as it is now; null: it is gone, or its plugin is. */

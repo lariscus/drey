@@ -79,7 +79,7 @@ export interface AbilityText {
   readonly foreign?: readonly string[];
 }
 
-/** SDK 1.285: a picture for the model. Drey draws it anew, so nothing but what is seen goes out. */
+/** SDK 1.286: a picture for the model. Drey draws it anew, so nothing but what is seen goes out. */
 export interface AbilityPicture {
   /** A PNG, JPEG, WebP or GIF. */
   readonly bytes: Uint8Array;
@@ -91,7 +91,7 @@ export interface AbilityPicture {
 
 export interface AbilityAnswer extends AbilityText {
   /**
-   * SDK 1.285 (ADR-0228): the model sees it with this answer, and the owner under its step. It is judged with the text. A model
+   * SDK 1.286 (ADR-0228): the model sees it with this answer, and the owner under its step. It is judged with the text. A model
    * without sight, and a call that no model waits for, get a sentence in its place, which Drey adds to `text`.
    */
   readonly picture?: AbilityPicture;
@@ -101,7 +101,7 @@ export interface AbilityAnswer extends AbilityText {
   readonly shows?: readonly string[];
   /**
    * SDK 1.277: things that bring the owner an answer later, because he asked for it with this call. Once your `news` lists
-   * one as `done`, Pia says it in the chat the call ran in. SDK 1.284: and she answers him with their `outcome`.
+   * one as `done`, Pia says it in the chat the call ran in. SDK 1.285: and she answers him with their `outcome`.
    */
   readonly reports?: readonly string[];
   /** SDK 1.272: what this call did, in place of the tool's title in the step's row: `Read the changes`. */
@@ -136,7 +136,7 @@ export interface AbilityCall extends AbilityRequest {
   readonly from: 'chat' | 'click' | 'program';
   /** The sources of text from others the chat had read. Keep them with what you store or hand on. */
   readonly foreign: readonly string[];
-  /** SDK 1.285: the chat had read something private. What the model wrote may hold words of it. */
+  /** SDK 1.286: the chat had read something private. What the model wrote may hold words of it. */
   readonly private?: true;
 }
 
@@ -172,7 +172,7 @@ export interface AbilityTool {
   /** The owner is asked before every call, also where Drey would not ask. */
   readonly asks?: true;
   /**
-   * SDK 1.285 (ADR-0228): `run` itself asks the owner, inside the answer, before it changes anything he has not allowed, and
+   * SDK 1.286 (ADR-0228): `run` itself asks the owner, inside the answer, before it changes anything he has not allowed, and
    * the model goes on with what came of it. A call that `changes` then gets no card. Only for work the model has to see the result
    * of before it can go on. It counts for nothing where the tool deletes, `asks`, or the message comes from outside
    * Drey, where nobody sits before a question: then the card stands as ever.
@@ -241,7 +241,7 @@ export interface AbilityThings {
    */
   news?(request: AbilityRequest): Promise<readonly (AbilityNews | AbilityNewsUnknown)[] | null>;
   /**
-   * SDK 1.284 (ADR-0227): what came of a thing the owner ordered in a chat (`AbilityAnswer.reports`), whole, for the
+   * SDK 1.285 (ADR-0227): what came of a thing the owner ordered in a chat (`AbilityAnswer.reports`), whole, for the
    * answer Pia then gives by herself: its report, why it failed or stopped, or what it waits for. Null: it is still at
    * work, or you do not know yet. Read again whenever `onChange` tells. Once every thing he ordered with one message has
    * an outcome, she answers, once. Judged like the answer of a tool; a plain string, and the five seconds, are as for

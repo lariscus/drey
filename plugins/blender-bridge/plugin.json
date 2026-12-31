@@ -2,7 +2,7 @@
   "id": "blender-bridge",
   "name": "Blender",
   "version": "1.0.0",
-  "requires": { "sdk": "1.285" },
+  "requires": { "sdk": "1.286" },
   "description": "Connects Drey to a running Blender: a live picture, the scene and its properties in a panel, and the Assistant can work in it. Needs the MCP for Blender add-on, which runs Python in Blender.",
   "author": "Drey",
   "main": "main/index.js",

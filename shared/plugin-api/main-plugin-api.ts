@@ -45,6 +45,7 @@ import type { PluginMemory } from './memory';
 import type { PluginModels } from './models';
 import type { PluginSkills } from './skills';
 import type { AskOptions, PickFileOptions } from './dialogs';
+import type { PluginFiles } from './files';
 import type {
   SectionSearchPage,
   SectionSearchPageRequest,
@@ -790,6 +791,9 @@ export interface MainPluginContext {
   readonly pluginId: string;
   readonly manifest: PluginManifest;
 
+  /** SDK 1.284: files outside the vaults: shown in the window, moved into the recycle bin. */
+  readonly files: PluginFiles;
+
   /** SDK 1.264 (ADR-0197): the installed plugins. */
   readonly plugins: {
     /**
@@ -1231,11 +1235,11 @@ export interface MainPluginContext {
      */
     runRemote(responderId: string, turn: TurnRequest, sink: TurnSink): Promise<TurnResult>;
     /**
-     * SDK 1.284 (ADR-0227): starts a turn on a responder of this plugin that no window sent, with all a turn of a window
+     * SDK 1.285 (ADR-0227): starts a turn on a responder of this plugin that no window sent, with all a turn of a window
      * may bring. Never rejects.
      */
     runOwn(responderId: string, turn: TurnRequest, sink: TurnSink): Promise<TurnResult>;
-    /** SDK 1.276: Stop for a turn of `runRemote`, SDK 1.284 and of `runOwn`. */
+    /** SDK 1.276: Stop for a turn of `runRemote`, SDK 1.285 and of `runOwn`. */
     stopRemote(turnId: string): void;
     /**
      * SDK 1.199 (D-293, ADR-0141): whether chat `chatId` of the conversation target `targetId` (this plugin's own; the

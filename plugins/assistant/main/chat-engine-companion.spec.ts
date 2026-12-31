@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatEngine, type ChatEnginePorts } from './chat-engine';
 import { parseChatNote } from '../../../shared/conversation';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
@@ -110,6 +110,10 @@ const ASK = {
   vaultIds: [] as string[],
   web: false,
 };
+
+// The prompt names the time: two turns that are compared are asked in the same minute.
+beforeEach(() => void vi.useFakeTimers({ now: new Date(2026, 10, 24, 10, 0), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 describe('a note turn on Pia’s layers (req-581)', () => {
   it('puts her layers first in the system message, and the manifest lists identity, owner, focus and memory with tokens', async () => {
