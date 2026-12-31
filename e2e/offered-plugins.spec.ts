@@ -88,7 +88,8 @@ test.describe('Settings', () => {
       await expect(button(page, 'Pictures')).toHaveText('Install');
       await expect(row(page, 'Pictures').locator('.sc-desc')).toHaveText(LINES.pictures);
       expect(fs.existsSync(path.join(userDataDir, 'plugins', 'pictures'))).toBe(false);
-      expect(fs.readdirSync(path.join(userDataDir, 'plugin-list'))).toEqual(['list.json']);
+      // Drey's own look, ten seconds after its start, can fall into this moment and has a folder for as long as it takes.
+      await expect.poll(() => fs.readdirSync(path.join(userDataDir, 'plugin-list'))).toEqual(['list.json']);
       list.bytesPerSecond = null;
     });
 
