@@ -28,7 +28,7 @@ need Microsoft's own interface for M365 Copilot and the approval of his company'
 | Tools to search, read, write and move notes, with the access check and the confirmation | built, used by the Assistant with HTTP models |
 | Drey as an MCP server | built, off by default; its HTTP endpoint checks no token |
 | Model connection *GitHub Copilot CLI* | listed in the settings, greyed, no code behind it (`shared/config/providers.ts`) |
-| Model connection *Claude Code (CLI)* | built, the nearest relative; it answers from the prompt alone and gets no tools |
+| Model connection *Claude Code (CLI, no tools)* | built, the nearest relative; it answers from the prompt alone and gets no tools |
 | Crew's Copilot adapter | built from the documentation, never tried; it stays in Crew, and Drey must not depend on it |
 
 ## Two ways to build it

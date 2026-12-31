@@ -113,7 +113,7 @@ export const PROVIDER_PRESETS: Record<LlmProviderId, LlmProviderPreset> = {
     fieldGroup: 'http',
   },
   'claude-code': {
-    label: 'Claude Code (CLI)',
+    label: 'Claude Code (CLI, no tools)',
     client: 'claude-code-cli',
     defaultBaseUrl: null,
     requiresApiKey: false,

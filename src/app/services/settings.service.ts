@@ -172,10 +172,10 @@ export class SettingsService {
     () => this.appearanceSource()?.editor.readableLineLength ?? true,
   );
 
-  /** *Always show maps* in the draft (Settings -> Appearance -> Diagrams). */
+  /** *Always show maps* in the draft (Settings -> Appearance -> Maps and PlantUML). */
   readonly alwaysShowMaps = computed(() => this._draft()?.editor?.alwaysShowMaps ?? false);
 
-  /** req-654c: the PlantUML paths in the draft (Settings -> Appearance -> Diagrams). */
+  /** req-654c: the PlantUML paths in the draft (Settings -> Appearance -> Maps and PlantUML). */
   readonly plantUmlPaths = computed(() => this._draft()?.editor?.plantuml ?? { jarPath: '', javaPath: '' });
 
   /** Where a plain document open lands (Settings -> Appearance -> Tabs, req-627). */
@@ -727,7 +727,7 @@ export class SettingsService {
     });
   }
 
-  /** req-654c: the path of `plantuml.jar` or of Java (Settings -> Appearance -> Diagrams); `''` = look for it. */
+  /** req-654c: the path of `plantuml.jar` or of Java (Settings -> Appearance -> Maps and PlantUML); `''` = look for it. */
   setPlantUmlPath(which: 'jar' | 'java', value: string): void {
     this.mutate((config) => {
       const trimmed = value.trim();
@@ -735,7 +735,7 @@ export class SettingsService {
     });
   }
 
-  /** The maps of notes load without a press (Settings -> Appearance -> Diagrams). */
+  /** The maps of notes load without a press (Settings -> Appearance -> Maps and PlantUML). */
   setAlwaysShowMaps(on: boolean): void {
     this.mutate((config) => {
       config.editor.alwaysShowMaps = on;

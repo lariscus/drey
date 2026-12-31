@@ -1259,7 +1259,7 @@ Settings → **AI model** connects one model.
 | LM Studio (the default) | on your computer, at `http://localhost:1234/v1` |
 | OpenAI-compatible server | wherever the server is: Ollama, llama.cpp, vLLM and others |
 | OpenRouter, Anthropic API, Z.ai GLM | at the provider; your question and the notes it reads are sent there |
-| Claude Code (CLI) | through the Claude Code program on your computer, with its own sign-in, at Anthropic |
+| Claude Code (CLI, no tools) | through the Claude Code program on your computer, with its own sign-in, at Anthropic |
 
 With **Claude Code** Pia has no tools: she sees the attached notes and
 pictures and nothing else of your workspace, and proposes changes to the
@@ -1747,7 +1747,7 @@ be installed.
 A code block with the language `plantuml` and files ending in `.puml` or
 `.plantuml` are drawn by PlantUML on your own computer. For that you need Java
 and the file `plantuml.jar`. Drey looks in the usual places; otherwise enter the
-paths in Settings → *Appearance* → *Diagrams*. Diagrams cannot load files or web
+paths in Settings → *Appearance* → *Maps and PlantUML*. Diagrams cannot load files or web
 addresses.
 
 ### Map {#map}
@@ -1772,7 +1772,7 @@ places you talk about; with the web switched on she looks the positions up.
 - A click on a place opens it in Google Maps.
 - The map comes from OpenStreetMap, which sees the area you look at. That is why
   it waits for your click. **Always show maps**, also in Settings → *Appearance* →
-  *Diagrams*, loads the maps of your notes without it. In chats and in private
+  *Maps and PlantUML*, loads the maps of your notes without it. In chats and in private
   notes you still click.
 - *Export as PDF* prints the map as it stands, or the list if it is not shown.
 
@@ -2004,7 +2004,8 @@ plugins* and restart Drey.
   repository of the workspace, or the main folder.
 - The arrow beside it lists the shells found on your computer: PowerShell,
   Command Prompt, Git Bash, WSL and those of Windows Terminal; on Linux your
-  login shell.
+  login shell. The hosts of your `~/.ssh/config` follow them: each one starts
+  `ssh` to that host.
 - `Alt+Shift+=` and `Alt+Shift+-` split a tab, `Alt` with an arrow key moves
   between the parts, `Ctrl+Shift+W` closes one.
 - `Ctrl+C` copies when text is selected, otherwise it interrupts the program.

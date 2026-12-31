@@ -83,6 +83,7 @@
   "terminal.source.fragment": "Installed program",
   "terminal.source.windows_terminal": "Windows Terminal",
   "terminal.source.own": "Own",
+  "terminal.source.ssh": "SSH",
   "terminal.confirm.close_title": "Close the terminal?",
   "terminal.confirm.close_running": "{n, plural, one {Programs started from it are still running.} other {Programs started from # panes are still running.}} Closing ends them and their windows.",
   "terminal.confirm.close": "Close",
