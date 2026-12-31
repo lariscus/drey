@@ -433,7 +433,8 @@ writes it for you. Other programs show the brackets as plain text.
 
 **Math** is written `$…$` in a line, or between two lines with `$$`.
 **Diagrams** as text: a code block with the language `mermaid` or
-[`plantuml`](#plantuml) is drawn in the note.
+[`plantuml`](#plantuml) is drawn in the note, and one with the language
+[`map`](#map) shows places on a map.
 
 **Code** in a code block with a language (` ```python `) is colored by meaning,
 and so are code files you open in a tab. Settings → *Appearance* → *Code colors*
@@ -1688,6 +1689,32 @@ and the file `plantuml.jar`. Drey looks in the usual places; otherwise enter the
 paths in Settings → *Appearance* → *Diagrams*. Diagrams cannot load files or web
 addresses.
 
+### Map {#map}
+
+A code block with the language `map` shows places, one per line: the name, the
+latitude and longitude, and a group if you like.
+
+````
+```map
+Senso-ji | 35.7148, 139.7967 | Day 1
+Ueno Park | 35.7156, 139.7745 | Day 1
+Meiji Jingu | 35.6764, 139.6993 | Day 2
+```
+````
+
+Drey draws a numbered list with a color for each group. **Show map** puts the map
+above it, for all maps of the note until you close Drey. Ask Pia for a map of the
+places you talk about; with the web switched on she looks the positions up.
+
+- Drag to move the map. The buttons, `Ctrl` with the wheel, or `+` and `-` zoom.
+  The third button or `0` shows all places again.
+- A click on a place opens it in Google Maps.
+- The map comes from OpenStreetMap, which sees the area you look at. That is why
+  it waits for your click. **Always show maps**, also in Settings → *Appearance* →
+  *Diagrams*, loads the maps of your notes without it. In chats and in private
+  notes you still click.
+- *Export as PDF* prints the map as it stands, or the list if it is not shown.
+
 ---
 
 ## 14. Pictures, PDFs, 3D models and Office files
@@ -2023,7 +2050,7 @@ setting on any page. `Esc` closes the settings.
 
 | Page | What you set there |
 | --- | --- |
-| [Appearance](#settings-appearance) | theme, colors, font, text size, tabs, PlantUML |
+| [Appearance](#settings-appearance) | theme, colors, font, text size, tabs, maps, PlantUML |
 | Pia | [her switch and her name](#9-pia), [profiles](#profiles), [tools, web and MCP servers](#11-tools-and-mcp), [memory](#memory), [skills](#your-skills), [default prompts](#writing-rules) |
 | AI model | the [provider and the model](#10-ai-providers) |
 | Daily notes | whether today's note opens at the start, the entry block |

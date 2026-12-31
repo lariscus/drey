@@ -31,6 +31,7 @@ flowchart TB
     BL --> TB["tables and their formulas"]
     BL --> PIC["pictures, PDF, HTML"]
     BL --> MM["MermaidWidget<br/>draws in the window"]
+    BL --> MP["MapWidget<br/>list of places, and their map"]
     BL --> MT["MathWidget<br/>KaTeX in the window"]
     BL --> PW["PlantUmlWidget"]
     PW -->|request| PS["PlantUmlService<br/>window"]
@@ -44,6 +45,7 @@ flowchart TB
 | conceal layer | which marks of a line, such as `**`, are hidden | anything about blocks |
 | block layer (`livePreview`) | which blocks are drawn and which show their text | how a block is drawn |
 | a widget, one per kind | how one block looks, and what it says when it fails | when the source comes back |
+| `PlaceMapService` | whether the map of a note or an answer may load | how it is drawn |
 | `PlantUmlService` | which request belongs to which widget | how the diagram is made |
 | `PlantUmlRenderer` | when a Java process runs, and which requests share it | what PlantUML draws |
 | `PlantUmlCache` | which finished drawings are kept | |
@@ -134,6 +136,24 @@ What you see when it goes wrong:
 
 A file ending in `.puml` or `.plantuml` opens in View mode and is drawn the same way (`PlantUmlView`).
 
+## Maps
+
+A block `map` holds one place per line: `name | latitude, longitude | group`. It is drawn as a numbered list, one colour per group, and each place opens Google Maps in the system's browser. A line that is no place is named below the list.
+
+**The map waits for a press.** Its pictures come from OpenStreetMap, which learns the area. `PlaceMapService` gives the answer to every block:
+
+| Where the block stands | *Show map* | *Always show maps* |
+|---|---|---|
+| a note that every model may read | loads the maps of this note until Drey is closed | loads them by itself |
+| a note in a *Private* or *Deny* folder, or a tab without a file | the same | does not hold |
+| a chat note, an answer in the chat | the same; in an answer for that one map | does not hold |
+
+The main process says whether every model may read the note (`isOpenToModels`, over `judgeRead`), and is asked again when the workspaces change. Until it has answered, the map waits.
+
+**Only what is seen is requested.** `MapCanvas` computes the pictures for its own size, and keeps one that failed until *Retry* or until it is out of sight. `identifyToTiles` gives requests to this host a User-Agent that names Drey. The wheel zooms only with Ctrl, so the page scrolls over a map.
+
+Without a `PlaceMapHost`, as on the phone page, the block stays code and nothing can load.
+
 ## Pictures, PDF and HTML
 
 A picture line is replaced by the picture, with a corner to drag its size; the size is written into the note. An embedded PDF is shown in Chromium's viewer. A reference that leads nowhere says so. [Pictures and PDF](pictures-and-pdf.md) tells how a reference is found.
@@ -148,11 +168,13 @@ A block of HTML is drawn after it has passed an allow list of tags and attribute
 | The source shows where the selection touches | You must be able to edit everything you see | `block-render.spec.ts` |
 | A view without focus reveals nothing | A note you only read should look finished | `editor-focus.spec.ts` |
 | HTML from a note passes the allow list | A note from someone else must not run code | `sanitize-html.spec.ts` |
+| No map loads before a press, and the setting never holds for a private note or a chat | The service learns the area, and with it the places | `place-map.service.spec.ts` |
 | A heavy library is loaded at its first use | A note without diagrams should open fast | *nothing* |
 
 ## Where a change goes
 
 - A new kind of drawn block: a widget in `libs/markdown-surface`, and its place in the walk of the block layer.
+- What a `map` block may hold, and the arithmetic of the map: `shared/place-map`.
 - Table formulas: `evaluateTable` and its grammar.
 - How PlantUML is run: `PlantUmlRenderer`.
 - What a printed note draws: [the export](pictures-and-pdf.md#export-as-pdf), which is a separate drawing.
@@ -161,3 +183,4 @@ A block of HTML is drawn after it has passed an allow list of tags and attribute
 
 - [ADR-0009](../../09_architecture_decisions/0009-live-preview-decorations.md): drawing over the text with decorations.
 - [ADR-0070](../../09_architecture_decisions/0070-extended-markdown-dialect.md): the extended Markdown, with formulas.
+- [ADR-0229](../../09_architecture_decisions/0229-a-note-draws-a-map-of-places-from-openstreetmap-after-a-press.md): the map of places.

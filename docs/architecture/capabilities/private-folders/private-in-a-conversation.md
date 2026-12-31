@@ -147,7 +147,7 @@ More copies stay on your computer, outside your notes: the request log in the se
 
 **A new partner that answers in conversations:** write down what `callTools` and `judgeRead` report, let `callTools` wait until this has succeeded and fail if it has not, and refuse a bound conversation for a connection that is not trusted. Register who can say whether a chat is bound, or its drafts are not saved.
 
-**Something new that an answer can show:** make sure that it loads nothing, as `DiagramFrame` does.
+**Something new that an answer can show:** make sure that it loads nothing, as `DiagramFrame` does, or only after a press at that one thing, as a `map` block does.
 
 ## Architecture decisions
 

@@ -191,7 +191,7 @@ sequenceDiagram
 
 **The page is made for paper.** It is always light, whatever your theme. A note without a heading gets its file name as title. A picture from a web address is fetched from the web during the export. The frontmatter is left out, task boxes become box characters, pages are numbered at the foot. A `[[link]]` stays as text, because there is nothing to jump to. An embedded PDF cannot be printed inside another, and the page says so in its place.
 
-**Not everything is drawn.** Formulas and Mermaid diagrams are drawn, and one with a mistake prints as its source. A PlantUML block prints as its source, and a [table formula](drawn-blocks.md#tables) prints as the formula you typed, not as its result.
+**Not everything is drawn.** Formulas and Mermaid diagrams are drawn, and one with a mistake prints as its source. A `map` block prints the map where it stands on screen if it is shown there, and the list of its places otherwise. A PlantUML block prints as its source, and a [table formula](drawn-blocks.md#tables) prints as the formula you typed, not as its result.
 
 The libraries for diagrams and formulas are large. They are read only when a note has such a block, and then kept for the rest of the run. If reading fails, the block prints as source, and the next export reads again. In the editor, too, a library that did not load is loaded again for the next formula or diagram that is drawn.
 
