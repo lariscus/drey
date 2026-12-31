@@ -169,7 +169,7 @@ test('an answer is read sentence by sentence, a new message stops it, and the pl
     await expect.poll(() => texts().at(-1)).toBe('Und hang noch einmal.');
     const { voiceStops } = await heard(page);
     await page.keyboard.press('Control+,');
-    await page.locator('.category', { hasText: 'Panels and plugins' }).click();
+    await page.locator('.category', { hasText: 'All plugins' }).click();
     await page.locator('#plugin-voice').click();
     await expect(page.locator('.category', { hasText: 'Voice' })).toHaveCount(0);
     await page.keyboard.press('Escape');

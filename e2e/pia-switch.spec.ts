@@ -88,7 +88,7 @@ test('switched off she is gone at once and calls no model; switched on she answe
   await expect(page.locator('app-settings .section-entry')).toHaveCount(0);
   await page.mouse.move(0, 0);
   await shot(page, 'switch-off');
-  await page.locator('app-settings .category', { hasText: 'Panels and plugins' }).click();
+  await page.locator('app-settings .category', { hasText: 'All plugins' }).click();
   await expect(page.locator('[data-plugin-restart-hint]')).toHaveCount(0);
   await expect(page.locator('#plugin-assistant')).not.toBeChecked();
   await page.keyboard.press('Escape');

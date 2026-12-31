@@ -181,8 +181,7 @@ test.describe('draw.io diagrams (ADR-0064)', () => {
     vaultDir,
   }) => {
     await page.keyboard.press('Control+,');
-    // req-491: Diagrams is a section of Panels and plugins.
-    await page.locator('app-settings .category', { hasText: 'Panels and plugins' }).click();
+    await page.locator('app-settings .category', { hasText: 'Diagrams' }).click();
     const format = page.locator('app-settings [data-setting-key="drawio.format"] select');
     await expect(format).toHaveValue('svg');
     await format.selectOption('png');

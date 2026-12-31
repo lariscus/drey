@@ -111,7 +111,7 @@ test.describe('a plugin that hands Drey a package', () => {
     expect(question!.detail).toContain('Its ID is revisit.\nHelper wants to install it.');
 
     await page.keyboard.press('Control+,');
-    await page.locator('.category', { hasText: 'Panels and plugins' }).click();
+    await page.locator('.category', { hasText: 'All plugins' }).click();
     await expect(page.locator('[data-plugin-restart-hint]')).toBeVisible();
   });
 });

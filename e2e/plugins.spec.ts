@@ -219,7 +219,7 @@ test.describe('plugin doc kinds', () => {
  * A plugin installed the way a user would -- dropped into
  * `<userData>/plugins/<id>/` (the app-level discovery root, not a dev
  * override) -- is discovered, activates, reports `builtin: false`, and
- * shows up with its status in Settings -> Panels and plugins. Also the
+ * shows up with its status in Settings -> All plugins. Also the
  * only suite coverage of that settings page.
  */
 test.describe('user-installed plugin', () => {
@@ -254,10 +254,10 @@ export default mod;
     expect(installed).toMatchObject({ status: 'active', builtin: false });
     expect(installed?.rendererUrl).toBe('plugin://e2e-user/renderer/index.js');
 
-    // The Panels and plugins settings page lists it; the switch carries "on", and the only mark is the version.
+    // The All plugins settings page lists it; the switch carries "on", and the only mark is the version.
     await page.keyboard.press('Control+,');
-    await page.locator('.category', { hasText: 'Panels and plugins' }).click();
-    const row = page.locator('app-settings-dock-widgets .sc-row', { hasText: 'E2E user plugin' });
+    await page.locator('.category', { hasText: 'All plugins' }).click();
+    const row = page.locator('app-settings-plugins .sc-row', { hasText: 'E2E user plugin' });
     await expect(row).toBeVisible();
     await expect(row.locator('.sc-switch')).toBeChecked();
     await expect(row.locator('.plugin-status')).toHaveText([USER_MANIFEST.version]);
@@ -271,7 +271,7 @@ export default mod;
 
 /**
  * Local plugin packages: `installPluginPackage` / `uninstallPlugin`
- * behind Settings -> Panels and plugins. The zip is written here by a small
+ * behind Settings -> All plugins. The zip is written here by a small
  * store-only writer (no dependencies) -- the spec doubles as the executable
  * definition of the package format: `plugin.json` at the archive root, the
  * built plugin folder's contents as the archive's contents.

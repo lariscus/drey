@@ -94,7 +94,7 @@ test('sleeps until its setting is ticked, and then draws what the project does, 
   await expect(icon(page)).toHaveCount(0);
 
   await page.keyboard.press('Control+,');
-  await page.locator('app-settings .category', { hasText: 'Panels and plugins' }).click();
+  await page.locator('app-settings .category', { hasText: 'Architecture' }).click();
   await page.getByRole('switch', { name: 'Show the architecture of a project' }).click();
   await page.keyboard.press('Escape');
   await expect(icon(page)).toHaveCount(1);
