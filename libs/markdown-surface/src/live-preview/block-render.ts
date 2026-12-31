@@ -19,6 +19,9 @@ import { blockMarkdown } from './block-markdown';
 import { focusChanged, hasEditorFocus } from './editor-focus';
 import { fenceLang, isPlantUmlLang } from './fenced-code';
 import { PlantUmlWidget, type PlantUmlSurface } from './plantuml-widget';
+import { MapWidget } from './map-widget';
+import { MAP_FENCE } from '../../../../shared/place-map';
+import type { PlaceMapHost } from '../place-map/place-map';
 import { MathWidget } from './math-widget';
 import { sanitizeHtml } from './sanitize-html';
 import type { TableFormulaMessages } from './table-formula-dom';
@@ -85,6 +88,8 @@ export interface LivePreviewConfig {
    * renderer and the widget's words. Without it such a fence stays code.
    */
   plantUml?: PlantUmlSurface;
+  /** What a ```map fence of this text asks of the app, by the text's frontmatter. Without it such a fence stays code. */
+  placeMap?: (frontmatter: string) => PlaceMapHost;
   /** The accessible name of the table cell editor's input (req-596), from the host's catalog. */
   tableCellLabel?: string;
   /** The reasons of the cell formula errors (req-597), from the host's catalog. */
@@ -109,7 +114,7 @@ export interface LivePreviewConfig {
 const htmlMd = new MarkdownIt({ html: true });
 applyExtendedMarkdown(htmlMd, { fenceHighlight: highlightFence });
 
-type EmbedKind = 'table' | 'mermaid' | 'plantuml' | 'image' | 'pdf' | 'html' | 'math';
+type EmbedKind = 'table' | 'mermaid' | 'plantuml' | 'image' | 'pdf' | 'html' | 'math' | 'map';
 
 /** The LaTeX body of a `MathBlock`'s source (opener/closer `$$` stripped). */
 function mathBlockSource(text: string): string {
@@ -257,6 +262,14 @@ function scanEmbeds(state: EditorState, given: LivePreviewConfig): Embed[] {
             atom: () => Decoration.replace({ widget, block: true }).range(from, to),
             preview: null,
           });
+        }
+        // Also in a text that is `offline`: a map asks nobody before the owner's press.
+        if (lang === MAP_FENCE && config.placeMap !== undefined && node.from >= fmEnd) {
+          const textNode = node.node.getChild('CodeText');
+          const from = doc.lineAt(node.from).from;
+          const to = doc.lineAt(node.to).to;
+          const widget = new MapWidget(textNode ? state.sliceDoc(textNode.from, textNode.to) : '', config.placeMap(state.sliceDoc(0, fmEnd)));
+          embeds.push({ kind: 'map', from: node.from, to: node.to, lineFrom: from, lineTo: to, atom: () => Decoration.replace({ widget, block: true }).range(from, to), preview: null });
         }
         return false; // never descend into a fence
       }

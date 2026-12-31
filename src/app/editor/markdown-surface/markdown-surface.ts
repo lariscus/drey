@@ -66,6 +66,7 @@ import { EmojiPickerService } from '../../emoji-picker/emoji-picker.service';
 import { loadEmojiRecents } from '../../emoji-picker/emoji-recents';
 import { SettingsService } from '../../services/settings.service';
 import { PlantUmlService } from '../../services/plantuml.service';
+import { PlaceMapService } from '../../services/place-map.service';
 import { EntryTemplateService } from '../../services/entry-template.service';
 import { composeEntry, EMPTY_ENTRY_DRAFT } from '../../../../shared/entry-compose';
 import { TagVocabularyService } from '../../tags';
@@ -150,6 +151,7 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
   private readonly vault = inject(VaultService);
   private readonly lightbox = inject(ImageLightboxService);
   private readonly plantUml = inject(PlantUmlService);
+  private readonly placeMaps = inject(PlaceMapService);
   private readonly wikiLinks = inject(WikilinkService);
   private readonly tagVocab = inject(TagVocabularyService);
   private readonly keys = inject(KeybindingService);
@@ -1132,6 +1134,7 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
       onZoomDiagram: (dataUrl: string) => this.lightbox.open(dataUrl),
       mermaidButtons: () => (this.compact() ? [] : this.mermaidActions.buttonsFor(this.shownDocIdentity)),
       plantUml: this.plantUml.surface,
+      placeMap: (frontmatter: string) => this.placeMaps.forNote(this.shownDocIdentity(), frontmatter),
       tableCellLabel: this.i18n.lookup('editor.table.edit_cell'),
       tableWidthMessages: {
         wider: this.i18n.lookup('editor.table.show_wider'),

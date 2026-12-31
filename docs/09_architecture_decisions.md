@@ -119,6 +119,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0226](09_architecture_decisions/0226-pia-looks-into-earlier-chats-and-each-is-judged-by-itself.md) | Pia looks into earlier chats, and each one is judged by itself | Proposed |
 | [0227](09_architecture_decisions/0227-pia-answers-by-herself-once-all-he-ordered-with-one-message-is-back.md) | Pia answers by herself once all he ordered with one message is back | Proposed |
 | [0228](09_architecture_decisions/0228-a-plugin-brings-pictures-into-the-chat-and-asks-inside-the-answer.md) | A plugin's tool can show the model a picture and ask the owner inside the answer, and Blender is an ability of Pia | Proposed |
+| [0229](09_architecture_decisions/0229-a-note-draws-a-map-of-places-from-openstreetmap-after-a-press.md) | A note draws a map of places, from OpenStreetMap, after a press | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

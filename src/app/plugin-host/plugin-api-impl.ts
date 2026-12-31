@@ -45,6 +45,7 @@ import { FilesRootItemsService } from '../services/files-root-items.service';
 import { DiffDialogService } from '../diff-view';
 import { I18nService } from '../i18n';
 import { LogService } from '../services/log.service';
+import { PlaceMapService } from '../services/place-map.service';
 import { OverlayGuardService } from '../services/overlay-guard.service';
 import { SettingsService } from '../services/settings.service';
 import { VaultService } from '../vault';
@@ -660,6 +661,7 @@ export class PluginApiFactory {
               activeVaultId: () => this.appInjector.get(VaultService).activeVaultId(),
               // req-582: a diagram in an answer is drawn as the editor draws it, in a page where nothing loads.
               diagram: (source, near) => this.answerDiagrams.draw(source, mermaidConfigFor(near), near),
+              placeMap: (source) => this.appInjector.get(PlaceMapService).forAnswer(source),
             },
             options,
           ),

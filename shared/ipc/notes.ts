@@ -4,6 +4,7 @@
  * (ADR-0054), the local note history and the session backups (ADR-0043)
  * (`shared/ipc-api.ts` is the barrel).
  */
+import type { ShownMap } from '../place-map';
 import type { SessionBackup, SessionBackupMeta } from './session-backup';
 
 export type { SessionBackup, SessionBackupBase, SessionBackupMeta } from './session-backup';
@@ -95,6 +96,8 @@ export interface PdfExportRequest {
   vaultId?: string;
   /** Live buffer override; absent = read from disk. */
   content?: string;
+  /** The maps of the note that are shown, as they stand; a `map` block without one is exported as its list (ADR-0229). */
+  maps?: readonly ShownMap[];
 }
 
 /** `type:` of a note file (see `specs/frontmatter-schema.md`). */
@@ -228,6 +231,12 @@ export interface NotesIpc {
    * vault -- an export is meant to leave the vault.
    */
   exportNotePdf(request: PdfExportRequest): Promise<string | null>;
+
+  /**
+   * Whether every model may read the note: false in a *Private* or *Deny* folder, and where that cannot be told. The one
+   * read point answers (ADR-0141).
+   */
+  isOpenToModels(relativePath: string, vaultId: string): Promise<boolean>;
 
   /**
    * Builds the Markdown a fresh daily note for `date` (`YYYY-MM-DD`) would

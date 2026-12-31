@@ -1,0 +1,228 @@
+/* A `map` block, in a note and in an answer (ADR-0229): the list of its places, and the map above it once it is shown.
+   Content-sized like the text around it. The colours of the groups are one set for every mode: they lie on the light
+   pictures of OpenStreetMap (`--map-group-*`). */
+.map-block {
+  container-type: inline-size;
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--content-size);
+  line-height: 1.6;
+  text-align: left;
+  white-space: normal;
+}
+
+.map-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding-bottom: var(--space-3);
+}
+
+.map-ask .btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.map-learns {
+  color: var(--text-4);
+  font-size: var(--fs-text);
+}
+
+.map-canvas {
+  position: relative;
+  height: 380px;
+  margin-bottom: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.map-canvas.dragged {
+  cursor: grabbing;
+}
+
+.map-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.map-tiles img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+}
+
+.map-tiles img.failed {
+  visibility: hidden;
+}
+
+.map-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 var(--space-1);
+  border-radius: 999px;
+  color: var(--map-ink);
+  font-size: var(--fs-text);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.map-colour-1 { background: var(--map-group-1); }
+.map-colour-2 { background: var(--map-group-2); }
+.map-colour-3 { background: var(--map-group-3); }
+.map-colour-4 { background: var(--map-group-4); }
+.map-colour-5 { background: var(--map-group-5); }
+.map-colour-6 { background: var(--map-group-6); }
+.map-colour-7 { background: var(--map-group-7); }
+.map-colour-8 { background: var(--map-group-8); }
+
+.map-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  text-decoration: none;
+}
+
+.map-mark .map-number {
+  outline: 2px solid var(--map-ink);
+  transform: translate(-50%, -50%);
+}
+
+/* The one pointed at lies above its neighbours. */
+.map-mark:hover {
+  z-index: 1;
+}
+
+.map-tools {
+  position: absolute;
+  z-index: 2;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+}
+
+.map-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-btn);
+  height: var(--icon-btn);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.map-tool:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+}
+
+.map-tool:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.map-tool:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.map-tool:disabled {
+  color: var(--text-4);
+  cursor: default;
+}
+
+.map-credit {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  padding: 0 var(--space-1);
+  background: var(--bg-input);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+  line-height: 20px;
+}
+
+/* Narrow: the credit has a line of its own under the buttons' row. */
+@container (max-width: 380px) {
+  .map-canvas {
+    height: 300px;
+  }
+
+  .map-tools {
+    bottom: calc(20px + var(--space-2));
+  }
+}
+
+.map-failed {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-2);
+  left: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+}
+
+.map-failed[hidden] {
+  display: none;
+}
+
+.map-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.map-group-name {
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.map-place {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 2px 0;
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.map-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.map-place:hover .map-name {
+  text-decoration: underline;
+}
+
+.map-place:focus-visible,
+.map-mark:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.map-wrong {
+  margin: var(--space-2) 0 0;
+  color: var(--text-4);
+  overflow-wrap: anywhere;
+}

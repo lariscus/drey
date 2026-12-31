@@ -16,6 +16,24 @@ function render(markdown: string, title?: string, resolve?: (url: string) => str
   return buildNotePdfHtml({ markdown, title, resolveImageSrc: resolve });
 }
 
+describe('a map block on paper', () => {
+  const source = 'Senso-ji | 35.7148, 139.7967 | Day 1\nnowhere\n';
+  const markdown = `\`\`\`map\n${source}\`\`\``;
+
+  it('is the list of its places while its map is not shown, and asks the tile server for nothing', () => {
+    const html = buildNotePdfHtml({ markdown, maps: [{ source: 'another block', lat: 0, lon: 0, zoom: 3, width: 600, height: 300 }] });
+    expect(html).toContain('Senso-ji');
+    expect(html).toContain('Line 2 is no place: nowhere');
+    expect(html).not.toContain('tile.openstreetmap.org');
+  });
+
+  it('is the map as it stands where it is shown, with its credit', () => {
+    const html = buildNotePdfHtml({ markdown, maps: [{ source, lat: 35.7148, lon: 139.7967, zoom: 14, width: 600, height: 300 }] });
+    expect(html).toMatch(/https:\/\/tile\.openstreetmap\.org\/14\/\d+\/\d+\.png/);
+    expect(html).toContain('OpenStreetMap contributors');
+  });
+});
+
 describe('replaceTaskMarkers', () => {
   it('rewrites GFM checkboxes to glyphs in bullet and ordered lists', () => {
     expect(replaceTaskMarkers('- [ ] open\n- [x] done\n* [X] also done\n1. [ ] numbered')).toBe(

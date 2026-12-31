@@ -79,6 +79,8 @@ Your notes are files on your computer. These things can leave it:
 - **Update check.** At the start Drey asks GitHub for the newest version. It sends no
   notes, no settings and no id.
 - **Pictures from the web.** A note that shows one requests it from that server.
+- **Maps.** A map in a note comes from OpenStreetMap, which sees the area you look at.
+  It loads after a click, or always if you set that.
 - **Models.** What you ask Pia, and the notes she reads for it, go to the
   model you chose. A model on your own computer keeps them there. Folders can be
   marked *Private* or *Deny* to limit what a model may read.

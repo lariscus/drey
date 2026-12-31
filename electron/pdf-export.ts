@@ -143,6 +143,7 @@ export async function exportNoteToPdf(
     resolveImageSrc,
     mermaidRuntime: mermaidScript === null ? undefined : { script: mermaidScript },
     katexRuntime: katexRuntime === null ? undefined : katexRuntime,
+    maps: request.maps,
   });
 
   const target = await pickExportTarget(getParentWindow(), vaultManager, request);

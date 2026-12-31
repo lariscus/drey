@@ -141,6 +141,16 @@
 
   <!-- req-654c: PlantUML is drawn by the installed plantuml.jar under the installed Java. -->
   <app-set-card [title]="'settings.plantuml.title' | t" section="diagrams">
+    <app-set-row key="maps.always" for="maps-always" [label]="'settings.maps.always' | t" [description]="'settings.maps.always_desc' | t">
+      <input
+        id="maps-always"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="settings.alwaysShowMaps()"
+        (change)="settings.setAlwaysShowMaps($any($event.target).checked)"
+      />
+    </app-set-row>
     <app-set-row key="plantuml.jar" for="plantuml-jar" [label]="'settings.plantuml.jar' | t" [description]="'settings.plantuml.jar_desc' | t">
       <input
         id="plantuml-jar"

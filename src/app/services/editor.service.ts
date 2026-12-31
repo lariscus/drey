@@ -17,6 +17,7 @@ import { DocOpenService } from './doc-open.service';
 import { DocSaveService } from './doc-save.service';
 import { OpenDoc, docKey, isDirty, isMarkdownPath, takesNoText } from './open-doc';
 import { OpenDocsStore } from './open-docs.store';
+import { ShownMapsService } from './shown-maps.service';
 import { UnsavedTabsService } from './unsaved-tabs.service';
 
 /** Re-exported for existing importers; defined in the split-out collaborators. */
@@ -63,6 +64,7 @@ type SaveOptions = { runOnSaveActions?: boolean; key?: string; path?: string; va
 @Injectable({ providedIn: 'root' })
 export class EditorService {
   private readonly vault = inject(VaultService);
+  private readonly shownMaps = inject(ShownMapsService);
   private readonly panes = inject(PaneService);
   private readonly pager = inject(PagerService);
   private readonly prefs = inject(EditorPrefsService);
@@ -916,6 +918,7 @@ export class EditorService {
         path: doc.path,
         vaultId: doc.vaultId ?? undefined,
         content: doc.bufferContent,
+        maps: this.shownMaps.of(doc),
       });
     } catch (err) {
       this.store.fail(err);

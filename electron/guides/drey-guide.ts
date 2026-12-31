@@ -44,7 +44,7 @@ const WRITE = `## Writing into notes
 
 - A link to a note is \`[[note name]]\`, to a heading in it \`[[note name#Heading]]\`; ordinary Markdown links work too. An embedded picture is \`![[picture.png]]\` or \`![](attachments/picture.png)\`.
 - A section runs from one heading to the next. Search, tags and tasks count by section.
-- Besides ordinary Markdown Drey shows callouts (\`> [!note]\`), \`==highlight==\`, footnotes, math in \`$…$\`, and diagrams in a \`mermaid\` or \`plantuml\` code block.`;
+- Besides ordinary Markdown Drey shows callouts (\`> [!note]\`), \`==highlight==\`, footnotes, math in \`$…$\`, and diagrams in a \`mermaid\` or \`plantuml\` code block. Places on a map: guide \`map\`.`;
 
 const canDo = (assistant: string): string => `## What you can do
 

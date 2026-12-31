@@ -10,6 +10,7 @@ import { dreyGuide, type DreyFacts } from './drey-guide';
 import { guideMcpTools } from './guide-mcp';
 import { GuideRegistry } from './guide-registry';
 import { manualGuide } from './manual-guide';
+import { mapGuide } from './map-guide';
 
 export interface DreyNow {
   /** The name the Assistant goes by now. */
@@ -32,6 +33,7 @@ export function createGuides(log: (message: string) => void, now: DreyNow, mcp: 
 
 export function registerDreyGuides(guides: Pick<GuideRegistry, 'registerBase'>, now: DreyNow, manual: readonly string[] = manualFiles): void {
   guides.registerBase(dreyGuide(() => factsOf(now)));
+  guides.registerBase(mapGuide());
   guides.registerBase(manualGuide(() => firstOf(manual)));
 }
 

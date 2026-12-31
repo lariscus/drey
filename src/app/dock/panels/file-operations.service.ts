@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { docKey, EditorService } from '../../services/editor.service';
 import { holdsUnsavedText } from '../../services/open-doc';
 import { writeUnsavedInto, type CopyEnd } from './unsaved-copy';
+import { ShownMapsService } from '../../services/shown-maps.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { PanelClipEntry, VaultService, clipAfterDelete, clipAfterRelocate, withoutNested } from '../../vault';
 import { LinkUpdateService } from '../../link-update';
@@ -25,6 +26,7 @@ import { TreeTarget, isInvalidEntryName, parentDir } from './files-tree';
 export class FileOperationsService {
   private readonly vault = inject(VaultService);
   private readonly editor = inject(EditorService);
+  private readonly shownMaps = inject(ShownMapsService);
   private readonly dialogs = inject(ConfirmDialogService);
   private readonly linkUpdate = inject(LinkUpdateService);
   private readonly toasts = inject(ToastService);
@@ -185,7 +187,8 @@ export class FileOperationsService {
   exportPdf(vaultId: string, relativePath: string): Promise<boolean> {
     const doc = this.editor.docFor(docKey(vaultId, relativePath));
     const content = doc?.kind === 'text' ? doc.bufferContent : undefined;
-    return this.guarded(() => this.vault.exportPdf(relativePath, vaultId, content));
+    const maps = doc?.kind === 'text' ? this.shownMaps.of(doc) : [];
+    return this.guarded(() => this.vault.exportPdf(relativePath, vaultId, content, maps));
   }
 
   /**

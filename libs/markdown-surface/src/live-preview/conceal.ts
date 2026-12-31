@@ -4,8 +4,10 @@ import { EditorState, Range, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate } from '@codemirror/view';
 import { parseCalloutMarker } from '../../../../shared/markdown/callouts';
 import { emojiFor } from '../../../../shared/markdown/emoji';
+import { MAP_FENCE } from '../../../../shared/place-map';
 import { scanBracketedSpan, SPAN_COLORS, spanColorClass, type SpanColor } from '../../../../shared/markdown/color-span';
-import { frontmatterEnd } from '../markdown-frontmatter';import { footnoteNumbers } from '../markdown-extensions';
+import { frontmatterEnd } from '../markdown-frontmatter';
+import { footnoteNumbers } from '../markdown-extensions';
 import { extractWikilinks } from '../wikilink';
 import { fenceLang } from './fenced-code';
 import { focusChanged, hasEditorFocus } from './editor-focus';
@@ -182,10 +184,16 @@ function codeLineFirstWithLang(lang: string): Decoration {
   return deco;
 }
 
+interface ConcealOptions {
+  readonly revealSelection?: boolean;
+  /** `block-render.ts` draws ```map fences here; else they are code like any other. */
+  readonly drawsMaps?: boolean;
+}
+
 export function concealDecorations(
   state: EditorState,
   ranges: readonly { from: number; to: number }[],
-  opts: { revealSelection?: boolean } = {},
+  opts: ConcealOptions = {},
 ): DecorationSet {
   const deco: Range<Decoration>[] = [];
   const doc = state.doc;
@@ -540,10 +548,11 @@ export function concealDecorations(
             const lastLine = doc.lineAt(node.to);
             const revealed = touches(node.from, node.to);
             const info = node.node.getChild('CodeInfo');
-            // A concealed ```mermaid fence is owned whole by block-render.ts
-            // (the rendered diagram widget). Adding line backgrounds / hiding
+            // A concealed ```mermaid or ```map fence is owned whole by block-render.ts
+            // (the rendered widget). Adding line backgrounds / hiding
             // its fence lines here would fight that block replacement.
-            if (!revealed && info && fenceLang(state.sliceDoc(info.from, info.to)) === 'mermaid') {
+            const drawn = info ? fenceLang(state.sliceDoc(info.from, info.to)) : '';
+            if (!revealed && (drawn === 'mermaid' || (drawn === MAP_FENCE && opts.drawsMaps === true))) {
               return false;
             }
             // The language badge shows only while the fence is concealed --
@@ -648,7 +657,7 @@ function toggleFoldAt(event: MouseEvent, view: EditorView): boolean {
   return true;
 }
 
-export const livePreviewConceal = (opts: { revealSelection?: boolean } = {}) => [
+export const livePreviewConceal = (opts: ConcealOptions = {}) => [
   calloutFolds,
   ViewPlugin.fromClass(
     class {
