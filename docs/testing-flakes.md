@@ -37,6 +37,7 @@ node node_modules/vitest/vitest.mjs run --config vitest.plugins.config.mts <spec
 - A temp folder may be named in a short form (`RUNNER~1`): a spec that compares paths with what git or the disk says takes `realpathSync.native` of it.
 - Never pick a port by chance: listen on 0.
 - Real-process specs live under `packages/` or `plugins/git/`, or are `*.process.spec.ts`; in `processes` no budget below 60 s and no short racing clock.
+- A test whose result holds a clock time fakes the clock (`vi.useFakeTimers({ now, toFake: ['Date'] })`): two texts made one after the other can lie on both sides of a minute.
 - Before a clock around the first HTTP answer or date string, write one date (`new Date().toISOString()`).
 - Whatever goes on a shared `document` or `window` comes off at injector or file end; never assume first file in a worker.
 - A guard scanning the tree states its own budget, marked as circuit breaker.

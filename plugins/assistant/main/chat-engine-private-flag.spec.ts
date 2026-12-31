@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatEngine, type ChatEnginePorts } from './chat-engine';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import type { AskRequest } from '../shared/ask';
@@ -80,6 +80,10 @@ function harness(config: AppConfig, workspace: AccessWorkspace = RULES) {
 
 const privateNote = { path: 'private/p.md', vaultId: 'v1', body: `A private note: ${PRIVATE_CANARY}` };
 const deniedNote = { path: 'closed/c.md', vaultId: 'v1', body: `A denied note: ${DENY_CANARY}` };
+
+// The prompt names the time: two turns that are compared are asked in the same minute.
+beforeEach(() => void vi.useFakeTimers({ now: new Date(2026, 10, 24, 10, 0), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 describe('req-1007: the flag May read private folders, never the address, opens a Private folder', () => {
   it('a loopback preset without the flag: neither the attached Private note nor its task reaches the outbound request', async () => {
