@@ -45,6 +45,9 @@ function putOnList(repository, zip, line) {
     size: archive.length,
     sha256: createHash('sha256').update(archive).digest('hex'),
   };
+  if (old?.version === version && old.sha256 !== entry.sha256) {
+    throw new Error(`${name} ${version} is on the list with another content: no Drey that has it would offer this one. Raise the version in its plugin.json`);
+  }
   mkdirSync(path.join(repository, 'packages'), { recursive: true });
   writeFileSync(path.join(repository, file), archive);
   if (old !== undefined && old.file !== file) {
