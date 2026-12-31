@@ -73,6 +73,7 @@ The binding detail behind the invariants in `AGENTS.md`. Read the bullet of the 
 - **Office documents** open in their own program (ADR-0066): allowlist `shared/external-document.ts`, re-checked in main; never a tab; `file:` only for allowlisted local documents, never a network share.
 - **draw.io** (ADR-0064): the `drawio` plugin hosts draw.io's web app offline in an iframe (`plugin://drawio/webapp/`); diagrams are ordinary `.drawio.svg/.png` images; diagram tabs save automatically. A model changes a drawing by names, never as XML (ADR-0184): reading and changing live in `shared/drawing/`, the tools in `shared/vault-tools/drawings.ts`, and the plugin's hidden window (`plugins/drawio/main/`) converts Mermaid and draws the picture. A tab that saves by itself answers `settle` before a tool writes its file; the record with the version before is written first (`shared/vault-tools/diagram-record.ts`), for every origin.
 - **Git vaults** (ADR-0065): the installed git via `execFile`, no shell, one queue per repository, no timeout but cancellable, never a force-push, no rebase/clone/hunk staging. A plugin that rewrote the tree calls `ctx.vault.announceChanges`. `.drafts/` and atomic temp files are never staged, stashed or listed (pathspec exclude, no `.gitignore`).
+- **Build pipeline** (`plugins/git/main/pipeline/`): the installed `gh` with its own login, reading only. A model gives checked values, never an argument; Drey reads no token. A second server is a class behind `PipelineHost`.
 
 ## Plugins (ADR-0044)
 

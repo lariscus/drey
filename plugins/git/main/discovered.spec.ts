@@ -92,6 +92,7 @@ async function harness(vaults: Array<{ id: string; name: string; path: string; e
       })),
     },
     save: { onNoteSaved: () => () => undefined },
+    abilities: { register: () => () => undefined },
     i18n: { t: (key: string) => key },
     log: () => undefined,
   } as unknown as MainPluginContext;

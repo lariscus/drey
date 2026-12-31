@@ -1525,6 +1525,23 @@ switched off, Files shows only the name of the branch.
 
 ![The diff dialog](img/dialog-diff.png)
 
+### The build pipeline {#pipeline}
+
+Pia can look at the build pipeline of a repository on GitHub. Ask her *Why is the pipeline red?* and she
+names the failed step and what its log says, or *Is the version out yet?* and she looks at the
+releases. She only reads: starting, stopping or repeating a run is up to you, on its page.
+
+- **What it needs**: the program [GitHub CLI](https://cli.github.com), signed in once with `gh auth login` in a
+  terminal, and the **Web** button. Drey uses that login and never sees its key. Before the first look you
+  are asked; *Always allow* settles it.
+- **Which repository**: one in the open workspace. If there are several, name the one you mean.
+- **Tell me when it is through**: Drey looks at that one run every minute, without an AI model. When it is over, a
+  notification comes and Pia tells you the outcome in the same chat. Drey has to be open for that; after a restart it
+  goes on. *Stop watching* ends it. Click the run under her answer to open its page.
+
+What stands in a log counts as [text from others](#access). For a repository in a *Private* folder, start a new chat for
+each question: after the answer the chat is private, and nothing goes out from it.
+
 ### A new or empty repository
 
 A repository without a commit says *No commit yet* in Files and offers **Make

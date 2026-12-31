@@ -44,6 +44,7 @@ async function activate(): Promise<(method: string, payload?: object) => Promise
       },
     },
     save: { onNoteSaved: () => () => undefined },
+    abilities: { register: () => () => undefined },
     i18n: { t: (key: string, params: object = {}) => `${key} ${JSON.stringify(params)}` },
     log: () => undefined,
   } as unknown as MainPluginContext);

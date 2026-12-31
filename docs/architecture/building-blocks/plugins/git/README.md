@@ -1,6 +1,6 @@
 # Git
 
-The Git plugin shows the state of the Git repositories behind the vaults and runs the installed `git` on the owner's request. It covers status, stage, commit, branches, merge, stash, fetch, pull and push. It is a block of its own because git rewrites files past Drey's guarded save: one place has to protect unsaved text before such a command and to report the change after it.
+The Git plugin shows the state of the Git repositories behind the vaults and runs the installed `git` on the owner's request. It covers status, stage, commit, branches, merge, stash, fetch, pull and push. It also reads the build pipeline of a repository for Pia. It is a block of its own because git rewrites files past Drey's guarded save: one place has to protect unsaved text before such a command and to report the change after it.
 
 This page opens the block *Git* of [Drey](../../../README.md#5-building-block-view), inside [Plugins](../README.md#the-plugins).
 
@@ -15,15 +15,17 @@ This page opens the block *Git* of [Drey](../../../README.md#5-building-block-vi
 - running git for status, commit, branches, merge, stash, fetch, pull and push,
 - refusing a command that would overwrite unsaved text of an open tab,
 - telling the core which files git has rewritten,
-- the letter and color of each changed file in the Files panel.
+- the letter and color of each changed file in the Files panel,
+- reading the runs, logs and releases of a repository through the installed `gh`, and waiting for the end of a run the owner asked about.
 
 **It is not responsible for**
 
-- logins, SSH keys, hooks and `.gitconfig`: the installed git and its helpers. Drey stores no password,
+- logins, SSH keys, hooks and `.gitconfig`: the installed git and its helpers, and the login of `gh`. Drey stores no password and asks for no token,
 - drawing the Files panel and the comparison of two texts: the [Shell](../../shell/README.md). The plugin hands over marks and texts,
 - the git calls of the core, which clones and creates the repositories of a workspace and reads repositories for a model,
 - the history of a ticket store: Crew writes it,
-- giving a model access: the plugin offers no tool.
+- giving a model access to git: the only tools the plugin offers read the build pipeline,
+- starting, cancelling or repeating a run: the owner does that on the page of the host.
 
 A vault is a repository, or a folder inside one. If it is a folder inside, status, stage and stash cover only this folder. A commit does not: git commits everything that is staged, wherever it lies.
 
@@ -35,6 +37,7 @@ A vault is a repository, or a folder inside one. If it is a folder inside, statu
 |---|---|---|
 | Panel and settings page | Owner | Work with the repositories, set the path of git |
 | Commands such as `git.commit` and `git.pull` | Shell: palette and keys | The same actions without the panel |
+| Ability `git.pipeline` | Pia | Look at runs, logs and releases, and watch one run until it is over |
 | Command `git.fileHistory` | Crew | The commits of one file |
 | Stored path of the git program | The core's own git calls | Start the same program as the plugin |
 
@@ -46,10 +49,11 @@ A vault is a repository, or a folder inside one. If it is a folder inside, statu
 | [Vault layer](../../vault-layer/README.md) | Vault list, managed marks, unsaved tabs, deleting a file, change notices |
 | [Shell](../../shell/README.md) | Panel, settings page, open documents, file marks, comparison view |
 | git | Every operation on a repository |
+| gh | Runs, logs and releases of a repository on GitHub, with the owner's own login |
 
 ## Building block view
 
-![Git consists of the Source control panel, RepoCommands and RepoSession in the window, and of the command handlers, VaultGitState, discoverRepos, refuseUnsaved and GitRunner in the main process](parts.svg)
+![Git consists of the Source control panel, RepoCommands and RepoSession in the window, and of the command handlers, VaultGitState, discoverRepos, refuseUnsaved, GitRunner and PipelineAbility in the main process](parts.svg)
 
 *The window part asks and shows; only the main process part starts git.*
 
@@ -84,6 +88,14 @@ It asks the core for all open tabs with unsaved text and refuses the command if 
 ### `GitRunner`: running git
 
 All git calls of the plugin pass through it. It starts git without a shell, with paths taken literally, so a file name is never a pattern or a command. It queues the commands of one repository, because git locks its index, and runs a given check right before git starts. It sets no time limit. On cancel it kills git, on Windows with all its child processes; on macOS and Linux a helper can go on. Commands that only read take no lock of git.
+
+### `PipelineAbility`: looking at the build pipeline
+
+It gives Pia tools that read the pipeline of a repository of the open workspace. The model names a run, a job, a branch or a repository; code checks each and builds the call, so no command and no free argument reaches a program. What comes back is short on purpose: the failed steps and the end of their log, with more on request. Every call reaches the internet, so it needs the Web button and is asked about until the owner always allows it, and every answer counts as text from others ([ADR-0204](../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)). In a *Private* repository an answer makes the chat private.
+
+`PipelineHost` is the one place where the server is spoken to, today by `GitHubHost` through `GhProgram`. Another server is one more class behind it.
+
+`RunWatches` waits for the runs the owner asked about, with one watch for each. The program looks every minute, no model does. A watch ends with its run, when he stops it, or when `gh` can no longer look; a time without network does not end it. It lies in the plugin's settings, so it goes on after a restart. The outcome comes into the chat he asked in ([ADR-0227](../../../../09_architecture_decisions/0227-pia-answers-by-herself-once-all-he-ordered-with-one-message-is-back.md)).
 
 ## Runtime view
 
@@ -146,6 +158,7 @@ Fetch, pull and push can be cancelled, also the push of a commit with push. A ca
 | Message drafts, one per repository | Memory of the window | Lost when Drey quits or the workspace is switched |
 | Folded groups | Storage of the window | The history is folded, the other groups are open |
 | Path of git | The plugin's settings | The `git` on the search path is used |
+| Watched runs, and what came of the last ones | The plugin's settings | The owner is not told; the run itself is not touched |
 | History, index and open merge or rebase | The repository itself | Owned by git, kept across restarts |
 
 ### Rules

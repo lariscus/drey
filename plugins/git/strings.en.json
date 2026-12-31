@@ -255,5 +255,20 @@
   "git.busy.pushing": "Pushing…",
   "git.command.pull": "Git: Pull",
   "git.busy.pulling": "Pulling…",
-  "git.command.refresh": "Git: Refresh status"
+  "git.command.refresh": "Git: Refresh status",
+  "git.pipeline.look": "Look at the build pipeline",
+  "git.pipeline.watch": "Watch a run of the pipeline",
+  "git.pipeline.unwatch": "Stop watching a run",
+  "git.pipeline.run": "{name} on {branch}",
+  "git.pipeline.state.watched": "Watched while Drey is open",
+  "git.pipeline.state.unreached": "GitHub cannot be reached, tried every minute",
+  "git.pipeline.state.unwatched": "No longer watched",
+  "git.pipeline.state.passed": "Passed",
+  "git.pipeline.state.failed": "Failed",
+  "git.pipeline.state.other": "Ended: {word}",
+  "git.pipeline.over.passed": "{name} on {branch} has passed.",
+  "git.pipeline.over.failed": "{name} on {branch} has failed.",
+  "git.pipeline.over.other": "{name} on {branch} has ended: {word}.",
+  "git.pipeline.over.setup": "{name} on {branch} is no longer watched: gh is missing or not signed in to GitHub.",
+  "git.pipeline.over.gone": "{name} on {branch} is no longer watched: the run or its folder is gone."
 }

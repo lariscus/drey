@@ -1,4 +1,4 @@
-import type { DreyPluginApi, PluginRendererModule } from '../../../shared/plugin-api/renderer';
+import type { DreyPluginApi, NotifyRequest, PluginRendererModule } from '../../../shared/plugin-api/renderer';
 import { openFileHistory } from './dialog-file-history.js';
 import { openStashList } from './dialog-stashes.js';
 import { createSourceControlWidget } from './panel.js';
@@ -29,7 +29,13 @@ const plugin: PluginRendererModule = {
   async activate(api: DreyPluginApi) {
     const session = createRepoSession(api);
     const commands = createRepoCommands(api, session);
-    const stops = [session.watch(), showBranches(api, session), closeBranchMenu];
+    const stops = [
+      session.watch(),
+      showBranches(api, session),
+      closeBranchMenu,
+      api.backend.on('pipeline-over', (news) => void api.ui.notify(news as NotifyRequest)),
+      api.backend.on('pipeline-open', (url) => void api.links.openExternal(String(url))),
+    ];
     cleanup = () => stops.forEach((stop) => stop());
     api.files.registerContextMenuItems((target) => filesMenu(api, session, commands, target));
 
