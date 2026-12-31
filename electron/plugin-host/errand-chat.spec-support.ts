@@ -110,7 +110,6 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     filing: () => ({}) as never,
     ...(skills === undefined ? {} : { skills }),
     sentence: (key: string) => key,

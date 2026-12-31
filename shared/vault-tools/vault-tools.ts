@@ -36,6 +36,7 @@ import {
   READ_TOOLS,
   TASKS_LIST,
   UNTAGGED_READ_TOOLS,
+  forChats,
   forPdf,
   VAULT_EDIT,
   VAULT_READ,
@@ -72,6 +73,7 @@ import { lookPort, VAULT_LOOK, vaultLook } from './look';
 import { ERRAND_WRITE, errandWrite, IN_AN_ERRAND } from './errand';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
+import { patternFolders } from './acts-later';
 import { filingFolders, filingState, filingUnsaved, type FilingContext } from './filing';
 import type { FilingFolder, FilingPlace, FilingState } from '../plugin-api/note-filing';
 import { insertPicture, type PictureInsert, VAULT_INSERT_PICTURE } from './insert-picture';
@@ -145,6 +147,7 @@ export class VaultTools {
     ]
       .filter((tool) => this.allows(tool.name, options))
       .map((tool) => this.told(tool))
+      .map((tool) => (scope.chatsVault === null ? tool : forChats(tool)))
       .map((tool) => withDayNotes(tool, this.deps.dayNotes, scope));
   }
 
@@ -211,8 +214,7 @@ export class VaultTools {
   }
 
   private filing(options: VaultCallOptions): FilingContext {
-    const { templates } = this.deps.getConfig();
-    return { vault: this.deps.vault, scope: this.writeContext(options).scope, patterns: templates === undefined ? [] : [templates.dir, templates.promptsDir] };
+    return { vault: this.deps.vault, scope: this.writeContext(options).scope, patterns: patternFolders(this.deps) };
   }
 
   /**

@@ -1,4 +1,5 @@
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api/main-plugin-api.js';
+import { templatesGuide } from './templates-guide.js';
 
 /** A rename in the active vault, as the window's recent list follows it. */
 export interface TemplateRename {
@@ -7,11 +8,12 @@ export interface TemplateRename {
 }
 
 /**
- * The Templates plugin's main side: only the main process hears where a renamed file or folder was before, and the
+ * The Templates plugin's main side: the guide a model reads, and the renames. Only the main process hears where a renamed file or folder was before, and the
  * window's recent list names templates by path.
  */
 const plugin: MainPluginModule = {
   activate(ctx: MainPluginContext) {
+    ctx.guides.register(templatesGuide(() => ctx.appConfig.get().templates));
     ctx.vault.onChanged((event) => {
       const { from, path, vaultId } = event;
       if (event.kind !== 'rename' || from === undefined || path === undefined || from.vaultId !== vaultId) {

@@ -35,7 +35,6 @@ function world(reply: Reply, ports: Partial<ChatEnginePorts> = {}) {
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     ...ports,
   } as ChatEnginePorts;
   const start = (): ChatEngine =>
@@ -160,17 +159,16 @@ describe('one turn at a time', () => {
     expect(parseChatNote(w.files.get(chatPath)!).turns.map((turn) => turn.text)).toEqual(['first', 'opening', 'comment', 'second']);
   });
 
-  it('Stop reaches a build that waits for the window', async () => {
+  it('Stop reaches a view that waits for the window', async () => {
     const stop = new AbortController();
     const seen: (AbortSignal | undefined)[] = [];
     const note = (_what: unknown, signal?: AbortSignal): Promise<never> => (seen.push(signal), Promise.reject(new Error('stopped')));
     const w = world(async (options) => {
-      await options.onToolCall!('build', '{"order":"x"}', stop.signal).catch(() => undefined);
       await options.onToolCall!('propose_view', '{"label":"R","layout":{}}', stop.signal).catch(() => undefined);
       return { text: 'A' };
-    }, { build: note, proposeView: note });
+    }, { proposeView: note });
     w.on('lmstudio');
-    await w.engine.ask(ask({ crew: 'elsewhere', crewAnswer: 'S', views: { panels: [], kinds: [], side: { min: 1 }, bottom: { min: 1, panelMin: 1 }, columns: 2 } as never }));
-    expect(seen).toEqual([stop.signal, stop.signal]);
+    await w.engine.ask(ask({ views: { panels: [], kinds: [], side: { min: 1 }, bottom: { min: 1, panelMin: 1 }, columns: 2 } as never }));
+    expect(seen).toEqual([stop.signal]);
   });
 });

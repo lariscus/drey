@@ -368,10 +368,14 @@ carries a small lock.
   model takes for yours. Mark such a folder with *Mark as text from others* in
   its right-click menu, or on the card *Text from others* of the workspace. Once
   a chat has read from it, from the web or from one of your MCP servers,
-  Drey asks before every change to your notes, even if you allowed writing
-  without a question, and says what was read. It also asks before it hands work
-  to Crew or changes a property in Blender, and shows the whole order. Suggestions are not asked, because
-  you accept them anyway. A new chat starts without this.
+  Drey asks before Pia makes, moves or deletes a note or writes a comment, even
+  if you allowed that without a question, and says what was read. It also asks
+  before a change of a file that is read as an instruction later: `AGENTS.md`,
+  `CLAUDE.md`, `SKILL.md`, templates and prompts, and folders whose name begins
+  with a dot. Any other note is changed at once. A page can talk Pia into a
+  wrong edit, so look at the line under the answer: it names the note, and *Undo*
+  takes the change back. Drey also asks before it changes a property in Blender.
+  A new chat starts without this.
   A single note that you move out of the folder loses the mark. Pictures that
   Blender renders are saved without the question, and what stands in the open
   Blender scene is not counted.
@@ -748,7 +752,7 @@ report with a list of sources, the plan for a trip. When a request fits, Pia rea
 list of sources*, or press **New skill** in Settings → Pia → *Skills*. A
 first draft opens beside the chat. Go on talking for as long as you like, or type
 into it. The draft has no effect yet. Make a skill in a chat without the web:
-after [text from others](#access) Drey asks before each change.
+after [text from others](#access) Drey asks before each change of the draft.
 
 **Putting it into use.** The line above the text has two buttons:
 
@@ -873,6 +877,11 @@ off the list.
 A long chat does not fit into the model's memory forever: when it gets too long,
 the oldest messages are no longer sent. They stay in the note. A line in the chat
 shows from where on she still reads.
+
+Pia can look things up in your earlier chats, and in the beginning of a long one.
+Just ask: *What did we say about the ferry to Crete?* She names the chat and the
+day. A chat that read a [private folder](#access) stays closed to a model that may not
+read private notes; she then says how many chats she did not search.
 
 ### What she remembers {#memory}
 
@@ -1036,8 +1045,8 @@ stands in the chat after all, use *Save as note*, or say *put it into a note*.
 ### What is asked first {#asked-first}
 
 Some changes are asked first: when *Notes* is set to *Read only*, when the
-chat has read a private folder and the note lies outside it, and after
-[text from others](#access). The result of an [errand](#errands) you started is not asked again.
+chat has read a private folder and the note lies outside it, and, for a new note or
+an instruction file, after [text from others](#access). The result of an [errand](#errands) you started is not asked again.
 
 ### What a plugin adds {#plugin-abilities}
 
@@ -1265,8 +1274,8 @@ How far it may change notes is a right of its [profile](#profiles). **Notes** th
 
 A deletion is always asked, and the file goes to the recycle bin.
 
-**Tasks** lets Pia answer questions about your tasks. **Templates**
-lets her read and write templates. A profile with *Read only* changes none. **Tool rounds per question** limits how often
+**Tasks** lets Pia answer questions about your tasks. She changes a template
+like any other note. **Tool rounds per question** limits how often
 she may look something up or change something before she must answer: 50 times, or up to 200.
 When they are used up, she answers with what she has, and **Continue** stands under the
 answer. She goes on from there with as many rounds again. The same button stands there
@@ -1956,9 +1965,9 @@ touch screen still presses what it touches. `↑` goes to the element around it,
 inside, `←` and `→` to the one beside it, and `Enter` picks it. `Esc` ends
 pointing. Then write what should change and send it. *Send to* names the chat
 that is open, or a new one; the chat gets your words, a picture of the element
-and its description, and from then on asks before every change. If the page
-is a development build that says so, the file and line are in the description
-too.
+and its description, and from then on counts as one that read
+[text from others](#access). If the page is a development build that says so,
+the file and line are in the description too.
 
 Drey leaves out what stands in form fields and paints over them in the picture. If
 it cannot tell where they are, the note goes without a picture. Text that a page

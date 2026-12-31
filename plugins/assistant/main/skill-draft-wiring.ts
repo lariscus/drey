@@ -1,10 +1,9 @@
 /** {@link createSkillDraftTool} over the plugin's context: under the turn's reader, into the folder a new skill goes to. */
 import type { MainPluginContext } from '../../../shared/plugin-api';
 import type { TurnAccess } from './chat-engine';
+import { draftJudging } from './draft-judge';
 import type { ForeignTurn } from './foreign-reads';
-import { hostReadJudge } from './replay-access';
 import { createSkillDraftTool, type SkillDraftTool } from './skill-draft-tool.js';
-import { templateJudging } from './template-judge';
 
 /** The window opens the draft it names. */
 export const SKILL_MADE_CHANNEL = 'chat:skillMade';
@@ -26,12 +25,9 @@ export function skillDraftOf(ctx: MainPluginContext, turn: Turn): SkillDraftTool
   return createSkillDraftTool({
     home,
     files: (under) => ctx.vault.listMarkdownFiles({ ...at, under }),
-    judging: templateJudging({
-      judgeRead: hostReadJudge(ctx.vault),
+    judging: draftJudging({
       access: turn.access,
-      active: async () => ({ id: home.vaultId, name: await nameOf() }),
-      mayReadPrivate: turn.mayReadPrivate,
-      onPrivate: () => undefined,
+      vault: async () => ({ id: home.vaultId, name: await nameOf() }),
       bound: turn.bound,
       landing: (path) => ctx.vault.landingOf?.(path, at) ?? Promise.resolve(path),
     }),

@@ -11,6 +11,6 @@ Drey / Plugins / Assistant
     bindTurn etc. [guard]: decides which connection may continue a chat
     --
     buildNotePrompt > capabilities/the-prompt.md: composes the instructions and the messages
-    TemplateTools etc. > capabilities/tools.md: tasks, templates, questions, views, building
+    runTasksListTool etc. > capabilities/tools.md: tasks, questions, views, skills
     TurnManifestStore [store]: what each turn was made of
 below: Read point: judges each file | Vault toolset: reads and changes notes | Model connection > capabilities/providers.md: reaches the model

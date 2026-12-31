@@ -108,9 +108,9 @@ A chat that has read a Private folder is **bound**: only a connection that the o
 
 It puts the prompt together from three sources: `systemLayers` composes the instructions from the tools that really go along, `buildReplayMessages` turns the chat note back into messages, and `buildAskUserMessage` builds the owner's message. `AssistantPromptLayers` puts the owner's and the workspace's wording over three shipped texts. The core's `assemble` decides the order and what is cut. ([The prompt](capabilities/the-prompt.md))
 
-### `createTemplateTools` and its neighbours: the Assistant's own tools
+### `runTasksListTool` and its neighbours: the Assistant's own tools
 
-These are the tools that belong to the Assistant and not to the vault toolset: tasks (`runTasksListTool`), templates (`createTemplateTools`), the draft of a skill (`createSkillDraftTool`), a question card (`AskedQuestions`), a proposed view (`ViewRelay`), building (`BuildRelay`) and the request about tickets (`crewRequestSpec`). Each decides its own input and answer, except the last: it answers with a sentence that Crew brings, and it is there only with Crew. Those that need the window wait for it through `WindowCalls`. A new ability to work with notes belongs in the vault toolset instead. ([Tools](capabilities/tools.md))
+These are the tools that belong to the Assistant and not to the vault toolset: tasks (`runTasksListTool`), the draft of a skill (`createSkillDraftTool`), a question card (`AskedQuestions`) and a proposed view (`ViewRelay`). Each decides its own input and answer. Those that need the window wait for it through `WindowCalls`. A new ability to work with notes belongs in the vault toolset instead. ([Tools](capabilities/tools.md))
 
 ### `TurnManifestStore` and `DocumentSeenStore`: what a turn was made of
 

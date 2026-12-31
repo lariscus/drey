@@ -35,7 +35,7 @@ import type { PluginHostDeps } from './plugin-host';
 export function assistantVaultOptions(
   scope: readonly string[] | undefined,
   write: VaultWriteRule,
-  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'look' | 'insert' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames' | 'resultChars'> = {},
+  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'look' | 'insert' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames' | 'resultChars' | 'chats'> = {},
 ): VaultCallOptions {
   return {
     ...(scope !== undefined ? { scope } : {}),
@@ -49,6 +49,7 @@ export function assistantVaultOptions(
     ...(extra.bound !== undefined ? { bound: extra.bound } : {}),
     ...(extra.foreign !== undefined ? { foreign: extra.foreign } : {}),
     ...(extra.reach !== undefined ? { reach: extra.reach } : {}),
+    ...(extra.chats !== undefined ? { chats: extra.chats } : {}),
     ...(extra.resultChars !== undefined ? { resultChars: extra.resultChars } : {}),
     // ADR-0113 (req-404), ADR-0124 (req-675): the built-in assistant's change to an existing note waits as
     // tracked changes, one suggestion per change — one session per call.
@@ -175,7 +176,7 @@ export const NO_COMPANION: CompanionGuard = { readOnlyPaths: () => [] };
 
 /** What `ctx.llm.chat` and `ctx.llm.toolSpecs` both read of a call's options (SDK 1.96). */
 export type ChatOptions = Parameters<MainPluginContext['llm']['chat']>[1];
-export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'turnProfiles' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'abilities' | 'guides' | 'turnProject' | 'pictures' | 'webTabs' | 'log'>;
+export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'turnProfiles' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'abilities' | 'guides' | 'turnProject' | 'pictures' | 'webTabs' | 'log' | 'judgeChat'>;
 
 /** The settings with the rights of the turn's profile. */
 const settingsOf = ({ appConfig, turnProfiles }: Pick<ToolDeps, 'appConfig' | 'turnProfiles'>): AppConfig => (turnProfiles ?? appConfig).get();
@@ -300,6 +301,8 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
     ...callAccess(deps, reader),
     ...lookOf(deps, options, reader, room),
     ...insertOf(deps, options),
+    // ADR-0226: an answer in a chat he sees; an errand, a review and a comment thread have no need of his chats.
+    ...(deps.judgeChat !== undefined && options?.abilities !== undefined && options.vaultToolsErrand === undefined ? { chats: deps.judgeChat } : {}),
     reach,
     ...read,
     ...(contextTokens === null ? {} : { resultChars: resultCharsFor(contextTokens) }),

@@ -32,6 +32,9 @@ export {
 } from './attachments';
 export { type ChatAnnotations, parseChatAnnotations } from './chat-annotations';
 export {
+  spokenChat,
+  type SpokenChat,
+  type SpokenTurn,
   type ChatBuildMeta,
   type ChatPageMeta,
   type ChatSkillMeta,

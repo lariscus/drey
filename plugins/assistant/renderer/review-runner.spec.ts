@@ -47,7 +47,6 @@ describe('req-698: the review runner', () => {
     });
     expect(first.review).toContain('Point of view: Architecture review');
     expect(first).not.toHaveProperty('model');
-    expect(first).not.toHaveProperty('crew');
 
     h.asks[0].resolve();
     await h.settle();

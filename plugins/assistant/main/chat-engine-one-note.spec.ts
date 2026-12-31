@@ -41,7 +41,7 @@ function harness(over: { workspaces?: AccessWorkspace[]; tools?: Partial<AppConf
   const config: AppConfig = {
     ...DEFAULT_APP_CONFIG,
     llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'openai-compat', model: 'm1' },
-    tools: { ...DEFAULT_APP_CONFIG.tools, tasks: { enabled: true }, templates: { enabled: true, write: 'confirm' }, ...over.tools },
+    tools: { ...DEFAULT_APP_CONFIG.tools, tasks: { enabled: true }, ...over.tools },
   };
   const ports: ChatEnginePorts = {
     readVaultText: async () => null,
@@ -54,8 +54,7 @@ function harness(over: { workspaces?: AccessWorkspace[]; tools?: Partial<AppConf
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
-    tasksTool: () => ({ spec: spec('tasks_list'), run: async () => '', query: async () => [] }),
-    templateTools: () => ({ specs: [spec('template_list')], names: new Set(['template_list']), run: async () => '' }),
+    tasksTool: () => ({ spec: spec('tasks_list'), run: async () => '' }),
     companion: () => ({
       layers: async () => [{ id: 'identity', group: 'identity' as const, text: '## Who Pia is' }],
       propose: async () => ({ ok: true as const }),
@@ -101,14 +100,14 @@ describe('a run that answers for one note', () => {
     // A reply in a thread is the companion's; a review pass is the reviewer's own.
     expect(prompt.includes('## Who Pia is')).toBe('reply' in request);
     expect(prompt).not.toContain('Repository');
-    expect(prompt).not.toMatch(/tasks_list|template_list|journal_read|vault_search|vault_list/);
+    expect(prompt).not.toMatch(/tasks_list|journal_read|vault_search|vault_list/);
     expect(prompt).toContain('The web: ');
   });
 
   it('a question in the same workspace reaches every vault a right names', async () => {
     const { options } = await harness({ workspaces: WORKSPACES }).ask({});
     expect(options).toMatchObject({ vaultTools: true, vaultToolsScope: ['v1', 'v2'], repoTools: true });
-    expect(toolsOf(options)).toEqual(expect.arrayContaining(['tasks_list', 'template_list', 'journal_read']));
+    expect(toolsOf(options)).toEqual(expect.arrayContaining(['tasks_list', 'journal_read']));
   });
 });
 
@@ -124,15 +123,6 @@ describe('a turn while another project is opened', () => {
     expect(filed).toEqual(['v1', 'v1']);
   });
 
-  it('gets no template of the other project', async () => {
-    let front = 'v1';
-    const listVaults = async () => ['v1', 'v2'].map((id) => ({ id, name: id, path: `E:/${id}`, exists: true, active: id === front }));
-    const { options } = await harness({ workspaces: WORKSPACES, ports: { listVaults, vaultInFront: async () => front } }).ask({});
-    const call = options['onToolCall'] as (name: string, argsJson: string) => Promise<string>;
-    expect(await call('template_list', '{}')).toBe('');
-    front = 'v2';
-    expect(await call('template_list', '{}')).toContain('another project was opened');
-  });
 });
 
 describe('the external tools a prompt names', () => {

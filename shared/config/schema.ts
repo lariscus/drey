@@ -544,14 +544,12 @@ export interface McpKey {
   lastUsed: string | null;
 }
 
-/** Whether a tool group's writes show the diff first. */
-export type ToolWriteMode = 'confirm' | 'auto';
 /**
  * Whether the assistant may change vault files at all, and whether it
  * asks first (ADR-0071). Reading follows the turn's vaults;
  * this is the permission to write.
  */
-export type VaultWriteMode = 'off' | ToolWriteMode;
+export type VaultWriteMode = 'off' | 'confirm' | 'auto';
 /** Whether a call that leaves the machine is asked for first. */
 export type ToolApprovalMode = 'ask' | 'allow';
 
@@ -622,7 +620,6 @@ export interface ToolsConfig {
   /** The right of the profile in force (`profiles.ts`), put here whenever the settings are read; it is changed there. */
   vault: { write: VaultWriteMode };
   tasks: { enabled: boolean };
-  templates: { enabled: boolean; write: ToolWriteMode };
   /** `searchForms`: the Assistant fills in and presses a search form of a page without a question (ADR-0189). */
   webFetch: { enabled: boolean; approval: ToolApprovalMode; searchForms: boolean };
   webSearch: WebSearchConfig;

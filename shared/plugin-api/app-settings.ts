@@ -37,7 +37,7 @@ export interface TemplateFolders {
 /** The keys by the provider and the address each was entered for. */
 export type SettingsKeys = Readonly<Record<string, string>>;
 
-/** The main process's part: the connection with its keys, and the switches of the tools. */
+/** The main process's part: the connection with its keys, and the switches of the tools. SDK 1.286: templates have none of their own. */
 export interface MainAppSettings {
   /** SDK 1.278. The profile in force: that of the running turn, else the default one. */
   readonly profile?: ProfileInForce;
@@ -74,7 +74,6 @@ export interface MainAppSettings {
   readonly tools: {
     readonly vault: { readonly write: 'off' | 'confirm' | 'auto' };
     readonly tasks: { readonly enabled: boolean };
-    readonly templates: { readonly enabled: boolean; readonly write: 'confirm' | 'auto' };
     readonly webFetch: { readonly enabled: boolean };
     readonly webSearch: WebSearchSettings;
     readonly servers: readonly { readonly enabled: boolean }[];

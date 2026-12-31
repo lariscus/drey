@@ -9,7 +9,7 @@
  */
 import { OWNER_BRIEFING } from '../../../shared/owner-briefing';
 import { SENIOR_ARCHITECT_PROFILE } from '../../../shared/senior-architect';
-import { CONCEPT_BUILD, CONCEPT_START, CONCEPT_START_TITLE } from './concept-skills';
+import { CONCEPT_START, CONCEPT_START_TITLE } from './concept-skills';
 
 /**
  * req-845: what is agreed leaves the concept for the repository's documentation. The shape of that documentation is the profile's (*Where the architecture lives*).
@@ -27,13 +27,13 @@ export const CONCEPT_ARCHITECT_LEAD =
   'You are the architect, and you work the attached note out with the owner. It is a concept: it says what is to be ' +
   'built and why, before anyone builds it. What it leaves open is a finding you name.';
 
-/** The layer's text: the lead, the profile, the writing rule, where the agreed goes (req-845), then the start of a concept; `canBuild`: this call offers `build`. */
-export function conceptArchitect(canBuild = false): string {
+/** The layer's text: the lead, the profile, the writing rule, where the agreed goes (req-845), then the start of a concept. */
+export function conceptArchitect(): string {
   return [
     `## The architect\n\n${CONCEPT_ARCHITECT_LEAD}`,
     SENIOR_ARCHITECT_PROFILE,
     OWNER_BRIEFING,
     CONCEPT_ARCHITECT_REPOSITORY,
-    `### ${CONCEPT_START_TITLE}\n\n${CONCEPT_START}${canBuild ? `\n\n${CONCEPT_BUILD}` : ''}`,
+    `### ${CONCEPT_START_TITLE}\n\n${CONCEPT_START}`,
   ].join('\n\n');
 }

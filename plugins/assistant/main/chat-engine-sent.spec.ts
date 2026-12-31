@@ -35,7 +35,6 @@ function world(over: { readonly ports?: Partial<ChatEnginePorts>; readonly image
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     ...over.ports,
   } as unknown as ChatEnginePorts;
   const engine = new ChatEngine(

@@ -16,6 +16,7 @@ import { raceSignal } from './write-context';
 import { cleanPath, isUnder, ResolvedVaults, ToolScope } from './scope';
 import { goneNotes, openGaps } from './search-gaps';
 import { clip, describeQuery, heldNotes, searchByWords } from './search-words';
+import { searchChats } from './search-chats';
 import { isPdfPath } from '../pdf-text';
 import { pdfPort } from './read-pdf';
 import { fail, McpToolResult, ok, plural, VaultToolDeps } from './types';
@@ -173,6 +174,12 @@ export async function vaultSearch(
   const limit = clampInt(args['max_results'], DEFAULT_MAX_RESULTS, 1, HARD_MAX_RESULTS);
   const context = clampInt(args['context_lines'], 0, 0, MAX_CONTEXT_LINES);
 
+  if (args['chats'] === true) {
+    if (query === '') {
+      return fail('Error: earlier chats are searched by `query`, not by tag.');
+    }
+    return searchChats({ deps, scope, said: describeQuery(query, [], regex !== null), folder, limit, how: regex !== null ? { kind: 'regex', regex } : { kind: 'words', terms: queryTerms(query), caseSensitive } });
+  }
   if (tags.length > 0) {
     return searchByTags(deps, scope, resolved, tags, query, regex, caseSensitive, folder, limit, gone, signal);
   }

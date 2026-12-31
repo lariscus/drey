@@ -29,7 +29,6 @@ Notes, web pages and comments are texts that others may have written. One of the
 | Drawings: `vault_drawing`, `vault_drawing_change`, `vault_drawing_create` | read a draw.io drawing as a list of names, change it by names, make one from Mermaid text ([Vault toolset](../../../vault-toolset/README.md)) | as the notes, while the plugin Diagrams is on |
 | Comments: `vault_comments`, `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` | read and write comments beside a note | the turn has a vault or an attached note, also when Settings do not allow writing |
 | `tasks_list` | your tasks, from the vaults of the turn | the Tasks plugin is on, the group is on in Settings |
-| `template_list`, `template_read`, `template_write`, `template_delete` | your templates, in the active vault. If another project was opened during the turn, they answer an error | the group is on in Settings; the last two unless *Notes* is *Read only* |
 | Code: `repo_list`, `repo_grep`, `repo_read`, `git_log` | read the repositories of the workspace | the workspace has one. They can only read |
 | Web: `web_search`, `web_fetch`, and tools of servers you have connected, named `mcp__` with the server's name | everything outside | you have switched them on in Settings **and** the **Web** button is on for this question |
 | `web_needs_you` | asks you to do something in the page that `web_fetch` opened in a tab last, and waits | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
@@ -44,11 +43,9 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
 | `open` | [opens](#opening-what-you-ask-to-see) a file, a chat, a panel, a view or a settings page at once, and what a plugin adds | in an answer to your own message in the chat panel, not on the phone |
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
-| `build` | hands a note or an order to Crew | in the chat panel, while somebody takes orders. Crew says whether it does (`editor.takesOrders`); another conversation in the panel, such as Blender's, does not count |
-| `crew_request` | tells you in a fixed sentence where tickets are made | in the chat panel, while Crew is there. The sentence is Crew's (`editor.workAnswer`); without Crew the model hears nothing of tickets |
 | `owner_skill_read` | reads the text of one of your [skills](#skills) in use, three at most for one answer | in the chat panel and in an errand, while a skill is in use |
 | `skill_draft` | makes the draft of a new skill and opens it | in the chat panel, unless writing is switched off |
-| `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
+| `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, where templates lie, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
 | `memory_search`, `remember`, `forget` | find, keep, correct and drop what is [remembered](../../../../capabilities/pias-memory.md) for later chats | in the chat panel, while there is a place for the memory |
 | Pia's own: her journal | see Crew's own document | Crew offers her |
 
@@ -56,11 +53,11 @@ Other plugins can add [abilities](#abilities), and groups of tools (`Conversatio
 
 **An open drawing goes along by its name.** When the draw.io editor is in front, its file is what your message is about, as an open note is. Its text never goes along where the model can read it with a tool, and a rewrite of that text in an answer is not offered as a change. A drawing in a `.png` is not attached this way, because a picture is no text.
 
-**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them changes or makes a drawing. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
+**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them changes or makes a drawing. Neither of them gets tasks, `question`, `file_report`, `needs_web`, `propose_view` or the web.
 
 Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and no tool for Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
 
-**An errand gets less too.** It reads notes, code and your skills in use, searches the web if the **Web** button is on, and writes at its one place. A change anywhere else waits as a suggestion, a new note is asked. It gets nothing that moves, deletes or comments, no templates, no cards, no connected servers and nothing of Crew.
+**An errand gets less too.** It reads notes, code and your skills in use, searches the web if the **Web** button is on, and writes at its one place. A change anywhere else waits as a suggestion, a new note is asked. It gets nothing that moves, deletes or comments, no cards, no connected servers and nothing of Crew.
 
 **A model that cannot use tools gets none.** That is Claude Code chosen in Settings, a model of a plugin that says so, and a server that has just refused them. It can still [change the note you attached](providers.md#how-a-model-without-tools-changes-a-note).
 
@@ -100,11 +97,9 @@ flowchart TB
 
 Each of them has a file of its own that describes the tool for the model and forms the text of the result.
 
-- **Tasks.** `runTasksListTool` asks the task list of the Tasks plugin. The same file finds the tasks an answer talks about, which are then attached to it.
-- **Templates.** `createTemplateTools` reads and writes the templates. Before that, `templateJudging` asks which of them this model may see, and whether a write has to be asked.
+- **Tasks.** `runTasksListTool` asks the task list of the Tasks plugin. The list a call brought stands under the answer, complete.
 - **Question card.** `AskedQuestions` holds the questions of a turn. The check that every question to the owner passes (`askFaultsOf`) names what is missing, and the question goes back to Pia at most twice. After that the card stands with its gaps named. The window draws it with `createQuestionCards`, and your answer goes along with your next message. A plugin can show the questions that wait and hand your answer back (`WaitingQuestions`, [ADR-0223](../../../../../09_architecture_decisions/0223-a-question-of-pias-can-be-answered-beside-its-chat.md)).
-- **Proposed view and build.** Both can be carried out only by the window. `ViewRelay` and `BuildRelay` send the call there and bring the outcome back. Both wait through `WindowCalls`, so that Stop, or a window that starts anew, ends the wait. A proposed view may contain only files that the model has seen in this conversation; `ChatEngine` keeps them in `SeenFiles`.
-- **The sentence about tickets.** `crewRequestSpec` describes a tool that does nothing but answer with a fixed text.
+- **Proposed view.** Only the window can check it. `ViewRelay` sends the call there and brings the outcome back. It waits through `WindowCalls`, so that Stop, or a window that starts anew, ends the wait. A proposed view may contain only files that the model has seen in this conversation; `ChatEngine` keeps them in `SeenFiles`.
 
 ### Reports
 
@@ -218,7 +213,7 @@ While a skill is the open note, `SKILL_OPEN_ROLE` tells the model that it is wor
 
 ### What a profile may use
 
-A [profile](a-turn.md#the-profile-of-a-turn) has rights: how it may change notes, whether it may use the web, and which plugins and plugin folders it may use. `callTools` leaves out what the profile may not use, and refuses the call too, should a model name such a tool all the same. A profile that may not change notes changes no templates either; for every other one the templates' own setting decides. Which right each tool rests on stands in one table, `tool-rights.spec.ts`; one of the Assistant's own tools without a row in `OWN_TOOL_GATES` is not offered. What a chat has read, private folders or text from others, belongs to the chat and stays when you change the profile.
+A [profile](a-turn.md#the-profile-of-a-turn) has rights: how it may change notes, whether it may use the web, and which plugins and plugin folders it may use. `callTools` leaves out what the profile may not use, and refuses the call too, should a model name such a tool all the same. Which right each tool rests on stands in one table, `tool-rights.spec.ts`; one of the Assistant's own tools without a row in `OWN_TOOL_GATES` is not offered. What a chat has read, private folders or text from others, belongs to the chat and stays when you change the profile.
 
 ## The flow of a call
 
@@ -270,11 +265,16 @@ The rounds are limited: 50, unless you set another number in Settings. After the
 | A new note, another kind of file, a move | It goes by the setting for writing: not at all, ask first (this is how Drey comes), or write at once |
 | A deletion | You are always asked. The file goes to the recycle bin where there is one. |
 | The draft of a new skill | Written at once: it has no effect before you put it into use. After private notes or text from others you are asked |
-| A template | As a new note, or asked where you have set templates to ask. With *Read only*, not possible. A deletion is always asked |
 | A search, a page, a tool of a server | You are asked, unless you have allowed this source for good. If you say no, the model is told so and goes on without it. The question waits until you answer. Stop takes it away, and the call does not run |
 | The attached note, when writing is switched off | A suggestion is still possible. A direct change is asked |
 
 How the text before is kept, and how suggestions are stored and accepted, is described in [Comments and suggested changes](../../../../capabilities/comments/suggested-changes.md).
+
+### Looking into earlier chats
+
+You ask: "What did we say about the ferry?" The model calls `vault_search` with `chats: true`, gets the chat, its title, who said it and when, and reads the passage with `vault_read`. The beginning of the present chat, which no longer fits into the window, is found the same way. An ordinary search leaves chats out, so that old answers do not stand beside your notes.
+
+Each chat is [judged by itself](../../../../capabilities/private-folders/judging-a-read.md#the-idea). The answer names the number of chats a model without your trust may not see, whatever the words were. A chat that had read text from others makes this one count as such too.
 
 ### After it has read something private
 
@@ -287,7 +287,7 @@ What the model has read, it can write somewhere else. So a bound chat gets less,
 
 ### After it has read text from others
 
-A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change except the result of an [errand](../../../../capabilities/errands.md) at its own place is asked, templates and answers written into a comment thread included, and so is an order to Crew (`build`), which you see as a whole. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
+A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, a new note, a move, a deletion, a comment and a change of a file that acts as an instruction later are asked. A change of another note is written at once, for Undo takes it back. A suggestion waits for you anyway, and the result of an [errand](../../../../capabilities/errands.md) goes to its own place. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
 
 ## Rules for changes
 
@@ -295,10 +295,10 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 |---|---|---|
 | **A vault tool keeps its name.** A tool of a plugin under the name of a vault tool is not offered, and the log says so. | It would answer past the check of the private folders. | `plugin-context.spec.ts` |
 | **Only what was offered runs.** Every call goes through `callTools`. | A model that guesses a name could write, although writing is off. | `plugin-context.spec.ts`, `tool-loop.spec.ts` |
-| **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web, `chat-engine-leak.spec.ts` for `build`, `plugin-context.spec.ts` for groups of other plugins |
-| **A bound chat asks before it writes outside private folders.** | The text would lie open in another note. | `write-asks.spec.ts` for notes, `template-tools.spec.ts` for templates |
-| **A chat that read text from others asks before every change.** | A page could change your notes. | `foreign-text.spec.ts` for the note tools and groups, `foreign-reads.spec.ts` for the chat and templates |
-| **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts`, `template-tools.spec.ts` |
+| **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web, `plugin-context.spec.ts` for groups of other plugins |
+| **A bound chat asks before it writes outside private folders.** | The text would lie open in another note. | `write-asks.spec.ts` |
+| **A chat that read text from others asks before every change without a way back**, and before one of a file that acts later. | A page could make or delete notes, or leave an order behind. | `direct-write-foreign.spec.ts` for notes, `foreign-text.spec.ts` for the groups, `foreign-reads.spec.ts` for the chat |
+| **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts` |
 | **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
 | **A guide names nothing from a closed folder.** | Any model, and any program over MCP, may read it. | `guides-in-a-chat.spec.ts` for the tags. No test finds a new guide that does |
 | **A call of an ability that changes something runs only after a click.** | The owner allowed writing notes, not whatever a plugin can do. | `abilities.spec.ts` for the rule, `ability-chat.spec.ts` from the question to the click |
@@ -327,6 +327,8 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 - [One set of tools and one loop](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
 - [Groups of tools and the Web button](../../../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)
 - [One place decides who may read](../../../../../09_architecture_decisions/0141-one-read-point.md)
+- `⚠ proposed` [Each earlier chat is judged by itself](../../../../../09_architecture_decisions/0226-pia-looks-into-earlier-chats-and-each-is-judged-by-itself.md)
+- `⚠ proposed` [A change that can be taken back is not asked after text from others](../../../../../09_architecture_decisions/0225-after-text-from-others-a-change-with-a-way-back-is-not-asked.md)
 - [A page is worked with only after a yes to what would be sent](../../../../../09_architecture_decisions/0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md)
 - [Your own web tabs are read without a question, except the sites on your list](../../../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)
 - [A page that needs a browser is read in a tab](../../../../../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md)

@@ -31,7 +31,6 @@ function world({ holds = Infinity, says = "This model's maximum context length w
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
   } as unknown as ChatEnginePorts;
   const model: ChatFn = async (messages) => {
     const taken = sizeOf(messages) <= holds;

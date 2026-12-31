@@ -17,7 +17,6 @@ import { createThreadAnswers } from './thread-answer.js';
 import { registerReview } from './review.js';
 import { latestDocChat } from './doc-chat.js';
 import { docKeyOf, noteTitleOf } from './work.js';
-import { answerBuildCall } from './build-call.js';
 import { answerAtDesk } from './desk-answer.js';
 import { answerViewCall } from './view-call.js';
 import { afterAnswer } from './after-answer.js';
@@ -79,16 +78,9 @@ const plugin: PluginRendererModule = {
       () => ({}),
     );
     /** What a message of the chat carries of this window. */
-    const windowFacts = (): Pick<AskRequest, 'crew' | 'crewAnswer' | 'crewPlugin' | 'views'> => {
-      // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
-      // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
-      // req-684: with a crew there, the call also carries `build` (its work comes back here, `chat:build`).
-      // Another conversation beside this chat (Blender's) is no crew: who takes orders decides.
-      const crewAnswer = api.editor.workAnswer();
-      const crewPlugin = api.editor.workPlugin();
-      const crew = api.editor.takesOrders() ? 'elsewhere' : crewAnswer !== null ? 'absent' : undefined;
+    const windowFacts = (): Pick<AskRequest, 'views'> => {
       // req-746: what a proposed view may name now rides the ask, so `propose_view` is handed this call's lists.
-      return { ...(crew === undefined ? {} : { crew }), ...(crewAnswer === null ? {} : { crewAnswer }), ...(crewPlugin === null ? {} : { crewPlugin }), views: api.ui.viewProposals.facts() };
+      return { views: api.ui.viewProposals.facts() };
     };
     const ports: AssistantPorts = {
       effort,
@@ -210,8 +202,6 @@ const plugin: PluginRendererModule = {
       lists.images.dispose();
       state.dispose();
     };
-    // req-684: the `build` tool's work — the hand-over seam runs the bar's very Build; the outcome goes back.
-    api.backend.on('chat:build', (data) => void answerBuildCall(api, data));
     api.backend.on('chat:view', (data) => void answerViewCall(api, data));
     const chats = {
       list: () => (state.chatsFailed() ? null : [...state.chats()].sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? ''))),
@@ -318,7 +308,6 @@ const plugin: PluginRendererModule = {
           }
           return state.chats();
         },
-        // No `crew`: the answer to a reply starts no build and no crew request.
         ask: (request, taskId) => turns.ask(request, taskId),
         cancel: (taskId) => turns.cancel(taskId),
         suggestChange: (request) => ports.suggestChange(request),

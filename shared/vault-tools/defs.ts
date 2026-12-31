@@ -229,5 +229,19 @@ export function forPdf(tool: McpToolDef): McpToolDef {
   return { ...tool, description: `${tool.description}${words}`, inputSchema: { ...tool.inputSchema, properties } };
 }
 
+/** `vault_search` for a call that may look into the owner's chats (ADR-0226). */
+export function forChats(tool: McpToolDef): McpToolDef {
+  if (tool.name !== VAULT_SEARCH.name) {
+    return tool;
+  }
+  const chats = {
+    type: 'boolean',
+    description:
+      'Search the owner\'s chats with you instead of the notes, this one from its beginning included. Use it when he refers to something said before that you do not see. ' +
+      'A hit names the chat, its title, who said it and when; vault_read shows the passage. Default false.',
+  };
+  return { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, chats } } };
+}
+
 /** The tools that change the vault. */
 export const WRITE_TOOLS: readonly McpToolDef[] = [VAULT_EDIT, VAULT_WRITE, VAULT_MOVE, VAULT_DELETE];

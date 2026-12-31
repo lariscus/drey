@@ -28,7 +28,6 @@ function harness(replies: (LlmChatResult | Error)[] = [{ text: 'Three of nine re
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
   };
   const prompts: string[] = [];
   const engine = new ChatEngine(

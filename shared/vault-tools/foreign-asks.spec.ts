@@ -8,7 +8,7 @@ import type { ToolVault, VaultCallOptions, VaultToolDeps } from './types';
 import { VaultTools } from './vault-tools';
 
 /**
- * ADR-0152: after a conversation read text from others, every change of the vault is asked, whatever the write rule,
+ * ADR-0152: after a conversation read text from others, a change of the vault without a way back is asked, whatever the write rule,
  * and the question names what was read. `mails/` is marked by a workspace that is not the open one.
  */
 const NOTES = { name: 'Notes', kind: 'main', vaultId: 'notes' } as const;

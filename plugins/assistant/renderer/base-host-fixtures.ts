@@ -120,10 +120,6 @@ export interface WorldOptions {
   /** Pia's target, registered before the Assistant as the tickets plugin's is. */
   readonly others?: readonly ConversationTarget[];
   readonly open?: readonly OpenDoc[];
-  /** Somebody takes plain orders (the crew is set up). */
-  readonly crew?: boolean;
-  /** What the plugin with the crew says of work done in its own places; absent = no such plugin. */
-  readonly workAnswer?: string;
   /** The things of an ability: by the tab that shows each, its id and its title; without a title it is gone. */
   readonly things?: Readonly<Record<string, { readonly id: string; readonly title?: string }>>;
   /** The chats main counts as not seen. */
@@ -207,7 +203,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   const apiOf = (pluginId: string): ConversationPanelApi => {
     const api = {
       i18n,
-      editor: { cm: { view, state, autocomplete }, setMetaBarItem: off, setMetaBarMenu: (vaultId: string, path: string, menu: MetaBarMenu | null) => void (menu === null ? menus.delete(`${vaultId}::${path}`) : menus.set(`${vaultId}::${path}`, menu)), registerExtension: () => off, markdownTree, takesOrders: () => options.crew === true, workAnswer: () => options.workAnswer ?? null, workPlugin: () => (options.crew === true || options.workAnswer !== undefined ? 'orders' : null) },
+      editor: { cm: { view, state, autocomplete }, setMetaBarItem: off, setMetaBarMenu: (vaultId: string, path: string, menu: MetaBarMenu | null) => void (menu === null ? menus.delete(`${vaultId}::${path}`) : menus.set(`${vaultId}::${path}`, menu)), registerExtension: () => off, markdownTree },
       dictation: { available: false, start: () => Promise.resolve({ ok: true }) },
       links: { onChange: () => off },
       documents: {

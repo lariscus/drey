@@ -617,7 +617,8 @@ export interface MainChatOptions {
   /**
    * SDK 1.226 (ADR-0152): the sources of text from others the caller's conversation read already, by the names the owner
    * reads: in earlier turns, in what this turn carries, through the caller's own tools. Asked at each change: while there
-   * is one, or once a call of this request read some, every change of the vault set is asked, whatever the write rule.
+   * is one, or once a call of this request read some, a change of the vault set is asked whatever the write rule, but for one
+   * the owner can take back (ADR-0225).
    */
   readonly vaultToolsForeign?: () => readonly string[];
   /**

@@ -44,7 +44,7 @@ const model = new ScriptedModel(rules);
 const config = (theme: 'dark' | 'light'): Record<string, unknown> => ({
   appearance: { theme },
   llm: { enabled: true, provider: 'openai-compat', baseUrl: BASE, apiKey: null, model: 'qwen3-8b:cloud' },
-  tools: { vault: { write: 'auto' }, tasks: { enabled: false }, templates: { enabled: false, write: 'auto' }, webFetch: { enabled: true, approval: 'allow' }, webSearch: { enabled: false }, servers: [] },
+  tools: { vault: { write: 'auto' }, tasks: { enabled: false }, webFetch: { enabled: true, approval: 'allow' }, webSearch: { enabled: false }, servers: [] },
 });
 
 test.beforeAll(async () => {

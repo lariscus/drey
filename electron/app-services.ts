@@ -69,7 +69,7 @@ import { createSearchPart, PatternRunner, type SectionIndex } from './search';
 import { TopicPages } from './topic-page';
 import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
-import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, OwnerChatsDoor, TurnProfiles, TurnProject } from './conversation';
+import { AttachmentGate, chatJudge, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, OwnerChatsDoor, TurnProfiles, TurnProject } from './conversation';
 import { createAbilities } from './abilities';
 import { ModelSources, PluginModelClient } from './plugin-models';
 import { activeLlm } from '../shared/config/plugin-model';
@@ -512,6 +512,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     chatsDirOf: (vaultId) => vaultManager.listAllVaults().find((vault) => vault.id === vaultId)?.chatsDir,
   });
   const conversationTurns = new ConversationTurns(attachmentGate, (message) => consoleLog(message, 'warn'), (work) => turnProject.within(work), turnProfiles);
+  const judgeChat = chatJudge({ activeVaultId: () => vaultManager.getActiveVaultId(), privacy: conversationTurns.privacy });
   const ownerChats = new OwnerChatsDoor({ off: () => i18n.t('conversation.pia_off'), log: (message) => consoleLog(message, 'warn') });
   const conversationChats = new ConversationChats({ store: chatNotes, holds: (id) => chatNotes.holds(id), responder: (id) => conversationTurns.responder(id), log: (message) => consoleLog(message, 'warn') });
   // ADR-0175: what a model may read about Drey and its plugins, in a call of the Assistant's and over MCP.
@@ -632,6 +633,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     turnProject,
     turnProfiles,
     conversationTurns,
+    judgeChat,
     conversationTools,
     guides,
     abilities,

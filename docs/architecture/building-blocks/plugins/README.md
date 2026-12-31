@@ -96,8 +96,7 @@ One plugin depends on what another registered only at the places below. A change
 | Who Pia is (`CompanionLayersProvider`) | Crew | the Assistant, Blender | the Assistant answers under its own name, or the one from Settings, with the short identity `seedIdentity` |
 | What earlier work learned (`lessons` of the same provider) | Crew | the Assistant, for the architect of a concept and its reviewers | the prompt has no such block, and the chat no line about it |
 | Making a ticket: the command `tickets.createTicket` | Crew | Blender | the tool for it is not offered |
-| Building from a note or an order (`HandOverService`) | Crew | the Assistant's tool `build` | the tool is not offered |
-| The sentence that says where tickets are made (`HandOverService.workAnswer`) | Crew | the Assistant's tool `crew_request` | the tool is not offered |
+| Opening the ticket an older chat's build line names (`HandOverService`) | Crew | the chat | the line stands, and its link opens nothing |
 | The commands `assistant.newNoteChat` and `assistant.appendBuildLine` | Assistant | Crew, for a new concept and after a build | no chat opens, and no line appears in one |
 | The commands `git.fileHistory` and `terminal.takeRun` | Git, Terminal | Crew, in a review and when trying a ticket | the click does nothing |
 | The picture around a planned change: the command `architecture.showChange` | Architecture | whoever has a planned change | `commands.has` answers false, and the action is left out |

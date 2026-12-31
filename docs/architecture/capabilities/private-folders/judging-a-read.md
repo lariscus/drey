@@ -12,7 +12,7 @@ A file is therefore judged twice: by the name it was asked for, and by the place
 flowchart TB
     A["A file is asked for"] --> S{"Secret, or on<br/>Never read?"}
     S -->|yes| N["Refused"]
-    S -->|no| C{"A saved chat, while<br/>any folder is private,<br/>and the reader<br/>is not trusted?"}
+    S -->|no| C{"A saved chat that<br/>counts as private,<br/>and the reader<br/>is not trusted?"}
     C -->|yes| N
     C -->|no| F{"What does the mark<br/>of its folder say?"}
     F -->|Deny| N
@@ -24,6 +24,8 @@ flowchart TB
 *Each question looks at the name and at the real place. The first no ends it.*
 
 **Saved chats are a case of their own.** They quote what a model has read, and they do not lie in the private folder. So while any folder is Private, all chat notes and the files under `tickets/_meta/chat/` count as private. The same is true while the lists of a workspace cannot be read, because a private folder may stand in them. Drey recognises a saved chat by the folder it lies in (`isConversationRecord`), not by its content. If you move a chat note to another folder, Drey treats it as an ordinary note, and it is no longer protected in this way.
+
+**When the Assistant looks into your chats, each one is judged by itself** (`chatJudge`). It is open if nothing in it was read from a private folder: no record in its header or on an answer, no file that lies in a private folder today, and no such chat among those it looked into itself. A chat nobody can judge, for example one that was deleted, stays closed. Programs from outside, workers, errands and the attachments of a message go by the rule for all chats.
 
 **A file with two names is not read.** A *hard link* gives one file a second name, and the system does not tell where the first one is. Drey cannot judge what it cannot see, so its readers for models refuse such a file (`LinkedFileRefusal`). You can still open it yourself, but the text of its tab goes with no message, and a search leaves the tab out.
 

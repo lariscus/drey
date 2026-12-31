@@ -90,7 +90,7 @@ export function world(files: Record<string, string>) {
     steps,
     getSearchProvider: () => null,
     getTaskProvider: () => null,
-    getConfig: () => ({ mcp: { yolo: false } }),
+    getConfig: () => ({ mcp: { yolo: false }, templates: { dir: 'forms', promptsDir: 'orders' } }),
     confirmWrite: async ({ path: name }) => {
       asks.push(name);
       return state.confirm;

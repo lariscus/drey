@@ -30,7 +30,6 @@ function harness(search = true) {
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
   };
   const caps: LlmCapabilities = { tools: true, streaming: false, sessions: false, modelListing: true, imageAttachments: false };
   const calls: { offered: boolean; prompt: string; answer: string }[] = [];

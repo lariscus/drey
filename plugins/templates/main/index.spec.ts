@@ -11,6 +11,7 @@ async function hear(event: VaultChangeEvent): Promise<unknown[][]> {
       listVaults: () => Promise.resolve([{ id: 'v1', active: true }, { id: 'v2', active: false }]),
     },
     ipc: { emit },
+    guides: { register: () => () => undefined },
   } as unknown as MainPluginContext);
   listener(event);
   await Promise.resolve();

@@ -66,7 +66,7 @@ flowchart TB
 |---|---|
 | Companion | Who is speaking in a question or a reply about an ordinary note. Without Crew it is the short built-in identity of Drey's own assistant (`seedIdentity`), with the name from Settings. With Crew it is Pia. |
 | Memory (`memoryLayer`) | [What is remembered](../../../../capabilities/pias-memory.md): the lines about you, and the titles of what is known about the project. It goes along in every question, for the architect too, but not in a review. When and how to keep something stands there only while the tools for it go along. What Crew brings of a memory of its own is left out (`withoutOwnMemory`). |
-| Architect (`conceptArchitect`) | Who is speaking on a concept note, and how a concept is worked out. Its last step, building, goes along only while `build` is offered. |
+| Architect (`conceptArchitect`) | Who is speaking on a concept note, and how a concept is worked out. |
 | Role | What this conversation is: a question about a note or a question without one. In a review (`REVIEW_SYSTEM`) it says who is speaking: the reviewer of this document. |
 | Your instructions | Only for the architect and the reviewer: what you wrote on your page in Crew for everybody who writes for you. In the other cases it is among the companion's parts. |
 | What earlier work learned (`lessonsBlock`) | Only on a concept note, for the architect and the reviewer, and only where a plugin has such lines: at most 20 lines and 1,000 tokens, yours first, then the most used, then the newest (`lessonsWithin`). If one lies in a folder with text from others, the chat is marked with that folder. Of the companion nothing else comes along. |

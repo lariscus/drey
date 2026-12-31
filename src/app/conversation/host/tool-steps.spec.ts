@@ -28,6 +28,7 @@ describe('tool steps (req-417)', () => {
     expect(row('vault_list', { glob: '**/*.png' })).toEqual(['list', 'Listed', null]);
     expect(row('vault_look', { path: 'a/b.png' })).toEqual(['eye', 'Looked at', 'b.png']);
     expect(stepSummary(t, ['__sought', 'vault_look', 'vault_look'])).toBe('Looked for 1 file · Looked at 2 files');
+    expect(stepSummary(t, [stepKind('vault_search', '', { query: 'ferry', chats: true }), stepKind('vault_search', '', { query: 'ferry' })])).toBe('Searched earlier chats · Searched the workspace');
   });
 
   it('names a picture of the web by its site and its file, and a page by its site', () => {

@@ -31,7 +31,6 @@ function harness(effort: EffortUse | undefined) {
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
   };
   const caps: LlmCapabilities = { tools: true, streaming: false, sessions: false, modelListing: true, imageAttachments: false, ...(effort === undefined ? {} : { effort }) };
   const sent: (string | undefined)[] = [];

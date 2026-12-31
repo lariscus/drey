@@ -43,11 +43,12 @@ export async function chatPrivacy(chatId: string, ports: ChatPrivacyPorts): Prom
   return vaults.length === 0 ? 'unknown' : 'gone';
 }
 
+/** Judged as for a reader without the flag: then a file that is gone is judged by its name. */
 async function stateOf(note: Pick<ChatNoteView, 'frontmatter' | 'turns'>, place: Pick<ReplayJudging, 'activeVaultId' | 'vaults'>, ports: ChatPrivacyPorts): Promise<ConversationPrivacy> {
   if (isBound(note)) {
     return 'private';
   }
   const unreadable = await ports.lists().then(() => false, () => true);
-  const held = await judgeReplay(note.turns, ports.judge, { ...place, mayReadPrivate: true, templateAt: ports.templateAt });
+  const held = await judgeReplay(note.turns, ports.judge, { ...place, mayReadPrivate: false, templateAt: ports.templateAt });
   return held.private ? 'private' : unreadable && held.held ? 'unknown' : 'open';
 }

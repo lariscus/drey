@@ -13,12 +13,9 @@ import { RepoTools, type RepoHost } from '../../shared/repo-tools';
 import { VaultTools, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
 import { TERMINAL_NAME, TERMINAL_TEXT } from '../../test-support/terminal-words';
 import terminal from '../../plugins/terminal/main/index';
-import { BUILD_SPEC } from '../../plugins/assistant/main/build-tool';
-import { crewRequestSpec } from '../../plugins/assistant/main/crew-tool';
 import { NEEDS_WEB_SPEC } from '../../plugins/assistant/main/needs-web-tool';
 import { QUESTION_SPEC } from '../../plugins/assistant/main/question-tool';
 import { TASKS_LIST_SPEC } from '../../plugins/assistant/main/tasks-tool';
-import { createTemplateTools, type TemplateToolsPort } from '../../plugins/assistant/main/template-tools';
 import { proposeViewSpec } from '../../plugins/assistant/main/view-tool';
 import { BLENDER_TOOLS } from '../../plugins/blender-bridge/shared/tools';
 import { ConversationTools, registerToolGroup } from '../conversation';
@@ -76,7 +73,7 @@ function inACall(): readonly Offered[] {
   config.tools.webFetch.enabled = true;
   config.tools.vault.write = 'auto';
   const facts = { panels: [], kinds: [], side: { min: 1 }, bottom: { min: 1, panelMin: 1 }, columns: 1 };
-  const own = [...createTemplateTools({ templatesDir: () => 'templates' } as unknown as TemplateToolsPort).specs, TASKS_LIST_SPEC, QUESTION_SPEC, BUILD_SPEC, crewRequestSpec(true), proposeViewSpec(facts), NEEDS_WEB_SPEC, ...BLENDER_TOOLS];
+  const own = [TASKS_LIST_SPEC, QUESTION_SPEC, proposeViewSpec(facts), NEEDS_WEB_SPEC, ...BLENDER_TOOLS];
   const deps = {
     appConfig: { get: () => config },
     vaultManager: { listVaults: () => [{ id: 'v', name: 'v', path: '/v', exists: true, active: true }], getActiveVaultId: () => 'v' },

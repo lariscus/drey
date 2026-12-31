@@ -91,7 +91,6 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       onReasoning: () => undefined,
       onToolEvent: () => undefined,
       tasksTool: () => ({ spec: spec('tasks_list'), run: async () => SECRET, query: async () => [] }),
-      templateTools: () => ({ specs: [spec('template_list')], names: new Set(['template_list']), run: async () => SECRET }),
       sentence: (key: string) => key,
       toolSpecs: (options) => toolsFor(options).merged,
       abilitiesReachWorld: () => double.host.reachesWorld(),

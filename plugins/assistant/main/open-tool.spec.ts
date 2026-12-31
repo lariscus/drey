@@ -40,7 +40,6 @@ async function answered(request: Partial<AskRequest>, args: Record<string, unkno
       onReasoning: () => undefined,
       onToolEvent: () => undefined,
       tasksTool: () => null,
-      templateTools: () => null,
       opener: new Opener({
         abilities: {
           openers: () => [{ kind: 'bed', names: 'a bed, by its number' }],

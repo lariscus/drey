@@ -32,7 +32,6 @@ function harness(after: After, write: 'off' | 'confirm' | 'auto' = 'confirm', fi
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     filing: () => (filing ? { check: async () => 'free' as const } : undefined),
   };
   const caps: LlmCapabilities = { tools: true, streaming: false, sessions: false, modelListing: true, imageAttachments: false };

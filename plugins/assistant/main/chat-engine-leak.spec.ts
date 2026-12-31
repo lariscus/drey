@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ChatEngine, type ChatEnginePorts } from './chat-engine';
-import { BOUND_KEY, BUILD_BOUND } from './conversation-binding';
+import { BOUND_KEY } from './conversation-binding';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import type { AskRequest } from '../shared/ask';
 import type { ChatMessage, LlmCapabilities, LlmChatResult, ToolCallEvent } from '../../../shared/llm';
@@ -11,7 +11,7 @@ import { DEFAULT_APP_CONFIG } from '../../../shared/config/defaults';
 /**
  * The access review's end-to-end leak test for the Assistant's note chat, under the conversation binding
  * (ADR-0141): a canary in a Private note and one in a Deny note. A connection with the flag gets the
- * Private note attached with a quoted selection of it and asks the crew to build; then a connection without the flag
+ * Private note attached with a quoted selection of it; then a connection without the flag
  * takes the next turn — it is refused before any call, so the canaries are in nothing handed to it. Also points 7 (the
  * selection goes where its note goes) and 11 (unreadable access lists fail closed).
  */
@@ -56,9 +56,7 @@ function harness(workspaces: () => Promise<readonly AccessWorkspace[]> = async (
     listMarkdownFiles: async () => [...files.keys()],
   });
   const calls: Call[] = [];
-  const built: string[] = [];
-  const toolAnswers: string[] = [];
-  const state = { config: LOCAL, answer: 'Answer.', act: false };
+  const state = { config: LOCAL, answer: 'Answer.' };
   const ports: ChatEnginePorts = {
     readVaultText: async (path) => (path === PRIVATE_NOTE.path ? PRIVATE_NOTE.body : path === DENIED_NOTE.path ? DENIED_NOTE.body : null),
     listVaults: async () => VAULTS,
@@ -70,11 +68,6 @@ function harness(workspaces: () => Promise<readonly AccessWorkspace[]> = async (
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
-    build: async (request) => {
-      built.push(JSON.stringify(request));
-      return { ok: true, ticket: 'T-0001', started: true };
-    },
   };
   const engine = new ChatEngine(
     store,
@@ -82,39 +75,28 @@ function harness(workspaces: () => Promise<readonly AccessWorkspace[]> = async (
     async (messages, raw) => {
       const options = (raw ?? {}) as Options;
       calls.push({ messages, options });
-      if (state.act && options.onToolCall !== undefined) {
-        // The model reads the Local only note with a tool, then asks the crew to build from it.
-        const args = JSON.stringify({ path: PRIVATE_NOTE.path });
-        options.onToolEvent?.({ phase: 'start', id: 't1', name: 'vault_read', argsJson: args });
-        toolAnswers.push(await options.onToolCall('build', JSON.stringify({ order: `Build ${LOCAL_CANARY}` })));
-      }
       const result: LlmChatResult = { text: state.answer, sessionRef: 'session-1', toolTrace: TRACE };
       return result;
     },
     () => CAPS,
     ports,
   );
-  return { engine, files, calls, built, toolAnswers, state };
+  return { engine, files, calls, state };
 }
 
 const textOf = (calls: readonly Call[]): string => calls.map((call) => JSON.stringify(call.messages) + JSON.stringify(call.options)).join('\n');
 
 describe('the Assistant chat leaks no Private or Deny content to a connection without the flag (access review, end to end)', () => {
-  it('a flagged turn quotes the canary, the crew gets nothing, and the unflagged turn after it is refused before any call', async () => {
+  it('a flagged turn quotes the canary, and the unflagged turn after it is refused before any call', async () => {
     const h = harness();
     h.state.answer = `The note says ${LOCAL_CANARY}.`;
-    h.state.act = true;
     const first = await h.engine.ask(
-      askRequest({ question: 'what does it say?', note: PRIVATE_NOTE, selection: `Diagnosis: ${LOCAL_CANARY}`, extraFiles: [DENIED_NOTE], noteKey: 'v1::private/health.md', crew: 'elsewhere', crewAnswer: 'The crew is elsewhere.' }),
+      askRequest({ question: 'what does it say?', note: PRIVATE_NOTE, selection: `Diagnosis: ${LOCAL_CANARY}`, extraFiles: [DENIED_NOTE], noteKey: 'v1::private/health.md' }),
     );
     expect(textOf(h.calls)).toContain(LOCAL_CANARY);
     expect(textOf(h.calls)).not.toContain(DENY_CANARY);
-    // Point 9: the build of a bound conversation is refused with the plain sentence; the crew got nothing.
-    expect(h.toolAnswers).toEqual([BUILD_BOUND]);
-    expect(h.built).toEqual([]);
 
     h.state.config = HOSTED;
-    h.state.act = false;
     h.state.answer = 'Answer.';
     h.calls.length = 0;
     await expect(h.engine.ask(askRequest({ question: 'and now?', chatPath: first.chatPath }))).rejects.toThrow(BOUND_KEY);

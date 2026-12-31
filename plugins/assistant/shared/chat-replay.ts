@@ -4,7 +4,7 @@
  * bug-10(b) resolution. Tool calls/results stored as `drey-tool` entries
  * replay as real `assistant(tool_calls)` / `tool` message pairs, and an
  * applied edit replays with its document so the model knows what it
- * changed. The one exception is the synthetic post-hoc task pair (57b/57c):
+ * changed. The one exception is the synthetic post-hoc task pair of older chats (57b/57c):
  * the model never made that call, so it replays as a text note after the
  * answer instead of a `tool_calls`/`tool` pair. Providers with `sessions`
  * capability (claude-code `--resume`) skip all of this and send only the
@@ -46,7 +46,7 @@ const TASKS_LIST_NAME = 'tasks_list';
 /** The tool that gives the text of a skill (`SKILL_READ_TOOL` in `main/turn-skills.ts`). */
 const SKILL_READ_NAME = 'owner_skill_read';
 
-/** The id prefix the engine gives a synthetic post-hoc pair (`main/chat-engine.ts`). */
+/** The id prefix of a task list the app put under an answer by itself, as older chats hold it. */
 const POSTHOC_ID_PREFIX = 'tasks-posthoc-';
 
 /**
@@ -54,7 +54,7 @@ const POSTHOC_ID_PREFIX = 'tasks-posthoc-';
  * (57b/57c): the app showed the user a task list the MODEL never asked a
  * tool for. Replaying it as a call would teach the model it made a call
  * it did not make — so the pair replays as a text note instead. Both
- * markers the engine writes count (the id prefix, `posthoc: true` in the
+ * markers count (the id prefix, `posthoc: true` in the
  * arguments), whichever survived the note round-trip.
  */
 function isPosthocTasksCall(entry: Extract<ChatToolEntry, { kind: 'call' }>): boolean {

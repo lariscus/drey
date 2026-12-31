@@ -43,7 +43,6 @@ import { SentBook } from './sent-book';
 import { AssistantPromptLayers } from './assistant-prompt-layers';
 import { promptSources } from './prompt-sources';
 import { ensureLayerFile } from './ensure-layer-file';
-import { BuildRelay } from './build-tool';
 import { Opener, OpenRelay } from './open-tool';
 import { ViewRelay } from './view-tool';
 import { WindowCalls } from './window-calls';
@@ -57,10 +56,9 @@ import { ASSISTANT_RESPONDER_ID, MODEL_CHAT } from '../shared/ask';
 import { chatPrivacy } from './chat-privacy';
 import { hostReadJudge } from './replay-access';
 import { skillDraftOf } from './skill-draft-wiring';
-import { templateJudging } from './template-judge';
 import { DEFAULT_CHATS_DIR } from '../../../shared/structural-folders';
 import { formatDateTime } from '../../../shared/timestamp';
-import { createTemplateTools, templateAt, templateRule } from './template-tools';
+import { templateAt } from './template-place';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { app } from 'electron';
 import * as path from 'node:path';
@@ -256,8 +254,6 @@ const plugin: MainPluginModule = {
       handleReports((channel, run) => ctx.ipc.handle(channel, run), reports);
     }
 
-    // req-684: a `build` call goes to the renderer (`chat:build`), its outcome comes back (`chat:buildResult`).
-    const buildRelay = new BuildRelay((call) => ctx.ipc.emit('chat:build', call));
     // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
     const pictureCalls = new WindowCalls<boolean>('picture', false);
     // ADR-0223: an answer to her questions given in a window beside the chat goes out through a window's own turn.
@@ -358,7 +354,6 @@ const plugin: MainPluginModule = {
         // req-581: Pia's layers through the SDK's companion seam (the tickets plugin's provider), the
         // tools a call offers as the host merges them, and the note turns' manifests on this machine.
         companion: () => ctx.companion.layersProvider(),
-        mayUse: (pluginId) => ctx.conversations.mayUse(pluginId),
         assistantName: () => ctx.i18n.t('assistant.speaker.assistant'),
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
@@ -376,7 +371,6 @@ const plugin: MainPluginModule = {
         manifests,
         seenDocuments,
         discarded: (chatPath, vaultId) => sideFiles.forget(vaultId, chatPath),
-        vaultInFront: async () => (await vaultInfos()).find((vault) => vault.active)?.id ?? null,
         activeVaultId: async () => (await turnVaults()).find((vault) => vault.active)?.id ?? null,
         // req-817: the workspaces with Pia's right on their folders — the gate decides the reach inside one.
         workspaces: turnWorkspaces,
@@ -399,7 +393,6 @@ const plugin: MainPluginModule = {
             message,
             layers,
           ),
-        confirmCall: (call) => ctx.llm.confirmCall(call),
         log: (message, level) => ctx.log(message, level),
         // ADR-0141: an earlier turn's file, judged first (`judgeRead`), is read in the vault it was judged in — no other.
         readVaultText: (path, vaultId) => ctx.vault.read(path, vaultId === null ? undefined : { vaultId }).catch(() => null),
@@ -439,7 +432,7 @@ const plugin: MainPluginModule = {
             return null;
           }
           // req-817: the tasks of a folder that is not released are not hers to see — the index is asked
-          // through the gate, so `tasks_list` and the task block answer from released folders only.
+          // through the gate, so `tasks_list` answers from released folders only.
           // H1 (round 3): and a task of a note the read deny list holds back is not listed either. Round 4: by the one
           // rule of the vault tool set's `tasks_list` (Never read, a conversation's record, the app's own folders), and
           // under the turn's right (H3).
@@ -476,7 +469,6 @@ const plugin: MainPluginModule = {
               const names = await vaultNames();
               return runTasksListTool(provider, argsJson, { signal, vaultName: (id) => names.get(id) ?? id });
             },
-            query: (opts) => provider.query(opts),
           };
         },
         // Live at call time too: the folder is user-configurable
@@ -484,36 +476,9 @@ const plugin: MainPluginModule = {
         // name in the tool descriptions.
         // The conversation binding: a turn refused before anything is sent fails with the catalog's sentence.
         sentence: (key) => ctx.i18n.t(key),
-        // req-684: the `build` tool's work is the desk's — the renderer's hand-over seam runs the bar's Build.
-        build: (request, signal) => buildRelay.request(request, signal),
         proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
         opener: new Opener({ abilities: ctx.abilities, window: openRelay, workspaceId: turnWorkspace, line: (name) => ctx.i18n.t('assistant.open.line', { name }) }),
         skillDraft: (access, mayReadPrivate, read) => skillDraftOf(ctx, { access, mayReadPrivate, ...read }),
-        templateTools: (access, onPrivate, mayReadPrivate, { bound, foreign }) => {
-          // The library of the turn's project, also for a change whose question is answered after a switch.
-          const home = ctx.conversations.turnProject()?.vaults.find((vault) => vault.active);
-          const at = home === undefined ? {} : { vaultId: home.id };
-          return createTemplateTools({
-            templatesDir: () => ctx.appConfig.get().templates?.dir,
-            promptsDir: () => ctx.appConfig.get().templates?.promptsDir,
-            listMarkdownFiles: () => ctx.vault.listMarkdownFiles(at),
-            read: (path) => ctx.vault.read(path, at),
-            // What he sees and what is compared after his answer is the open tab's text, unsaved words included.
-            current: async (path) => (await ctx.vault.openTab(path, at))?.content ?? ctx.vault.read(path, at),
-            // D-274: a model's template write or delete never lands outside the vault through a folder link.
-            writeAnnounced: (path, content) => ctx.vault.writeAnnounced(path, content, { ...at, insideOnly: true }),
-            remove: async (path) => ctx.vault.delete(path, { ...at, insideOnly: true }),
-            landingRefusal: (path) => ctx.vault.landingRefusal(path, at),
-            rule: () => templateRule(ctx.appConfig.get().tools),
-            confirm: (request, signal) => ctx.vault.confirmWrite(request, signal),
-            // ADR-0071: a model's deletion is always asked.
-            confirmDelete: (request, signal) => ctx.vault.confirmWrite(request, signal),
-            // ADR-0152: and every change after text from others.
-            foreign: foreign.sources,
-            // ADR-0141: the template library is judged by the one read point, under the turn's reader.
-            ...templateJudging({ judgeRead: hostReadJudge(ctx.vault), access, active: async () => home ?? (await vaultInfos()).find((vault) => vault.active), mayReadPrivate, onPrivate, onForeign: foreign.note, bound, landing: (path) => ctx.vault.landingOf?.(path, at) ?? Promise.resolve(path) }),
-          });
-        },
       },
     );
 
@@ -549,7 +514,6 @@ const plugin: MainPluginModule = {
       return provider.setDone(task as SdkTaskRecord, done);
     });
 
-    ctx.ipc.handle('chat:buildResult', (payload) => buildRelay.settle(payload));
     // ADR-0177: what the owner said on the card of a page that waits; false: it waits no more.
     ctx.ipc.handle('chat:pageAnswer', (payload) => {
       const { need, answer } = (payload ?? {}) as { need?: unknown; answer?: unknown };
@@ -573,7 +537,6 @@ const plugin: MainPluginModule = {
     // The window keeps the id it gets back and sends it with each of his messages.
     ctx.ipc.handle('chat:windowStarted', (_payload, windowId) => {
       openRelay.windowStarted();
-      buildRelay.windowStarted();
       viewRelay.windowStarted();
       pictureCalls.windowStarted();
       deskAnswers.windowStarted();

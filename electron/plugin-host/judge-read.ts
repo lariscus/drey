@@ -9,7 +9,8 @@
  * - the workspace's *Never read* list, by name and by target;
  * - the workspaces' lists for that reader (`ReadPoint.access`; lists that cannot be read close the workspace), by
  *   name and by target;
- * - a conversation's own record while any rule is *Private*: closed to a reader without the flag.
+ * - a conversation's own record while any rule is *Private*: closed to a reader without the flag, unless `judgeChat` finds that
+ *   this one chat read nothing private (ADR-0226).
  *
  * `of`: what is held is no text of the file. `'name'`: its name, so the lists alone count, also for a file that is gone.
  * `'folder'`: something of the files below, and it is not known of which, so one closed folder in it closes all.
@@ -23,7 +24,7 @@
 import type { MainPluginContext } from '../../shared/plugin-api';
 import { attachmentPath } from '../../shared/conversation';
 import { deniedPath } from '../../shared/read-deny';
-import { DEFAULT_CHATS_DIR } from '../../shared/structural-folders';
+import { DEFAULT_CHATS_DIR, isChatNotePath } from '../../shared/structural-folders';
 import {
   accessRefusal,
   CONVERSATION_RECORD_REFUSAL,
@@ -50,6 +51,7 @@ import { entryExistsIn } from '../mcp';
 import type { PluginHostDeps } from './plugin-host';
 
 export type JudgeReadDeps = Pick<PluginHostDeps, 'readPoint' | 'packagedSkill'> & {
+  readonly judgeChat?: PluginHostDeps['judgeChat'];
   readonly vaultManager: Pick<PluginHostDeps['vaultManager'], 'resolveVaultId' | 'realPath' | 'readFile' | 'listAllVaults' | 'listVaults' | 'getActiveVaultId'>;
 };
 type Asked = Parameters<MainPluginContext['vault']['judgeRead']>[1];
@@ -81,8 +83,8 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: Asked): Promise<Ver
   }
   const access = deps.readPoint.access(opts.mayReadPrivate === true);
   const vault = vaultManager.listAllVaults().find((entry) => entry.id === vaultId);
-  const judged: Judged = { access, vaultId, name: vault?.name ?? vaultId, chatsDir: vault?.chatsDir ?? DEFAULT_CHATS_DIR };
-  const named = refusalAt(judged, path, path, opts.of);
+  const judged: Judged = { access, vaultId, name: vault?.name ?? vaultId, chatsDir: vault?.chatsDir ?? DEFAULT_CHATS_DIR, ...(deps.judgeChat === undefined ? {} : { judgeChat: deps.judgeChat }) };
+  const named = await refusalAt(judged, path, path, opts.of);
   const isThere = (): Promise<boolean> => vaultManager.realPath(path, vaultId).then(() => true, () => false);
   if (opts.of === 'guess' && !(await isThere())) {
     return { closed: null, private: false };
@@ -98,7 +100,7 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: Asked): Promise<Ver
     return closedBy(placeUnreadable(path));
   }
   const real = place.kind === 'at' ? place.path : path;
-  const refused = refusalAt(judged, path, real, opts.of);
+  const refused = await refusalAt(judged, path, real, opts.of);
   if (refused !== null) {
     return closedBy(refused);
   }
@@ -110,7 +112,7 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: Asked): Promise<Ver
     return closedBy(`Error: ${path} does not exist.`);
   }
   const foreign = await foreignSourceOf(deps, judged, { path, real, named: opts.of !== undefined });
-  return { closed: null, private: isRecord(judged, path) || isRecord(judged, real) || fromPrivate(access, vaultId, real) || below.some((one) => one.private), ...(foreign === null ? {} : { foreign }) };
+  return { closed: null, private: (await isRecord(judged, path)) || (await isRecord(judged, real)) || fromPrivate(access, vaultId, real) || below.some((one) => one.private), ...(foreign === null ? {} : { foreign }) };
 }
 
 /** The folder with text from others the file lies in, by its name or where it really lies, or the record of a conversation that read some. A record that cannot be read just now counts as one, and one that read the owner's own tabs is named so, whatever else is true of it. */
@@ -132,10 +134,11 @@ interface Judged {
   readonly vaultId: string;
   readonly name: string;
   readonly chatsDir: string;
+  readonly judgeChat?: PluginHostDeps['judgeChat'];
 }
 
 /** The refusal of `path` by one of its two places, its name or where it really lies; null: this place lets it through. */
-function refusalAt(judged: Judged, path: string, place: string, of: Asked['of']): string | null {
+async function refusalAt(judged: Judged, path: string, place: string, of: Asked['of']): Promise<string | null> {
   const { access, vaultId } = judged;
   const secret = of === undefined ? secretRefusal(path, place) : null;
   if (secret !== null) {
@@ -148,7 +151,7 @@ function refusalAt(judged: Judged, path: string, place: string, of: Asked['of'])
   if (decision !== null && isClosed(decision)) {
     return accessRefusal(decision, gatedPlace(judged.name, gateFolder(access, vaultId, place))) ?? UNJUDGED;
   }
-  return isRecord(judged, place) && access?.readsPrivate !== true ? CONVERSATION_RECORD_REFUSAL : null;
+  return access?.readsPrivate !== true && (await isRecord(judged, place)) ? CONVERSATION_RECORD_REFUSAL : null;
 }
 
 /** The read deny list's refusal of a key or credential, by its name or where its link leads; its binary rule is not judged. */
@@ -161,7 +164,11 @@ function secretRefusal(path: string, real: string): string | null {
   return target === null || target.reason === 'binary' ? null : `Error: ${path} links to ${real}, which is on the read deny list, and is never read.`;
 }
 
-/** Whether a place is a conversation's own record while a rule is *Private* (`ToolScope.isClosedRecord`). */
-function isRecord({ access, chatsDir }: Judged, place: string): boolean {
-  return hasPrivateRule(access) && isConversationRecord(place, chatsDir);
+/** Whether a place is a conversation's own record that counts as *Private* (`ToolScope.isPrivateRecord`). */
+async function isRecord({ access, vaultId, chatsDir, judgeChat }: Judged, place: string): Promise<boolean> {
+  if (!isConversationRecord(place, chatsDir)) {
+    return false;
+  }
+  const state = judgeChat !== undefined && isChatNotePath(place, chatsDir) ? await judgeChat(vaultId, place) : 'unknown';
+  return state === 'private' || (state !== 'open' && hasPrivateRule(access));
 }

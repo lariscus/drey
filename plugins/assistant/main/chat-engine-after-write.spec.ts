@@ -32,7 +32,6 @@ function harness(fail: { manifest?: boolean; seen?: boolean } = {}, chat?: ChatF
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     toolSpecs: () => [],
     manifests: { append: async () => (fail.manifest === true ? Promise.reject(new Error('disk full')) : undefined) },
     seenDocuments: {

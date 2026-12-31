@@ -21,8 +21,8 @@ export interface ConversationToolProvider {
    */
   readonly writes: boolean;
   /**
-   * SDK 1.226 (ADR-0152): what the tools answer was written by others (a browser's page, a mailbox): once one ran, every
-   * change of the vault is asked in that conversation. The owner reads `group` as the source.
+   * SDK 1.226 (ADR-0152): what the tools answer was written by others (a browser's page, a mailbox): once one ran, a
+   * change of the vault without a way back is asked in that conversation (ADR-0225). The owner reads `group` as the source.
    */
   readonly foreign?: true;
   /** Offered to model calls that name the group; default true. `false` with `mcp` = Drey's MCP server only. */

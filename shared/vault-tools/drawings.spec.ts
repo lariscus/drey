@@ -37,7 +37,7 @@ function setUp(opts: { engine?: Partial<DrawingEngine> | null; settle?: () => Pr
     vault,
     getSearchProvider: () => null,
     getTaskProvider: () => null,
-    getConfig: () => ({ mcp: { yolo: false } }),
+    getConfig: () => ({ mcp: { yolo: false }, templates: { dir: 'forms', promptsDir: 'orders' } }),
     confirmWrite: async (change) => (asked.push(change), opts.approve ?? true),
     approve: async () => true,
     rename: async (request) => ({ path: request.toRel, written: [], buffers: [], assets: [], failed: [] }),
@@ -126,11 +126,11 @@ describe('what a change of a drawing never does', () => {
     expect([result.isError, textOf(result), files['flow.drawio']]).toEqual([true, expect.stringContaining('change 2 (remove)'), before]);
   });
 
-  it('goes unasked after text from others, and the question shows names, not XML', async () => {
+  it('goes unasked after text from others where the file acts later, and the question shows names, not XML', async () => {
     const { tools, files, asked } = setUp({ approve: false });
-    const before = (files['flow.drawio'] = await packed());
-    const result = await tools.call('vault_drawing_change', { path: 'flow.drawio', changes: CHANGES }, ASKED({ foreign: () => ['example.org'] }));
-    expect([result.isError, files['flow.drawio'], asked.length]).toEqual([true, before, 1]);
+    const before = (files['forms/flow.drawio'] = await packed());
+    const result = await tools.call('vault_drawing_change', { path: 'forms/flow.drawio', changes: CHANGES }, ASKED({ foreign: () => ['example.org'] }));
+    expect([result.isError, files['forms/flow.drawio'], asked.length]).toEqual([true, before, 1]);
     expect(asked[0]!.after).toContain('"Keep the radiators"');
     expect(asked[0]!.after).not.toContain('<');
   });
