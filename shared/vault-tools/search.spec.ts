@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
 import type { VaultStatus } from '../ipc-api';
+import { runTagSearch, sectionRecordsFor, type SearchableSection, type TagSearchQuery } from '../section-search';
 import type { ToolVault, VaultToolDeps } from './types';
 import { VaultTools } from './vault-tools';
 import { NO_LINKS } from '../no-links.fixture';
@@ -18,10 +19,11 @@ function tools(
   getSearchProvider: VaultToolDeps['getSearchProvider'],
   getTaskProvider: VaultToolDeps['getTaskProvider'] = () => null,
   notes: Readonly<Record<string, string>> = {},
+  vaults: readonly string[] = ['notes'],
 ): VaultTools {
   const vault: ToolVault = {
-    listVaults: () => [{ id: 'notes', name: 'Notes', path: '/n', exists: true, active: true } as VaultStatus],
-    getActiveVaultId: () => 'notes',
+    listVaults: () => vaults.map((id, at) => ({ id, name: id === 'notes' ? 'Notes' : id, path: `/${id}`, exists: true, active: at === 0 }) as VaultStatus),
+    getActiveVaultId: () => vaults[0]!,
     listFiles: async () => [],
     listMarkdownFiles: async () => Object.keys(notes),
     readFile: async (path) => ({ content: notes[path] ?? '', modifiedMs: 1 }),
@@ -71,6 +73,21 @@ describe('vault_search and other forms of a word', () => {
   it('shows them after the last note, and only where the limit has room', async () => {
     expect(await lines({ query: 'Rechnungen' })).toEqual(['2: Rechnungen offen', 'Other forms of the words:', '2: Rechnung offen', '4: Rechnung da']);
     expect(await lines({ query: 'Rechnungen', max_results: 1 })).toEqual(['2: Rechnungen offen']);
+  });
+
+  it('with tags, shows them after the typed word of every vault', async () => {
+    const tagged: Record<string, SearchableSection[]> = {
+      v1: sectionRecordsFor('a.md', '# A #t\nRechnung eins\n# B #t\nRechnung zwei\n'),
+      v2: sectionRecordsFor('b.md', '# C #t\nRechnungen drei\n'),
+    };
+    const byVault = { search: async (query: TagSearchQuery, scope: { vaultId: string }) => runTagSearch(tagged[scope.vaultId]!, query) } as unknown as SectionSearchProvider;
+    const ask = async (limit: number): Promise<string[]> =>
+      (await search(tools(() => byVault, undefined, {}, ['v1', 'v2']), { query: 'Rechnungen', tags: ['t'], vault: 'all', max_results: limit }))
+        .split('\n')
+        .filter((line) => /^\s+Rechnung|^Other|^3 sections/.test(line))
+        .map((line) => line.trim());
+    expect(await ask(2)).toEqual(['3 sections match "Rechnungen" #t (first 2 shown):', 'Rechnungen drei', 'Other forms of the words:', 'Rechnung eins']);
+    expect(await ask(1)).toEqual(['3 sections match "Rechnungen" #t (first 1 shown):', 'Rechnungen drei']);
   });
 
   it('leaves them out for a quoted word and where the case counts', async () => {

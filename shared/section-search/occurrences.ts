@@ -1,4 +1,4 @@
-import { foldText, foldWithPositions, type FoldedText } from './fold.js';
+import { foldText, foldWithPositions, keepsPlaces, type FoldedText } from './fold.js';
 import { readsSpelled, spelledText, spelledWithPositions, typedWord, type Folded, type TypedWord } from './spelling.js';
 import { formsOf, WordForms } from './word-forms.js';
 
@@ -132,21 +132,29 @@ export class Words {
 
   /** The same with room for other forms; null when a word is missing. */
   foundIn(text: () => string, folded: string = foldText(text())): FoundAs | null {
-    if (this.allIn(text, folded)) {
-      return 'typed';
+    if (this.forms.size === 0) {
+      return this.allIn(text, folded) ? 'typed' : null;
     }
     const may = (word: TypedWord): boolean => mayHold(folded, word) || this.forms.get(word.plain)?.mayStandIn(folded) === true;
-    if (this.forms.size === 0 || !this.lower.every(may)) {
+    if (!this.lower.every(may)) {
       return null;
     }
     const original = text();
-    let positions: FoldedText | undefined;
-    const written = (from: number, to: number): string => original.slice(...(positions ??= foldWithPositions(original)).original(from, to));
-    const stands = (word: TypedWord): boolean =>
-      nextIn(folded, word.plain, false, 0) !== null ||
-      this.forms.get(word.plain)?.placesIn(folded, written).next().done === false ||
-      (mayHold(folded, word) && this.spelledIn(original, word));
-    return this.lower.every(stands) ? 'form' : null;
+    // One or two letters are looked at, so the table of all places is made only where the places differ.
+    let positions: Pick<FoldedText, 'original'> | undefined;
+    const places = (): Pick<FoldedText, 'original'> => (keepsPlaces(original, folded) ? { original: (from, to) => [from, to] } : foldWithPositions(original));
+    const written = (from: number, to: number): string => original.slice(...(positions ??= places()).original(from, to));
+    let as: FoundAs = 'typed';
+    for (const word of this.lower) {
+      if (nextIn(folded, word.plain, false, 0) !== null || (mayHold(folded, word) && this.spelledIn(original, word))) {
+        continue;
+      }
+      if (this.forms.get(word.plain)?.placesIn(folded, written).next().done !== false) {
+        return null;
+      }
+      as = 'form';
+    }
+    return as;
   }
 
   private spelledIn(text: string, word: TypedWord): boolean {

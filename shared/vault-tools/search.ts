@@ -13,7 +13,7 @@ import { matchingLines, queryTerms, type LineMatcher } from '../note-search';
 import { unquotedWords, Words, type FoundAs } from '../section-search';
 import { unindexedNote, unreadNote } from '../swept-note-index';
 import { raceSignal } from './write-context';
-import { cleanPath, isUnder, ResolvedVaults, ToolScope } from './scope';
+import { cleanPath, isUnder, ResolvedVaults, ToolScope, type ScopedVault } from './scope';
 import { goneNotes, openGaps } from './search-gaps';
 import { clip, describeQuery, heldNotes, searchByWords } from './search-words';
 import { searchChats } from './search-chats';
@@ -52,6 +52,38 @@ async function sectionMatches(
   return new Words(how.terms, { caseSensitive: how.caseSensitive, wholeWord: false, forms: how.forms }).foundIn(() => section);
 }
 
+interface TaggedSection {
+  readonly target: ScopedVault;
+  readonly path: string;
+  readonly hit: { readonly line: number; readonly heading: string; readonly snippet: string };
+  readonly as: FoundAs;
+}
+
+/** The sections as text, up to the limit over all vaults: those with the words as asked, then those with another form of one. */
+async function showSections(scope: ToolScope, sections: readonly TaggedSection[], labelled: boolean, limit: number): Promise<{ readonly blocks: readonly string[]; readonly shown: number }> {
+  const blocks: string[] = [];
+  let shown = 0;
+  for (const kind of ['typed', 'form'] as const) {
+    const before = shown;
+    for (const { target, path, hit } of sections.filter(({ as }) => as === kind)) {
+      if (shown >= limit) {
+        break;
+      }
+      // Judged again before it is shown: the other vaults were searched since the first look.
+      if ((await scope.readRefusal(target.id, path, false)) !== null) {
+        continue;
+      }
+      await scope.discloseText(target.id, path);
+      if (kind === 'form' && shown === before) {
+        blocks.push('Other forms of the words:');
+      }
+      blocks.push(`${scope.label(target, path, labelled)}:${hit.line} — ${hit.heading}\n  ${clip(hit.snippet)}`);
+      shown++;
+    }
+  }
+  return { blocks, shown };
+}
+
 async function searchByTags(
   deps: VaultToolDeps,
   scope: ToolScope,
@@ -77,9 +109,8 @@ async function searchByTags(
   // The index narrows by the words; case and quoted phrases are then held here, as without tags.
   const terms = queryTerms(query);
   const how = filter === null ? { terms, caseSensitive, forms: unquotedWords(query) } : { regex: filter, matchLines: deps.matchLines ?? (async (text: string, regex: RegExp) => matchingLines(text, regex)) };
-  const blocks: string[] = [];
+  const sections: TaggedSection[] = [];
   const gated: string[] = [];
-  let total = 0;
   const missing: string[] = [...gone];
   for (const target of resolved.vaults) {
     // An answer before the first round would read as "no sections"; a closed vault is neither waited for nor named.
@@ -94,8 +125,7 @@ async function searchByTags(
       { tags, text: filter === null ? terms.join(' ') : '', match: { forms: !caseSensitive } },
       { kind: 'vault', vaultId: target.id },
     );
-    // The limit cuts at the end, so the sections with another form of a word stand there.
-    for (const hit of [...hits.filter(({ form }) => form !== true), ...hits.filter(({ form }) => form === true)]) {
+    for (const hit of hits) {
       const path = hit.path.replace(/\\/g, '/');
       if (!isUnder(path, folder) || scope.isProtected(path, target.id)) {
         continue;
@@ -107,27 +137,23 @@ async function searchByTags(
       if ((await scope.readRefusal(target.id, path, false)) !== null) {
         continue;
       }
-      if ((await sectionMatches(path, hit, how)) === null) {
-        continue;
-      }
-      total++;
-      if (blocks.length < limit) {
-        await scope.discloseText(target.id, path);
-        blocks.push(
-          `${scope.label(target, path, resolved.labelled)}:${hit.line} — ${hit.heading}\n  ${clip(hit.snippet)}`,
-        );
+      const as = await sectionMatches(path, hit, how);
+      if (as !== null) {
+        sections.push({ target, path, hit, as });
       }
     }
     // The closed folders are named whether or not something in them matches: that would tell the words.
     gated.push(...gatedSummary(scope, target, await heldNotes({ deps, scope, folder }, target), resolved.labelled));
   }
   const tail = gated.length === 0 ? [] : ['', '[searched allowed folders only]', ...gated];
+  const total = sections.length;
+  const { blocks, shown } = await showSections(scope, sections, resolved.labelled, limit);
   if (total === 0) {
     return ok([`No sections match ${describeQuery(query, tags, filter !== null)}.`, ...missing, ...tail].join('\n'));
   }
   return ok(
     [
-      `${plural(total, 'section')} match ${describeQuery(query, tags, filter !== null)}${total > blocks.length ? ` (first ${blocks.length} shown)` : ''}:`,
+      `${plural(total, 'section')} match ${describeQuery(query, tags, filter !== null)}${total > shown ? ` (first ${shown} shown)` : ''}:`,
       '',
       blocks.join('\n\n'),
       ...missing,

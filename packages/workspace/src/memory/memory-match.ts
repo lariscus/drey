@@ -29,9 +29,9 @@ const PART_FROM = 4;
 
 /** Whether `asked` stands among `words`: the same, with another ending, with a slip, or as a part of a longer word. */
 function stands(words: readonly string[], asked: string): boolean {
-  // The words are folded, so nobody knows whether this one had an umlaut.
+  // The words are folded: nobody knows whether this one had an umlaut, nor whether a short one is a noun (`Waren`, `war`).
   const forms = formsOf(asked, true);
-  return words.some((word) => alike(word, asked) || (asked.length >= PART_FROM && word.includes(asked)) || (word.length > PART_FROM && asked.includes(word)) || forms.has(word));
+  return words.some((word) => alike(word, asked) || (asked.length >= PART_FROM && word.includes(asked)) || (word.length > PART_FROM && asked.includes(word)) || (word.length >= PART_FROM && forms.has(word)));
 }
 
 const telling = (text: string): readonly string[] => [...new Set(wordsIn(text))].filter((word) => !COMMON.has(word));
