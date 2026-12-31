@@ -10,6 +10,7 @@ import { isFolderRuleError } from './access-refusals';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { RenameLinksRequest, RenameLinksResult, VaultFileEntry, VaultStatus } from '../ipc-api';
 import type { ChatAttachment } from '../llm';
+import type { OfficeMaker, OfficeReader } from '../office-files';
 import type { PdfReader } from '../pdf-text';
 import type { LookSession, PictureMaker } from '../pictures';
 import type { DrawingEngine, SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
@@ -154,6 +155,8 @@ export interface ToolVault {
   dropAsset?(stored: string, noteRelPath: string, vaultId?: string): Promise<void>;
   /** How long a file is, in bytes; null: there is none. Absent: no drawing is read or changed. */
   fileSize?(relativePath: string, vaultId: string): Promise<number | null>;
+  /** Writes a file that is not there yet, its folders with it; false: something stands at that path. Absent: this host writes text alone. */
+  createBytes?(relativePath: string, vaultId: string, bytes: Uint8Array): Promise<boolean>;
   /** Writes it only while it still holds `replaces`; else it rejects with `NoteChangedError`. */
   replaceBytes?(relativePath: string, vaultId: string, bytes: Uint8Array, replaces: Uint8Array): Promise<void>;
   /** Whether the file exists and is not UTF-8: no change of it is offered or suggested, since its write is refused. */
@@ -208,6 +211,8 @@ export interface VaultToolDeps {
   matchLines?: LineMatcher;
   /** Reads the text of a PDF. Absent (Drey Service): `vault_read` says that a PDF is no text file. */
   pdf?: PdfReader;
+  /** Reads and makes Word and Excel files. Absent (Drey Service): they are no text files, and none is made. */
+  office?: { readonly reader: OfficeReader; readonly maker: OfficeMaker };
   /** Makes the picture a model is shown. Absent (Drey Service): there is no `vault_look`. */
   pictures?: PictureMaker;
   /** The task index (the tasks plugin); `null` degrades `tasks_list`. */

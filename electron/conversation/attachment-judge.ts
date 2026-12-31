@@ -19,8 +19,8 @@ export interface Judge {
   readonly access: VaultAccess | undefined;
   readonly chatsDir: string;
   readonly seen: { private: boolean };
-  /** Describes a PDF of the vault for a reader that can open one; null: it is a binary file to him. */
-  readonly pdfLine: ((path: string) => Promise<string>) | null;
+  /** Describes a PDF, a Word or an Excel file of the vault for a reader that can open one; null: it is a binary file to him. */
+  readonly fileLine: ((path: string) => Promise<string>) | null;
 }
 
 /** A path that may be named: as given, where it really lies (what is read), and whether that lies in *Private*. */
@@ -30,8 +30,8 @@ export interface Place {
   readonly private: boolean;
 }
 
-export function judgeIn(vaultId: string, access: VaultAccess | undefined, chatsDir: string | undefined, pdfLine: Judge['pdfLine'] = null): Judge {
-  return { vaultId, access, chatsDir: chatsDir ?? DEFAULT_CHATS_DIR, seen: { private: false }, pdfLine };
+export function judgeIn(vaultId: string, access: VaultAccess | undefined, chatsDir: string | undefined, fileLine: Judge['fileLine'] = null): Judge {
+  return { vaultId, access, chatsDir: chatsDir ?? DEFAULT_CHATS_DIR, seen: { private: false }, fileLine };
 }
 
 /** Whether the folder rules or the *Never read* list close `path` for the judge's reader. */

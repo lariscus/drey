@@ -71,7 +71,8 @@ None is broken without an ADR. Detail: `docs/agents/architecture.md`.
 - One tool loop, one prompt builder, one vault toolset (ADR-0071): a new vault capability goes into
   `shared/vault-tools/`; a deletion is always asked.
 - Base plus trusted runtime plugins, extended only through base registries and the SDK `shared/plugin-api/` (ADR-0044).
-- Office, git (never a force-push) and draw.io stay other programs (ADR-0064/0065/0066).
+- Office, git (never a force-push) and draw.io stay other programs (ADR-0064/0065/0066). A model reads and makes Word and Excel files, and changes
+  none in place (ADR-0231).
 
 ## Where things live
 

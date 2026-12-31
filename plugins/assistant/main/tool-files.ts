@@ -109,6 +109,13 @@ const wrote = (said: RegExp): Finder => ({ answer, vault }) => {
 /** A new drawing: its text comes from the note it was made for, and lies in the file the answer names. */
 const made: Finder = (call) => [{ path: textArg(call.args, 'note'), ...call.vault }, ...wrote(/^Created (.+?)\. This line shows it in /)(call)];
 
+/** A new Word or Excel file: its text comes from the note it was made from, or lies in the file the answer names. */
+const madeOffice: Finder = (call) => {
+  const from = textArg(call.args, 'from');
+  const filed = wrote(/^Created (.+?\.(?:docx|xlsx))\./)(call);
+  return [...(from === '' ? [] : [{ path: from, ...call.vault }]), ...(filed.length > 0 || from !== '' ? filed : [{ path: textArg(call.args, 'path'), ...call.vault }])];
+};
+
 const search: Finder = ({ answer, vault }) => (EMPTY.test(answer) || answer.startsWith('No ') ? [] : searched(headLines(answer), vault));
 
 /** The lines of a listing that name nothing, or a closed folder, which every reader may hear of. */
@@ -182,6 +189,8 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['vault_drawing', reads],
   ['vault_drawing_change', changes],
   ['vault_drawing_create', made],
+  ['vault_word_create', madeOffice],
+  ['vault_excel_create', madeOffice],
   ['vault_list', list],
   ['vault_search', search],
   ['vault_move', names('from', 'to')],

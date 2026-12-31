@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { vaultAccessOf } from '../../shared/vault-tools';
 import { AttachmentGate } from './attachment-gate';
 
-/** A PDF rides as one line that says what it is; the model reads its pages itself. */
+/** A PDF, a Word or an Excel file rides as one line that says what it is; the model reads it itself. */
 
 const LINE = '[named only: PDF, 312 KB, 12 pages]';
-const REAL: Readonly<Record<string, string | null>> = { 'a.pdf': 'a.pdf', 'closed/b.pdf': 'closed/b.pdf', 'link.md': 'a.pdf', 'out.pdf': null, 'to-closed.pdf': 'closed/b.pdf' };
+const REAL: Readonly<Record<string, string | null>> = { 'a.pdf': 'a.pdf', 'closed/b.pdf': 'closed/b.pdf', 'link.md': 'a.pdf', 'out.pdf': null, 'to-closed.pdf': 'closed/b.pdf', 'offer.docx': 'offer.docx', 'closed/pay.xlsx': 'closed/pay.xlsx' };
 
 function gate(reads = true) {
   const described: string[] = [];
@@ -21,7 +21,7 @@ function gate(reads = true) {
     outside: async () => ({ refusal: null, private: false }),
     ...(reads
       ? {
-          pdfLine: async (_vault: string, path: string, signal?: AbortSignal) => {
+          fileLine: async (_vault: string, path: string, signal?: AbortSignal) => {
             described.push(path);
             return signal?.aborted === true ? Promise.reject(new Error('stopped')) : LINE;
           },
@@ -31,13 +31,13 @@ function gate(reads = true) {
   return { value, described };
 }
 
-describe('an attached PDF', () => {
+describe('an attached PDF, Word or Excel file', () => {
   it('rides as its line, and is opened only where it may be read', async () => {
     const { value, described } = gate();
     const { admitted, refused } = await value.admit(Object.keys(REAL).map((path) => ({ kind: 'file', path, text: 'a window wrote this' })));
-    expect(admitted).toEqual([{ kind: 'file', path: 'a.pdf', text: LINE, vaultId: 'v' }]);
-    expect(refused).toEqual([{ path: 'closed/b.pdf', reason: 'closed' }, { path: 'link.md', reason: 'binary' }, { path: 'out.pdf', reason: 'outside' }, { path: 'to-closed.pdf', reason: 'closed' }]);
-    expect(described).toEqual(['a.pdf']);
+    expect(admitted).toEqual(['a.pdf', 'offer.docx'].map((path) => ({ kind: 'file', path, text: LINE, vaultId: 'v' })));
+    expect(refused).toEqual([{ path: 'closed/b.pdf', reason: 'closed' }, { path: 'link.md', reason: 'binary' }, { path: 'out.pdf', reason: 'outside' }, { path: 'to-closed.pdf', reason: 'closed' }, { path: 'closed/pay.xlsx', reason: 'closed' }]);
+    expect(described).toEqual(['a.pdf', 'offer.docx']);
   });
 
   it('is a binary file where nothing reads PDFs, and for a target, whose tools open none', async () => {

@@ -4,7 +4,7 @@
  * it is, and whether the text the owner sees is saved. A short text rides along instead (`ridesAlong`). Prompt text.
  */
 import { isReadAsText } from '../external-document';
-import { isPdfLine, isPdfPath } from '../pdf-text';
+import { isDescribedLine, isDescribedPath } from '../described-file';
 import { isDraftPath } from '../structural-folders';
 import { ATTACHMENT_TRUNCATED } from './attachments';
 import { isAbsoluteNotePath } from './turn-note';
@@ -22,7 +22,7 @@ export const RIDE_TOGETHER_MAX = 10_000;
 /**
  * Which of a message's texts ride along, in the order they stand: every one up to `RIDES_ALONG_MAX`, until one no
  * longer fits into `RIDE_TOGETHER_MAX`; that one and all after it are named. Null is a file no tool reads: it rides
- * whatever its length, and takes no room from the others. A PDF has only its line, and is always named: `paths` tells
+ * whatever its length, and takes no room from the others. A PDF, a Word or an Excel file has only its line, and is always named: `paths` tells
  * one from a note that begins like that line.
  */
 export function ridesAlong(texts: readonly (string | null)[], paths: readonly string[] = []): readonly boolean[] {
@@ -31,7 +31,7 @@ export function ridesAlong(texts: readonly (string | null)[], paths: readonly st
     if (text === null) {
       return true;
     }
-    if (text.length > RIDES_ALONG_MAX || isPdfLine(paths[at] ?? '', text)) {
+    if (text.length > RIDES_ALONG_MAX || isDescribedLine(paths[at] ?? '', text)) {
       return false;
     }
     room = text.length > room ? -1 : room - text.length;
@@ -39,14 +39,14 @@ export function ridesAlong(texts: readonly (string | null)[], paths: readonly st
   });
 }
 
-/** Whether `vault_read` can read a file by this name: a text file of a vault, or a PDF, never a draft's snapshot or a file elsewhere. */
+/** Whether `vault_read` can read a file by this name: a text file of a vault, a PDF, a Word or an Excel file, never a draft's snapshot or a file elsewhere. */
 export function readableByName(path: string): boolean {
-  return !isAbsoluteNotePath(path) && !isDraftPath(path) && (isReadAsText(path) || isPdfPath(path));
+  return !isAbsoluteNotePath(path) && !isDraftPath(path) && (isReadAsText(path) || isDescribedPath(path));
 }
 
 /** What stands behind a file's name in place of its text; `edited`: the text is a tab's, not saved yet. */
 export function namedOnly(path: string, text: string, edited = false): string {
-  if (isPdfLine(path, text)) {
+  if (isDescribedLine(path, text)) {
     return text; // main said it all when it admitted the file
   }
   const kind = /\.(md|markdown)$/i.test(path) ? 'Markdown note' : 'text file';

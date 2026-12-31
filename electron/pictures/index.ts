@@ -3,3 +3,4 @@ export { ModelPictures, sightFileIn } from './model-pictures';
 export type { PicturesForCalls } from './model-pictures';
 export type { LookedPictures } from './looked-pictures';
 export { DESK_HOST } from './desk-page';
+export { pictureSize } from './picture-size';

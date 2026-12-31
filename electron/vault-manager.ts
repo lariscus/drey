@@ -1104,6 +1104,19 @@ export class VaultManager {
     return stat.mtimeMs;
   }
 
+  /** Writes a binary file that is not there yet, its folders with it; false: something stands at that path. */
+  async createBinaryFile(relativePath: string, bytes: Uint8Array, vaultId?: string): Promise<boolean> {
+    const { id } = this.registrationFor(vaultId);
+    this.assertMutable(id, relativePath);
+    const filePath = this.resolveInVault(relativePath, id);
+    await fsp.mkdir(path.dirname(filePath), { recursive: true });
+    if (!(await this.making(id, relativePath, () => writeNewFile(filePath, bytes)))) {
+      return false;
+    }
+    this.ownWrites?.recordWrite(id, relativePath, (await fsp.stat(filePath)).mtimeMs);
+    return true;
+  }
+
   /**
    * Writes a binary asset (a pasted / dropped image) into an `attachments/`
    * folder beside the note that will reference it, and returns the path to

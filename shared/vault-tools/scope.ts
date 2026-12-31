@@ -232,22 +232,27 @@ export class ToolScope {
    * there is judged like one that is, so the answer does not tell what a closed folder holds. Null: it may be read.
    * `shown`: what is read reaches the model (a search that only matches passes false; its hits are disclosed one by one).
    */
-  async readRefusal(vaultId: string, path: string, shown = true): Promise<string | null> {
-    const refusal = vaultId === NO_VAULT ? null : ((await this.nameRefusal(vaultId, path)) ?? (await this.placeRefusal(vaultId, path)));
+  async readRefusal(vaultId: string, path: string, shown = true, looks = this.looks): Promise<string | null> {
+    const refusal = vaultId === NO_VAULT ? null : ((await this.nameRefusal(vaultId, path, looks)) ?? (await this.placeRefusal(vaultId, path, looks)));
     if (refusal === null && shown) {
       await this.noteRead(vaultId, path);
     }
     return refusal;
   }
 
+  /** {@link readRefusal} of a picture that is copied into a new file: no model sees it, so it does not matter whether this one looks at pictures. */
+  copyRefusal(vaultId: string, path: string): Promise<string | null> {
+    return this.readRefusal(vaultId, path, true, true);
+  }
+
   /** The refusal of a read by the path as it is named. */
-  private async nameRefusal(vaultId: string, path: string): Promise<string | null> {
-    const denied = this.options.denyList === true ? (deniedText(path, this.looks)?.message ?? null) : null;
+  private async nameRefusal(vaultId: string, path: string, looks: boolean): Promise<string | null> {
+    const denied = this.options.denyList === true ? (deniedText(path, looks)?.message ?? null) : null;
     return this.neverReadRefusal(path, vaultId) ?? denied ?? (await this.recordRefusal(vaultId, path)) ?? this.gateRefusal(vaultId, path);
   }
 
   /** The refusal of a read by where the path really lies, every link followed. */
-  private async placeRefusal(vaultId: string, path: string): Promise<string | null> {
+  private async placeRefusal(vaultId: string, path: string, looks: boolean): Promise<string | null> {
     const gated = this.options.denyList === true || rightOf(this.options.access, vaultId) !== undefined;
     if (!gated && !this.closesRecords() && !this.hasNeverRead(vaultId)) {
       return null;
@@ -257,12 +262,12 @@ export class ToolScope {
       return placeUnreadable(path);
     }
     if (real === null) {
-      return gated ? (resolvedTextRefusal(path, null, this.looks)?.message ?? null) : null;
+      return gated ? (resolvedTextRefusal(path, null, looks)?.message ?? null) : null;
     }
     if (real.toLowerCase() === cleanPath(path).toLowerCase()) {
       return null;
     }
-    const denied = this.options.denyList === true ? (resolvedTextRefusal(path, real, this.looks)?.message ?? null) : null;
+    const denied = this.options.denyList === true ? (resolvedTextRefusal(path, real, looks)?.message ?? null) : null;
     return this.neverReadRefusal(real, vaultId) ?? denied ?? (await this.recordRefusal(vaultId, real)) ?? this.refusalFor(vaultId, real);
   }
 

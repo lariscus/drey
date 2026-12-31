@@ -12,7 +12,7 @@
  * module keeps its answer's shape and the sentences the tools return.
  */
 import { ReadGate } from '../../packages/workspace/src/deny/read-gate';
-import { isPdfPath } from '../pdf-text';
+import { isDescribedPath } from '../described-file';
 import { isPicturePath } from '../pictures';
 
 /** Why a path is refused: `secret` (a key or credential file), `binary`, or `outside` (a link that leaves its root). */
@@ -39,7 +39,7 @@ export function deniedPath(path: string): DenyRefusal | null {
 }
 
 /**
- * {@link deniedPath} for a reader that takes the text out of a PDF: to it a PDF is no binary file, and to one that also
+ * {@link deniedPath} for a reader that takes the text out of a PDF, a Word or an Excel file: to it such a file is no binary file, and to one that also
  * looks at `pictures` a picture is none. Every other rule stays.
  */
 export function deniedText(path: string, pictures = false): DenyRefusal | null {
@@ -47,7 +47,7 @@ export function deniedText(path: string, pictures = false): DenyRefusal | null {
   return denied?.reason === 'binary' && isOpened(path, pictures) ? null : denied;
 }
 
-const isOpened = (path: string, pictures: boolean): boolean => isPdfPath(path) || (pictures && isPicturePath(path));
+const isOpened = (path: string, pictures: boolean): boolean => isDescribedPath(path) || (pictures && isPicturePath(path));
 
 /**
  * The refusal for a file whose real location was resolved: `resolved` is its

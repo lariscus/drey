@@ -982,8 +982,8 @@ of a task, and your [tags](#manage-tags) with the letters you chose. So you can
 ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
 and what you attach, and sees nothing else.
 
-She also reads **PDFs** and looks at **pictures** and scans:
-[what she reads in them](#assistant-files).
+She also reads **PDFs**, **Word** and **Excel** files and looks at **pictures** and scans:
+[what she reads in them](#assistant-files). She can [make Word and Excel files](#make-office) too.
 
 ### Changes you ask for {#changes}
 
@@ -1753,7 +1753,8 @@ places you talk about; with the web switched on she looks the positions up.
   without the place and the camera a photo names, so very small print in a large scan can be lost.
 - **PDFs** open in a tab. Pia can [read their text](#assistant-files).
 - **Office files** open in their own program; see
-  [Files from outside](#files-from-outside).
+  [Files from outside](#files-from-outside). Pia can [read](#assistant-files) and
+  [make](#make-office) Word and Excel files.
 
 ### What Pia reads in them {#assistant-files}
 
@@ -1768,6 +1769,15 @@ read part by part, and the line of the step says which pages were read, for exam
 
 A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
 use tools cannot read a PDF; Drey then says that it left the file out.
+
+**Word and Excel.** Pia reads a `.docx` or `.xlsx` file that lies in an open folder or that you
+attach: *What is still open in this lease?*
+
+- In a Word document she sees comments and tracked changes, and who made them.
+- In a workbook she sees each sheet with its values and formulas. A large sheet is read
+  part by part; the step says how many rows.
+- Pictures and charts in these files she does not see. Files in the old formats `.doc` and `.xls`, with
+  a password or over 50 MB she cannot open, and she cannot search inside them.
 
 **Scans.** A scan has no text, only pictures of its pages. The step then says *lease.pdf has no
 text*, and Pia looks at the pages instead, four at once at most: *Looked at lease.pdf,
@@ -1805,6 +1815,19 @@ picture, its page, its author and its licence as far as the page names them, the
 - An image that lies in the web and that Pia writes into a note becomes a link, so
   that no site hears of it when you open the note. A Mermaid diagram that
   would load something from the web is not written.
+
+### Word and Excel files from Pia {#make-office}
+
+Ask for it: *Make a Word document from this note*, or *Put that table into Excel*. The new file lies
+beside the note, and a line under the answer opens it. Pia asks before it as before a [new note](#what-pia-may-do).
+
+- **Word**: headings, lists, tables, links, footnotes and the PNG, JPEG and GIF pictures of the note. Links to other
+  notes become plain text; diagrams and formulas stay as their source text. Pia says what is missing.
+- **Excel**: numbers and dates you can calculate with, formulas, and a header row that stays in view. Excel
+  calculates the formulas when it opens the file.
+
+A file that is there is never replaced: the new one gets a number. Pia does not change an existing
+Word or Excel file, because it could lose its formatting; she makes a new one instead.
 
 ### 3D models
 

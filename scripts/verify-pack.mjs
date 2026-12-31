@@ -174,13 +174,17 @@ if (fs.existsSync(asarPath)) {
   check('unpacked: the reader of code and its TypeScript', built.length > 0 && missing.length === 0, missing.slice(0, 3).join(', '));
 }
 
-// -- 1c. The program that reads a PDF: it reads one with nothing else of the package, and PDF.js is in it, not beside it.
-{
-  const program = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'dist-electron', 'electron', 'pdf-text', 'pdf-program.js');
-  const job = JSON.stringify({ window: { from: 1, pages: 1, chars: 100 }, megabytes: 1024 });
+// -- 1c. The programs that read a PDF and a Word or Excel file: each runs with nothing else of the package, and PDF.js is in its one, not beside it.
+const runReader = (rel, window, input) => {
+  const program = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'dist-electron', 'electron', ...rel);
   const rights = ['--permission', `--allow-fs-read=${path.dirname(program)}`, '--disallow-code-generation-from-strings'];
-  const read = spawnSync(exePath, [...rights, program, job], { input: PDF, env: { ELECTRON_RUN_AS_NODE: '1', SystemRoot: process.env['SystemRoot'] }, encoding: 'utf8', timeout: 60_000 });
+  return spawnSync(exePath, [...rights, program, JSON.stringify({ window, megabytes: 1024 })], { input, env: { ELECTRON_RUN_AS_NODE: '1', SystemRoot: process.env['SystemRoot'] }, encoding: 'utf8', timeout: 60_000 });
+};
+{
+  const read = runReader(['pdf-text', 'pdf-program.js'], { from: 1, pages: 1, chars: 100 }, PDF);
   check('unpacked: the program that reads a PDF', read.stdout.includes('"lines":["packed"]'), read.stdout.slice(0, 200) || read.stderr.slice(0, 200));
+  const office = runReader(['office-read', 'office-program.js'], { chars: 100 }, 'no zip');
+  check('unpacked: the program that reads Word and Excel files', office.stdout.includes('"fault":"damaged"'), office.stdout.slice(0, 200) || office.stderr.slice(0, 200));
   const parts = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'node_modules');
   check('neither PDF.js nor its canvas is a package of the app', ['pdfjs-dist', '@napi-rs'].every((name) => !fs.existsSync(path.join(parts, name))));
 }

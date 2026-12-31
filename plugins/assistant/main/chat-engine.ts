@@ -47,7 +47,8 @@ import { PrivateReads, TurnRead } from './private-reads.js';
 import { foreignOf, judgeOne, nameJudge, type ReadJudge } from './replay-access.js';
 import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
 import { pickPreviewStyle } from '../../../shared/text-diff';
-import { isPdfPath, PDF_NAMED } from '../../../shared/pdf-text';
+import { isOfficePath } from '../../../shared/office-files';
+import { describedBefore, isDescribedPath } from '../../../shared/described-file';
 import { ownToolRefusal, ownTools } from './own-tools.js';
 
 import { isHisOwn, type Opener } from './open-tool.js';
@@ -459,13 +460,13 @@ const VAULT_COMMENTS_TOOL = 'vault_comments';
  * answered in a comment thread: she answers there and changes the text as tracked changes, she opens no
  * new review. Decided here, not by a prompt paragraph asking her to behave.
  */
-const REPLY_EXCLUDED_TOOLS: readonly string[] = ['vault_comment_add', 'vault_drawing_change', 'vault_drawing_create'];
+const REPLY_EXCLUDED_TOOLS: readonly string[] = ['vault_comment_add', 'vault_drawing_change', 'vault_drawing_create', 'vault_word_create', 'vault_excel_create'];
 /**
  * req-698 (D11), req-829: what a review pass leaves out. It reads the document, proposes changes with
  * `vault_edit` — which a pass signed by a profile runs as suggestions only (the base refuses any other write) —
  * and opens comment threads; no whole-file write, no move or delete, no answer in or resolve of another thread.
  */
-const REVIEW_EXCLUDED_TOOLS: readonly string[] = ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve', 'vault_drawing_change', 'vault_drawing_create'];
+const REVIEW_EXCLUDED_TOOLS: readonly string[] = ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve', 'vault_drawing_change', 'vault_drawing_create', 'vault_word_create', 'vault_excel_create'];
 
 /**
  * Whether the attached note can be changed with the vault tools: a note
@@ -1002,7 +1003,7 @@ export class ChatEngine {
     // What the call whose answer stands named instead of carrying: the model read it itself, or never saw it.
     let naming: Naming = CARRIED;
     let sent = outgoing;
-    /** The PDFs this model cannot open: said under the answer like an image it does not take. */
+    /** The PDFs, Word and Excel files this model cannot open: said under the answer like an image it does not take. */
     let unread: readonly RefusedAttachment[] = [];
     // req-581: what the companion brings to this turn: its layers, or the seed identity where
     // no provider offers her. Read once per turn, so a retry sends what the first call sent.
@@ -1052,7 +1053,8 @@ export class ChatEngine {
       // What he asks for in the composer is written at once; the answer in a comment thread and a review pass propose.
       ...(withTools && action === 'ask' ? { vaultToolsChanges: 'write' as const } : {}),
       ...(withTools && errand !== null && request.errand !== undefined ? { vaultToolsErrand: request.errand } : {}),
-      ...(withTools ? { onVaultChange: (change: TurnChange) => changed.add(change) } : {}),
+      ...(withTools ? { // A Word or Excel file is only ever made, never changed.
+        onVaultChange: (change: TurnChange) => changed.add(isOfficePath(change.path) ? { ...change, created: true } : change) } : {}),
       ...(withTools && externalOn ? { externalTools: true } : {}),
       // ADR-0177: only where he sees the turn: not in a comment thread, not in a review, not in a run for one note.
       ...(withTools && externalOn && (action === 'ask' || action === 'errand') && !noNotes && taskId !== undefined
@@ -1218,7 +1220,7 @@ export class ChatEngine {
         : (
             await buildReplayMessages(
               view.turns,
-              (path, turn) => (isPdfPath(path) ? Promise.resolve(PDF_NAMED) : this.ports.readVaultText(path, held.vaultOf(turn, path))),
+              (path, turn) => (isDescribedPath(path) ? Promise.resolve(describedBefore(path)) : this.ports.readVaultText(path, held.vaultOf(turn, path))),
               {
                 ...(away ? {} : { sent: this.sessions.sentMessages(chatPath, withTools) }),
                 wholeResults: knownContextWindow(config.llm, config.llm.model) !== null,

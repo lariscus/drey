@@ -6,7 +6,7 @@
  *
  * - A file or a vault image: a vault-relative path (`attachmentPath`) not in a folder of the active vault the workspace
  *   closes; a file off the whole read deny list, readable, riding with at most `ATTACHMENT_TEXT_LIMIT` characters of
- *   it, a PDF with one line that says how long it is; an image (named, never read) off its keys and credentials.
+ *   it, a PDF, a Word or an Excel file with one line that says what it is; an image (named, never read) off its keys and credentials.
  * - A tab's text (`scratch`), as the base's renderer read it from the editor, bound to the tab's path (milestone 857's
  *   second later change, `withLiveText`; nothing is written to disk for it). A tab that names a vault file — the file
  *   open with unsaved edits — is judged as that file is, and rides as that file with the text he sees. A tab that names
@@ -34,7 +34,7 @@ import {
   isAbsoluteNotePath,
   type TurnNote,
 } from '../../shared/conversation';
-import { isPdfPath } from '../../shared/pdf-text';
+import { isDescribedPath } from '../../shared/described-file';
 import { deniedPath, resolvedRefusal, resolvedTextRefusal } from '../../shared/read-deny';
 import { isDraftPath } from '../../shared/structural-folders';
 import { fromPrivate, nearestRealPlace } from '../../shared/vault-tools';
@@ -174,8 +174,8 @@ export class AttachmentGate {
     if (vaultId === null) {
       return null;
     }
-    const pdfLine = ports.pdfLine === undefined || options.target === true ? null : (path: string) => ports.pdfLine!(vaultId, path, options.signal);
-    return judgeIn(vaultId, ports.access(this.reads(options)), ports.chatsDirOf?.(vaultId), pdfLine);
+    const fileLine = ports.fileLine === undefined || options.target === true ? null : (path: string) => ports.fileLine!(vaultId, path, options.signal);
+    return judgeIn(vaultId, ports.access(this.reads(options)), ports.chatsDirOf?.(vaultId), fileLine);
   }
 
   private async one(attachment: TurnAttachment, judge: Judge | null): Promise<Verdict> {
@@ -253,9 +253,9 @@ export class AttachmentGate {
     }
   }
 
-  /** A file's text, or a PDF's line: the model reads its pages itself. */
-  private textOf({ vaultId, pdfLine }: Judge, { path, real }: Place): Promise<string> {
-    return isPdfPath(path) && pdfLine !== null ? pdfLine(real) : this.ports.readFile(vaultId, real);
+  /** A file's text, or the line of a PDF, a Word or an Excel file: the model reads that itself. */
+  private textOf({ vaultId, fileLine }: Judge, { path, real }: Place): Promise<string> {
+    return isDescribedPath(path) && fileLine !== null ? fileLine(real) : this.ports.readFile(vaultId, real);
   }
 
   /**
@@ -277,7 +277,7 @@ export class AttachmentGate {
     } catch (error) {
       return refused(path, failure(error));
     }
-    const reason = as === 'image' ? imageRefusal(path, real) : (judge.pdfLine === null ? resolvedRefusal : resolvedTextRefusal)(path, real)?.reason;
+    const reason = as === 'image' ? imageRefusal(path, real) : (judge.fileLine === null ? resolvedRefusal : resolvedTextRefusal)(path, real)?.reason;
     if (reason !== undefined) {
       return refused(path, reason);
     }

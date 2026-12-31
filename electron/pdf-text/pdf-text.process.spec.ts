@@ -2,12 +2,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { PdfReading, PdfWindow } from '../../shared/pdf-text';
+import { PDF_MAX_BYTES, type PdfReading, type PdfWindow } from '../../shared/pdf-text';
 import { fieldAt, lockedPdf, smallPdf, textAt } from '../../test-support/small-pdf';
-import { PdfProcess } from './pdf-process';
+import type { FileLimits } from '../file-program/file-limits';
+import { FileProcess } from '../file-program/file-process';
 
 const ALL: PdfWindow = { from: 1, pages: 50, chars: 100_000 };
 const PROSE = 'a line of prose that is long enough';
+
+const programOf = (script: string, limits?: FileLimits): FileProcess<PdfWindow, PdfReading> => new FileProcess(script, PDF_MAX_BYTES, limits);
 
 const repoRoot = path.resolve(__dirname, '../..');
 
@@ -19,13 +22,13 @@ async function bundle(outfile: string, instead?: Readonly<Record<string, string>
 
 let folder = '';
 let script = '';
-let pdfs: PdfProcess;
+let pdfs: FileProcess<PdfWindow, PdfReading>;
 
 beforeAll(async () => {
   folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'drey-pdf-')));
   script = path.join(folder, 'pdf-program.js');
   await bundle(script);
-  pdfs = new PdfProcess(script);
+  pdfs = programOf(script);
 });
 
 afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -120,13 +123,13 @@ describe('a file that is no friend', () => {
   it('ends one that takes too much time or memory, in a buffer or in the heap', async () => {
     const heavy = smallPdf([{ draws: Buffer.alloc(900 * 1024 * 1024, ' '), deflated: true }]);
     expect(heavy.length).toBeLessThan(2_000_000);
-    expect(faultOf(await new PdfProcess(script, { ms: 30_000, megabytes: 400 }).read(heavy, ALL))).toBe('too-hard');
+    expect(faultOf(await programOf(script, { ms: 30_000, megabytes: 400 }).read(heavy, ALL))).toBe('too-hard');
     // Unpacked by PDF.js itself in one go, so that no timer runs meanwhile: 1.5 GB of spaces, 128 for each two bytes.
     const runs = smallPdf([{ draws: Buffer.alloc(24 * 1024 * 1024, Buffer.from([129, 32])), deflated: 'over-runs' }]);
-    expect(faultOf(await new PdfProcess(script, { ms: 60_000, megabytes: 400 }).read(runs, ALL))).toBe('too-hard');
+    expect(faultOf(await programOf(script, { ms: 60_000, megabytes: 400 }).read(runs, ALL))).toBe('too-hard');
     const slow = smallPdf([{ draws: Buffer.from(`${textAt(60, 700, 'x')}\n`.repeat(2_000_000)), deflated: true }]);
-    expect(faultOf(await new PdfProcess(script, { ms: 700, megabytes: 4096 }).read(slow, ALL))).toBe('too-hard');
-    expect(faultOf(await new PdfProcess(script, { ms: 60_000, megabytes: 250 }).read(slow, ALL))).toBe('too-hard');
+    expect(faultOf(await programOf(script, { ms: 700, megabytes: 4096 }).read(slow, ALL))).toBe('too-hard');
+    expect(faultOf(await programOf(script, { ms: 60_000, megabytes: 250 }).read(slow, ALL))).toBe('too-hard');
   });
 
   it('is not opened when it is too large', async () => {
@@ -154,7 +157,7 @@ describe('the program that reads', () => {
     fs.writeFileSync(path.join(away, 'note.md'), 'his own words');
     const probed = path.join(folder, 'probed.js');
     await bundle(probed, { 'pdfjs-dist/legacy/build/pdf.mjs': probe });
-    const reading = await new PdfProcess(probed).read(Buffer.from(path.join(away, 'note.md')), ALL);
+    const reading = await programOf(probed).read(Buffer.from(path.join(away, 'note.md')), ALL);
     fs.rmSync(away, { recursive: true, force: true });
     vi.unstubAllEnvs();
     expect(reading).toMatchObject({
@@ -163,6 +166,6 @@ describe('the program that reads', () => {
   });
 
   it('that is not there, or says something else, is a failed reading', async () => {
-    expect(faultOf(await new PdfProcess(path.join(folder, 'none.js')).read(smallPdf([['x']]), ALL))).toBe('failed');
+    expect(faultOf(await programOf(path.join(folder, 'none.js')).read(smallPdf([['x']]), ALL))).toBe('failed');
   });
 });

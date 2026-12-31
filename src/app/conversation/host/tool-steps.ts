@@ -11,6 +11,7 @@ import type { MessageKey, MessageParams } from '../../../../shared/i18n';
 import type { TranscriptToolState } from '../../../../shared/plugin-api/renderer';
 import { readsOwnTabs, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TAB_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
 import { PICTURE_NOT_SHOWN, WEB_PICTURE_TOOL_NAME } from '../../../../shared/web-picture-tool';
+import { rowsShown } from '../../../../shared/office-files';
 import { pagesShown } from '../../../../shared/pdf-text';
 import { summarizeArguments } from '../../../../shared/conversation';
 
@@ -41,6 +42,8 @@ const ICONS: Readonly<Record<string, string>> = {
   vault_drawing: 'shapes',
   vault_drawing_change: 'shapes',
   vault_drawing_create: 'shapes',
+  vault_word_create: 'file-text',
+  vault_excel_create: 'table',
   file_report: 'file-text',
   vault_move: 'arrow-right',
   vault_delete: 'trash',
@@ -84,6 +87,8 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_drawing: 'conversation.step.verb.read',
   vault_drawing_change: 'conversation.step.verb.changed_drawing',
   vault_drawing_create: 'conversation.step.verb.made_drawing',
+  vault_word_create: 'conversation.step.verb.made_word',
+  vault_excel_create: 'conversation.step.verb.made_excel',
   file_report: 'conversation.step.verb.prepared',
   vault_move: 'conversation.step.verb.moved',
   vault_delete: 'conversation.step.verb.deleted',
@@ -121,6 +126,8 @@ const WANTED: Readonly<Record<string, MessageKey>> = {
   vault_write: 'conversation.step.wanted.write',
   vault_drawing_change: 'conversation.step.wanted.change_drawing',
   vault_drawing_create: 'conversation.step.wanted.make_drawing',
+  vault_word_create: 'conversation.step.wanted.make_word',
+  vault_excel_create: 'conversation.step.wanted.make_excel',
   file_report: 'conversation.step.wanted.prepare',
   vault_move: 'conversation.step.wanted.move',
   vault_delete: 'conversation.step.wanted.delete',
@@ -161,6 +168,8 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_drawing: 'conversation.step.summary.vault_drawing',
   vault_drawing_change: 'conversation.step.summary.vault_drawing_change',
   vault_drawing_create: 'conversation.step.summary.vault_drawing_create',
+  vault_word_create: 'conversation.step.summary.vault_word_create',
+  vault_excel_create: 'conversation.step.summary.vault_excel_create',
   file_report: 'conversation.step.summary.file_report',
   vault_move: 'conversation.step.summary.vault_move',
   vault_delete: 'conversation.step.summary.vault_delete',
@@ -299,7 +308,7 @@ function inChats(rawArgs: unknown): boolean {
 /** The PDF pages a read showed, or null. */
 const pdfPages = (name: string, result: string): ReturnType<typeof pagesShown> => (name === 'vault_read' || name === 'web_fetch' ? pagesShown(result) : null);
 
-/** A step's muted meta when its answer has a better one than its first line: `2 open` for a comment read, the pages of a PDF. */
+/** A step's muted meta when its answer has a better one than its first line: `2 open` for a comment read, the pages of a PDF, the rows of a workbook. */
 export function stepMeta(t: Translate, name: string, result: string | undefined): string | null {
   if (name === 'vault_comments' && result !== undefined) {
     const open = /(?:—|:) (\d+) threads?/.exec(result);
@@ -307,6 +316,10 @@ export function stepMeta(t: Translate, name: string, result: string | undefined)
   }
   if (name === WEB_PICTURE_TOOL_NAME && result?.startsWith(PICTURE_NOT_SHOWN) === true) {
     return t('conversation.step.not_sent');
+  }
+  const rows = result === undefined || name !== 'vault_read' ? null : rowsShown(result);
+  if (rows !== null) {
+    return t('conversation.step.rows', { count: rows });
   }
   const pages = result === undefined ? null : pdfPages(name, result);
   return pages === null ? null : t('conversation.step.pages', { count: pages.to - pages.from + 1, from: pages.from, to: pages.to });

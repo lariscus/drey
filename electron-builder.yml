@@ -41,6 +41,7 @@ asarUnpack:
   - 'dist-electron/code-facts/**'
   # The program that reads a PDF, one file, for the same reason.
   - 'dist-electron/electron/pdf-text/pdf-program.js'
+  - 'dist-electron/electron/office-read/office-program.js'
   # The first native module (ADR-0122): node-pty's .node files, conpty.dll and
   # OpenConsole.exe cannot load from inside an asar, and it starts a worker
   # thread and forks a helper from its own folder. The terminal plugin's PTY
