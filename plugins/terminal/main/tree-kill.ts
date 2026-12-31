@@ -1,9 +1,8 @@
 import { execFile, spawnSync } from 'node:child_process';
+import { WAITED_LIMIT_MS } from '../../../shared/node/process-tree';
 
-/** How long `taskkill` may take. It is quick, but a process it waits for could hold it up, and the terminal with it. */
-const END_TIMEOUT_MS = 10_000;
-/** The same while Drey quits and nothing else can go on. */
-const END_NOW_TIMEOUT_MS = 5_000;
+/** How long `taskkill` may take, also while Drey quits. A process it waits for could hold it up, and the terminal with it. */
+const END_TIMEOUT_MS = WAITED_LIMIT_MS;
 /** `taskkill`: no such process. It ended by itself. */
 const GONE = 128;
 
@@ -51,7 +50,7 @@ export async function killProcessTree(
  * The same end, waited for before it returns: Drey's quit, where the PTY host goes right after and nothing async
  * would still run.
  */
-export function killProcessTreeNow(pid: number, platform: NodeJS.Platform = process.platform, timeoutMs: number = END_NOW_TIMEOUT_MS): string | null {
+export function killProcessTreeNow(pid: number, platform: NodeJS.Platform = process.platform, timeoutMs: number = END_TIMEOUT_MS): string | null {
   if (!Number.isInteger(pid) || pid <= 0) {
     return null;
   }

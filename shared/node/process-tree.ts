@@ -32,15 +32,19 @@ const REAL: KillSeam = {
   kill: (pid, signal) => process.kill(pid, signal),
 };
 
+/** Also for a waited end elsewhere (`plugins/terminal/main/tree-kill.ts`). */
+export const WAITED_LIMIT_MS = 20_000;
+
 /**
  * For the end of the app: Windows' `taskkill` is waited for, because Windows ends it together with the app before it
- * has reached anything. The limit is far above what it takes, so a quit never hangs on it.
+ * has reached anything. The limit only keeps a quit from hanging for good. Where Windows is slow to list its processes,
+ * `taskkill` takes 5 to 6 seconds even for one program; cut off before that, it leaves what the child started running.
  */
 export const WAITED_KILL: KillSeam = {
   ...REAL,
   waited: true,
   taskkill: (args, failed, over) => {
-    const { error } = spawnSync('taskkill', [...args], { windowsHide: true, stdio: 'ignore', timeout: 5000 });
+    const { error } = spawnSync('taskkill', [...args], { windowsHide: true, stdio: 'ignore', timeout: WAITED_LIMIT_MS });
     (error === undefined ? over : failed)();
   },
 };
