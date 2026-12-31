@@ -202,7 +202,7 @@ export type OwnerChatEvent =
   | { readonly kind: 'chats' }
   /** The chat has to be read again. */
   | { readonly kind: 'chat'; readonly chat: string }
-  /** A turn runs, his words stand in the chat. `key`: of a message that came through `send`. */
+  /** A turn runs, his words stand in the chat, or she answers by herself (ADR-0227). `key`: of a message that came through `send`. */
   | { readonly kind: 'began'; readonly chat: string; readonly key?: string }
   /** A piece of the answer, of a turn that came through `send`. */
   | { readonly kind: 'words'; readonly chat: string; readonly text: string }

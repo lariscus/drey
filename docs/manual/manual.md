@@ -809,7 +809,7 @@ her shortcuts and buttons, reading aloud and dictating in the chat, errands, sch
 is asked for her any more. A running answer ends. Your notes, search, git, web tabs, drawings and the
 [MCP server](#mcp-server) stay as they are. Your chats and her memory stay as files; the page says where,
 and the same switch brings her back. *Speaks by herself* turns off only what she says
-[without being asked](#plugin-abilities).
+[without being asked](#plugin-abilities); the answers to what you asked for still come.
 
 ### Asking
 
@@ -1066,6 +1066,13 @@ Pia speaks without being asked only when something in a plugin waits for you or 
 broken. She says so in the chat about it, or in the chat of the day, and never while you are writing
 there. No AI model is used for that, and nothing is started. While the panel is closed, its icon
 gets a dot; in the chat list, a chat with something you have not seen says **1 open**.
+
+If your message made Pia send out agents or start other work, she answers you by herself once all of it
+is back: done, failed, stopped or waiting for you. You get one answer from all the reports together. Each
+report is a line above the answer that you can unfold. This happens once for each message, also when Drey was closed
+meanwhile, and it waits while you write in that chat. **Stop** ends it like any answer. In this answer
+Pia changes no notes and does not use the web. If she sends out more agents herself, only
+a line tells you when they are back; ask her for the rest.
 
 ### Errands in a note {#errands}
 

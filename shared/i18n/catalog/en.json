@@ -222,7 +222,7 @@
   "settings.pia.on_hint": "Answers, writes notes and remembers.",
   "settings.pia.off_hint": "Off. She calls no model and does nothing in the background.",
   "settings.pia.speaks_up": "Speaks by herself",
-  "settings.pia.speaks_up_hint": "Only when something waits for you.",
+  "settings.pia.speaks_up_hint": "When something waits for you. What you asked for comes in any case.",
   "settings.pia.chats": "Chats",
   "settings.pia.chats_hint": "Kept as notes in {folder}.",
   "settings.pia.no_folder": "No folder is open.",

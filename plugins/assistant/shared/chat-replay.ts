@@ -37,6 +37,7 @@ import {
 } from './chat-note.js';
 import { nameKey } from '../../../shared/skills';
 import { thingNamed, wordsFrom } from './told-words.js';
+import { BACK_NOTE, reportsAt, reportsText } from './own-answer.js';
 import { compactContextLine } from './vault-context.js';
 import { appendLine, FILE_LEFT_OUT, replayUserTurn, SKILL_LEFT_OUT, type AttachmentReader, type UserTurnOptions } from './replay-user-turn.js';
 
@@ -229,7 +230,12 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
     out.push(...replayNews(turn));
     return;
   }
-  if (turn.tool.length === 0) {
+  const ownReports = reportsAt(turn);
+  if (turn.meta.back !== undefined) {
+    const said = reportsText(turn.tool, (at) => (closedAt.has(at) ? FILE_LEFT_OUT : null), (content) => (wholeResults === true ? content : replayedResult(content)));
+    out.push({ role: 'user', content: said === '' ? BACK_NOTE : `${BACK_NOTE}\n\n${said}` });
+  }
+  if (turn.tool.length === ownReports.size) {
     if (turn.text !== '') {
       out.push({ role: 'assistant', content: withContextLine(turn.text, turn) });
     } else if (turn.context.length > 0) {
@@ -239,7 +245,7 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
   }
 
   const reports = turn.tool.flatMap((entry, at) => [...reportNote(entry, filedOpen), ...cardNote(entry, closedAt.has(at), wholeResults === true), ...memoryNote(entry)]);
-  const madeToolCalls = turn.tool.some((entry) => entry.kind === 'call');
+  const madeToolCalls = turn.tool.some((entry, at) => entry.kind === 'call' && !ownReports.has(at));
   let pendingCalls: ChatToolCall[] = [];
   const flushCalls = (): void => {
     if (pendingCalls.length > 0) {
@@ -257,6 +263,9 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
   let pendingPosthocId: string | null = null;
 
   for (const [at, entry] of turn.tool.entries()) {
+    if (ownReports.has(at)) {
+      continue;
+    }
     switch (entry.kind) {
       case 'call':
         if (isPosthocTasksCall(entry)) {

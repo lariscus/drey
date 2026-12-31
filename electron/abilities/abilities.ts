@@ -3,13 +3,13 @@
  * tools for connected programs. Nothing here calls an ability by itself.
  */
 import { raceSignal } from '../../shared/vault-tools';
-import type { AbilityAsk, AbilityChats, AbilityNewsList, AbilityOpened, AbilityOpener, AbilityOpenRequest, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
+import type { AbilityAsk, AbilityChats, AbilityNewsList, AbilityOpened, AbilityOpener, AbilityOpenRequest, AbilityOutcome, AbilityPress, AbilityPressed, AbilityRequest, AbilityState, AbilityThing, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
 import { AbilityRegistry, isIdOf, type RegisteredAbility, type RegistryPorts } from './ability-registry';
 import { chatCalls, type ChatCallPorts, type ChatCallRequest, type ChatCalls } from './ability-chat-calls';
 import { programTools, type ProgramPorts } from './ability-mcp';
 import { pressCard, type PressPorts } from './ability-press';
 import { mayReachWorld, pressedAway } from './ability-rule';
-import { STATE_LIMIT_MS, stateOf, thingOf, toldOf, type AbilityTextPorts } from './ability-texts';
+import { outcomeOf, STATE_LIMIT_MS, stateOf, thingOf, toldOf, type AbilityTextPorts } from './ability-texts';
 import { newsOf } from './ability-news';
 import { AbilityWaiting } from './ability-waiting';
 
@@ -74,6 +74,11 @@ export class Abilities {
   async news(request: AbilityRequest): Promise<readonly AbilityNewsList[]> {
     const speaking = this.registry.all().filter(({ ability }) => ability.things?.news !== undefined);
     return Promise.all(speaking.map(async (owner) => ({ ability: owner.ability.id, news: await newsOf(this.texts, owner, request) })));
+  }
+
+  async outcome(ability: string, id: string, request: AbilityRequest): Promise<AbilityOutcome | null> {
+    const owner = this.registry.find(ability);
+    return owner === null ? null : outcomeOf(this.texts, owner, id, request);
   }
 
   async thing(ability: string, id: string): Promise<AbilityThing | null> {

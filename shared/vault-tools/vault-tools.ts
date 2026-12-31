@@ -100,7 +100,8 @@ export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAU
 /** The tools that read and write a file as text. */
 const TEXT_TOOLS: ReadonlySet<string> = new Set(['vault_read', 'vault_edit', 'vault_write', 'vault_propose']);
 
-const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE].map((tool) => tool.name));
+/** The tools that change something in a vault. */
+export const CHANGING_TOOL_NAMES: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE].map((tool) => tool.name));
 
 export class VaultTools {
   constructor(private readonly deps: VaultToolDeps) {}
@@ -182,7 +183,7 @@ export class VaultTools {
       name: def.name,
       description: def.description,
       parameters: def.inputSchema,
-      ...(CHANGING.has(def.name) ? {} : { again: true as const }),
+      ...(CHANGING_TOOL_NAMES.has(def.name) ? {} : { again: true as const }),
     }));
   }
 
@@ -292,7 +293,7 @@ export class VaultTools {
     if (!this.allows(name, options)) {
       return fail(`Error: there is no tool "${name}".`);
     }
-    if (CHANGING.has(name) && this.deps.closing?.() === true) {
+    if (CHANGING_TOOL_NAMES.has(name) && this.deps.closing?.() === true) {
       return fail('Error: Drey is closing, so nothing is changed any more.');
     }
     const { deps } = this;

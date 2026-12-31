@@ -7,6 +7,7 @@
  */
 import type { AskFile, AskRequest } from '../shared/ask';
 import { documentLine } from '../shared/replay-user-turn.js';
+import { backMessage } from '../shared/own-answer.js';
 import { timeLine, zoneHere } from '../shared/time-line.js';
 import { namedOnly } from '../../../shared/conversation';
 import { drawingFormat } from '../../../shared/drawing/drawing-file';
@@ -124,6 +125,8 @@ export interface AskMessageParts {
   readonly questions?: string | null;
   /** ADR-0181: the texts of the skills he put on the message (`skillsBlock`); the history keeps them. */
   readonly skills?: string;
+  /** ADR-0227: what came back from the agents, as the turn's record keeps it (`reportsText`). */
+  readonly reports?: string;
 }
 
 /**
@@ -141,6 +144,9 @@ const GO_ON =
 export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts = {}): string {
   const naming = extras.naming ?? CARRIED;
   const time = timeLine(extras.at ?? null, zoneHere());
+  if (request.back !== undefined) {
+    return [...(time === null ? [] : [time]), backMessage(request.back, extras.reports ?? '')].join('\n\n');
+  }
   const parts = [...(time === null ? [] : [time]), `INSTRUCTION / QUESTION:\n${request.question.trim()}`];
   // req-810: the questions of her last turn's cards — answered or not — right after the message that holds the answers.
   if (extras.questions !== undefined && extras.questions !== null && extras.questions !== '') {

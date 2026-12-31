@@ -192,6 +192,9 @@ export function parseChatNote(noteText: string): ChatNoteView {
           if (news !== undefined) {
             turn.meta.news = news;
           }
+          if (typeof meta['back'] === 'string' && meta['back'] !== '') {
+            turn.meta.back = meta['back'];
+          }
           attachmentVaults = parseAttachmentVaults(meta['attachmentVaults']);
           nothingAttached = meta['attached'] === 0;
           const selection = parseSelection(meta['selection']);

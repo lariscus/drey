@@ -86,7 +86,7 @@ export interface AbilityAnswer extends AbilityText {
   readonly shows?: readonly string[];
   /**
    * SDK 1.277: things that bring the owner an answer later, because he asked for it with this call. Once your `news` lists
-   * one as `done`, Pia says it in the chat the call ran in.
+   * one as `done`, Pia says it in the chat the call ran in. SDK 1.284: and she answers him with their `outcome`.
    */
   readonly reports?: readonly string[];
   /** SDK 1.272: what this call did, in place of the tool's title in the step's row: `Read the changes`. */
@@ -216,6 +216,14 @@ export interface AbilityThings {
    * SDK 1.276: an {@link AbilityNewsUnknown} in the list says it of one thing. The five seconds are as for `state`.
    */
   news?(request: AbilityRequest): Promise<readonly (AbilityNews | AbilityNewsUnknown)[] | null>;
+  /**
+   * SDK 1.284 (ADR-0227): what came of a thing the owner ordered in a chat (`AbilityAnswer.reports`), whole, for the
+   * answer Pia then gives by herself: its report, why it failed or stopped, or what it waits for. Null: it is still at
+   * work, or you do not know yet. Read again whenever `onChange` tells. Once every thing he ordered with one message has
+   * an outcome, she answers, once. Judged like the answer of a tool; a plain string, and the five seconds, are as for
+   * `state`. Absent: nothing comes of it that she could read.
+   */
+  outcome?(id: string, request: AbilityRequest): Promise<string | AbilityText | null>;
 }
 
 /** SDK 1.276: you do not know yet what waits at this thing. What was said of it stays said, and nothing new is said of it. */

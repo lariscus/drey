@@ -195,7 +195,7 @@ const plugin: MainPluginModule = {
       abilities: ctx.abilities,
       readsOf: (chat, view) => chatEngine.readsOf(chat, view),
       noteReads: (chat, reads) => chatEngine.noteReads(chat, reads),
-      ran: (chat, done) => news.asked(chat, done),
+      ran: (chat, done, order) => news.asked(chat, done, order),
       changed: () => ctx.ipc.emit(THINGS_CHANGED),
       log: (message) => ctx.log(message, 'warn'),
     });
@@ -214,7 +214,7 @@ const plugin: MainPluginModule = {
     ctx.vault.onChanged((event) => void thingChats.changed(event));
     ctx.abilities.holdChats(thingChats);
 
-    const news = new PluginNews({
+    const news: PluginNews = new PluginNews({
       enabled: () => ctx.appConfig.get().llm.enabled,
       speaksUp: () => ctx.appConfig.get().assistant.speaksUp !== false,
       abilities: ctx.abilities,
@@ -232,6 +232,8 @@ const plugin: MainPluginModule = {
         ctx.ipc.emit(NEWS_TOLD, chat);
         away.look();
       },
+      answer: (chat, back, turn) => away.answerOwn(chat, back, turn),
+      reportTitle: (title) => ctx.i18n.t('assistant.news.report', { title }),
       log: (message) => ctx.log(message, 'warn'),
     });
     handleNews((channel, run) => ctx.ipc.handle(channel, run), news);
@@ -284,7 +286,7 @@ const plugin: MainPluginModule = {
       answers: (view) => chatEngine.answers(view),
       check: (as) => ctx.conversations.withProfile(as, () => Promise.resolve()),
     });
-    const away = new AwayChats({
+    const away: AwayChats = new AwayChats({
       model: () => {
         const { enabled, model, modelName } = ctx.appConfig.get({}).llm;
         const label = modelName ?? model ?? '';
@@ -299,6 +301,7 @@ const plugin: MainPluginModule = {
       cards: abilityCards,
       abilities: ctx.abilities,
       run: (turn, sink) => ctx.conversations.runRemote(ASSISTANT_RESPONDER_ID, turn, sink),
+      runOwn: (turn, sink) => ctx.conversations.runOwn(ASSISTANT_RESPONDER_ID, turn, sink),
       atDesk: (answer) => deskAnswers.run(answer),
       stop: (turnId) => ctx.conversations.stopRemote(turnId),
       book: new SentBook(ctx.config),
@@ -364,7 +367,7 @@ const plugin: MainPluginModule = {
         titles: ctx.conversations.titles,
         guides: () => ctx.guides.list(),
         abilitiesReachWorld: () => ctx.abilities.reachesWorld(),
-        abilityRan: (chat, done) => news.asked(chat, done),
+        abilityRan: (chat, done, order) => news.asked(chat, done, order),
         abilityStates: async (request) => ctx.abilities.states({ ...request, workspaceId: await turnWorkspace() }),
         thingsTold: async (things, request) => {
           const workspaceId = await turnWorkspace();

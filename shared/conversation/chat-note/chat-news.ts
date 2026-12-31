@@ -30,5 +30,8 @@ export function parseNews(raw: unknown): ChatNewsMeta[] | undefined {
   return news.length === 0 ? undefined : news;
 }
 
-/** Whether nobody asked for the turn: it answers nothing, and nothing before it counts as answered or followed by it. */
-export const isUnasked = ({ meta }: { readonly meta: { readonly news?: readonly ChatNewsMeta[] } }): boolean => meta.news !== undefined;
+/**
+ * Whether the turn came without a message of his: nothing before it counts as answered or followed by it. An answer she
+ * gives by herself (ADR-0227) that asks him something is what he answers next.
+ */
+export const isUnasked = ({ meta }: { readonly meta: { readonly news?: readonly ChatNewsMeta[]; readonly back?: string; readonly questions?: unknown } }): boolean => meta.news !== undefined || (meta.back !== undefined && meta.questions === undefined);

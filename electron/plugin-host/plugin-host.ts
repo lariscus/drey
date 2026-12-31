@@ -248,7 +248,7 @@ export interface PluginHostDeps {
   /** req-874 (ADR-0133): the base's title service, handed to every plugin as `ctx.conversations.titles`. */
   readonly conversationTitles: ConversationTitles;
   /** req-878 (ADR-0133): the base's responder registry behind `ctx.conversations.registerResponder`; absent in specs. */
-  readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'privacy' | 'runRemote' | 'cancel' | 'stopOf'>;
+  readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'privacy' | 'runDesk' | 'runRemote' | 'cancel' | 'stopOf'>;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
   /** The settings with the profile of the running turn over them; absent in specs. */
   readonly turnProfiles?: Pick<TurnProfiles, 'get' | 'as' | 'within' | 'mayUse' | 'lost'>;
@@ -308,6 +308,7 @@ function pluginAbilities(abilities: Abilities | undefined, pluginId: string, tra
     register: (ability) => (abilities === undefined ? () => undefined : track(abilities.register(pluginId, ability))),
     states: (request) => abilities?.states(request) ?? Promise.resolve([]),
     news: (request) => abilities?.news(request) ?? Promise.resolve([]),
+    outcome: (ability, thing, request) => abilities?.outcome(ability, thing, request) ?? Promise.resolve(null),
     press: (press) => abilities?.press(press) ?? Promise.resolve({ kind: 'refused', why: 'gone' }),
     pressedAway: (ask) => abilities?.pressedAway(ask) ?? false,
     thing: (ability, thing) => abilities?.thing(ability, thing) ?? Promise.resolve(null),
@@ -1243,6 +1244,7 @@ export class PluginHost {
           return track(this.deps.conversationTurns.register(responder, id));
         },
         runRemote: (responderId, turn, sink) => this.deps.conversationTurns?.runRemote(responderId, turn, sink, id) ?? Promise.resolve({ text: '', error: 'this Drey runs no turns' }),
+        runOwn: (responderId, turn, sink) => this.deps.conversationTurns?.runDesk(responderId, turn, sink, id) ?? Promise.resolve({ text: '', error: 'this Drey runs no turns' }),
         stopRemote: (turnId) => void this.deps.conversationTurns?.cancel(turnId),
         // SDK 1.199 (D-293): whether a chat of this plugin's target has read *Private* content.
         registerTargetPrivacy: (targetId, answer) => (this.deps.conversationTurns === undefined ? () => undefined : track(this.deps.conversationTurns.privacy.register(targetId, answer))),

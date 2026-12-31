@@ -12,6 +12,8 @@ import { AssistantResponder } from '../../plugins/assistant/main/assistant-respo
 import { AwayChats } from '../../plugins/assistant/main/away-chats';
 import { AwayProfiles } from '../../plugins/assistant/main/away-profiles';
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
+import { NewsBooks } from '../../plugins/assistant/main/news-books';
+import { PluginNews, TOGETHER_MS, TYPING_MS } from '../../plugins/assistant/main/plugin-news';
 import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
 import { SentBook } from '../../plugins/assistant/main/sent-book';
 import type { AwayRun } from '../../plugins/assistant/shared/away';
@@ -33,7 +35,7 @@ export interface AwayAsked {
 export type AwayScript = (asked: AwayAsked) => Promise<string>;
 
 const VAULTS = [{ id: 'v1', name: 'Home', path: 'E:/home', active: true, exists: true, chatsDir: 'chats' }];
-export { recorded, things, tool };
+export { recorded, things, TOGETHER_MS, tool, TYPING_MS };
 export const SECRET = 'The secret of the note.';
 
 export function awayWorld(ability: Partial<PluginAbility> = {}) {
@@ -71,7 +73,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     remove: async (path: string) => void files.delete(path),
   } as never);
   const script: { run: AwayScript } = { run: async () => 'Answer.' };
-  const seen = { calls: 0, windows: [] as string[], log: [] as string[], unread: [] as string[], runs: [] as readonly AwayRun[] };
+  const seen = { calls: 0, windows: [] as string[], log: [] as string[], unread: [] as string[], speaksUp: true, runs: [] as readonly AwayRun[] };
   /** The files of pictures, and whether the model sees any. */
   const pictures = { files: new Map<string, Uint8Array>(), see: true, vaults: new Set<string>() };
 
@@ -94,6 +96,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       templateTools: () => ({ specs: [spec('template_list')], names: new Set(['template_list']), run: async () => SECRET }),
       sentence: (key: string) => key,
       toolSpecs: (options) => toolsFor(options).merged,
+      abilityRan: (chat, done, order) => news.asked(chat, done, order),
       abilitiesReachWorld: () => double.host.reachesWorld(),
       abilityStates: (request) => double.host.states({ ...request, workspaceId: 'w1' }),
       thingsTold: async (things, request) => (await Promise.all(things.map(async ({ ability: of, id }) => ({ id, said: await double.host.told(of, id, { ...request, workspaceId: 'w1' }) })))).flatMap(({ id, said }) => (said === null ? [] : [{ id, said }])),
@@ -131,7 +134,24 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     const turns = new ConversationTurns({ judge: () => Promise.reject(new Error('no file')) } as unknown as AttachmentGate, () => undefined, (work) => work(), profiles);
     const door = new OwnerChatsDoor({ off: () => 'The Assistant is off in Drey', log: (message) => void seen.log.push(message) });
     const picker = new AwayProfiles({ profiles: () => mainSettingsOf(config).allProfiles, answers: (view) => engine.answers(view), check: (as) => profiles.within(as, async () => undefined) });
-    const away = new AwayChats({
+    const books = { get: async <T>(key: string) => structuredClone(kept.get(key)) as T, set: async (key: string, value: unknown) => void kept.set(key, structuredClone(value)) };
+    const news: PluginNews = new PluginNews({
+      enabled: () => config.llm.enabled,
+      speaksUp: () => seen.speaksUp,
+      abilities: double.host,
+      home: async () => ({ vaultId: 'v1', vaultIds: ['v1'], workspaceId: 'w1' }),
+      store,
+      newChat: () => ({ provider: 'openai-compat', model: 'm1' }),
+      turns: { mayReadPrivate: (chat) => engine.mayReadPrivate(chat), answering: (chat) => engine.answering(chat), between: (chat, write) => engine.between(chat, write), noteReads: (chat, reads) => engine.noteReads(chat, reads) },
+      books: new NewsBooks(books as never),
+      sentence: (why) => why,
+      told: ({ chat }) => void seen.windows.push(chat),
+      answer: (chat, back, turn) => away.answerOwn(chat, back, turn),
+      reportTitle: (title) => `Report: ${title}`,
+      log: (message) => void seen.log.push(message),
+    });
+    double.host.onChange(news.look);
+    const away: AwayChats = new AwayChats({
       answers: (view) => picker.of(view),
       profiles: () => picker.ofNewChat(),
       model: () => (config.llm.enabled ? { label: 'Sonnet' } : null),
@@ -139,9 +159,10 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       store,
       answering: (chat) => engine.answering(chat) !== null,
       news: { unread: async () => seen.unread, seen: async (chat) => void (seen.unread = seen.unread.filter((one) => one !== chat)) },
-      cards: new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), ran: () => undefined, changed: () => undefined, log: () => undefined }),
+      cards: new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), ran: (chat, done, order) => news.asked(chat, done, order), changed: () => undefined, log: () => undefined }),
       abilities: double.host,
       run: (turn, sink) => turns.runRemote('assistant', turn, sink, 'assistant'),
+      runOwn: (turn, sink) => turns.runDesk('assistant', turn, sink, 'assistant'),
       atDesk: ({ turnId, chat, text, answers }) => {
         const request = { question: text, note: null, extraFiles: [], images: [], chatPath: chat, noteKey: null, vaultIds: ['v1'], web: true, answers: [...answers], typed: true as const };
         return turns.runDesk('assistant', { turnId, conversation: { id: chat }, text, vaults: ['v1'], web: true, blocks: askBlocks(request) }, { delta: () => undefined, reasoning: () => undefined, step: () => undefined }, 'assistant');
@@ -157,7 +178,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
         },
         drop: async (path) => void pictures.files.delete(path),
       },
-      book: new SentBook({ get: async <T>(key: string) => structuredClone(kept.get(key)) as T, set: async (key: string, value: unknown) => void kept.set(key, structuredClone(value)) } as never),
+      book: new SentBook(books as never),
       told: ({ chat }) => void seen.windows.push(chat),
       sentence: (key, params) => (params === undefined ? key : `${key} ${params.path}`),
       log: (message) => void seen.log.push(message),
@@ -185,7 +206,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     const page: PluginOwnerChats = door.of('demo', track);
     page.onChange((event) => void events.push(event));
     const desk = (question: string, chatPath: string | null, more: Record<string, unknown> = {}) => away.follow('desk', chatPath, () => engine.ask({ question, note: null, extraFiles: [], images: [], chatPath, noteKey: null, vaultIds: ['v1'], web: true, ...more }, 'desk'));
-    return { page, door, desk, events, release, turns, engine, stop: (chat: string) => away.stop(chat) };
+    return { page, door, desk, news, events, release, turns, engine, stop: (chat: string) => away.stop(chat) };
   };
   return { ...double, config, files, kept, script, seen, ran, pictures, start, turns: (chat: string) => parseChatNote(files.get(chat)!).turns };
 }
