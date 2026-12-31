@@ -3,30 +3,17 @@ import type { AppSweepPorts } from './leftover-plan';
 import type { ProcessInfo, ShellSweepPorts } from './leftover-shells';
 import type { LostShellPorts } from './lost-shells';
 import { endArgs, wasEnded } from './process-end';
+import { listArgs, type Listing } from './process-listing';
+import { helperEnvironment } from './run-job/job-script';
 
 /**
  * The process facts the leftover proof needs (`leftover-shells.ts`), Windows only: a process's parent pid and
- * creation time through CIM, and the end of a listed process (`process-end.ts`). On Windows a process keeps its parent's pid after
+ * creation time (`process-listing.ts`), and the end of a listed process (`process-end.ts`). On Windows a process keeps its parent's pid after
  * that parent is gone, which is what lets "a child of the recorded host" be proven at all; elsewhere an orphan is
  * re-parented and the proof cannot be made, so every listing there is empty and nothing is ended.
  */
 
 const QUERY_TIMEOUT_MS = 30_000;
-
-function listScript(where: string): string {
-  return (
-    `ConvertTo-Json -Compress -InputObject @(Get-CimInstance Win32_Process${where} | Where-Object { $_.CreationDate } | ForEach-Object { ` +
-    `[pscustomobject]@{ pid = $_.ProcessId; parentPid = $_.ParentProcessId; name = $_.Name; ` +
-    `createdAt = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } })`
-  );
-}
-
-/** The children of `parents` (`themselves` too), or every process without them. */
-function powershellArgs(parents?: readonly number[], themselves = false): string[] {
-  const fields = themselves ? ['ParentProcessId', 'ProcessId'] : ['ParentProcessId'];
-  const where = parents === undefined ? '' : ` -Filter '${parents.flatMap((pid) => fields.map((field) => `${field}=${Math.trunc(pid)}`)).join(' OR ')}'`;
-  return ['-NoProfile', '-NonInteractive', '-Command', listScript(where)];
-}
 
 /** The listing's JSON; anything unreadable is no process. */
 export function parseProcessList(out: string): ProcessInfo[] {
@@ -44,6 +31,19 @@ export function parseProcessList(out: string): ProcessInfo[] {
   }
 }
 
+const options = (timeout: number) => ({ encoding: 'utf8' as const, windowsHide: true, timeout, maxBuffer: 16 * 1024 * 1024, env: helperEnvironment(process.env) });
+
+function listNow(listing: Listing, timeoutMs: number): string {
+  return execFileSync('powershell.exe', listArgs(listing), { ...options(timeoutMs), stdio: ['ignore', 'pipe', 'ignore'] });
+}
+
+/** The processes asked for; none when they could not be listed in time. */
+function list(listing: Listing, timeoutMs: number): Promise<ProcessInfo[]> {
+  return new Promise((resolve) => {
+    execFile('powershell.exe', listArgs(listing), options(timeoutMs), (error, stdout) => resolve(error === null ? parseProcessList(stdout) : []));
+  });
+}
+
 function usable(parents: readonly number[], platform: NodeJS.Platform): boolean {
   return platform === 'win32' && parents.length > 0;
 }
@@ -53,7 +53,7 @@ export function childrenOfSync(parents: readonly number[], platform: NodeJS.Plat
     return [];
   }
   try {
-    return parseProcessList(execFileSync('powershell.exe', powershellArgs(parents), { encoding: 'utf8', windowsHide: true, timeout: QUERY_TIMEOUT_MS }));
+    return parseProcessList(listNow({ parents }, QUERY_TIMEOUT_MS));
   } catch {
     return [];
   }
@@ -63,24 +63,16 @@ export function childrenOf(parents: readonly number[], platform: NodeJS.Platform
   if (!usable(parents, platform)) {
     return Promise.resolve([]);
   }
-  return new Promise((resolve) => {
-    execFile('powershell.exe', powershellArgs(parents), { encoding: 'utf8', windowsHide: true, timeout: QUERY_TIMEOUT_MS }, (error, stdout) => {
-      resolve(error === null ? parseProcessList(stdout) : []);
-    });
-  });
+  return list({ parents }, QUERY_TIMEOUT_MS);
 }
 
 /** How long the listing before a question to the owner may take: he waits for it. */
 const ASK_TIMEOUT_MS = 10_000;
 
 /** These processes and their children; null when they could not be listed. Windows only. */
-export function familyOf(parents: readonly number[]): Promise<ProcessInfo[] | null> {
-  return new Promise((resolve) => {
-    execFile('powershell.exe', powershellArgs(parents, true), { encoding: 'utf8', windowsHide: true, timeout: ASK_TIMEOUT_MS }, (error, stdout) => {
-      const found = error === null ? parseProcessList(stdout) : [];
-      resolve(found.length > 0 ? found : null);
-    });
-  });
+export async function familyOf(parents: readonly number[]): Promise<ProcessInfo[] | null> {
+  const found = await list({ parents, also: 'themselves' }, ASK_TIMEOUT_MS);
+  return found.length > 0 ? found : null;
 }
 
 /**
@@ -114,12 +106,12 @@ export const nodeShellSweepPorts: ShellSweepPorts = {
 /** The ports of the end at quit (`LostShells`), Windows only: one listing, one end for all, both bounded. */
 export const nodeLostShellPorts: LostShellPorts = {
   alive: (pid) => processAlive(pid),
-  processes(timeoutMs) {
-    if (process.platform !== 'win32') {
+  below(parents, timeoutMs) {
+    if (!usable(parents, process.platform)) {
       return [];
     }
     try {
-      return parseProcessList(execFileSync('powershell.exe', powershellArgs(), { encoding: 'utf8', windowsHide: true, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }));
+      return parseProcessList(listNow({ parents, also: 'below' }, timeoutMs));
     } catch {
       return [];
     }

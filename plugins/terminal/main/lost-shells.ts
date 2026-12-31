@@ -3,8 +3,8 @@ import type { SpawnedShell } from './pty-host-client';
 
 export interface LostShellPorts {
   alive(pid: number): boolean;
-  /** Every process now; none when the listing fails or takes longer. */
-  processes(timeoutMs: number): readonly ProcessInfo[];
+  /** Every process below these; none when the listing fails or takes longer. */
+  below(parents: readonly number[], timeoutMs: number): readonly ProcessInfo[];
   /** Ends exactly these processes, in one call; gives up waiting after `timeoutMs`. */
   end(processes: readonly ProcessInfo[], timeoutMs: number): void;
 }
@@ -70,7 +70,7 @@ export class LostShells {
     if (hosts.length === 0 || now() >= deadline) {
       return;
     }
-    const processes = ports.processes(deadline - now());
+    const processes = ports.below(hosts, deadline - now());
     const roots = hosts.flatMap((hostPid) => {
       const children = processes.filter((proc) => proc.parentPid === hostPid);
       return judgeChildren(lost, hostPid, false, children, APP_RULES).toEnd.map(({ proc }) => proc);
