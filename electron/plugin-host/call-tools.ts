@@ -313,7 +313,10 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
 
 /** The specs one call offers, by where each runs. */
 interface Offered {
+  /** The caller's own tools, those that come with a guide included. */
   readonly pluginNames: ReadonlySet<string>;
+  /** Those by the id of their guide; one that was read is gone from here. */
+  readonly guided: Map<string, readonly ToolSpec[]>;
   readonly vaultSpecs: readonly ToolSpec[];
   readonly repoSpecs: readonly ToolSpec[];
   readonly repos: ReturnType<NonNullable<ToolDeps['repoTools']>['repositories']>;
@@ -342,8 +345,8 @@ function noteWeb(errand: ErrandCall, name: string, call: { readonly argsJson: st
 }
 
 /** The plugin's own tools of the call, without one that takes the name of a tool of Drey's. */
-function ownTools(deps: ToolDeps, options: ChatOptions): ToolSpec[] {
-  return (options?.tools ?? []).filter((tool) => {
+function ownTools(deps: ToolDeps, tools: readonly ToolSpec[]): ToolSpec[] {
+  return tools.filter((tool) => {
     if (!DREY_TOOL_NAMES.has(tool.name)) {
       return true;
     }
@@ -369,8 +372,10 @@ function abilityCalls(deps: ToolDeps, options: ChatOptions, reader: CallReader, 
 
 /** The merge (the names of Drey's own tools are reserved; then the plugin's tools, the repositories, the groups, the external tools, the abilities). */
 function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault: { readonly options: VaultCallOptions; readonly bound: () => boolean; readonly foreign: () => readonly string[] }): Offered {
-  const pluginTools = ownTools(deps, options);
-  const pluginNames = new Set(pluginTools.map((tool) => tool.name));
+  const pluginTools = ownTools(deps, options?.tools ?? []);
+  const guided = new Map(Object.entries(options?.guidedTools ?? {}).map(([guide, tools]) => [guide, ownTools(deps, tools)]));
+  // A name that comes later is taken from the start.
+  const pluginNames = new Set([...pluginTools, ...[...guided.values()].flat()].map((tool) => tool.name));
   // req-817: offered only where the call reaches a vault or a file — the right's vaults count (decision 4).
   // ADR-0215: a message from a page outside Drey reaches no note, no code, no group and no server of his, whatever the caller says.
   const away = options?.away === true;
@@ -393,7 +398,7 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   const guideSpecs = options?.guides === true && (deps.guides?.list().length ?? 0) > 0 ? [guideReadSpec()] : [];
   const others = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...guideSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
   const abilities = abilityCalls(deps, options, reader, { vault: vault.options, bound: vault.bound, foreign: vault.foreign, taken: new Set([...others.map(({ name }) => name), ...DREY_TOOL_NAMES]), guides: guideSpecs.length > 0 });
-  return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, guideSpecs, abilities, merged: [...others, ...(abilities?.specs ?? [])] };
+  return { pluginNames, guided, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, guideSpecs, abilities, merged: [...others, ...(abilities?.specs ?? [])] };
 }
 
 /** Why a writing group's call does not run: never in a bound conversation, and after text from others only when the owner agrees. */
@@ -490,7 +495,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
     if (lost !== null) {
       return lost;
     }
-    if (tools.pluginNames.has(name) && options?.onToolCall !== undefined) {
+    if (tools.pluginNames.has(name) && offers(tools.merged, name) && options?.onToolCall !== undefined) {
       return options.onToolCall(name, argsJson, callSignal);
     }
     if (offers(tools.externalSpecs, name) && deps.assistantToolbox !== undefined) {
@@ -511,7 +516,11 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
     }
     if (deps.guides !== undefined && offers(tools.guideSpecs, name)) {
       const text = await deps.guides.read({ argsJson, vaultIds: guideVaults(options, vaultOptions), signal: callSignal ?? signal });
-      tools.merged.push(...(text.startsWith('Error:') ? [] : (tools.abilities?.afterGuide(guideAsked(argsJson)) ?? [])));
+      if (!text.startsWith('Error:')) {
+        const guide = guideAsked(argsJson);
+        tools.merged.push(...(tools.guided.get(guide) ?? []), ...(tools.abilities?.afterGuide(guide) ?? []));
+        tools.guided.delete(guide);
+      }
       return text;
     }
     if (tools.abilities?.has(name) === true) {

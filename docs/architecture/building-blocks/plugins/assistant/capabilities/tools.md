@@ -43,7 +43,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
 | `open` | [opens](#opening-what-you-ask-to-see) a file, a chat, a panel, a view or a settings page at once, and what a plugin adds | in an answer to your own message in the chat panel, not on the phone |
-| `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
+| `propose_view` | proposes an arrangement of panels as a card | in the chat panel, once the model has read the guide `views` in this chat |
 | `owner_skill_read` | reads the text of one of your [skills](#skills) in use, three at most for one answer | in the chat panel and in an errand, while a skill is in use |
 | `skill_draft` | makes the draft of a new skill and opens it | in the chat panel, unless writing is switched off |
 | `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, where templates lie, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
@@ -136,6 +136,7 @@ The instructions hold one line for each guide: its id, and for which task to rea
 | `manual` | the core | the user manual Drey ships, by chapter and section |
 | `tags` | Tags | the form of a tag, your prefixes, where a tag goes, the tags in use |
 | `tasks` | Tasks | the form of a task line |
+| `views` | the Assistant | what a view is and how to propose one; `propose_view` comes with it (`guidedTools`) |
 
 A plugin registers its guide with `ctx.guides`, and it goes when the plugin is switched off. `GuideRegistry` in the core keeps the list and the limits: a line of 120 characters, a list of 1,200, a text of 12,000, and five seconds to make it. A guide that fails answers with an error, and the turn goes on.
 

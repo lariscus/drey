@@ -76,8 +76,6 @@ export interface PromptTools {
   external?: { webSearch: boolean; webFetch: boolean; servers: boolean };
   /** `file_report`: a report is handed over, and the owner says where it goes. */
   report?: boolean;
-  /** req-746: `propose_view` — the owner's composer turn, with the facts of the views the host can draw. */
-  views?: boolean;
   /** req-810: `question` — a composer turn: Pia asks on a card under her answer. */
   question?: boolean;
   /** `needs_web`: the call cannot search the web, and an answer that lacked it can say so. */
@@ -185,9 +183,8 @@ function hasTools(input: SystemPromptInput): boolean {
     tools.vault !== undefined ||
     tools.review === true ||
     tools.tasks === true ||
-    tools.views === true ||
     tools.skillDraft === true ||
-    (input.away === true && tools.question === true) ||
+    tools.question === true ||
     tools.repos === true ||
     tools.external !== undefined
   );
@@ -332,11 +329,6 @@ function toolList(input: SystemPromptInput): string {
   if (tools.tasks === true) {
     lines.push(
       "- tasks_list: the owner's tasks. A question about tasks (open, done, due, overdue, by person, topic, tag or date) is answered from this tool; put the question's restriction into its arguments. It says nothing about what else a vault contains. The app shows the returned list itself: keep your text to a brief highlight.",
-    );
-  }
-  if (tools.views === true) {
-    lines.push(
-      '- propose_view: when the owner asks for a view, a layout or an arrangement of panels and documents, propose one. It shows on a card; the owner keeps it as a new view or discards it. For a change to a view that exists, propose a new one. Name panels and kinds its description lists, and files you read or found in this conversation. After a proposal, say in one sentence what it is for.',
     );
   }
   if (tools.question === true) {

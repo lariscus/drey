@@ -44,6 +44,7 @@ import { AssistantPromptLayers } from './assistant-prompt-layers';
 import { promptSources } from './prompt-sources';
 import { ensureLayerFile } from './ensure-layer-file';
 import { Opener, OpenRelay } from './open-tool';
+import { viewsGuide } from './views-guide.js';
 import { ViewRelay } from './view-tool';
 import { WindowCalls } from './window-calls';
 import { TurnManifestStore } from '../../../shared/node/turn-manifest-store';
@@ -256,6 +257,7 @@ const plugin: MainPluginModule = {
       handleReports((channel, run) => ctx.ipc.handle(channel, run), reports);
     }
 
+    ctx.guides.register(viewsGuide);
     // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
     const pictureCalls = new WindowCalls<boolean>('picture', false);
     // ADR-0223: an answer to her questions given in a window beside the chat goes out through a window's own turn.

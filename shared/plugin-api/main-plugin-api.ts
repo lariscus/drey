@@ -646,6 +646,12 @@ export interface MainChatOptions {
    */
   readonly tools?: readonly ToolSpec[];
   /**
+   * SDK 1.292: tools of the plugin's own that come once the model read a guide in this call, by the guide's id. For what is
+   * seldom asked for and long to describe. `onToolCall` runs them. A guide read in an earlier turn is the caller's to
+   * know: it then puts them into `tools`.
+   */
+  readonly guidedTools?: Readonly<Record<string, readonly ToolSpec[]>>;
+  /**
    * Runs one plugin tool call; the resolved text goes back to the model as
    * the tool result. The arguments were checked against the tool's
    * `parameters` before this runs (SDK 1.23). Report a failure as text

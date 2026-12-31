@@ -2,7 +2,7 @@
   "id": "assistant",
   "name": "Pia",
   "version": "1.0.0",
-  "requires": { "sdk": "1.257" },
+  "requires": { "sdk": "1.292" },
   "description": "Chat about your notes with a language model you choose. She answers beside the text, writes the changes you ask for, and proposes what she finds by herself.",
   "author": "Drey",
   "main": "main/index.js",

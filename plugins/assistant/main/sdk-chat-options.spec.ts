@@ -30,6 +30,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   onReasoning: noop,
   maxOutputTokens: 4096,
   tools: [],
+  guidedTools: {},
   onToolCall: () => Promise.resolve(''),
   maxToolRounds: 3,
   promptCache: true,

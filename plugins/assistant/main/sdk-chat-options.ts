@@ -38,6 +38,7 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.abilities !== undefined ? { abilities: options.abilities } : {}),
     ...(options?.toolGroups !== undefined ? { toolGroups: options.toolGroups } : {}),
     ...(options?.tools !== undefined ? { tools: options.tools } : {}),
+    ...(options?.guidedTools !== undefined ? { guidedTools: options.guidedTools } : {}),
     ...(options?.onToolCall !== undefined ? { onToolCall: options.onToolCall } : {}),
     ...(options?.maxToolRounds !== undefined ? { maxToolRounds: options.maxToolRounds } : {}),
     ...(options?.sessionRef !== undefined ? { sessionRef: options.sessionRef } : {}),

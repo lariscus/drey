@@ -44,6 +44,7 @@ For one call, pass `tools` and `onToolCall`:
 - Arguments are checked against your `parameters` before `onToolCall` runs, and small errors are repaired (`"5"` for a number). So declare `type`, `required` and `enum` honestly.
 - **A failure is a text that starts with `Error:`** and says how to correct the call: `Error: no note at "x.md". List the folder first.` The model, the loop and the screen recognise a failure by this prefix. A throw becomes such a text.
 - A result is cut after 20,000 characters. Return less yourself: a range or a limit, and a line on how to get the rest.
+- `guidedTools` holds tools for something seldom asked for, by the id of a [guide](#guides): they come once the model has read it in this call, and `onToolCall` runs them. If it was read in an earlier answer, put them into `tools`.
 - `maxToolRounds` limits the rounds; without it the user's setting counts. When they are used up, the model answers once more without tools, and the result has `toolBudgetExhausted`. `toolsDropped` means that the model does not take tools and answered without them.
 - A tool that waits for the user listens to the `signal` and rejects when it aborts.
 

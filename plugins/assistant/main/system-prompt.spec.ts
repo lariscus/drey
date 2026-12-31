@@ -364,15 +364,6 @@ describe('req-611 — the repository tools', () => {
     expect(withRepos).toContain(REPO_LINE);
     expect(withRepos).toContain(TOOL_RULES);
   });
-
-  it('req-746: names propose_view only when it is attached, and says she changes no view that exists', () => {
-    const text = prompt({ tools: { views: true } });
-    expect(text).toContain('You can call these tools');
-    expect(text).toContain('- propose_view: when the owner asks for a view');
-    expect(text).toContain('For a change to a view that exists, propose a new one');
-    expect(prompt({ tools: {} })).not.toContain('propose_view');
-  });
-
 });
 
 describe('plain writing in the document chat (req-973)', () => {
