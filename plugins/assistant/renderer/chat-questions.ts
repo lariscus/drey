@@ -9,6 +9,7 @@
 import type { DecisionCardHandle, DecisionCardView, DreyPluginApi, QuestionAnswer, QuestionCardView } from '../../../shared/plugin-api/renderer';
 import { answerMessage, draftOfQuestion, type ChatAnswerMeta, type ChatQuestionMeta } from '../shared/chat-question.js';
 import { askFaultsOf } from '../../../shared/cards';
+import { optionPictureUrl } from '../../../shared/pictures';
 import { el } from './dom.js';
 
 type CardApi = Pick<DreyPluginApi, 'i18n'> & { readonly ui: Pick<DreyPluginApi['ui'], 'createDecisionCard' | 'createQuestionCard'> };
@@ -46,7 +47,9 @@ export type CardState = 'open' | 'answered' | 'closed';
 export function questionView(question: ChatQuestionMeta, key: string): DecisionCardView {
   const draft = draftOfQuestion(question);
   const returns = question.form?.returns;
-  return { ...draft, key, ...(returns === undefined ? {} : { incomplete: { faults: askFaultsOf(draft), returns } }) };
+  const pictures = question.form?.pictures ?? [];
+  const options = draft.options.map((option, at) => (pictures[at] ? { ...option, picture: optionPictureUrl(pictures[at]) } : option));
+  return { ...draft, options, key, ...(returns === undefined ? {} : { incomplete: { faults: askFaultsOf(draft), returns } }) };
 }
 
 function answeredView(question: ChatQuestionMeta, { ticks, own }: ChatAnswerMeta): QuestionCardView {

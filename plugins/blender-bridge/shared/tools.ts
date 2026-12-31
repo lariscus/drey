@@ -23,7 +23,6 @@ export const BLENDER_TOOLS: readonly ToolSpec[] = [
   {
     name: TOOL.sceneInfo,
     description: 'The open Blender file: its scenes (objects, camera, render engine), the active scene, its cameras and the selected objects, with the rules and notes of his project. Call it first.',
-    again: true,
     parameters: obj({}),
   },
   {
@@ -48,7 +47,6 @@ export const BLENDER_TOOLS: readonly ToolSpec[] = [
   {
     name: TOOL.propsGet,
     description: "The scene's switches: properties of type bool, int, float and enum, with their current values, labels and enum choices (the project file adds labels).",
-    again: true,
     parameters: obj({ scene: { type: 'string', description: 'Scene name; default the active scene.' } }),
   },
   {

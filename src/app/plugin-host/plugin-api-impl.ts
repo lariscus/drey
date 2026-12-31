@@ -95,6 +95,7 @@ import { createQuestionCard } from '@cards/question-card';
 import { createPlanCard } from '@cards/plan-card';
 import type { HighlightStyle } from '@codemirror/language';
 import { WindowChromeService } from '../titlebar';
+import { ImageLightboxService } from '../image-viewer';
 import { EditorExtensionRegistry } from './editor-extension-registry.service';
 import { FrontmatterViewRegistry } from './frontmatter-view-registry.service';
 import { FileOpenerRegistry } from '../services/file-opener-registry.service';
@@ -148,6 +149,7 @@ export class PluginApiFactory {
   /** req-891: what each board keeps for the window's life (scroll, filters), per board id, over new mounts. */
   private readonly boardMemories = createBoardMemories();
   private readonly windowChrome = inject(WindowChromeService);
+  private readonly lightbox = inject(ImageLightboxService);
   private readonly settings = inject(SettingsService);
   private readonly overlayGuard = inject(OverlayGuardService);
   private readonly leaveGuards = inject(LeaveGuardService);
@@ -676,7 +678,7 @@ export class PluginApiFactory {
         pickColor: (options) => this.pickers.pickColor(options),
         // req-895: the one question card, its words from the host's catalog.
         createQuestionCard: (view, callbacks) => createQuestionCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name, size) => createIconElement(name, size) }, callbacks),
-        createDecisionCard: (view, callbacks, begun) => createDecisionCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name, size) => createIconElement(name, size) }, callbacks, begun),
+        createDecisionCard: (view, callbacks, begun) => createDecisionCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name, size) => createIconElement(name, size), enlarge: (src) => this.lightbox.open(src) }, callbacks, begun),
         // req-896: the one plan card, its words from the catalog and its icons the host's.
         createPlanCard: (view, callbacks) => createPlanCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name) => createIconElement(name) }, callbacks),
         createCommentList: (spec) => {

@@ -6,6 +6,7 @@
  */
 import type { AbilityDone } from '../../../shared/plugin-api';
 import type { ChatCardEntry, ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
+import { pictureAsked } from '../../../shared/pictures';
 import { ENDING, isAccessRefusal, pathsIn } from '../../../shared/vault-tools';
 
 /** A file as the entry names it. */
@@ -157,6 +158,13 @@ const log = repository((lines, { args, vault, folders }) => {
 /** A proposed view: the documents of its columns. */
 const viewed: Finder = ({ args }) => pathsIn(args['layout']).map(guess);
 
+/** A question: the picture files beside its answers. */
+const pictured: Finder = ({ args }) =>
+  (Array.isArray(args['options']) ? args['options'] : []).flatMap((option: unknown): ToolFile[] => {
+    const asked = pictureAsked(textArg(objectOf(option), 'picture'));
+    return asked === null ? [] : [asked.vault === undefined ? guess(asked.path) : { path: asked.path, vault: asked.vault, of: 'name', loose: true }];
+  });
+
 /** A tool that holds nothing of the vaults' files, or what is judged elsewhere. */
 const none: Finder = () => [];
 
@@ -211,7 +219,7 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['web_tabs_list', none],
   ['web_tab_read', none],
   ['web_tab_use', none],
-  ['question', none],
+  ['question', pictured],
   ['needs_web', none],
   ['crew_request', none],
   ['journal_read', ({ answer }) => (answer.startsWith('Journal of ') ? [{ path: '', daily: true, of: 'folder' }] : [])],

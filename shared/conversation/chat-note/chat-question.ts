@@ -7,6 +7,7 @@
  */
 
 import type { DecisionDraft, DecisionOption } from '../../cards';
+import { optionPicturesOf, type OptionPicture } from '../../pictures';
 
 /** What the card says around the question; a part she left out is absent. */
 export interface ChatQuestionForm {
@@ -16,6 +17,8 @@ export interface ChatQuestionForm {
   readonly ifNothing?: string;
   /** Why somebody would pick each answer, in the order of `options`; '' where she gave none. */
   readonly reasons: readonly string[];
+  /** The picture of each answer, in the order of `options`; absent: none has one. */
+  readonly pictures?: readonly (OptionPicture | null)[];
   /** The card was shown with gaps, after it went back to her this many times. */
   readonly returns?: number;
 }
@@ -76,7 +79,8 @@ function parseForm(raw: unknown): ChatQuestionForm | null | undefined {
   }
   const { title, about, ifNothing, reasons, returns } = raw;
   const sound = [title, about, ifNothing].every(isText) && Array.isArray(reasons) && reasons.every((reason) => typeof reason === 'string') && (returns === undefined || Number.isInteger(returns));
-  return sound ? ({ title, about, ifNothing, reasons, returns } as ChatQuestionForm) : null;
+  const pictures = optionPicturesOf(raw['pictures']);
+  return sound ? ({ title, about, ifNothing, reasons, ...(pictures === undefined ? {} : { pictures }), returns } as ChatQuestionForm) : null;
 }
 
 /** The questions a meta comment holds; undefined when it holds none, or a mangled list. */

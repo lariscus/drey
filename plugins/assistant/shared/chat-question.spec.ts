@@ -33,6 +33,11 @@ describe('the questions of her turn and the answers of his, as the note holds th
     const gaps = { q: 'And now?', options: [], form: { reasons: [], returns: 2 } };
     expect(parseQuestions([whole, gaps, KEEPER])).toEqual([whole, gaps, KEEPER]);
     expect(parseQuestions([{ ...KEEPER, form: { about: 7, reasons: [] } }])).toBeUndefined();
+    const picture = { vaultId: 'v1', path: 'drafts/a b.png' };
+    const pictured = { ...KEEPER, form: { reasons: ['Fair.', ''], pictures: [picture, null] } };
+    expect(parseQuestions([pictured])).toEqual([pictured]);
+    // A mangled picture is none; the question stays.
+    expect(parseQuestions([{ ...pictured, form: { reasons: ['Fair.', ''], pictures: [picture, { vaultId: 'a/../b', path: 'x.png' }] } }])).toEqual([pictured]);
     expect(draftOfQuestion(whole)).toEqual({
       title: KEEPER.q,
       question: KEEPER.q,

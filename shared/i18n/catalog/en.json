@@ -1032,6 +1032,8 @@
   "cards.question.show_all": "Show the whole question",
   "cards.decision.own": "Comment, or your own answer",
   "cards.decision.if_nothing": "If you do nothing",
+  "cards.decision.picture": "Show {name} larger",
+  "cards.decision.picture_gone": "This picture is no longer there.",
   "cards.decision.stakes": "{level, select, low {Low risk} high {High risk} other {Medium risk}}",
   "cards.decision.until": "Wanted by {day}.",
   "cards.decision.until_why": "Wanted by {day}: {why}",
