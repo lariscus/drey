@@ -57,7 +57,7 @@ test('a model of a plugin is picked, reads a note, and deletes one only on his c
   const button = page.locator('.assistant-panel .model-btn').first();
   await button.click();
   await expect(row(page, 'Reader 1 · Script')).toContainText('Test account', { timeout: 30_000 });
-  await expect(row(page, 'Talker 1 · Script')).toContainText('No PDF files: it takes pictures only');
+  await expect(row(page, 'Talker 1 · Script')).toContainText('No PDF, Word or Excel files: it takes pictures only');
   await expect(row(page, 'Reader 2 · Script')).toHaveAttribute('aria-disabled', 'true');
   await shot(page, 'menu');
   await row(page, 'Reader 1 · Script').click();

@@ -4,6 +4,7 @@ import { ViewService } from '../views';
 import { WorkspaceService, WorkspaceStatesService } from '../workspace';
 import { Rail } from './rail';
 import { RailService } from './rail.service';
+import { RAIL_ITEM_PITCH } from './rail-layout';
 import { workspaceListHeight } from './rail-workspaces-layout';
 
 const NAMES = ['Drey', 'Kitchen planner', 'Travel blog', 'Garden', 'Recipes', 'Home lab', 'Photo archive'];
@@ -76,7 +77,8 @@ describe('the workspaces in the rail', () => {
     show(7);
     expect(root().querySelectorAll('app-rail-workspaces > .arrow')).toHaveLength(2);
     expect(arrow('down')).toBeNull();
-    size(32 + workspaceListHeight(3));
+    // The plus, one action, room for three.
+    size(RAIL_ITEM_PITCH + 32 + workspaceListHeight(3));
     expect(root().querySelectorAll('[data-rail-item]')).toHaveLength(1);
     expect(root().querySelector('.rb.more')).toBeNull();
     expect(root().querySelector<HTMLElement>('.tiles')?.style.height).toBe('104px');
