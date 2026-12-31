@@ -73,7 +73,7 @@ export class TopicTaskList {
       shown,
       text: taskText(shown.task, topic),
       priority: shown.task.priority === null ? null : PRIORITIES[shown.task.priority],
-      due: shown.task.due === null ? null : dueLabel(this.i18n, shown.task.due, now),
+      due: shown.task.due === null ? null : dueLabel(this.i18n, shown.task.due, now, shown.task.remind),
     }));
   });
   protected readonly more = computed(() => this.session().tasks().length - this.rows().length);

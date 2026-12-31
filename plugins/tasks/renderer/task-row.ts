@@ -4,13 +4,14 @@ import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { Mark } from '../shared/task-line.js';
 import type { TaskRecord } from '../shared/tasks.js';
 import { button, el } from './dom.js';
-import { anchorBelow, drawMark, markClass, openPicker } from './marks.js';
+import { anchorBelow, dayOf, drawMark, markClass, openPicker } from './marks.js';
 import type { TaskList } from './task-list.js';
 
-/** One task: the checkbox, the title that opens its line, and a line of kind, due date, priority and heading. */
+/** One task: the checkbox, the title that opens its line, and a line of kind, reminder, due date, priority and heading. */
 export function taskRow(api: DreyPluginApi, list: TaskList, task: TaskRecord): HTMLElement {
   const t = api.i18n.t;
   const { path, line, vaultId, done, due, priority, heading } = task;
+  const remind = task.remind ?? null;
   const box = asPart(button('find-task-box', () => void list.change(task, { kind: 'done', done: !done })));
   box.setAttribute('role', 'checkbox');
   box.setAttribute('aria-checked', String(done));
@@ -28,7 +29,8 @@ export function taskRow(api: DreyPluginApi, list: TaskList, task: TaskRecord): H
   };
   const parts = [
     ...(task.kind === 'tag' ? [el('span', 'find-task-kind', t('tasks.panel.task.kind_tag'))] : []),
-    ...(due === null ? [] : [badge({ kind: 'due', due })]),
+    ...(remind === null ? [] : [badge({ kind: 'remind', remind })]),
+    ...(due === null || (remind !== null && due === dayOf(remind)) ? [] : [badge({ kind: 'due', due })]),
     ...(priority === null ? [] : [badge({ kind: 'priority', priority })]),
     ...(heading === null ? [] : [el('span', 'find-task-heading', heading)]),
   ];

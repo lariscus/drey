@@ -123,14 +123,14 @@ The `Editor` component looks at how the address begins:
 | The link | What happens |
 |---|---|
 | `http:`, `https:`, `mailto:`, a bare `www.…` or mail address | Your browser or mail program opens, without a question |
-| `file:` to an Office document or a mail file | Opens in its own program, without a question |
+| `file:` to an Office document, a mail file or a calendar file | Opens in its own program, without a question |
 | `file:` to any other type, such as a program or a script | Refused with a message |
 | `file://server/share/…` | Refused, because opening it would make your computer contact that server. A drive letter that stands for a share works like a local drive |
 | Only a `#heading` | The cursor goes to that heading of the note itself. If there is none, nothing happens |
 | Any other scheme, `//…` | Nothing happens |
 | Everything else | A path from the folder of the note |
 
-For a path, `resolveVaultLink` finds the file. Everything from `#` or `?` on is cut off for the search, and `%20` is read as a space. If the path has an ending, Drey tries it as it is and then with `.md`. Without an ending it tries `.md` first. A path that climbs out of the vault leads nowhere. A missing file is reported and never created. A heading or a PDF page behind the `#` is reached as in a wiki link. A link without one leaves a tab that is already open where it is. Office documents open in their own program ([why](../../../09_architecture_decisions/0066-office-documents-open-in-their-own-program.md)), pictures and PDFs in a tab.
+For a path, `resolveVaultLink` finds the file. Everything from `#` or `?` on is cut off for the search, and `%20` is read as a space. If the path has an ending, Drey tries it as it is and then with `.md`. Without an ending it tries `.md` first. A path that climbs out of the vault leads nowhere. A missing file is reported and never created. A heading or a PDF page behind the `#` is reached as in a wiki link. A link without one leaves a tab that is already open where it is. Office documents, mail files and calendar files open in their own program ([why](../../../09_architecture_decisions/0066-office-documents-open-in-their-own-program.md)), pictures and PDFs in a tab.
 
 The window itself never leaves Drey, whatever a link says. Two guards see to that, `installLinkNavigationGuard` in the window and `isAllowedNavigation` in the main process. The second lets the window load only Drey's own start page.
 

@@ -5,6 +5,7 @@
   "tasks.settings.reminders_desc": "Once a day, a notification counts the open tasks due today or overdue.",
   "tasks.menu.toggle_done.keys": "Ctrl Enter",
   "tasks.menu.toggle_done": "Toggle task done",
+  "tasks.reminder.missed": "Was due {at}",
   "tasks.reminder.due_title": "Tasks due today",
   "tasks.reminder.overdue_title": "Overdue tasks",
   "tasks.reminder.both": "{today} due today, {overdue} overdue",
@@ -17,6 +18,8 @@
   "tasks.complete.pick_date": "Pick a date…",
   "tasks.complete.calendar": "calendar",
   "tasks.complete.remove_due": "Remove due date",
+  "tasks.complete.in_an_hour": "In an hour",
+  "tasks.complete.remove_remind": "Remove reminder",
   "tasks.priority.normal": "Normal (remove priority)",
   "tasks.panel.title": "Tasks",
   "tasks.panel.command": "Show tasks",
@@ -47,5 +50,6 @@
   "tasks.panel.task.mark_done": "Mark done",
   "tasks.panel.task.mark_not_done": "Mark not done",
   "tasks.panel.task.change_due": "Change due date ({due})",
+  "tasks.panel.task.change_remind": "Change the day of the reminder ({at})",
   "tasks.panel.task.change_priority": "Change priority ({priority})"
 }

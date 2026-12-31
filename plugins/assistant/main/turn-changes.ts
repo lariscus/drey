@@ -2,6 +2,7 @@
  * What the tools of one turn did to the notes, for the record the chat keeps: per note the sections, and, where the text
  * before is kept as a step, how many places the step has. The count comes from the texts, never from the model.
  */
+import { externalDocumentExtension } from '../../../shared/external-document';
 import { parseSkill, SKILL_FILE } from '../../../shared/skills';
 import { shownChange, withWrite, type ChangeStep } from '../../../shared/change-steps';
 import type { ChatToolEntry } from '../shared/chat-note.js';
@@ -18,7 +19,7 @@ export interface TurnChange {
   readonly record?: string;
   /** Of a drawing, counted by the tool: its texts are no lines. */
   readonly places?: number;
-  /** The Assistant made the note with this change. */
+  /** The Assistant made the note with this change, so the answer has a line for it. */
   readonly created?: true;
 }
 
@@ -56,7 +57,8 @@ export class TurnChanges {
     return [...this.notes.values()].flatMap(({ changes, steps, drawn }): ChatToolEntry[] => {
       const { vaultId, path, created } = changes[0]!;
       const named = nameIn(changes[changes.length - 1]!);
-      if (created === true) {
+      // A file that opens in another program has its line too: from there the owner opens it.
+      if (created === true || (externalDocumentExtension(path) !== null && changes[0]!.step === undefined)) {
         return [{ kind: 'written', path, sections: [], vault: vaultId, created: true, ...named }];
       }
       const drawings = [...drawn].map(([record, places]) => ({ kind: 'written' as const, path, sections: [], vault: vaultId, record, places }));

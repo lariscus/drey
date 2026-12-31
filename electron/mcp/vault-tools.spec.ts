@@ -235,6 +235,7 @@ describe('VaultTools — what a caller is offered', () => {
       'vault_write',
       'vault_move',
       'vault_delete',
+      'vault_calendar_file',
       'tasks_list',
     ]);
   });

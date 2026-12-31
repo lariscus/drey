@@ -13,7 +13,12 @@ export function dueState(due: string): DueState {
 }
 
 /** The class of a mark's colour. */
-export const markClass = (mark: Mark): string => (mark.kind === 'due' ? dueState(mark.due) : `prio-${mark.priority}`);
+export const markClass = (mark: Mark): string =>
+  mark.kind === 'priority' ? `prio-${mark.priority}` : dueState(mark.kind === 'due' ? mark.due : dayOf(mark.remind));
+
+/** The day of a reminder; what follows it is the time. */
+export const dayOf = (remind: string): string => remind.slice(0, 10);
+const timeOf = (remind: string): string => remind.slice(11);
 
 const priorityName = (api: DreyPluginApi, priority: TaskPriority): string =>
   api.i18n.lookup(`tasks.panel.priority.${priority}`);
@@ -29,12 +34,16 @@ function shortDue(due: string, locale: string): string {
   }).format(new Date(year, month - 1, day));
 }
 
+/** `Today`, else the day. */
+export const dayName = (api: DreyPluginApi, day: string): string =>
+  dueState(day) === 'today' ? api.i18n.t('tasks.panel.due.today') : shortDue(day, api.i18n.locale);
+
 /** The short text of a mark; for a date it depends on today. */
 export function markName(api: DreyPluginApi, mark: Mark): string {
   if (mark.kind === 'priority') {
     return priorityName(api, mark.priority);
   }
-  return dueState(mark.due) === 'today' ? api.i18n.t('tasks.panel.due.today') : shortDue(mark.due, api.i18n.locale);
+  return mark.kind === 'due' ? dayName(api, mark.due) : `${dayName(api, dayOf(mark.remind))} ${timeOf(mark.remind)}`;
 }
 
 /** Draws a mark into a badge: its icon, its text, and what a click does. */
@@ -44,10 +53,20 @@ export function drawMark<E extends HTMLElement>(api: DreyPluginApi, badge: E, ma
   badge.title =
     mark.kind === 'due'
       ? t('tasks.panel.task.change_due', { due: mark.due })
-      : t('tasks.panel.task.change_priority', { priority: name });
+      : mark.kind === 'remind'
+        ? t('tasks.panel.task.change_remind', { at: mark.remind })
+        : t('tasks.panel.task.change_priority', { priority: name });
   badge.setAttribute('aria-label', badge.title);
   badge.append(
-    api.ui.icon(mark.kind === 'due' ? 'calendar' : mark.priority === 'low' ? 'arrow-down' : 'arrow-up'),
+    api.ui.icon(
+      mark.kind === 'due'
+        ? 'calendar'
+        : mark.kind === 'remind'
+          ? 'bell'
+          : mark.priority === 'low'
+            ? 'arrow-down'
+            : 'arrow-up',
+    ),
     el('span', '', name),
   );
   return badge;
@@ -72,6 +91,15 @@ export function openPicker(
   closeMenu();
   if (mark.kind === 'due') {
     api.ui.pickDate({ anchor, value: mark.due, onCommit: (due) => commit({ kind: 'due', due }) });
+  } else if (mark.kind === 'remind') {
+    // Another day at the same time; the time itself is text in the note.
+    const { remind } = mark;
+    api.ui.pickDate({
+      anchor,
+      value: remind === null ? null : dayOf(remind),
+      onCommit: (day) =>
+        commit({ kind: 'remind', remind: day === null || remind === null ? null : `${day} ${timeOf(remind)}` }),
+    });
   } else {
     openPriorityMenu(api, anchor, (priority) => commit({ kind: 'priority', priority }));
   }

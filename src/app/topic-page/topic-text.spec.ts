@@ -23,6 +23,7 @@ describe('the labels of the topic page', () => {
       { text: 'Today', state: 'today' },
       { text: 'Jan 4, 2027', state: 'later' },
     ]);
+    expect(['2026-12-24 17:00', '2026-12-20 09:00'].map((remind) => dueLabel(texts, '2026-12-24', NOW, remind).text)).toEqual(['Today 17:00', 'Today']);
   });
 
   it('leaves the topic itself out of a task, and no other tag', () => {

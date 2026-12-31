@@ -1,18 +1,21 @@
 /**
  * One task line: a list item with a box, or any other line with `#task`. Its marks are those of the Tasks plugin for
- * Obsidian, so both programs read and write the same notes. The words `due:` and `done:` come from imported meeting
- * notes: they are read and taken off, never written.
+ * Obsidian, and that of a reminder is its Reminder plugin's, so both programs read and write the same notes. The words
+ * `due:` and `done:` come from imported meeting notes: they are read and taken off, never written.
  */
 import { formatDate } from '../../../shared/timestamp.js';
 
 export type TaskPriority = 'highest' | 'high' | 'low';
 
-/** A due date or a priority on a task. */
+/** A due date, a reminder (`YYYY-MM-DD HH:MM`) or a priority on a task. */
 export type Mark =
-  { readonly kind: 'due'; readonly due: string } | { readonly kind: 'priority'; readonly priority: TaskPriority };
+  | { readonly kind: 'due'; readonly due: string }
+  | { readonly kind: 'remind'; readonly remind: string }
+  | { readonly kind: 'priority'; readonly priority: TaskPriority };
 /** The mark a task gets, or null to take it off. */
 export type MarkChange =
   | { readonly kind: 'due'; readonly due: string | null }
+  | { readonly kind: 'remind'; readonly remind: string | null }
   | { readonly kind: 'priority'; readonly priority: TaskPriority | null };
 export type TaskChange = MarkChange | { readonly kind: 'done'; readonly done: boolean };
 
@@ -43,12 +46,19 @@ const markForm = (source: string): MarkForm => ({
 const DAY = String.raw`(\d{4}-\d{2}-\d{2})`;
 const DUE = markForm(String.raw`📅[ \t]+${DAY}`);
 const DUE_WORD = markForm(String.raw`due:[ \t]*${DAY}`);
+const REMIND = markForm(String.raw`⏰\uFE0F?[ \t]+(\d{4}-\d{2}-\d{2}[ \t]+(?:[01]?\d|2[0-3]):[0-5]\d)`);
 /** Other programs may write the sign with a variation selector. */
 const COMPLETED = markForm(String.raw`✅\uFE0F?[ \t]+${DAY}`);
 const DONE_WORD = markForm(String.raw`done:[ \t]*${DAY}`);
 const PRIORITY = markForm(`([${Object.values(GLYPHS).join('')}])`);
 
 const valueOf = (line: string, form: MarkForm): string | null => form.on.exec(line)?.[2] ?? null;
+/** `2026-10-14 9:00` with the hour in two digits, so that reminders sort as text. */
+function momentIn(value: string): string {
+  const [day, time] = value.split(/[ \t]+/) as [string, string];
+  return `${day} ${time.padStart(5, '0')}`;
+}
+
 const levelOf = (glyph: string | null): TaskPriority | null =>
   PRIORITIES.find((level) => GLYPHS[level] === glyph) ?? null;
 /** One form after the other: of two marks side by side, the second lends its gap to the first. */
@@ -71,11 +81,15 @@ export function readTaskLine(line: string) {
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
   const doneWord = valueOf(words, DONE_WORD);
+  const at = valueOf(words, REMIND);
+  const remind = at === null ? null : momentIn(at);
   return {
-    text: takeOff(words, [DUE, DUE_WORD, DONE_WORD, COMPLETED, PRIORITY]).trim(),
+    text: takeOff(words, [DUE, DUE_WORD, REMIND, DONE_WORD, COMPLETED, PRIORITY]).trim(),
     done: doneWord !== null || (box === null ? DONE_TAG.test(line) : box[2] !== ' '),
     kind: box === null ? ('tag' as const) : ('checkbox' as const),
-    due: valueOf(words, DUE) ?? valueOf(words, DUE_WORD),
+    // A reminder says the day as well.
+    due: valueOf(words, DUE) ?? valueOf(words, DUE_WORD) ?? remind?.slice(0, 10) ?? null,
+    remind,
     priority: levelOf(valueOf(words, PRIORITY)),
     completed: valueOf(words, COMPLETED) ?? doneWord,
   };
@@ -84,7 +98,7 @@ export function readTaskLine(line: string) {
 /** Where a mark stands on its line; `to` is exclusive. */
 export type PlacedMark = Mark & { readonly from: number; readonly to: number };
 
-/** The due dates and priorities on a task line, left to right. */
+/** The due dates, reminders and priorities on a task line, left to right. */
 export function marksOf(line: string): PlacedMark[] {
   if (!isTaskLine(line)) {
     return [];
@@ -99,6 +113,7 @@ export function marksOf(line: string): PlacedMark[] {
   return [
     ...find(DUE, due),
     ...find(DUE_WORD, due),
+    ...find(REMIND, (value) => ({ kind: 'remind', remind: momentIn(value) })),
     ...find(PRIORITY, (glyph) => ({ kind: 'priority', priority: levelOf(glyph)! })),
   ].sort((a, b) => a.from - b.from);
 }
@@ -107,6 +122,9 @@ export function marksOf(line: string): PlacedMark[] {
 export function markText(change: MarkChange): string | null {
   if (change.kind === 'due') {
     return change.due === null ? null : `📅 ${change.due}`;
+  }
+  if (change.kind === 'remind') {
+    return change.remind === null ? null : `⏰ ${change.remind}`;
   }
   return change.priority === null ? null : GLYPHS[change.priority];
 }
@@ -132,6 +150,9 @@ export function changeTaskLine(line: string, change: TaskChange): string {
     return change.due === null || new RegExp(`^${DAY}$`).test(change.due)
       ? setMark(line, [DUE, DUE_WORD], markText(change))
       : line;
+  }
+  if (change.kind === 'remind') {
+    return setMark(line, [REMIND], markText(change));
   }
   return change.kind === 'priority' ? setMark(line, [PRIORITY], markText(change)) : setDone(line, change.done);
 }

@@ -191,7 +191,7 @@ describe('the answers to a model', () => {
 
   it('and a guide that tells how a task is written', async () => {
     const { guide } = await new FakeDrey().startMain();
-    expect([guide.id, guide.when]).toEqual(['tasks', 'how a task is written in a note: box, due date, priority, done']);
+    expect([guide.id, guide.when]).toEqual(['tasks', 'how a task or a reminder ("remind me at five") is written in a note: box, due date, time, priority, done']);
     expect(String(await guide.text({} as never))).toMatch(
       /^# Tasks\n[^]*- \[ \] Clarify image rights with the editor 📅 2026-10-14 ⏫[^]*leave its words as they are\.$/,
     );

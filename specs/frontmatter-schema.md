@@ -92,6 +92,12 @@ updated: '2026-09-05T14:32:00'
   `#task/id:` scheme, they carry no opaque ids, and notes remain fully
   interoperable with Obsidian's Tasks plugin. Grammar:
   `plugins/tasks/shared/task-line.ts`.
+- **Reminder** (the form of Obsidian's Reminder plugin):
+  `⏰ YYYY-MM-DD HH:MM`, 24 hours, by the clock of the computer, anywhere
+  on a task line. Drey notifies at that time while the task is open. It
+  is parsed into the task record (`remind`) and kept out of the task
+  text; without a `📅` its day is the due date. A sign without a time is
+  ordinary content.
 - **Completion date** (Obsidian-Tasks compatible): a
   completed task line carries `✅ YYYY-MM-DD`. Unlike the due date it is
   **written by the app**: every done toggle (Tasks panel row, the

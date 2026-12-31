@@ -16,6 +16,7 @@
  *    the caller or Read only takes none;
  *  - `vault_edit`, `vault_write`, `vault_move`, `vault_delete` — change;
  *  - `vault_insert_picture`: a picture of a web page the conversation opened, after the owner's press;
+ *  - `vault_calendar_file`: a calendar file, written by Drey from the entries a model names;
  *  - `vault_propose`: a change that waits for the owner, offered to a conversation, where `vault_edit` writes;
  *  - `tasks_list` — the task index (offered to MCP clients here; the
  *    assistant attaches it itself).
@@ -50,6 +51,7 @@ import { DRAWING_TOOLS, DRAWING_WRITE_TOOLS, VAULT_DRAWING, VAULT_DRAWING_CHANGE
 import { vaultDrawing, vaultDrawingChange, vaultDrawingCreate } from './drawings';
 import { drawingFormat } from '../drawing/drawing-file';
 import type { CommentCall } from './comments';
+import { VAULT_CALENDAR_FILE, vaultCalendarFile } from './calendar-file';
 import { atDayNote, withDayNotes } from './day-notes';
 import { vaultList } from './list';
 import { vaultRead } from './read';
@@ -97,13 +99,13 @@ function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
-export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAULT_LOOK, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
+export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAULT_LOOK, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_CALENDAR_FILE, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
 
 /** The tools that read and write a file as text. */
 const TEXT_TOOLS: ReadonlySet<string> = new Set(['vault_read', 'vault_edit', 'vault_write', 'vault_propose']);
 
 /** The tools that change something in a vault. */
-export const CHANGING_TOOL_NAMES: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE].map((tool) => tool.name));
+export const CHANGING_TOOL_NAMES: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_CALENDAR_FILE, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE].map((tool) => tool.name));
 
 export class VaultTools {
   constructor(private readonly deps: VaultToolDeps) {}
@@ -142,6 +144,7 @@ export class VaultTools {
       ...COMMENT_WRITE_TOOLS,
       ...errand,
       ...editToolsFor(writing, options),
+      ...(writing === WRITE_TOOLS ? [VAULT_CALENDAR_FILE] : []),
       ...(writing === WRITE_TOOLS && this.inserts(options) !== null ? [VAULT_INSERT_PICTURE] : []),
       ...(this.engine() === null ? [] : writing === WRITE_TOOLS ? DRAWING_TOOLS : ownDrawing.length > 0 ? ownDrawing : [VAULT_DRAWING]),
       ...(include.tasks ? [TASKS_LIST] : []),
@@ -381,6 +384,8 @@ export class VaultTools {
         const port = this.inserts(options);
         return port === null ? fail('Error: there is no tool "vault_insert_picture".') : await insertPicture(write, port, args);
       }
+      case 'vault_calendar_file':
+        return await vaultCalendarFile(write, args);
       case 'vault_write':
         return await vaultWrite(write, args);
       case 'vault_move':

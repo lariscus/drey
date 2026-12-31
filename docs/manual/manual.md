@@ -600,14 +600,15 @@ the text under it. `/` → *Entry* inserts it anywhere. To change its shape, ope
 ## 6. Tasks
 
 Every line `- [ ] …` is a task, and so is a line with the tag `#task`. A task can
-carry a due date and a priority, in the form Obsidian uses:
+carry a due date, a reminder and a priority, in the form Obsidian uses:
 
 ```markdown
 - [ ] Clarify image rights with the editor 📅 2026-10-14 ⏫
+- [ ] Call the garage ⏰ 2026-10-14 17:00
 ```
 
 🔺 is the highest priority, ⏫ high and 🔽 low. You need not type them: write
-`due` or `prio` on a task line and choose from the list. In the note they show as
+`due`, `remind` or `prio` on a task line and choose from the list. In the note they show as
 small badges; click one to change it. `Ctrl+Enter` marks the task under the
 cursor as done.
 
@@ -626,9 +627,15 @@ cursor as done.
 - Click the box to mark a task as done, right in its note. Click the text to go
   there.
 
-**Reminder.** Once a day a notification counts the tasks that are due or
-overdue. Drey must be running. Switch it off in Settings → *Panels and
-plugins* → *Tasks*.
+**Reminder at a time.** A task with ⏰ sends a notification at that time; click it
+to open the note at the line. Drey must be running: what falls while it is closed
+or the computer sleeps comes afterwards, with the time it was due. Change the time
+in the note, or mark the task as done to end it. You can also ask Pia: *Remind me
+at 17:00 to call the garage*. She writes the line into today's daily note, or into
+the note you name.
+
+**Once a day** a notification counts the other tasks that are due or overdue.
+Switch it off in Settings → *Panels and plugins* → *Tasks*.
 
 ---
 
@@ -1049,6 +1056,17 @@ have not saved, save it first.
 
 Whether a request is one for a report is the model's judgment. If a report
 stands in the chat after all, use *Save as note*, or say *put it into a note*.
+
+### Dates for your calendar {#calendar-file}
+
+Ask Pia for the dates of a trip as calendar entries, and she makes a calendar file (`.ics`) beside
+the note. A line under her answer opens it in your calendar program, which asks whether to take
+the entries in; for a phone, send the file there. Nothing goes to a calendar by itself.
+
+Each time is kept in the time zone of its place, so a flight ends when the clock there says so. When the
+plan changes, ask again: Pia changes the same file, and its entries keep their identity, so that a calendar
+can update them when you open the file again. An entry that is no longer in the file you delete in the calendar
+yourself.
 
 ### What is asked first {#asked-first}
 

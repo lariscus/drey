@@ -89,6 +89,11 @@ export class TaskList {
     return this.vaults.find(({ active }) => active)?.id ?? null;
   }
 
+  /** The ids of every vault whose tasks are listed. */
+  get vaultIds(): string[] {
+    return this.vaults.map(({ id }) => id);
+  }
+
   /** Whether the folder's scope covers the notes folder too. */
   get withNotes(): boolean {
     return frontVaultIds(this.vaults).length > 1;
@@ -96,6 +101,11 @@ export class TaskList {
 
   vaultName(vaultId: string): string {
     return this.vaults.find(({ id }) => id === vaultId)?.name ?? vaultId;
+  }
+
+  /** Whether every note of every vault was read. */
+  get isWhole(): boolean {
+    return this.complete && Object.keys(this.index.unread).length === 0;
   }
 
   /** What keeps the list of a scope from being whole. A note's own tasks are read from its tab, so there is nothing. */

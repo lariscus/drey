@@ -1,4 +1,5 @@
 import type { ConversationCard, ConversationCardRenderer } from '../../../shared/plugin-api/renderer';
+import { externalDocumentExtension } from '../../../shared/external-document';
 import { CHANGED_NOTE_CARD, type ChangedNoteData } from '../conversation';
 import type { I18nService } from '../i18n';
 import { createIconElement } from '../icons/icon';
@@ -57,7 +58,7 @@ function noteName(data: ChangedNoteData, path: string): string {
 }
 
 /** The part of the line that opens the note: its mark, its name and what became of it. */
-function openButton(note: { readonly mark: 'pencil' | 'shapes' | 'file-text'; readonly name: string; readonly title: string; readonly told: string }, open: () => void): HTMLButtonElement {
+function openButton(note: { readonly mark: 'pencil' | 'shapes' | 'file-text' | 'calendar'; readonly name: string; readonly title: string; readonly told: string }, open: () => void): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'changed-note-open';
@@ -88,7 +89,9 @@ export function changedNoteCard(changes: ChangesService, drawings: Drawings, i18
       const change = keptOf(data, changes, drawings, i18n);
       if (change === null) {
         const { path } = data;
-        node.append(openButton({ mark: 'file-text', name: noteName(data, path), title: `${i18n.t('changes.line.open')}: ${path}`, told: i18n.t('changes.line.new') }, () => changes.openNote(data)));
+        const isCalendar = externalDocumentExtension(path) === 'ics';
+        const [open, told] = isCalendar ? (['changes.line.open_calendar', 'changes.line.calendar_file'] as const) : (['changes.line.open', 'changes.line.new'] as const);
+        node.append(openButton({ mark: isCalendar ? 'calendar' : 'file-text', name: noteName(data, path), title: `${i18n.t(open)}: ${path}`, told: i18n.t(told) }, () => changes.openNote(data)));
         return { node };
       }
       const kept = change.at;

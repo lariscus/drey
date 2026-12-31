@@ -74,7 +74,7 @@ function badgeClass(api: DreyPluginApi) {
     override toDOM(view: EditorView): HTMLElement {
       const badge = drawMark(
         api,
-        el('span', `task-badge ${this.mark.kind === 'due' ? `due ${markClass(this.mark)}` : 'priority'}`),
+        el('span', `task-badge ${this.mark.kind === 'priority' ? 'priority' : `${this.mark.kind} ${markClass(this.mark)}`}`),
         this.mark,
       );
       badge.addEventListener('mousedown', (event) => {
@@ -121,7 +121,7 @@ function drawnMarks(api: DreyPluginApi): unknown {
         const asWritten =
           written || (caretShows && selection.ranges.some(({ from, to }) => from <= line.to && to >= line.from));
         for (const mark of marks) {
-          const chip = `${mark.kind === 'due' ? 'cm-task-due' : 'cm-task-prio'} ${markClass(mark)}`;
+          const chip = `${mark.kind === 'priority' ? 'cm-task-prio' : 'cm-task-due'} ${markClass(mark)}`;
           drawn.push(
             (asWritten ? Deco.mark({ class: chip }) : Deco.replace({ widget: new Badge(mark) })).range(
               line.from + mark.from,

@@ -12,15 +12,16 @@ export const completedOn = ({ completed, path }: SdkTaskRecord): string | null =
 
 /** Tasks without a date come last. */
 const byDue = (a: SdkTaskRecord, b: SdkTaskRecord): number => compare(a.due ?? '~', b.due ?? '~');
+const byTime = (a: SdkTaskRecord, b: SdkTaskRecord): number => compare(a.remind ?? '~', b.remind ?? '~');
 const LEVELS: readonly SdkTaskRecord['priority'][] = ['highest', 'high', null, 'low'];
 const byPriority = (a: SdkTaskRecord, b: SdkTaskRecord): number =>
   LEVELS.indexOf(a.priority) - LEVELS.indexOf(b.priority);
 
 const ORDERS: Readonly<Record<TaskQuerySort, (a: SdkTaskRecord, b: SdkTaskRecord) => number>> = {
   file: () => 0,
-  due: byDue,
+  due: (a, b) => byDue(a, b) || byTime(a, b),
   priority: byPriority,
-  importance: (a, b) => byDue(a, b) || byPriority(a, b),
+  importance: (a, b) => byDue(a, b) || byPriority(a, b) || byTime(a, b),
   completed: (a, b) => compare(completedOn(b) ?? '', completedOn(a) ?? ''),
 };
 

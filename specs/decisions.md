@@ -117,6 +117,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - The rule for owner-facing texts is not applied to Pia's ordinary chat: simple answers would grow long.
 - No auto-pairing of ticket file and thread across panes.
 - No toast chrome in the app and no OS-scheduled reminders while Drey is closed.
+- No time behind the due date of a task (`📅 2026-10-14 17:00`): a reminder has its own sign `⏰`, so that Obsidian Tasks still reads the due date.
 - No `ask_owner` MCP tool for workers: the `QUESTION:` marker.
 - No recommended answer pre-ticked, no Send on every card, no own answer behind a "Comment" row, no field where Enter only breaks the line.
 - No "hand the step to another persona" card.

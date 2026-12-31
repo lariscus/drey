@@ -4,20 +4,25 @@ import { taskMarksExtension } from './editor-marks.js';
 import { reminderSettings, startReminders } from './reminders.js';
 import { taskCompletionExtension } from './task-completion.js';
 import { TaskList } from './task-list.js';
+import { startTimedReminders } from './timed-reminders.js';
 import { taskToggle } from './task-toggle.js';
 import { TasksPanel } from './tasks-panel.js';
 
 /** What the host does not end by itself: the timers. */
 let stops: (() => void)[] = [];
 
-/** The window's half: the panel, the task lines in the editor, and the daily reminder. */
+/** The window's half: the panel, the task lines in the editor, the daily reminder, and those at a time. */
 const plugin: PluginRendererModule = {
   activate(api) {
     const { t } = api.i18n;
-    const list: TaskList = new TaskList(api, () => void reminders.check());
+    const list: TaskList = new TaskList(api, () => {
+      void reminders.check();
+      void timed.check();
+    });
     const panel = new TasksPanel(api, list);
     const reminders = startReminders(api, list, () => panel.open());
-    stops = [() => list.stop(), reminders.stop, onDayChange(list.changed)];
+    const timed = startTimedReminders(api, list);
+    stops = [() => list.stop(), reminders.stop, timed.stop, onDayChange(list.changed)];
 
     const toggle = taskToggle(api.editor.cm);
     api.editor.registerExtension('both', () => toggle.extension);

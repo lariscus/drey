@@ -87,7 +87,7 @@ describe('the per-vault write grant (req-167, ADR-0094)', () => {
 describe('the tools a caller leaves out (req-167)', () => {
   it('neither lists nor runs vault_delete', async () => {
     const { tools } = harness();
-    expect(tools.list(WORKER).map((t) => t.name)).toEqual(['vault_list', 'vault_search', 'vault_read', 'vault_comments', 'vault_comment_add', 'vault_comment_reply', 'vault_comment_resolve', 'vault_edit', 'vault_write', 'vault_move']);
+    expect(tools.list(WORKER).map((t) => t.name)).toEqual(['vault_list', 'vault_search', 'vault_read', 'vault_comments', 'vault_comment_add', 'vault_comment_reply', 'vault_comment_resolve', 'vault_edit', 'vault_write', 'vault_move', 'vault_calendar_file']);
     const result = await tools.call('vault_delete', { path: 'b.md', vault: 'work' }, WORKER);
     expect(textOf(result)).toBe('Error: there is no tool "vault_delete".');
   });
