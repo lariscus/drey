@@ -7,12 +7,22 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 10,
 afterEach(() => vi.useRealTimers());
 
 const texts = (tasks: readonly SdkTaskRecord[]): string[] => tasks.map((task) => task.text);
-const TWO = [{ id: 'home', name: 'Home', active: true }, { id: 'work', name: 'Work', active: false }];
+const TWO = [
+  { id: 'home', name: 'Home', active: true },
+  { id: 'work', name: 'Work', active: false },
+];
 
 /** Two vaults with every kind of file the index leaves out. */
 async function twoVaults(): Promise<FakeDrey> {
   const drey = new FakeDrey({
-    home: { 'daily/a.md': '- [ ] one\n- [x] two', 'templates/t.md': '- [ ] literal', 'meta/patterns/p.md': '- [ ] pattern', 'prompts/p.md': '- [ ] prompt', 'x.css': '- [ ] code', '.drafts/d.md': '- [ ] draft' },
+    home: {
+      'daily/a.md': '- [ ] one\n- [x] two',
+      'templates/t.md': '- [ ] literal',
+      'meta/patterns/p.md': '- [ ] pattern',
+      'prompts/p.md': '- [ ] prompt',
+      'x.css': '- [ ] code',
+      '.drafts/d.md': '- [ ] draft',
+    },
     work: { 'daily/a.md': '- [ ] three' },
   });
   drey.vaults = TWO;
@@ -21,7 +31,11 @@ async function twoVaults(): Promise<FakeDrey> {
 
 describe('the index', () => {
   it('holds the tasks of all vaults, but none of patterns, code and drafts', async () => {
-    expect((await (await twoVaults()).list()).map(({ vaultId, text }) => `${vaultId} ${text}`)).toEqual(['home one', 'home two', 'work three']);
+    expect((await (await twoVaults()).list()).map(({ vaultId, text }) => `${vaultId} ${text}`)).toEqual([
+      'home one',
+      'home two',
+      'work three',
+    ]);
   });
 
   it('follows a save, a write and a deletion, each in its own vault, and tells the panel', async () => {
@@ -65,7 +79,11 @@ describe('the index', () => {
   });
 
   it('tells which open notes git ignores', async () => {
-    const notes = [{ vaultId: 'home', path: 'out/a.md' }, { vaultId: 'other', path: 'out/a.md' }, { vaultId: 'home', path: 'a.md' }];
+    const notes = [
+      { vaultId: 'home', path: 'out/a.md' },
+      { vaultId: 'other', path: 'out/a.md' },
+      { vaultId: 'home', path: 'a.md' },
+    ];
     expect(await (await twoVaults()).ask('ignored-notes', { notes })).toEqual([notes[0]]);
   });
 
@@ -111,14 +129,29 @@ describe('the first round', () => {
     const drey = new FakeDrey();
     drey.unread = { home: ['a', 'b', 'c', 'd', 'e'] };
     await drey.startMain();
-    expect(await drey.ask('index-state')).toEqual({ building: false, unread: { home: ['Home/a', 'Home/b', 'Home/c', expect.stringContaining('2')] } });
+    expect(await drey.ask('index-state')).toEqual({
+      building: false,
+      unread: { home: ['Home/a', 'Home/b', 'Home/c', expect.stringContaining('2')] },
+    });
     expect(await drey.provider.unread!('home')).toHaveLength(5);
     expect(await drey.provider.unread!('other')).toEqual([]);
   });
 });
 
 describe('the answers to a model', () => {
-  const NOTE = ['# View', '- [ ] Plain', '- [ ] High ⏫', '- [ ] Überfällig 🔺 📅 2026-10-01', '- [ ] Today 📅 2026-10-10', '- [ ] Later 🔽 📅 2026-11-09', '- [ ] Later too ⏫ 📅 2026-11-09', '- [x] Done #thema/x', '# Other', '- [x] Last week ✅ 2026-10-03', '- [x] Yesterday ✅ 2026-10-09'].join('\n');
+  const NOTE = [
+    '# View',
+    '- [ ] Plain',
+    '- [ ] High ⏫',
+    '- [ ] Überfällig 🔺 📅 2026-10-01',
+    '- [ ] Today 📅 2026-10-10',
+    '- [ ] Later 🔽 📅 2026-11-09',
+    '- [ ] Later too ⏫ 📅 2026-11-09',
+    '- [x] Done #thema/x',
+    '# Other',
+    '- [x] Last week ✅ 2026-10-03',
+    '- [x] Yesterday ✅ 2026-10-09',
+  ].join('\n');
   const OPEN = ['Plain', 'High', 'Überfällig', 'Today', 'Later', 'Later too'];
 
   it.each<[TaskQueryOptions | undefined, string[]]>([
@@ -146,7 +179,10 @@ describe('the answers to a model', () => {
   });
 
   it('take the day of a dated note for a task without one, and order by place in the end', async () => {
-    const drey = new FakeDrey({ home: { '2026-01-01/plan.md': '- [x] none', 'b/2026-10-02 to 2026-10-04.md': '- [x] note', 'a.md': '- [x] own ✅ 2026-10-03' }, work: { 'a.md': '- [x] twin ✅ 2026-10-03\n- [x] twin 2 ✅ 2026-10-03' } });
+    const drey = new FakeDrey({
+      home: { '2026-01-01/plan.md': '- [x] none', 'b/2026-10-02 to 2026-10-04.md': '- [x] note', 'a.md': '- [x] own ✅ 2026-10-03' },
+      work: { 'a.md': '- [x] twin ✅ 2026-10-03\n- [x] twin 2 ✅ 2026-10-03' },
+    });
     drey.vaults = TWO;
     await drey.startMain();
     expect(texts(await drey.provider.query({ status: 'done', sort: 'completed' }))).toEqual(['own', 'twin', 'twin 2', 'note', 'none']);
@@ -156,7 +192,9 @@ describe('the answers to a model', () => {
   it('and a guide that tells how a task is written', async () => {
     const { guide } = await new FakeDrey().startMain();
     expect([guide.id, guide.when]).toEqual(['tasks', 'how a task is written in a note: box, due date, priority, done']);
-    expect(String(await guide.text({} as never))).toMatch(/^# Tasks\n[^]*- \[ \] Clarify image rights with the editor 📅 2026-10-14 ⏫[^]*leave its words as they are\.$/);
+    expect(String(await guide.text({} as never))).toMatch(
+      /^# Tasks\n[^]*- \[ \] Clarify image rights with the editor 📅 2026-10-14 ⏫[^]*leave its words as they are\.$/,
+    );
   });
 });
 
@@ -204,7 +242,10 @@ describe('completing a task for a model', () => {
     await expect(complete()).rejects.toThrow('could not be located');
   });
 
-  it.each([['saved', 1], ['unsaved', 0]] as const)('changes an open note in its tab and never in its file: %s', async (answer, told) => {
+  it.each([
+    ['saved', 1],
+    ['unsaved', 0],
+  ] as const)('changes an open note in its tab and never in its file: %s', async (answer, told) => {
     const { drey, complete } = await withNote(`${NOTE}\nunsaved`);
     drey.tabAnswer = answer;
     expect(await complete()).toMatchObject({ done: true, completed: '2026-10-10' });
@@ -227,7 +268,10 @@ describe('completing a task for a model', () => {
 
   it.each([
     ['undone', 'n.md was open and the version on disk was kept instead of the change; the task is not changed.'],
-    ['unanswered', 'The change of the task in n.md is not confirmed: the note is open, and its tab may hold the change. Look at the note before you try again.'],
+    [
+      'unanswered',
+      'The change of the task in n.md is not confirmed: the note is open, and its tab may hold the change. Look at the note before you try again.',
+    ],
   ] as const)('never reports a change it does not know to be there: %s', async (answer, says) => {
     const { drey, complete } = await withNote(NOTE);
     drey.tabAnswer = answer;

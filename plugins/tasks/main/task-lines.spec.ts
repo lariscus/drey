@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SdkTaskRecord } from '../../../shared/plugin-api';
 import { FakeDrey, tasksOf } from '../fake-drey.spec-support';
 
-/** What counts as a task, what its marks say, and how a change rewrites its line, seen from the plugin's list and its two changes. */
+/**
+ * What counts as a task, what its marks say, and how a change rewrites its line, seen from the plugin's list and its
+ * two changes.
+ */
 const TODAY = '2026-10-10';
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 10, 12) }));
 afterEach(() => vi.useRealTimers());
@@ -24,7 +27,21 @@ const priority = (level: string | null) => ({ kind: 'priority', priority: level 
 
 describe('what a task is', () => {
   it('carries where it stands, what it says and its marks', async () => {
-    expect(await tasksOf('- [ ] buy milk\n')).toEqual([{ path: 'n.md', vaultId: 'home', line: 1, text: 'buy milk', done: false, kind: 'checkbox', heading: null, tags: [], due: null, priority: null, completed: null }]);
+    expect(await tasksOf('- [ ] buy milk\n')).toEqual([
+      {
+        path: 'n.md',
+        vaultId: 'home',
+        line: 1,
+        text: 'buy milk',
+        done: false,
+        kind: 'checkbox',
+        heading: null,
+        tags: [],
+        due: null,
+        priority: null,
+        completed: null,
+      },
+    ]);
   });
 
   it.each([
@@ -46,9 +63,12 @@ describe('what a task is', () => {
     expect(await one(line)).toMatchObject({ kind, done: isDone, text });
   });
 
-  it.each(['prose', '- item', '[ ] no list', '-[ ] glued', '- [y] a', 'a#task', '#tasks', '## 14:32 #task', '1234567890. [ ] a'])('is not: %s', async (line) => {
-    expect(await tasksOf(line)).toEqual([]);
-  });
+  it.each(['prose', '- item', '[ ] no list', '-[ ] glued', '- [y] a', 'a#task', '#tasks', '## 14:32 #task', '1234567890. [ ] a'])(
+    'is not: %s',
+    async (line) => {
+      expect(await tasksOf(line)).toEqual([]);
+    },
+  );
 
   it('is nothing in fenced code, whatever the fence', async () => {
     expect(await texts('- [ ] real\n```\n- [ ] fake\nfake #task\n```\n- [x] done\n')).toEqual(['real', 'done']);
@@ -78,7 +98,9 @@ describe('what a task is', () => {
   });
 
   it('tells equal tasks where all of them stand', async () => {
-    expect((await tasksOf('- [ ] a\n- [x] a 📅 2026-10-01\n- [ ] b\na #task')).map((task) => (task as { twinLines?: number[] }).twinLines)).toEqual([[1, 2], [1, 2], undefined, undefined]);
+    expect(
+      (await tasksOf('- [ ] a\n- [x] a 📅 2026-10-01\n- [ ] b\na #task')).map((task) => (task as { twinLines?: number[] }).twinLines),
+    ).toEqual([[1, 2], [1, 2], undefined, undefined]);
   });
 });
 
@@ -140,7 +162,9 @@ describe('a change of a task', () => {
   });
 
   it('follows the task to where it stands now', async () => {
-    expect(await changed('- [ ] a\nb #task', open, { line: 2, now: '---\nx: 1\n---\n\n- [ ] a ⏫\nb #task #task/done' })).toBe('---\nx: 1\n---\n\n- [ ] a ⏫\nb #task');
+    expect(await changed('- [ ] a\nb #task', open, { line: 2, now: '---\nx: 1\n---\n\n- [ ] a ⏫\nb #task #task/done' })).toBe(
+      '---\nx: 1\n---\n\n- [ ] a ⏫\nb #task',
+    );
   });
 
   it.each([

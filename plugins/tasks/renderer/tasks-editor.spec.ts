@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOST_CODEMIRROR as cm } from '../../../src/app/plugin-host/runtime-exports';
 import { FakeDrey } from '../fake-drey.spec-support';
 
-/** What the plugin does in a note's editor: badges and coloured marks, their pickers, the offers for `due` and `prio`, and Ctrl+Enter. */
+/**
+ * What the plugin does in a note's editor: badges and coloured marks, their pickers, the offers for `due` and `prio`,
+ * and Ctrl+Enter.
+ */
 let drey: FakeDrey;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 10, 12) });
@@ -21,13 +24,17 @@ afterEach(() => {
 const surface = (name: string): Extension => cm.view.EditorView.editorAttributes.of({ class: `cm-x ${name}` });
 const readOnly = cm.state.EditorState.readOnly.of(true);
 const badges = (editor: EditorView): HTMLElement[] => [...editor.dom.querySelectorAll<HTMLElement>('.task-badge')];
-const chips = (editor: EditorView): string[] => [...editor.dom.querySelectorAll('[class^="cm-task-"]')].map((chip) => `${chip.className}: ${chip.textContent}`);
+const chips = (editor: EditorView): string[] =>
+  [...editor.dom.querySelectorAll('[class^="cm-task-"]')].map((chip) => `${chip.className}: ${chip.textContent}`);
 const text = (editor: EditorView): string => editor.state.doc.toString();
 const caret = (editor: EditorView): number => editor.state.selection.main.head;
 
 /** The priority menu's buttons. */
 const menu = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('.tasks-picker.tasks-prio-picker button')];
-const pick = (label: string): void => menu().find((button) => button.textContent === label)!.click();
+const pick = (label: string): void =>
+  menu()
+    .find((button) => button.textContent === label)!
+    .click();
 
 const LINE = '- [ ] Update 📅 2026-11-25 ⏫';
 
@@ -64,7 +71,12 @@ describe('the marks of a task in Live Preview', () => {
   it.each(['cm-source', 'cm-code'])('are only coloured on %s', (name) => {
     const editor = drey.editor(`${LINE}\n- [ ] b 📅 2026-10-10\n- [ ] c 📅 2026-10-09`, null, surface(name));
     expect(badges(editor)).toEqual([]);
-    expect(chips(editor)).toEqual(['cm-task-due future: 📅 2026-11-25', 'cm-task-prio prio-high: ⏫', 'cm-task-due today: 📅 2026-10-10', 'cm-task-due overdue: 📅 2026-10-09']);
+    expect(chips(editor)).toEqual([
+      'cm-task-due future: 📅 2026-11-25',
+      'cm-task-prio prio-high: ⏫',
+      'cm-task-due today: 📅 2026-10-10',
+      'cm-task-due overdue: 📅 2026-10-09',
+    ]);
   });
 
   it.each([
@@ -76,9 +88,12 @@ describe('the marks of a task in Live Preview', () => {
     expect([...badges(editor), ...chips(editor)]).toEqual([]);
   });
 
-  it.each([`---\n${LINE}\nnever closed`, ` ---\n${LINE}\n---`, `---\n---\n${LINE}\n---`])('count below what is no frontmatter: %s', (note) => {
-    expect(badges(drey.editor(note))).toHaveLength(2);
-  });
+  it.each([`---\n${LINE}\nnever closed`, ` ---\n${LINE}\n---`, `---\n---\n${LINE}\n---`])(
+    'count below what is no frontmatter: %s',
+    (note) => {
+      expect(badges(drey.editor(note))).toHaveLength(2);
+    },
+  );
 
   it('are drawn anew when the text or the day changes', () => {
     const editor = drey.editor('- [ ] a 📅 2026-10-11');
@@ -96,7 +111,9 @@ describe('a click on a mark', () => {
   /** Presses at the 0-based `column` of the first line, and tells whether a picker opened. */
   function press(editor: EditorView, column: number, clientY = 30): boolean {
     const before = drey.picks.length;
-    editor.contentDOM.querySelector('.cm-line')!.dispatchEvent(new MouseEvent('mousedown', { clientX: column * 10, clientY, bubbles: true, cancelable: true }));
+    editor.contentDOM
+      .querySelector('.cm-line')!
+      .dispatchEvent(new MouseEvent('mousedown', { clientX: column * 10, clientY, bubbles: true, cancelable: true }));
     return drey.picks.length > before || menu().length > 0;
   }
   const source = (note = LINE): EditorView => drey.editor(note, null, surface('cm-source'));
@@ -171,11 +188,17 @@ describe('the offers on a task line', () => {
   async function offers(note: string, take?: string): Promise<{ labels: string[]; after: string; at: number }> {
     const editor = drey.editor(note, note.length, cm.langMarkdown.markdown());
     const context = new cm.autocomplete.CompletionContext(editor.state, note.length, true);
-    const results = await Promise.all(editor.state.languageDataAt<CompletionSource>('autocomplete', note.length).map((source) => source(context)));
+    const results = await Promise.all(
+      editor.state.languageDataAt<CompletionSource>('autocomplete', note.length).map((source) => source(context)),
+    );
     const result = results.find((candidate) => candidate?.filter === false);
     const option = result?.options.find((candidate) => candidate.label === take);
     (option?.apply as Exclude<Completion['apply'], string | undefined>)?.(editor, option!, result!.from, note.length);
-    return { labels: result?.options.map(({ label, detail }) => (detail === undefined ? label : `${label} (${detail})`)) ?? [], after: text(editor), at: caret(editor) };
+    return {
+      labels: result?.options.map(({ label, detail }) => (detail === undefined ? label : `${label} (${detail})`)) ?? [],
+      after: text(editor),
+      at: caret(editor),
+    };
   }
   const DATES = ['📅 Today (2026-10-10)', '📅 Tomorrow (2026-10-11)', '📅 In a week (2026-10-17)', '📅 Pick a date… (calendar)'];
   const LEVELS = ['🔺 Highest', '⏫ High', '🔽 Low'];
@@ -222,7 +245,8 @@ describe('the offers on a task line', () => {
 });
 
 describe('Ctrl+Enter', () => {
-  const press = (editor: EditorView): boolean => cm.view.runScopeHandlers(editor, new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }), 'editor');
+  const press = (editor: EditorView): boolean =>
+    cm.view.runScopeHandlers(editor, new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }), 'editor');
   const toggled = (note: string, extra: Extension = []): string => {
     const editor = drey.editor(note, null, [extra, cm.state.EditorState.allowMultipleSelections.of(true)]);
     editor.dispatch({ selection: { anchor: 0, head: note.length } });
@@ -246,9 +270,13 @@ describe('Ctrl+Enter', () => {
 
   it('changes each line once, in one step, and leaves the caret in its word', () => {
     let steps = 0;
-    const counted = cm.view.EditorView.updateListener.of(({ transactions }) => void (steps += transactions.filter((tr) => tr.docChanged).length));
+    const counted = cm.view.EditorView.updateListener.of(
+      ({ transactions }) => void (steps += transactions.filter((tr) => tr.docChanged).length),
+    );
     const editor = drey.editor('- [ ] abc\n- [ ] d', null, [cm.state.EditorState.allowMultipleSelections.of(true), counted]);
-    editor.dispatch({ selection: cm.state.EditorSelection.create([cm.state.EditorSelection.cursor(7), cm.state.EditorSelection.cursor(9)]) });
+    editor.dispatch({
+      selection: cm.state.EditorSelection.create([cm.state.EditorSelection.cursor(7), cm.state.EditorSelection.cursor(9)]),
+    });
     expect(press(editor)).toBe(true);
     expect(text(editor)).toBe('- [x] abc ✅ 2026-10-10\n- [ ] d');
     expect([steps, editor.state.selection.ranges[0]!.head]).toEqual([1, 7]);

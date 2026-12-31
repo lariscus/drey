@@ -2,15 +2,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeDrey, settle } from '../fake-drey.spec-support';
 
-/** The panel as the owner meets it: which tasks it lists, how it groups them, what its controls change and where a change of a task goes. */
+/**
+ * The panel as the owner meets it: which tasks it lists, how it groups them, what its controls change and where a
+ * change of a task goes.
+ */
 let drey: FakeDrey;
 let body: HTMLElement;
 let unmount: () => void;
 
-const TWO = [{ id: 'home', name: 'Home', active: true }, { id: 'work', name: 'Work', active: false }];
-const WEEK = '# Week #plan\n- [ ] Call the harbour 📅 2026-10-09\n- [ ] Buy paint ⏫ 📅 2026-10-10\n- [x] Sweep\nWrite Café list #task\n- [ ] 📅 2026-12-24';
+const TWO = [
+  { id: 'home', name: 'Home', active: true },
+  { id: 'work', name: 'Work', active: false },
+];
+const WEEK =
+  '# Week #plan\n- [ ] Call the harbour 📅 2026-10-09\n- [ ] Buy paint ⏫ 📅 2026-10-10\n- [x] Sweep\nWrite Café list #task\n- [ ] 📅 2026-12-24';
 
-async function start(files: FakeDrey['files'], { prefs = {} as object | string, vaults = TWO as FakeDrey['vaults'], before = (_drey: FakeDrey): void => undefined } = {}): Promise<void> {
+async function start(
+  files: FakeDrey['files'],
+  { prefs = {} as object | string, vaults = TWO as FakeDrey['vaults'], before = (_drey: FakeDrey): void => undefined } = {},
+): Promise<void> {
   localStorage.setItem('drey.tasks', typeof prefs === 'string' ? prefs : JSON.stringify(prefs));
   drey = new FakeDrey(files);
   drey.vaults = vaults;
@@ -29,13 +39,20 @@ afterEach(() => {
 const all = (selector: string): HTMLElement[] => [...body.querySelectorAll<HTMLElement>(selector)];
 const titles = (): string[] => all('.find-task-title').map((title) => title.textContent);
 const row = (title: string): HTMLElement => all('.find-task').find((candidate) => candidate.textContent.includes(title))!;
-const heads = (): string[] => all('.find-group-head').map((head) => `${head.getAttribute('aria-expanded') === 'true' ? 'open' : 'folded'} ${[...head.querySelectorAll('span:not(.find-chevron)')].map((part) => part.textContent).join('|')}`);
+const heads = (): string[] =>
+  all('.find-group-head').map(
+    (head) =>
+      `${head.getAttribute('aria-expanded') === 'true' ? 'open' : 'folded'} ${[...head.querySelectorAll('span:not(.find-chevron)')].map((part) => part.textContent).join('|')}`,
+  );
 const press = (label: string): void => body.querySelector<HTMLElement>(`header [aria-label="${label}"]`)!.click();
 const status = (): string | null => drey.widget.status!({} as never);
-const query = (text: string, tags: string[] = [], scope: 'file' | 'vault' | 'all' = 'vault', cause: 'text' | 'scope' = 'text'): void => drey.header.onChange({ text, tags, scope }, cause);
+const query = (text: string, tags: string[] = [], scope: 'file' | 'vault' | 'all' = 'vault', cause: 'text' | 'scope' = 'text'): void =>
+  drey.header.onChange({ text, tags, scope }, cause);
 const stored = (): Record<string, unknown> => JSON.parse(localStorage.getItem('drey.tasks')!) as Record<string, unknown>;
-const choose = (label: string): void => drey.menu!.flatMap((entry) => (entry.kind === 'check' && entry.label === label ? [entry] : []))[0]!.run();
-const checked = (): string[] => drey.menu!.flatMap((entry) => (entry.kind === 'check' ? [`${entry.label}${entry.checked ? ' x' : ''}`] : []));
+const choose = (label: string): void =>
+  drey.menu!.flatMap((entry) => (entry.kind === 'check' && entry.label === label ? [entry] : []))[0]!.run();
+const checked = (): string[] =>
+  drey.menu!.flatMap((entry) => (entry.kind === 'check' ? [`${entry.label}${entry.checked ? ' x' : ''}`] : []));
 
 describe('the list', () => {
   it('shows the open tasks of the folder by due date, what can wait folded', async () => {
@@ -43,29 +60,64 @@ describe('the list', () => {
     expect(heads()).toEqual(['open Overdue|1', 'open Today|1', 'folded Later|1', 'folded No date|1']);
     expect(titles()).toEqual(['Call the harbour', 'Buy paint', 'Untitled task', 'Write Café list']);
     expect(status()).toBe('4 open');
-    expect(drey.widget).toMatchObject({ id: 'tasks', title: 'Tasks', icon: 'check-square', defaultDock: 'right', defaultOpen: false, defaultFlex: 200, order: 35, flush: true, tabView: true });
+    expect(drey.widget).toMatchObject({
+      id: 'tasks',
+      title: 'Tasks',
+      icon: 'check-square',
+      defaultDock: 'right',
+      defaultOpen: false,
+      defaultFlex: 200,
+      order: 35,
+      flush: true,
+      tabView: true,
+    });
   });
 
   it('draws a task with its box, its title and its marks', async () => {
     await start({ home: { 'boats/week.md': WEEK } }, { prefs: { hideDone: false } });
-    const parts = (title: string): string[] => [...row(title).querySelectorAll('.find-task-meta > *')].map((part) => `${part.className}: ${part.textContent}`);
-    expect(parts('Buy paint')).toEqual(['find-badge today: Today', 'find-task-dot: ·', 'find-badge prio-high: High', 'find-task-dot: ·', 'find-task-heading: Week #plan']);
+    const parts = (title: string): string[] =>
+      [...row(title).querySelectorAll('.find-task-meta > *')].map((part) => `${part.className}: ${part.textContent}`);
+    expect(parts('Buy paint')).toEqual([
+      'find-badge today: Today',
+      'find-task-dot: ·',
+      'find-badge prio-high: High',
+      'find-task-dot: ·',
+      'find-task-heading: Week #plan',
+    ]);
     expect(parts('Call')[0]).toBe('find-badge overdue: Oct 9');
     expect(parts('Write')).toEqual(['find-task-kind: #task', 'find-task-dot: ·', 'find-task-heading: Week #plan']);
-    const box = (title: string) => ['role', 'aria-checked', 'aria-label', 'data-find-part'].map((name) => row(title).querySelector('.find-task-box')!.getAttribute(name));
+    const box = (title: string) =>
+      ['role', 'aria-checked', 'aria-label', 'data-find-part'].map((name) =>
+        row(title).querySelector('.find-task-box')!.getAttribute(name),
+      );
     expect(box('Sweep')).toEqual(['checkbox', 'true', 'Mark not done', '']);
     expect(box('Call')).toEqual(['checkbox', 'false', 'Mark done', '']);
-    expect([row('Sweep').className, row('Call').className, row('Call').hasAttribute('data-find-line')]).toEqual(['find-task done', 'find-task', true]);
+    expect([row('Sweep').className, row('Call').className, row('Call').hasAttribute('data-find-line')]).toEqual([
+      'find-task done',
+      'find-task',
+      true,
+    ]);
     const badge = row('Buy').querySelector<HTMLElement>('.prio-high')!;
-    expect([badge.title, badge.getAttribute('aria-label'), badge.querySelector('i')!.id]).toEqual(['Change priority (High)', 'Change priority (High)', 'icon-arrow-up']);
+    expect([badge.title, badge.getAttribute('aria-label'), badge.querySelector('i')!.id]).toEqual([
+      'Change priority (High)',
+      'Change priority (High)',
+      'icon-arrow-up',
+    ]);
     row('Call').querySelector<HTMLElement>('.find-task-title')!.click();
     expect(drey.opened).toEqual([['boats/week.md', 2, { vaultId: 'home' }]]);
   });
 
   it('groups by note in the order of the files, and lists by priority without groups', async () => {
-    await start({ home: { 'boats/week.md': WEEK, 'a.md': '- [ ] low 🔽' }, work: { 'a.md': '- [ ] other' } }, { prefs: { scope: 'all', sort: 'file' } });
+    await start(
+      { home: { 'boats/week.md': WEEK, 'a.md': '- [ ] low 🔽' }, work: { 'a.md': '- [ ] other' } },
+      { prefs: { scope: 'all', sort: 'file' } },
+    );
     expect(heads()).toEqual(['open a.md|1', 'open a.md|Work|1', 'open week.md|boats|4']);
-    expect(all('.find-group-head').map((head) => [head.title, head.dataset['findRow']])).toEqual([['a.md', 'home a.md'], ['a.md', 'work a.md'], ['boats/week.md', 'home boats/week.md']]);
+    expect(all('.find-group-head').map((head) => [head.title, head.dataset['findRow']])).toEqual([
+      ['a.md', 'home a.md'],
+      ['a.md', 'work a.md'],
+      ['boats/week.md', 'home boats/week.md'],
+    ]);
     press('Order');
     expect(checked()).toEqual(['File order x', 'Due date', 'Priority']);
     choose('Priority');
@@ -176,7 +228,10 @@ describe('the filter', () => {
 
 describe('the scope', () => {
   it('of the folder takes the notes folder in, of the workspace every vault', async () => {
-    await start({ home: { 'a.md': '- [ ] a' }, work: { 'a.md': '- [ ] b' }, notes: { 'a.md': '- [ ] c' } }, { vaults: [...TWO, { id: 'notes', name: 'Notes', active: false, notes: true }] });
+    await start(
+      { home: { 'a.md': '- [ ] a' }, work: { 'a.md': '- [ ] b' }, notes: { 'a.md': '- [ ] c' } },
+      { vaults: [...TWO, { id: 'notes', name: 'Notes', active: false, notes: true }] },
+    );
     expect(titles()).toEqual(['a', 'c']);
     query('', [], 'all', 'scope');
     expect(titles()).toEqual(['a', 'c', 'b']);
@@ -184,7 +239,10 @@ describe('the scope', () => {
   });
 
   it('of the note reads the text of its tab, in its order', async () => {
-    await start({ home: { 'a.md': '- [ ] a' } }, { prefs: { scope: 'document', sort: 'file' }, before: (d) => d.open('a.md', 'home', '- [ ] z 📅 2026-01-01\n- [ ] typed') });
+    await start(
+      { home: { 'a.md': '- [ ] a' } },
+      { prefs: { scope: 'document', sort: 'file' }, before: (d) => d.open('a.md', 'home', '- [ ] z 📅 2026-01-01\n- [ ] typed') },
+    );
     expect([titles(), heads(), status()]).toEqual([['z', 'typed'], [], '2 open in this note']);
     drey.tabs[0]!.buffer = '- [ ] more';
     drey.say({ type: 'buffer-changed', path: 'a.md', vaultId: 'home', content: '- [ ] more' });
@@ -199,7 +257,9 @@ describe('the scope', () => {
 
   it('takes an unsaved tab instead of its file, unless the index would not read that', async () => {
     const draft = (d: FakeDrey): void => {
-      ['meta/patterns/m.md', 'prompts/r.md', 'templates/x.md', 'site.css', '.drafts/d.md', 'out/a.md'].forEach((path) => d.open(path, 'home', `- [ ] ${path}`));
+      ['meta/patterns/m.md', 'prompts/r.md', 'templates/x.md', 'site.css', '.drafts/d.md', 'out/a.md'].forEach((path) =>
+        d.open(path, 'home', `- [ ] ${path}`),
+      );
       d.open('a.md', 'home', '- [ ] new');
       d.open('a.md', 'work', '- [ ] twin, unsaved');
       d.open('scratch.md', null, '- [ ] nowhere');
@@ -217,7 +277,10 @@ describe('a list with gaps', () => {
   it('says that the index is being built or what it could not read, and claims no emptiness', async () => {
     let open = (): void => undefined;
     localStorage.setItem('drey.tasks', '{}');
-    await start({ home: { 'a.md': '- [ ] a' } }, { before: (d) => void ((d.unread = { home: ['locked'] }), (d.gate = new Promise((resolve) => (open = resolve)))) });
+    await start(
+      { home: { 'a.md': '- [ ] a' } },
+      { before: (d) => void ((d.unread = { home: ['locked'] }), (d.gate = new Promise((resolve) => (open = resolve)))) },
+    );
     expect(body.textContent).toBe('The index is still being built.');
     query('', [], 'file');
     expect(body.textContent).toBe('No matching tasks');
@@ -235,7 +298,10 @@ describe('a list with gaps', () => {
 
   it('names what is missing only for the vaults in its scope', async () => {
     await start({ home: {}, work: {} }, { vaults: [TWO[0]!], before: (d) => (d.unread = { home: ['x'] }) });
-    drey.vaults = [{ ...TWO[0]!, active: false }, { ...TWO[1]!, active: true }];
+    drey.vaults = [
+      { ...TWO[0]!, active: false },
+      { ...TWO[1]!, active: true },
+    ];
     drey.change({ kind: 'refresh', vaultId: 'home' });
     await settle();
     expect(body.textContent).toBe('No matching tasks');
@@ -278,23 +344,33 @@ describe('a change from the list', () => {
   });
 
   it('goes into the open tab of its own vault, with what is unsaved there, and saves it', async () => {
-    await start({ home: { 'a.md': NOTE }, work: { 'a.md': NOTE } }, { before: (d) => (d.open('a.md', 'work'), d.open('a.md', 'home', `${NOTE}\nunsaved`)) });
+    await start(
+      { home: { 'a.md': NOTE }, work: { 'a.md': NOTE } },
+      { before: (d) => (d.open('a.md', 'work'), d.open('a.md', 'home', `${NOTE}\nunsaved`)) },
+    );
     await click('.find-task-box');
     expect(drey.files['home']!['a.md']).toBe('- [x] a 📅 2026-10-09 ⏫ ✅ 2026-10-10\nunsaved');
     expect([drey.tabs[0]!.buffer, drey.files['work']!['a.md'], drey.toasts]).toEqual([NOTE, NOTE, []]);
   });
 
   it('reaches a tab that belongs to no vault', async () => {
-    await start({ home: {} }, { prefs: { scope: 'document' }, before: (d) => ((d.onSave = (tab) => (tab.saved = tab.buffer)), d.open('s.md', null, '- [ ] a')) });
+    await start(
+      { home: {} },
+      { prefs: { scope: 'document' }, before: (d) => ((d.onSave = (tab) => (tab.saved = tab.buffer)), d.open('s.md', null, '- [ ] a')) },
+    );
     await click('.find-task-box');
     expect([drey.tabs[0]!.saved, drey.toasts]).toEqual(['- [x] a ✅ 2026-10-10', []]);
   });
 
   const REFUSED = 'Task not changed: a.md has changed in the meantime.';
   it.each<[string, string, (d: FakeDrey) => void]>([
-    ['the tab was not saved', 'Task changed in the open tab, but a.md was not saved.', (d) => ((d.onSave = () => undefined), d.open('a.md'))],
+    [
+      'the tab was not saved',
+      'Task changed in the open tab, but a.md was not saved.',
+      (d) => ((d.onSave = () => undefined), d.open('a.md')),
+    ],
     ['the version on disk was taken', REFUSED, (d) => ((d.onSave = (tab) => (tab.buffer = tab.saved)), d.open('a.md'))],
-    ['the task is gone from the tab', REFUSED, (d) => d.open('a.md').buffer = ''],
+    ['the task is gone from the tab', REFUSED, (d) => (d.open('a.md').buffer = '')],
     ['the task is gone from the file', REFUSED, (d) => (d.files['home']!['a.md'] = '')],
     ['the tab is no text', REFUSED, (d) => ((d.files['home']!['a.md'] = ''), d.open('a.md', 'home', NOTE, 'image'))],
     ['the main half does not answer', REFUSED, (d) => d.handlers.set('change', () => Promise.reject(new Error('no answer')))],
@@ -331,7 +407,10 @@ describe('the daily reminder', () => {
   });
 
   it('counts all vaults as they stand in the files, comes once a day and opens the panel', async () => {
-    await start({ home: { 'a.md': '- [ ] a 📅 2026-10-10' }, work: { 'a.md': '- [ ] b 📅 2026-10-10' } }, { before: (d) => d.open('a.md', 'home', '- [ ] a 📅 2026-10-10\n- [ ] unsaved 📅 2026-10-10') });
+    await start(
+      { home: { 'a.md': '- [ ] a 📅 2026-10-10' }, work: { 'a.md': '- [ ] b 📅 2026-10-10' } },
+      { before: (d) => d.open('a.md', 'home', '- [ ] a 📅 2026-10-10\n- [ ] unsaved 📅 2026-10-10') },
+    );
     await day(new Date(2026, 9, 10, 23));
     expect(told()).toEqual(['tasks-due: Tasks due today: 2 tasks due today']);
     drey.notified[0]!.onClick!();
@@ -374,7 +453,13 @@ describe('the daily reminder', () => {
     await start({ home: { 'a.md': '- [ ] a 📅 2026-10-10' } }, { before: (d) => d.settings.set('remindersEnabled', false) });
     expect([drey.notified, drey.settings.has('remindersLastDay')]).toEqual([[], false]);
     const label = 'Due-date reminders';
-    expect(drey.page).toMatchObject({ id: 'tasks', label: 'Tasks', hint: label, placement: 'plugins', entries: [{ key: 'tasks.reminders', label, description: 'Once a day, a notification counts the open tasks due today or overdue.' }] });
+    expect(drey.page).toMatchObject({
+      id: 'tasks',
+      label: 'Tasks',
+      hint: label,
+      placement: 'plugins',
+      entries: [{ key: 'tasks.reminders', label, description: 'Once a day, a notification counts the open tasks due today or overdue.' }],
+    });
     const gone = drey.page.mount(body);
     await settle();
     const box = body.querySelector<HTMLInputElement>('section input')!;

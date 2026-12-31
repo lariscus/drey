@@ -6,7 +6,16 @@
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { MainPluginContext, PluginGuide, SdkTaskRecord, TaskQueryProvider, VaultChangeEvent } from '../../shared/plugin-api';
-import type { DatePickerOptions, DocumentChangeEvent, DreyPluginApi, FindHeaderOptions, NotifyRequest, PanelMenuRow, PluginSettingsPageContrib, PluginWidgetContrib } from '../../shared/plugin-api/renderer';
+import type {
+  DatePickerOptions,
+  DocumentChangeEvent,
+  DreyPluginApi,
+  FindHeaderOptions,
+  NotifyRequest,
+  PanelMenuRow,
+  PluginSettingsPageContrib,
+  PluginWidgetContrib,
+} from '../../shared/plugin-api/renderer';
 import type { OpenTabChange, OpenTabOutcome } from '../../shared/change-in-tab';
 import { i18n } from '../../shared/i18n';
 import { sweepOver } from '../../shared/swept-note-index.spec-support';
@@ -112,14 +121,19 @@ export class FakeDrey {
         sweepNotes: async (request: Parameters<MainPluginContext['vault']['sweepNotes']>[0]) => {
           await this.gate;
           request.gaps?.({ unread: this.unread[request.vaultId] ?? [], ignoresSome: true, isIgnored: (path) => path.startsWith('out/') });
-          return sweepOver(async (id) => Object.keys(this.files[id] ?? {}).sort(), (id, path) => this.read(id, path))(request);
+          return sweepOver(
+            async (id) => Object.keys(this.files[id] ?? {}).sort(),
+            (id, path) => this.read(id, path),
+          )(request);
         },
-        rewrite: (path: string, change: (text: string) => string | null, { vaultId }: { vaultId: string }) => this.rewrite(path, change, vaultId),
+        rewrite: (path: string, change: (text: string) => string | null, { vaultId }: { vaultId: string }) =>
+          this.rewrite(path, change, vaultId),
         openTab: async (path: string, { vaultId }: { vaultId: string }) => {
           const tab = this.tabOf(path, vaultId);
           return tab?.kind !== 'text' ? null : { content: tab.buffer, dirty: false };
         },
-        writeOpenTab: async (path: string, change: OpenTabChange, { vaultId }: { vaultId: string }) => this.writeTab(this.tabOf(path, vaultId)!, change),
+        writeOpenTab: async (path: string, change: OpenTabChange, { vaultId }: { vaultId: string }) =>
+          this.writeTab(this.tabOf(path, vaultId)!, change),
       },
     } as unknown as MainPluginContext);
     if (wait) {
@@ -148,7 +162,10 @@ export class FakeDrey {
   /** An editor with the plugin's extensions, focused with the caret at `anchor`. */
   editor(doc: string, anchor: number | null = null, extra: Extension = []): EditorView {
     const { state, view } = HOST_CODEMIRROR;
-    const editor = new view.EditorView({ state: state.EditorState.create({ doc, selection: { anchor: anchor ?? 0 }, extensions: [...this.extensions, extra] }), parent: document.body });
+    const editor = new view.EditorView({
+      state: state.EditorState.create({ doc, selection: { anchor: anchor ?? 0 }, extensions: [...this.extensions, extra] }),
+      parent: document.body,
+    });
     this.editors.push(layOut(editor));
     if (anchor !== null) {
       editor.focus();
@@ -159,7 +176,8 @@ export class FakeDrey {
 
   readonly appConfig = { templates: { dir: 'meta/patterns', promptsDir: 'prompts' } };
 
-  private readonly tabOf = (path: string, vaultId: string | null): Tab | undefined => this.tabs.find((tab) => tab.path === path && tab.vaultId === vaultId);
+  private readonly tabOf = (path: string, vaultId: string | null): Tab | undefined =>
+    this.tabs.find((tab) => tab.path === path && tab.vaultId === vaultId);
 
   private async read(vaultId: string, path: string): Promise<string> {
     const text = this.files[vaultId]?.[path];
@@ -204,8 +222,14 @@ export class FakeDrey {
     return {
       i18n,
       appConfig: { get: async () => this.appConfig },
-      settings: { get: async (key: string) => this.settings.get(key), set: async (key: string, value: unknown) => void this.settings.set(key, value) },
-      backend: { invoke: (method: string, payload?: unknown) => this.ask(method, payload), on: (_name: string, listener: () => void) => (this.updated = listener) },
+      settings: {
+        get: async (key: string) => this.settings.get(key),
+        set: async (key: string, value: unknown) => void this.settings.set(key, value),
+      },
+      backend: {
+        invoke: (method: string, payload?: unknown) => this.ask(method, payload),
+        on: (_name: string, listener: () => void) => (this.updated = listener),
+      },
       vault: { listVaults: async () => this.vaults, onChanged: (hook: (event: VaultChangeEvent) => void) => this.vaultChanged.push(hook) },
       commands: { register: ({ id, run }: { id: string; run(): void }) => this.commands.set(id, run) },
       documents: {
@@ -220,7 +244,10 @@ export class FakeDrey {
         save: async (path: string, at: { vaultId: string | null }) => this.onSave(this.tabOf(path, at.vaultId)!),
         onChange: (listener: (event: DocumentChangeEvent) => void) => (this.documentChanged = listener),
       },
-      editor: { cm: HOST_CODEMIRROR, registerExtension: (_slot: string, factory: () => unknown) => this.extensions.push(factory() as Extension) },
+      editor: {
+        cm: HOST_CODEMIRROR,
+        registerExtension: (_slot: string, factory: () => unknown) => this.extensions.push(factory() as Extension),
+      },
       ui: {
         icon: (name: string) => Object.assign(el('i'), { id: `icon-${name}` }),
         state: ({ text }: { text: string }) => el('p', text),
@@ -244,7 +271,15 @@ export class FakeDrey {
           this.header = options;
           const none = (): void => undefined;
           const element = el('header');
-          return { element, actions: element.appendChild(el('nav')), show: none, attachList: none, announce: none, dispose: none, focus: () => (this.headerFocused += 1) };
+          return {
+            element,
+            actions: element.appendChild(el('nav')),
+            show: none,
+            attachList: none,
+            announce: none,
+            dispose: none,
+            focus: () => (this.headerFocused += 1),
+          };
         },
         settings: {
           card: () => {
