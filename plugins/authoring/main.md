@@ -7,6 +7,7 @@ Part of the [plugin guide](../AUTHORING.md). `MainPluginContext` is in [`shared/
 - [Search and tasks for others](#search-and-tasks-for-others)
 - [Before the window closes](#before-the-window-closes)
 - [Running a command in the terminal](#running-a-command-in-the-terminal), [leaving it to the user](#leaving-the-command-to-the-user)
+- [Files outside the vaults](#files-outside-the-vaults)
 - [Installing a plugin](#installing-a-plugin), [the project of a new plugin](#the-project-of-a-new-plugin)
 - [Tools for programs outside](#tools-for-programs-outside)
 
@@ -150,6 +151,21 @@ What happens at the end, in which order and what is waited for is described in [
 - `deactivate` is for ending what runs. Drey waits for it, two seconds at most for all plugins together. Of `onWillQuit`, only what happens before its first `await` is certain.
 - For a system dialog use `ctx.app.pickFile` and `ctx.app.ask`; hand on the window id of the `handle` call that asked, so that the dialog belongs to that window.
 - `ctx.app.userRoot` is the place for data of the app that is not the user's notes. Never write notes there. Keep yours in one folder, `<userRoot>/<your id>/data`. An upgrade carries over every file in `<userRoot>/<your id>` that did not come with your package, so never ship a file under a name that you also write: the package's one wins, except for `config.json`. *Remove* deletes them all.
+
+## Files outside the vaults
+
+`ctx.files` (SDK 1.284) is for files the user chose that lie in no vault, such as a folder of photos. For a file of a vault use `ctx.vault` and the vault's own addresses.
+
+```ts
+ctx.ipc.handle('openFolder', async (_payload, windowId) => {
+  const [folder] = await ctx.app.pickFile({ kind: 'folder', windowId });
+  return folder === undefined ? null : ctx.files.show(folder).address;
+});
+```
+
+- The window side appends the path below the folder, each segment through `encodeURIComponent`, and gives it to an `<img>` or a `<video>`. A video plays at once and can be sought in, whatever its size. To read the pixels of either from a canvas, set `crossOrigin = 'anonymous'` on the element first.
+- An address holds until `end()`, or until the plugin or Drey ends. Never store it.
+- `moveToBin` moves one file into the recycle bin. Where there is none, on a network drive for example, the file stays and `reason` says why: show it to the user. It never removes a file for good. Ask the user before you call it.
 
 ## Installing a plugin
 

@@ -77,6 +77,7 @@ export const E2E_BLOCKS = {
   'fidelity-editor-toolbar.spec.ts': ['base', 'plugin:assistant'],
   'fidelity-files-roots.spec.ts': ['base'],
   'fidelity-settings-cards.spec.ts': ['base', 'plugin:assistant', 'plugin:git', 'plugin:tasks', 'plugin:drawio'],
+  'files-outside.spec.ts': ['base'],
   'files-rename.spec.ts': ['base'],
   'first-start.spec.ts': ['base'],
   'focus-round.spec.ts': ['base', 'plugin:terminal'],
