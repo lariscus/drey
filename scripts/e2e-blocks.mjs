@@ -21,6 +21,7 @@ export const E2E_BLOCKS = {
   'areas.spec.ts': ['base'],
   'assistant-linked-page.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
   'assistant-long-chat.spec.ts': ['plugin:assistant', 'base'],
+  'assistant-opens.spec.ts': ['plugin:assistant', 'base'],
   'assistant-own-tabs.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
   'assistant-pdf.spec.ts': ['plugin:assistant', 'base'],
   'assistant-pictures.spec.ts': ['plugin:assistant', 'base'],

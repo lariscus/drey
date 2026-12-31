@@ -54,7 +54,7 @@ export class BothComputer {
       Object.entries(this.files).forEach(([name, data]) => writeFileSync(path.join(this.folder, name), data));
     }
     this.fake = new FakeBothVoice(root);
-    this.list = placed || hosts !== undefined ? bothListOf(this.files, model, hosts) : BOTH_LIST;
+    this.list = placed || hosts !== undefined ? bothListOf(this.files, model, hosts) : { ...BOTH_LIST, program: { ...BOTH_LIST.program, url: '' } };
     this.voice = new BothVoice((asked) => this.fake.startWith(process.execPath, bothArguments(asked)));
     this.both = new BothReader({
       store: this.store,

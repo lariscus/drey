@@ -110,7 +110,7 @@ describe('the question cards of a turn (req-810, on the seam since req-943)', ()
 
   it('the Send goes the way the composer sends, the answers riding the turn', async () => {
     const w = modelChatWorld({ turns: [chatTurn('assistant', 'Two things are open.', { meta: ASKED })] });
-    drawn(w.entry('0.card0')).querySelectorAll<HTMLElement>('.qc-option')[1]!.click(); // her recommendation (Both) stands first
+    drawn(w.entry('0.card0')).querySelectorAll<HTMLElement>('.dc-option')[1]!.click(); // her recommendation (Both) stands first
     const button = (): HTMLButtonElement | null => drawn(w.entry('0.card2')).querySelector<HTMLButtonElement>('button');
     await vi.waitFor(() => expect(button()?.disabled).toBe(false));
     expect(button()?.textContent).toBe('Send answer');
@@ -121,7 +121,7 @@ describe('the question cards of a turn (req-810, on the seam since req-943)', ()
 
   it('an ask that does not go out keeps what he ticked: the Send stays ready (review of req-943)', async () => {
     const w = modelChatWorld({ turns: [chatTurn('assistant', 'Two things are open.', { meta: ASKED })], askFails: true });
-    drawn(w.entry('0.card0')).querySelectorAll<HTMLElement>('.qc-option')[1]!.click();
+    drawn(w.entry('0.card0')).querySelectorAll<HTMLElement>('.dc-option')[1]!.click();
     const button = (): HTMLButtonElement | null => drawn(w.entry('0.card2')).querySelector<HTMLButtonElement>('button');
     await vi.waitFor(() => expect(button()?.disabled).toBe(false));
     button()?.click();

@@ -43,7 +43,7 @@ Option C.
 2. **Only a question in the form of [ADR-0148](0148-a-question-that-waits-is-checked-by-code.md) is listed.** One of an older chat, with its answers alone, explains itself only inside the chat.
 3. **`ctx.chats.answer()` looks at the chat again before it sends.** If the questions no longer wait there, or a message is on its way, it says `over` and nothing is sent. Its key works as that of a message from a page.
 4. **What he answers of one answer of Pia's goes back together**, because his message closes the rest.
-5. **With `desk` a window of Drey runs the turn.** The plugin's main part only asks for it. The window starts a turn of its own, so main judges its note and its attachments as those of any other. Without `desk` the turn is one of a page, with all limits of ADR-0215.
+5. **With `desk` a window of Drey runs the turn.** The plugin's main part only asks for it. The window starts a turn of its own, so main judges its note and its attachments as those of any other. Without `desk` the turn is one of a page, with all limits of [ADR-0215](0215-a-page-outside-drey-shows-the-same-chats-with-pia.md).
 
 ## Consequences
 

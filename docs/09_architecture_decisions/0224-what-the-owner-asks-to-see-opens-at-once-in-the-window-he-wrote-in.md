@@ -34,7 +34,7 @@ What opens moves the window he works in. A turn that a schedule, a plugin or an 
 |---|:-:|---|:-:|---|:-:|---|
 | Few words | 2 | The list of commands goes along | 2 | Each tool has its own description | **★ 5** | One description, a word for each kind |
 | A plugin can add | **★ 5** | Every command is there already | 4 | One more tool each | 4 | One more kind each |
-| Little to build | 4 | The commands exist | 2 | The same rules several times | 4 | The rules once |
+| Little to build | **★ 4** | The commands exist | 2 | The same rules several times | **★ 4** | The rules once |
 | **Total** | 11 | | 8 | | **★ 13** | |
 
 A also fails the second must: a command can write, start and delete, and nobody says which one does.

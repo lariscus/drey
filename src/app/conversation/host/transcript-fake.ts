@@ -1,3 +1,4 @@
+import { createDecisionCard } from '../../../../libs/cards/src/decision-card';
 import { createQuestionCard } from '../../../../libs/cards/src/question-card';
 import { i18n } from '../../../../shared/i18n';
 import type { DreyPluginApi, TranscriptEntry } from '../../../../shared/plugin-api/renderer';
@@ -20,6 +21,8 @@ export function fakeTranscriptApi(): { readonly api: Pick<DreyPluginApi, 'ui' | 
         dispose: () => undefined,
       }),
       // req-899: the one question card, as the host draws it.
+      createDecisionCard: (...[view, callbacks, begun]: Parameters<DreyPluginApi['ui']['createDecisionCard']>) =>
+        createDecisionCard(view, { t: i18n.t.bind(i18n), icon: () => document.createElement('i') }, callbacks, begun),
       createQuestionCard: (view: Parameters<DreyPluginApi['ui']['createQuestionCard']>[0], callbacks?: Parameters<DreyPluginApi['ui']['createQuestionCard']>[1]) =>
         createQuestionCard(view, { t: i18n.t.bind(i18n) }, callbacks),
     },
