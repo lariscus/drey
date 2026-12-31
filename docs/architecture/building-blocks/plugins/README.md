@@ -43,7 +43,7 @@ This page opens the block *Plugins* of [Drey](../../README.md#5-building-block-v
 | [Plugin host](../plugin-host/README.md) | The SDK: a plugin's way into the running core |
 | [Vault layer](../vault-layer/README.md) | Read and write notes, hear about changes |
 | [Read point](../read-point/README.md) | Verdict on a file before its content goes to a model |
-| [Model connection](../model-connection/README.md) | Model calls of the Assistant, OCR and Blender |
+| [Model connection](../model-connection/README.md) | Model calls of the Assistant and OCR |
 | Other programs | git, shells, Blender, a speech program, web pages |
 
 A plugin may import its own files, the shared code under `shared/`, `libs/` and `packages/`. It must not import the code of the window or the main process, or another plugin ([INV-SYS-04](../../README.md#inv-sys-04-the-core-and-the-plugins-meet-only-in-registries-and-the-sdk)).
@@ -74,7 +74,7 @@ A plugin has a part in the window, a part in the main process, or both. The wind
 | [Git](git/README.md) | Runs the installed git for status, commits, branches, merge, pull and push | both |
 | [Terminal](terminal/README.md) | Runs shells in a panel and owns their processes. Off by default | both |
 | [OCR](ocr/README.md) | Has a model read the text of a picture; puts it under the picture in a note, or into a new tab | both |
-| [Blender](blender-bridge/README.md) | Connects to a running Blender: live picture, scene switches, a conversation that works in the scene. Off by default | both |
+| [Blender](blender-bridge/README.md) | Connects to a running Blender: live picture, scene switches, and Pia's work in the scene. Off by default | both |
 | [Architecture](architecture/README.md) | Shows what a project does, step by step, and who uses whom in its code, also around a planned change. Sleeps until it is asked for | both |
 | **Answers in chats** | | |
 | [Assistant](assistant/README.md) | Answers in chats about the notes, proposes and makes changes through the vault toolset | both |
@@ -93,9 +93,8 @@ One plugin depends on what another registered only at the places below. A change
 | Colors and roles of tags (`registerTagStyles`) | Tags | the core, for the editor and the Search panel | pills have automatic colors, and no tag has a role |
 | All tasks (`TaskQueryProvider`) | Tasks | the Assistant, the vault toolset | the Assistant does not offer its task tool. The vault tool says that Tasks is switched off |
 | Running a command in a real terminal (`CommandRunnerSlot`) | Terminal | Crew, for the steps to try a ticket | Crew refuses to run the step |
-| Who Pia is (`CompanionLayersProvider`) | Crew | the Assistant, Blender | the Assistant answers under its own name, or the one from Settings, with the short identity `seedIdentity` |
+| Who Pia is (`CompanionLayersProvider`) | Crew | the Assistant | the Assistant answers under its own name, or the one from Settings, with the short identity `seedIdentity` |
 | What earlier work learned (`lessons` of the same provider) | Crew | the Assistant, for the architect of a concept and its reviewers | the prompt has no such block, and the chat no line about it |
-| Making a ticket: the command `tickets.createTicket` | Crew | Blender | the tool for it is not offered |
 | Building from a note or an order (`HandOverService`) | Crew | the Assistant's tool `build` | the tool is not offered |
 | The sentence that says where tickets are made (`HandOverService.workAnswer`) | Crew | the Assistant's tool `crew_request` | the tool is not offered |
 | The commands `assistant.newNoteChat` and `assistant.appendBuildLine` | Assistant | Crew, for a new concept and after a build | no chat opens, and no line appears in one |

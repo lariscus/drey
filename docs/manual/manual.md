@@ -1181,6 +1181,10 @@ answer of your own, then *Send answers*. If something is missing on a card, it
 says so, and you can answer it all the same. The cards close with your next
 message.
 
+Answers can have a picture, such as three renders of a room, holiday photos or
+drafts of a screen. Ask for it: *show me the three variants to choose from*. A
+click on a picture shows it large.
+
 Ask for a
 [view](#views), for example *a view with the plan beside the open tasks*, and she
 shows a sketch of the arrangement with *Keep as view* and *Discard*.
@@ -1773,9 +1777,13 @@ your computer can run code in Blender.
 - The *Blender* panel shows the scene and a current picture, and *Proof render*
   renders through the project's camera. The *Properties* panel changes switches
   of the scene.
-- The speech bubble in the panel opens a chat about the scene. Pia can
-  look at it, change switches, render and run scripts. You see every script
-  before it runs and allow or deny it.
+- In every chat, Pia can work in the open scene: look at it, change it, render
+  and run scripts. You see all code before it runs and allow or deny it. She
+  sees the pictures she takes if your model can read pictures.
+- *Always allow* holds until Blender or Drey restarts. It is not offered once
+  the chat has read something private, a web page or other text from others:
+  then you are asked each time.
+- The speech bubble in the panel opens a chat that belongs to the scene.
 - In Files, right-click a script → *Run in Blender*, a model → *Import into
   Blender*, or a `.blend` file → *Open in Blender*.
 - Settings → *Blender* → *Create from the open scene* writes a project file,

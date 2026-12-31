@@ -35,7 +35,7 @@ flowchart LR
 | `ToolRunner` | the order: judge, read, ask, run | whether a question is needed |
 | `ApprovalPolicy` | whether an earlier yes still counts | what you are shown |
 | `WindowQuestions` | that every question gets an answer, a no if nobody can see it | what the answer means |
-| Read point of the core | whether the model of this conversation may see the script | whether it may run |
+| Read point of the core | whether the model of this chat may see the script | whether it may run |
 | The carrying program in Blender (`approvedCodeProgram`) | whether this is the Blender the yes was for | |
 
 ## The flow
@@ -84,7 +84,7 @@ sequenceDiagram
 
 ### Step by step
 
-1. **The file is found and judged** (`ProjectContext`). It must be a `.py` in the active vault. The core says whether the model of this conversation may see it. If not, you are not even asked. A file with a second name on the disk (a hard link) is refused, since its other name could lie in a closed folder.
+1. **The file is found and judged** (`ProjectContext`). It must be a `.py` in the active vault. The core says whether the model of this chat may see it. If not, you are not even asked. A file with a second name on the disk (a hard link) is refused, since its other name could lie in a closed folder.
 2. **The text is read.** From here on only this text counts.
 3. **Blender is asked who it is.** The add-on has nothing that tells one running Blender from another. So a program of the plugin (`instanceProgram`) leaves a random number in the memory of the process at the first question and reads it again later. A new process has none.
 4. **`ApprovalPolicy` looks for an earlier yes.** For a script the yes is kept under vault, path and a checksum of the content.
@@ -99,9 +99,9 @@ Comparison and code are one request. No restart can slip in between, as it could
 | You chose | Valid for | Ends |
 |---|---|---|
 | *Allow once*, for code | this one time | at once |
-| *Always allow*, for code | all code of a model in this running Blender | with this Blender, with Drey, when the panel or a new message finds no usable Blender, or when the address changes |
+| *Always allow*, for code | all code of a model in this running Blender | with this Blender, with Drey, when the panel finds no usable Blender, or when the address changes |
 | *Run*, for a script | this script with this content, in this running Blender | as above, or when the script changes |
-| any yes in a conversation that has read something private | this one time | at once; *Always allow* is not offered |
+| any yes in a chat that has read something private or text from others | this one time | at once; *Always allow* is not offered |
 
 There is no switch in the settings that allows it forever.
 
@@ -111,7 +111,7 @@ The policy keeps answers for one address together with one number. If either is 
 
 ### Who can answer
 
-A question waits without a limit as long as you can see it. If nobody can see it any more, it counts as a no at once: the window was closed, reloaded or crashed, or the plugin was stopped. When you press Stop, the turn that asked ends and the dialog closes. Otherwise a turn would wait forever for an answer that cannot come. `Escape` and a click beside the dialog are a no as well. An answer that was not offered, such as *Always allow* for a script, is a no too; `BlenderBridge` checks this.
+A question waits without a limit as long as you can see it. If nobody can see it any more, it counts as a no at once: the window was closed, reloaded or crashed, or the plugin was stopped. When you press Stop, the answer that asked ends and the dialog closes. Otherwise it would wait forever for an answer that cannot come. `Escape` and a click beside the dialog are a no as well. An answer that was not offered, such as *Always allow* for a script, is a no too; `BlenderBridge` checks this.
 
 ## What your yes does not cover
 
@@ -128,10 +128,10 @@ A question waits without a limit as long as you can see it. If nobody can see it
 | **Compare the number inside Blender, together with the code.** | Any check before it leaves a moment for a restart. | `python.process.spec.ts`, `main.spec.ts` |
 | **Arguments of a program travel as data.** | A name with a quotation mark would become code. | `shared.spec.ts` |
 | **A question nobody can see is a no.** | Never run by accident, never wait forever. | `window-questions.spec.ts`, `approval-dialog.spec.ts` |
-| **A bound conversation is asked every time, and its answers are not kept.** | Its code can carry private content to any place. | `tool-runner.spec.ts`, `shared.spec.ts` |
+| **A bound chat is asked every time, and its answers are not kept.** | Its code can carry private content to any place. | `tool-runner.spec.ts`, `shared.spec.ts` |
 | **After [text from others](../../../../capabilities/text-from-others.md) code is asked every time**, *Always allow* or not. | A page could have written the code. | `tool-runner.spec.ts` |
-| **After text from others a ticket for Crew and a changed property are asked too**, with everything they hand on (`confirmCall`). | A page could have written the order. | `tool-runner.spec.ts` |
-| **After the question, look whether the conversation still exists.** | You may have started a new one meanwhile. | `tool-runner.spec.ts` |
+| **After text from others a changed property is asked too**, with everything it hands on (`confirmCall`). | A page could have written the order. | `tool-runner.spec.ts` |
+| **After the question, look whether the answer was stopped.** | You may have pressed Stop meanwhile. | `tool-runner.spec.ts` |
 
 ## Where a change goes
 

@@ -1,9 +1,8 @@
 /**
  * Builds the installable package folder of the Blender bridge (req-638).
  *
- * The plugin's main side uses two modules of the repo's `shared/` at runtime
- * (`shared/llm`'s `assemble`, the one prompt assembler the SDK asks for, and
- * `shared/config`'s context-window rule). Built into the app they resolve
+ * The plugin's main side uses modules of the repo's `shared/` at runtime,
+ * such as `shared/vault-tools`. Built into the app they resolve
  * next to `dist-electron/`; a plugin installed from a `.zip` lives in
  * `<userData>/plugins/blender-bridge/`, where those paths do not exist.
  * So the package's `main/index.js` is one bundle with everything but

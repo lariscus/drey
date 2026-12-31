@@ -20,7 +20,7 @@ flowchart TB
         CS["ComposerSender<br/>sends, queues, gives back"]
         TV["TurnVaultsService<br/>which vaults?"]
         TS["ConversationTurnsService<br/>where is it answered?"]
-        TG["Conversation target<br/>Blender"]
+        TG["Conversation target<br/>of a plugin"]
         CS --> TV
         CS --> TS
         TS -->|"a target"| TG
@@ -73,7 +73,7 @@ sequenceDiagram
 
 **1. What goes along** is shown as **chips** above the input: the open note, the selection, attached files, the web. Plugins can add chips. A file that Drey shows only for reading, for example one from an agent's folder, is never sent by its tab.
 
-**2. The vaults.** A turn may search all vaults of the workspace in front, and the notes folder beside it. It keeps these vaults to its end, also when another project is opened meanwhile. The tools for templates, and Blender's tools for notes, know the active vault only. If the list of vaults cannot be read, the turn opens none, or it ends with that reason.
+**2. The vaults.** A turn may search all vaults of the workspace in front, and the notes folder beside it. It keeps these vaults to its end, also when another project is opened meanwhile. The tools for templates, and Blender's tools for scripts and models, know the active vault only. If the list of vaults cannot be read, the turn opens none, or it ends with that reason.
 
 **3. The check.** `AttachmentGate` follows each link to the real place of a file and judges it there. It leaves out what is gone (the open note goes along even then, with the text of its tab), what lies outside the vault or in a closed folder, files that hold a key or a password, and files that have a second name on the disk (a hard link), because then nobody can say where they lie. What was left out is named with its reason, and the turn goes on without it. A text that goes along in full is cut after 100,000 characters, and the model is told. The open note is not cut, because a change made from half a note would lose the other half. The Assistant takes 84 pictures at most, for a provider takes 100 in one request and its tools may add some.
 
@@ -81,7 +81,7 @@ sequenceDiagram
 
 ### On a conversation target
 
-Blender receives the message in the window. `ConversationTurnsService` asks the main process for the same check and then hands over one text: your words, and the admitted files as a block. The name of the open document is checked too, and so are the names of the chats on it, because a name can already say something private. A file of a private folder is left out. It knows no pictures, so an image is only a path.
+A conversation target receives the message in the window. `ConversationTurnsService` asks the main process for the same check and then hands over one text: your words, and the admitted files as a block. The name of the open document is checked too, and so are the names of the chats on it, because a name can already say something private. A file of a private folder is left out. It knows no pictures, so an image is only a path.
 
 If the check cannot be made at all, the message goes out without its files, and says so.
 
@@ -89,7 +89,7 @@ The Assistant is shown in the panel through a target as well. But this target ta
 
 ### The model calls tools
 
-The Assistant and Blender share one loop, `runToolLoop`. (Claude Code runs its own loop, inside its own program.) It works like this: the model asks for a tool, Drey runs it, the result goes back, and the model goes on until it answers. Only tools that were offered for this turn run, one after the other. An error comes back to the model as text, so it can try something else. If a model has worked with tools and then says nothing, it is asked once for its answer. You can limit the rounds of the Assistant in Settings. After the last one it has to answer with what it has, and *Continue* under the answer goes on. Drey refuses a call that has already brought the same result twice.
+The Assistant works in one loop, `runToolLoop`. (Claude Code runs its own loop, inside its own program.) It works like this: the model asks for a tool, Drey runs it, the result goes back, and the model goes on until it answers. Only tools that were offered for this turn run, one after the other. An error comes back to the model as text, so it can try something else. If a model has worked with tools and then says nothing, it is asked once for its answer. You can limit the rounds of the Assistant in Settings. After the last one it has to answer with what it has, and *Continue* under the answer goes on. Drey refuses a call that has already brought the same result twice.
 
 ## You type on, or press Stop
 
@@ -157,7 +157,7 @@ A turn from the phone is marked by the main process, never by a window. `scopedT
 
 ## What is not good yet
 
-- **Two ways for one thing.** As long as Blender is a conversation target, every rule for a turn exists on both sides.
+- **Two ways for one thing.** As long as plugins can bring conversation targets, every rule for a turn exists on both sides.
 
 ## Architecture decisions
 

@@ -1,6 +1,6 @@
 # Blender (`blender-bridge`)
 
-A Drey plugin that connects to a **running Blender** and lets you and the Assistant work in it. Off by default: switch it on under *Settings → Panels and plugins*.
+A Drey plugin that connects to a **running Blender** and lets you and Pia work in it. Off by default: switch it on under *Settings → Panels and plugins*.
 
 ## Connection: the add-on *MCP for Blender*
 
@@ -27,13 +27,12 @@ The plugin talks to the add-on **MCP for Blender 2.0** (Siddharth Ahuja, `blende
 - **Properties panel**: the scene's bool, int, float and enum properties, both the registered ones (what an N-panel's switches use) and the scene's own custom properties.
   - With a project file, its `props` come first with their labels and choices; the rest are listed under *Other*.
   - A change is written to Blender at once.
-- **Blender in the Assistant**: a conversation that works in the scene with the Blender tools. A plugin that brings a companion (`ctx.companion.layersProvider()`, ADR-0118) gives it a character and a memory; without one Drey's own assistant answers.
-  - The strip above the thread shows the newest picture. Drop a screenshot on the Assistant panel to send it with your next message.
+- **Blender in every chat with Pia**: the tools below are an ability of hers (`ctx.abilities`, ADR-0228), beside the web and the notes. The panel's speech bubble opens the chat of the open scene.
 - **Files panel**: *Run in Blender* (`.py`), *Import into Blender* (`.gltf`, `.glb`, `.fbx`, `.obj`), *Open in Blender* (`.blend`).
 
 ### The tools
 
-All of them are offered on the turns of the Blender conversation and nowhere else (they are not on Drey's MCP server); the panels call the same operations.
+They come into a chat once the model has read the guide `blender`. Programs connected to Drey's MCP server can call them as those of every ability. The panels call the same operations.
 
 | Tool | What it does | Asked first |
 |---|---|---|
@@ -45,18 +44,14 @@ All of them are offered on the turns of the Blender conversation and nowhere els
 | `blender_run_script(path)` | a project script as `__main__` | once per script (its vault, path and content) and connection |
 | `blender_import(path, collection?)` | glTF, GLB, FBX or OBJ from the vault | – |
 | `blender_execute(code)` | any Python, the code shown | **every time**: *Allow once*, *Always allow* (this Blender, until it or Drey restarts), *Deny* |
-| `blender_make_ticket(title, plan, deliverables?)` | a ticket through the Tickets plugin's `tickets.createTicket`, with the newest picture attached; offered only while Crew is switched on | – |
 
-The plugin's own requests (properties, renders, imports, scripts) are fixed Python programs (`shared/python.ts`). Their arguments travel as JSON and never become code, so they need no approval. Only the model's own code (`blender_execute`) and project scripts are asked.
+The plugin's own requests (properties, renders, imports, scripts) are fixed Python programs (`shared/python.ts`). Their arguments travel as JSON and never become code, so they need no approval. Only the model's own code (`blender_execute`) and project scripts are asked. Once the chat has read text from others, a changed property is asked as well, and *Always allow* is not offered; the same holds for code after something private. A message from a page outside Drey gets a card instead.
 
-The project file and every script or model that goes to Blender follow the workspace's *Private* and *Deny* lists, for the connection set under *Settings → Assistant*. A closed file is refused, from the Files panel too; a Private one binds the Blender conversation to connections that may read private folders. Because it stays in the scene, every new conversation is bound as well until you restart that Blender. A file with a second name on disk (a hard link) is refused.
+The project file and every script or model that goes to Blender follow the workspace's *Private* and *Deny* lists, for the connection set under *Settings → Assistant*. A closed file is refused, from the Files panel too; a Private one binds the chat to connections that may read private folders. Because it stays in the scene, every chat that works there is bound as well until you restart that Blender. The same holds while the open `.blend` lies in a Private folder. A file with a second name on disk (a hard link) is refused.
 
-### Pictures in the conversation
+### Pictures in the chat
 
-Tool results are text, and the providers take pictures only on the last user message of a call. So a tool that makes a picture keeps it, and the turn continues with one more call that carries the picture (at most three rounds, `main/pia-turn.ts`).
-- The whole conversation is replayed on every call, because `sessionRef` only works with the CLI provider, which has no tools.
-- Pictures need the OpenAI-compatible or the Anthropic provider. With a provider that cannot read them, the thread says so.
-- The conversation lives until Drey quits; it is not saved as a note.
+A tool that makes a picture hands it back with its answer. The model sees it in the next step, you see it under the step. A model that reads no pictures is told that it saw none. A render lies in the vault; a viewport picture lies in no file and is gone after a restart.
 
 ## The project file `.drey/blender.md`
 
@@ -83,9 +78,9 @@ Without the file everything works with defaults. *Settings → Blender → Creat
 ## Layout
 
 ```
-main/       connector.ts (the TCP client), blender-service.ts, tool-runner.ts, pia-turn.ts, pia-thread.ts, pia-binding.ts, bridge.ts, window-questions.ts, project-context.ts, this-computer.ts, image-store.ts, blender-program.ts
-renderer/   the two panels, the conversation target and its strip, the approval dialog, the Files items, Settings → Blender
-shared/     protocol, the Python programs, tools, approvals, the project file, settings, props view, thread, the IPC contract
+main/       connector.ts (the TCP client), blender-service.ts, tool-runner.ts, blender-ability.ts, bridge.ts, render-landing.ts, window-questions.ts, project-context.ts, this-computer.ts, image-store.ts, blender-program.ts
+renderer/   the two panels, the approval dialog, the Files items, Settings → Blender
+shared/     protocol, the Python programs, tools, approvals, the project file, settings, props view, the guide, the scene as a thing, the IPC contract
 strings.en.json  the plugin's catalog keys (copy for zip installs, held equal to the catalog by tests/i18n.spec.ts)
 ```
 
@@ -102,11 +97,13 @@ The specs cover:
 - value coercion, the approval policy per connection, script and content, and the properties order;
 - the check for the running Blender, in a real Python (Python 3 on the PATH);
 - the questions to the window and what becomes of them when it goes;
-- The picture loop with a fake model: the extra call with the picture, a dropped screenshot, a provider without pictures, a provider without tools.
+- the ability: a private scene, what an answer names, a Blender that is not there.
+
+The whole way through the running app, with a stand-in for Blender, is `e2e/blender-in-chat.spec.ts`.
 
 ## Package
 
-The main side uses `assemble` from the repo's `shared/llm` and the context-window rule from `shared/config` at runtime. Inside the app those resolve next to `dist-electron/`, but in a `.zip` install they would not. So the package's `main/index.js` is one bundle (everything but `electron` inside):
+The main side uses modules of the repo's `shared/` at runtime, such as `shared/vault-tools`. Inside the app those resolve next to `dist-electron/`, but in a `.zip` install they would not. So the package's `main/index.js` is one bundle (everything but `electron` inside):
 
 ```
 node scripts/build-plugins.mjs

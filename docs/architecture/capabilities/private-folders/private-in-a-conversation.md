@@ -21,7 +21,7 @@ So the question on Tuesday is not only "may this model read the folder". It is a
 
 **A conversation stays bound.** It does not matter that you take the mark off the folder later, or that you delete the turn that read it. The way out is a new conversation. Drey errs on the safe side here: a private file name in a search result binds too.
 
-The Assistant and the Blender panel hold such conversations. Each keeps the record itself. This page follows the Assistant. For Blender it is in [Talking about a scene](../../building-blocks/plugins/blender-bridge/capabilities/conversation.md#private-folders).
+The Assistant holds such conversations and keeps the record. A scene open in Blender can bind one too: [Pia in a scene](../../building-blocks/plugins/blender-bridge/capabilities/conversation.md#private-folders).
 
 ## Who takes part
 
@@ -82,7 +82,7 @@ sequenceDiagram
 3. **From the next call on** the web and the other ways out are closed.
 4. **The answer is saved** with a mark of its own.
 
-**If the record cannot be written, the model does not get the text.** The tool answers with an error that says so, and the next private read tries to write the record again. If the private text is a file that you attached, nothing of the message is sent. The chat still counts as bound until Drey quits, although no private text has left. In the Blender panel, `ThreadBinding` keeps the record.
+**If the record cannot be written, the model does not get the text.** The tool answers with an error that says so, and the next private read tries to write the record again. If the private text is a file that you attached, nothing of the message is sent. The chat still counts as bound until Drey quits, although no private text has left.
 
 ### The same chat on another connection
 
@@ -121,7 +121,7 @@ An answer shows no images from the web. A note does, also one that a bound conve
 |---|---|---|---|
 | Chat note | `readPrivate: true` in the header, and a mark on the answer | every later turn | as long as the note |
 | Memory of Drey | the record, if the note could not be written. The model did not get the text then | the next turns | until Drey quits |
-| The running Blender | that something private went in | every conversation in the panel | until this Blender ends |
+| The running Blender | that something private went in | every chat that works in it | until this Blender ends |
 | Memory of the window | the draft of a bound chat | the window | until Drey quits |
 
 The chat note itself quotes what was read, and it does not lie in the private folder. That is why saved chats [count as private](judging-a-read.md#the-idea) too.

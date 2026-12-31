@@ -176,7 +176,7 @@ sequenceDiagram
     S-->>P: result
 ```
 
-The Blender bridge is a conversation target today. Its turn runs in the window, so `ConversationTurns` does not take part and the rules of the main process are applied a second time: the guest check in `ConversationTurnsService`, the attachment check over the bridge. If the check fails, the turn says that the files were not checked. No file of a Private folder goes along.
+A plugin can still bring a conversation target. Its turn runs in the window, so `ConversationTurns` does not take part and the rules of the main process are applied a second time: the guest check in `ConversationTurnsService`, the attachment check over the bridge. If the check fails, the turn says that the files were not checked. No file of a Private folder goes along.
 
 ## Crosscutting concepts
 
@@ -222,10 +222,10 @@ The block stores no model settings and no access lists. It asks for them when a 
 
 ## Risks and technical debt
 
-- Only the Assistant has a responder. Blender is a conversation target, so the panel and its turn handling still carry code for targets.
+- Only the Assistant has a responder. The SDK still offers conversation targets, so the panel and its turn handling still carry code for targets.
 - [ADR-0133](../../../09_architecture_decisions/0133-one-conversation-core-in-the-base.md) lists a seam (a kind of thing a plugin can register) for stores. The SDK has no such registration: the core has one store, the chat notes.
 - The core does not guarantee one turn at a time per chat. The Assistant queues turns of one chat note in its own engine, and the composer holds back a second message. A new responder must queue for itself.
 - The refusal that binds a conversation after it read a Private folder is in each responder, not in the core ([chapter 11](../../README.md#11-risks-and-technical-debt), row 3).
 - The core books the cost of title calls only. Usage and cost of a turn are reported by the responder, so a new responder that forgets this is missing from the month budget.
-- The cut is not clean at two places. `assemble` also serves Blender and Crew's engine outside this block, and the tool groups also serve plugin model calls and the MCP server.
+- The cut is not clean at two places. `assemble` also serves Crew's engine outside this block, and the tool groups also serve plugin model calls and the MCP server.
 - `AttachmentGate` is one large class with rules added case by case. It is well tested, but a change needs care.

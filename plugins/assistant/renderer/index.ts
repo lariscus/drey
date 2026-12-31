@@ -83,7 +83,7 @@ const plugin: PluginRendererModule = {
       // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
       // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
       // req-684: with a crew there, the call also carries `build` (its work comes back here, `chat:build`).
-      // Another conversation beside this chat (Blender's) is no crew: who takes orders decides.
+      // Another conversation beside this chat is no crew: who takes orders decides.
       const crewAnswer = api.editor.workAnswer();
       const crewPlugin = api.editor.workPlugin();
       const crew = api.editor.takesOrders() ? 'elsewhere' : crewAnswer !== null ? 'absent' : undefined;

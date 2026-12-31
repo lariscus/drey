@@ -1,5 +1,5 @@
 /**
- * Who answers in the Assistant's and Blender's conversations while no plugin brings a companion: Drey's own assistant,
+ * Who answers in the Assistant's chats while no plugin brings a companion: Drey's own assistant,
  * nobody in particular. A companion's person (name, manner, memory) belongs to the plugin that brings it and stands in
  * this text's place; a name the owner gave Drey's assistant is all it takes over. It promises only what holds in every call: what may be read and done is said by the layers of the
  * turn, and no tool is named here (ADR-0071). Prompt text, English like every prompt.

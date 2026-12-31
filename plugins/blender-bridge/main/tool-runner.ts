@@ -1,7 +1,7 @@
 /**
  * Runs one Blender tool call (req-638): arguments checked,
  * the owner asked where the policy says so, a picture handed to the
- * caller and the panel, and always a text answer — a failure starts with `Error:` and
+ * caller and the panel, and always a text answer: a failure starts with `Error:` and
  * says how to do better (SDK 1.23).
  */
 import { createHash } from 'node:crypto';

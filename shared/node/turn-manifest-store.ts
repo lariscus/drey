@@ -1,6 +1,5 @@
 /**
- * Where a plugin's own turns keep their manifest (req-581): the Assistant's, and those of the Blender conversation,
- * which has no note and is kept under a fixed name. One JSON line per turn of a chat
+ * Where a plugin's own turns keep their manifest (req-581), such as the Assistant's. One JSON line per turn of a chat
  * note, in `<name>.manifest.jsonl` — the engine's convention beside its chat sessions — under the
  * plugin's app-data root, in the chat note's own folder structure per vault:
  * `<root>/turn-manifests/<vault>/<chats/2026/11/…>.manifest.jsonl`. The newest {@link MANIFEST_KEEP}
