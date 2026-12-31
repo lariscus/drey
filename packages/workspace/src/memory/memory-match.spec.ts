@@ -24,6 +24,14 @@ describe('which older item a sentence puts right', () => {
     expect(replaced(sentence, 'Ablage der Messwerte')).toBe('s4');
   });
 
+  it.each([
+    ['Waren', 'Das war jetzt falsch, der Bus ist blau'],
+    ['Arten', 'Diese Art Kaffee trinke ich jetzt'],
+    ['Noten', 'In der Not hilft jetzt Oma'],
+  ])('takes no short word for a form of "%s"', (title, sentence) => {
+    expect(olderOf([item('a', title)], sentence, '')).toEqual({ replaced: null, near: [] });
+  });
+
   it('leaves alone what is new, and names two that fit alike instead of guessing', () => {
     expect(replaced('ich arbeite freitags nie, plan da bitte nix mit rückfragen an mich ein')).toBeNull();
     expect(replaced('das gerät beim kunden läuft übrigens noch mit windows 10 ltsc')).toBeNull();

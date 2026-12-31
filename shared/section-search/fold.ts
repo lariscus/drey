@@ -38,6 +38,12 @@ export function foldText(text: string, keepCase = false): string {
   return keepCase ? bare : bare.toLowerCase();
 }
 
+/** The only characters whose folded form takes more room are among these, the compatibility ideographs. */
+const MAY_GROW = /[\uf900-\ufaff]/;
+
+/** Whether each place of `folded` is the same place of `text`: nothing grew, so at equal length nothing shrank either. */
+export const keepsPlaces = (text: string, folded: string): boolean => text.length === folded.length && !MAY_GROW.test(text);
+
 export interface FoldedText {
   /** The same as `foldText` gives. */
   readonly text: string;

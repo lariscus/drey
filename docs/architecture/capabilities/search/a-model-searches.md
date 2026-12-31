@@ -150,6 +150,7 @@ With `{"tags": ["todo"], "query": "fenders"}` the section index answers, because
 2. It asks the provider which folders and notes the index misses (`unread`), and then for the sections with these tags and words.
 3. It drops each section that lies outside the named folder or that the caller may not read.
 4. It compares the words once more, by its own rules, so that quotation marks and upper case count as in a search without tags.
+5. When all vaults are searched, it applies the limit: first the sections with the words as asked, then those with another form of one.
 
 A hit is then a section with an excerpt and the line where the section **begins**. Unsaved text is not found, because the index knows only what was saved. Drey Service has no such index; there the tool says so and suggests a search by words.
 
