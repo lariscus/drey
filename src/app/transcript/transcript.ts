@@ -32,6 +32,7 @@ import { arrange } from './transcript-arrange';
 import { dayBreaks, dayLabel } from './transcript-days';
 import { el, type TranscriptDeps } from './transcript-dom';
 import { renderTranscriptMarkdown } from './transcript-markdown';
+import { watchGrowth } from './transcript-growth';
 import { createEntryNodes } from './transcript-nodes';
 
 export type { TranscriptDeps } from './transcript-dom';
@@ -120,6 +121,7 @@ export function createTranscript(deps: TranscriptDeps, options: TranscriptOption
   for (const type of ['wheel', 'touchstart', 'keydown'] as const) {
     scroller.addEventListener(type, () => (seeking = false), { passive: true });
   }
+  const growth = watchGrowth(column, () => following && !seeking && toBottom());
   jump.addEventListener('click', () => {
     following = true;
     seeking = true;
@@ -284,6 +286,7 @@ export function createTranscript(deps: TranscriptDeps, options: TranscriptOption
     if (!changed) {
       return;
     }
+    growth.drawn();
     if (follow) {
       following = true;
       toBottom();
@@ -302,6 +305,7 @@ export function createTranscript(deps: TranscriptDeps, options: TranscriptOption
       toBottom();
     },
     dispose: (): void => {
+      growth.stop();
       if (ticker !== null) {
         clearInterval(ticker);
         ticker = null;

@@ -740,6 +740,27 @@ describe('req-531: Jump to latest', () => {
     expect(jump.classList.contains('tx-jump-unread')).toBe(false);
   });
 
+  it('stays at the end when what is drawn grows by itself, and not when he opens something there', () => {
+    let grew = (): void => undefined;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(heard: () => void) {
+        grew = heard;
+      }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    const { view, scroller, scrollTo, grow } = mounted();
+    const more = (): number => (grow(100), grew(), scroller.scrollTop);
+    view.update([reply('a')]);
+    expect(more()).toBe(1100);
+    scroller.querySelector<HTMLElement>('.tx-column')!.click();
+    expect(more()).toBe(1100);
+    view.update([reply('a'), reply('b')]);
+    expect(more()).toBe(1300);
+    scrollTo(300);
+    expect(more()).toBe(300);
+  });
+
   it('does not move a scrolled-up view when output arrives', () => {
     const { view, scroller, scrollTo, grow } = mounted();
     view.update([reply('a')]);
