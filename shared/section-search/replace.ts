@@ -22,10 +22,10 @@ export interface NoteReplacement {
  * Replace in ONE note: the sections are cut and matched anew from THIS text, and exactly the places the search marks there
  * are changed, in their lines. A match in the file's name, and one of a pattern that runs over a line's end, is shown but
  * not replaced, and counted in `unreplaced`. The replacement is taken as it is written. Expects LF line ends; the caller
- * restores CRLF.
+ * restores CRLF. Only what he typed is replaced: other forms of a word are not looked for, whatever the query says.
  */
 export function replaceInNote(path: string, content: string, query: TagSearchQuery, replacement: string): NoteReplacement {
-  const matcher = query.text.trim() === '' ? null : compileSectionMatcher(query);
+  const matcher = query.text.trim() === '' ? null : compileSectionMatcher({ ...query, match: { ...query.match, forms: false } });
   const lines = content.split('\n');
   let occurrences = 0;
   let sections = 0;

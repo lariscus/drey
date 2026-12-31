@@ -70,6 +70,11 @@ export interface TextMatchOptions {
   wholeWord?: boolean;
   /** `text` is ONE regular expression instead of whitespace-split terms. Default false. */
   regex?: boolean;
+  /**
+   * SDK 1.294: the words are also found in other forms (`Rechnungen`, `Rechnung`), after the hits that hold them as typed.
+   * Not with `caseSensitive`, `wholeWord` or `regex`, nor for words in quotation marks. Default false.
+   */
+  forms?: boolean;
 }
 
 /** Tags (AND) plus free-text terms (AND) over heading-delimited sections. */
@@ -83,11 +88,12 @@ export interface TagSearchQuery {
 /**
  * A marked range of a hit (SDK 1.226), end excluded. Without a `kind` it is what the text of the query matches, and what a
  * replace changes. `tag`: a tag of the query. `name`: in the file's name. `lines`: a pattern's match over a line's end.
+ * `form` (SDK 1.294): another form of a word of the query.
  */
 export interface HitMark {
   readonly from: number;
   readonly to: number;
-  readonly kind?: 'tag' | 'name' | 'lines';
+  readonly kind?: 'tag' | 'name' | 'lines' | 'form';
 }
 
 /** One matching section: where a click should land, plus a snippet. */
@@ -106,6 +112,8 @@ export interface TagSearchHit {
   headingMarks?: readonly HitMark[];
   /** The full section body (heading excluded). */
   text: string;
+  /** SDK 1.294: a word of the query stands here only in another form. */
+  form?: true;
   /** Set by the caller when the hit came from an unsaved buffer. */
   unsaved?: boolean;
   /**
@@ -124,7 +132,7 @@ export type SectionHit = Omit<TagSearchHit, 'text'> & { text?: string };
 
 /**
  * SDK 1.132 (D-163): which page of a section search to answer, and what to
- * leave out before counting. Hits are ordered by path, vault id, line.
+ * leave out before counting. Hits are ordered by path, vault id, line; those with `form` come last.
  */
 export interface SectionSearchPageRequest {
   /** Hits to skip; default 0. */

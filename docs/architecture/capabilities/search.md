@@ -357,7 +357,7 @@ sequenceDiagram
 
 If the scope is **Note**, steps 3 and 4 become one: the session searches the text of the tab and asks no index at all.
 
-To change **what matches**, change `compileSectionMatcher`. To change **what an entry holds**, change `sectionRecordsFor`; index and unsaved tabs both use it. To change **the order**, change `orderedFiles` and `compareSectionHits` together, because the first orders the pages and the second merges the unsaved hits into them.
+To change **what matches**, change `compileSectionMatcher`. To change **what an entry holds**, change `sectionRecordsFor`; index and unsaved tabs both use it. To change **the order**, change `orderedFiles` with `pageOf`, and `inHitOrder`, together, because the first two order the pages and the last merges the unsaved hits into them.
 
 ### Showing the open tasks
 
@@ -567,12 +567,13 @@ The Search panel compares like this:
 - **Words** are parts of the text: `fender` finds "fenders". All words must be in one section, in the heading or below it. Options are upper and lower case, whole word, and regular expression.
 - **Accents** make no difference: `cafe` finds "café", and `café` finds "cafe", also with *Match case*. [What is marked](search/the-search-panel.md#what-is-marked) tells how.
 - **Umlauts and ß** can be typed written out: `Ueberweisung` finds "Überweisung" and `Straße` finds "Strasse". Only a real umlaut is read as two letters: `blue` does not find "blu".
+- **Other forms of a word** are found by its ending: `Rechnungen` finds "Rechnung", `Häuser` finds "Haus", `companies` finds "company". Such a form has to be a whole word. *Match case*, *Whole word*, a regular expression, quotation marks and an open *Replace* switch this off.
 - **A regular expression** is compared with each line, then with the whole section. It sees accents.
 - **Tags** are `#words` in the text, outside of code. `#project` also finds `#project/frontend`. All tags must be in the same section. Tags alone are enough for a search.
 - **The part before the first heading** has no heading, so the file name stands in for it, without `.md`. The word `trip` finds the first section of `boats/Trip.md`.
-- **The order** is by path, then vault, then line, not by how well a hit fits.
+- **The order** is by path, then vault, then line. Notes that hold a word only in another form come after all others, and so do such sections within their note.
 
-No search knows the language of a text: `mouse` does not find "mice". The word search of a model treats accents and umlauts as the panel does.
+No search knows the language of a text or has a dictionary: `mouse` does not find "mice". The word search of a model treats accents, umlauts and other forms as the panel does; its search in earlier chats takes no other forms.
 
 ### What is not searched
 

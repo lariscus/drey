@@ -115,9 +115,7 @@ export class FindPanel {
     const { session } = this;
     session.prefs[key] = !session.prefs[key];
     session.persistPrefs();
-    if (key !== 'replaceOpen') {
-      this.searchAgain();
-    }
+    this.searchAgain();
     session.notify();
   }
 

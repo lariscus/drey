@@ -138,6 +138,8 @@ The answer names the note and the heading, `boats/Trip.md` and *Rigging #todo*, 
 
 If the model names one single file in `path`, this file is searched even if git ignores it or if it is no note.
 
+Sections that hold a word only in another form (`Rechnung` for `Rechnungen`) wait until the last note is searched. They follow under "Other forms of the words:", as far as the limit has room.
+
 The search stops as soon as it has enough lines. The model can then read on with `vault_read` from line 4, or search again with other words.
 
 ### Searching by tag
@@ -194,11 +196,12 @@ The same words can give different hits here and in the Search panel. This is wor
 | Quotation marks | Ordinary characters | Keep a phrase together |
 | Whole word | Can be chosen | Not offered |
 | Accents and written-out umlauts | Make no difference, except in a regular expression | The same |
+| Other forms of a word | Found, unless *Match case*, *Whole word* or *Replace* is on | Found, unless `case_sensitive` is set |
 | Regular expression | On each line, then on the whole section | Line by line, on the same thread; the five seconds count for each note |
 | File name | Counts for the part before the first heading | Does not count |
 | Templates and prompts | Left out | Searched |
 | What git ignores | Left out | Left out, unless the file is named in `path` |
-| Order | Path, vault, line | Vault, path, line |
+| Order | Path, vault, line; other forms last | Vault, path, line; other forms last |
 | End of the result | Pages, until all are shown | Stops at the limit |
 
 Both use `splitSections`, so a section is the same in both. Both compile a regular expression with `compileSearchPattern`: with full Unicode rules (flag `u`), and without them if the pattern is valid only then. Both compare parts of words, and all words must be in one section.

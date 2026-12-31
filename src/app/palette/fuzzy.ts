@@ -7,15 +7,16 @@
  * candidate sets are a vault's file list and a few dozen commands.
  */
 
-import { foldText, foldWithPositions, hasUmlaut, spelledWithPositions, typedWord, type Folded } from '../../../shared/section-search';
+import { foldText, foldWithPositions, readsSpelled, spelledWithPositions, typedWord, type Folded } from '../../../shared/section-search';
 
 const WORD_BREAK = /[\s/\\._-]/;
 
 /** The match score of `query` in `text` (higher is better), or null when it does not match. */
 export function fuzzyScore(query: string, text: string): number | null {
   const plain = subsequenceScore(foldText(query), foldWithPositions(text), text);
-  const { spelled } = typedWord(query);
-  if (spelled === null || !hasUmlaut(text)) {
+  const typed = typedWord(query);
+  const { spelled } = typed;
+  if (spelled === null || !readsSpelled(text, typed)) {
     return plain;
   }
   const written = subsequenceScore(spelled, spelledWithPositions(text), text);

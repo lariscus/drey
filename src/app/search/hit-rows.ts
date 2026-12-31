@@ -1,7 +1,7 @@
 // i18n: catalog
 import type { DreyPluginApi, SectionHit } from '../../../shared/plugin-api/renderer';
 import type { NoteRef } from '../../../shared/note-changes/file-changes';
-import { Words } from '../../../shared/section-search';
+import { unquotedWords, Words } from '../../../shared/section-search';
 import { el, iconButton } from './dom';
 import { groupHits, markedParts, shownSnippet, splitPath, type HitGroup, type MarkedPart } from './hit-list';
 import type { SearchSession } from './search-session';
@@ -34,7 +34,7 @@ export class HitRows {
     const { text, match } = this.session.currentQuery();
     return match?.regex === true || !this.session.listIsCurrent()
       ? null
-      : new Words(text, { caseSensitive: match?.caseSensitive === true, wholeWord: match?.wholeWord === true });
+      : new Words(text, { caseSensitive: match?.caseSensitive === true, wholeWord: match?.wholeWord === true, forms: match?.forms === true ? unquotedWords(text) : [] });
   }
 
   private group(group: HitGroup, names: Words | null): HTMLElement {
@@ -50,7 +50,7 @@ export class HitRows {
     const chevron = el('span', 'find-chevron');
     chevron.appendChild(this.api.ui.icon('chevron-down'));
     const title = el('span', 'find-group-name');
-    title.append(...this.runs(markedParts(name, names?.placesIn(name).map((place) => ({ ...place, kind: 'name' as const })))));
+    title.append(...this.runs(markedParts(name, names?.placesIn(name).map(({ from, to }) => ({ from, to, kind: 'name' as const })))));
     head.append(chevron, title);
     if (folder !== '') {
       head.appendChild(el('span', 'find-group-folder', folder));

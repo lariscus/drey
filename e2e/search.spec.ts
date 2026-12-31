@@ -95,6 +95,13 @@ test.describe('Search panel', () => {
     await expect(panel.locator('.find-hit')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('app-editor .cm-activeLine')).toContainText('flat peaches');
+
+    // Another form of the word is found and marked; Replace leaves it out, for it was not typed.
+    await runSearch(page, 'watches');
+    await expect(panel.locator('.find-hit .find-mark')).toHaveText('watch');
+    await control(page, 'Replace').click();
+    await expect(panel.locator('.state-line')).toHaveText('No matches');
+    await expect(panel.locator('.find-replace button', { hasText: 'Replace all' })).toBeDisabled();
   });
 
   test('an endless pattern is ended and Drey stays usable', async ({ page }) => {

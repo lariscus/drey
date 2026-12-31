@@ -4,13 +4,13 @@
  * `vault_search` is exact matching over the note files themselves — no
  * index of its own (a full-text index was decided against,
  * `specs/decisions.md`): words must all occur in one heading-delimited
- * section, a regular expression matches line by line. Reading the files
+ * section, hits in other forms of them come last, a regular expression matches line by line. Reading the files
  * is what gives every hit its line number, and what lets `path` narrow
  * the search to one note. Only a `tags` filter goes to the section index,
  * which owns the tag grammar.
  */
 import { matchingLines, queryTerms, type LineMatcher } from '../note-search';
-import { Words } from '../section-search';
+import { unquotedWords, Words, type FoundAs } from '../section-search';
 import { unindexedNote, unreadNote } from '../swept-note-index';
 import { raceSignal } from './write-context';
 import { cleanPath, isUnder, ResolvedVaults, ToolScope } from './scope';
@@ -42,14 +42,14 @@ function clampInt(raw: unknown, fallback: number, min: number, max: number): num
 async function sectionMatches(
   path: string,
   hit: { readonly heading: string; readonly text: string },
-  how: { readonly regex: RegExp; readonly matchLines: LineMatcher } | { readonly terms: readonly string[]; readonly caseSensitive: boolean },
-): Promise<boolean> {
+  how: { readonly regex: RegExp; readonly matchLines: LineMatcher } | { readonly terms: readonly string[]; readonly caseSensitive: boolean; readonly forms: readonly string[] },
+): Promise<FoundAs | null> {
   const heading = hit.heading === path.slice(path.lastIndexOf('/') + 1) ? '' : hit.heading;
   const section = `${heading}\n${hit.text}`;
   if ('regex' in how) {
-    return (await how.matchLines(section, how.regex)).length > 0;
+    return (await how.matchLines(section, how.regex)).length > 0 ? 'typed' : null;
   }
-  return new Words(how.terms, { caseSensitive: how.caseSensitive, wholeWord: false }).allIn(() => section);
+  return new Words(how.terms, { caseSensitive: how.caseSensitive, wholeWord: false, forms: how.forms }).foundIn(() => section);
 }
 
 async function searchByTags(
@@ -76,7 +76,7 @@ async function searchByTags(
   }
   // The index narrows by the words; case and quoted phrases are then held here, as without tags.
   const terms = queryTerms(query);
-  const how = filter === null ? { terms, caseSensitive } : { regex: filter, matchLines: deps.matchLines ?? (async (text: string, regex: RegExp) => matchingLines(text, regex)) };
+  const how = filter === null ? { terms, caseSensitive, forms: unquotedWords(query) } : { regex: filter, matchLines: deps.matchLines ?? (async (text: string, regex: RegExp) => matchingLines(text, regex)) };
   const blocks: string[] = [];
   const gated: string[] = [];
   let total = 0;
@@ -91,10 +91,11 @@ async function searchByTags(
     const gaps = openGaps(scope, target.id, unread.map(({ path }) => path), folder);
     missing.push(...(gaps > 0 ? [unreadNote(target.name, gaps)] : []));
     const hits = await provider.search(
-      { tags, text: filter === null ? terms.join(' ') : '' },
+      { tags, text: filter === null ? terms.join(' ') : '', match: { forms: !caseSensitive } },
       { kind: 'vault', vaultId: target.id },
     );
-    for (const hit of hits) {
+    // The limit cuts at the end, so the sections with another form of a word stand there.
+    for (const hit of [...hits.filter(({ form }) => form !== true), ...hits.filter(({ form }) => form === true)]) {
       const path = hit.path.replace(/\\/g, '/');
       if (!isUnder(path, folder) || scope.isProtected(path, target.id)) {
         continue;
@@ -106,7 +107,7 @@ async function searchByTags(
       if ((await scope.readRefusal(target.id, path, false)) !== null) {
         continue;
       }
-      if (!(await sectionMatches(path, hit, how))) {
+      if ((await sectionMatches(path, hit, how)) === null) {
         continue;
       }
       total++;
@@ -187,5 +188,5 @@ export async function vaultSearch(
     return searchByTags(deps, scope, resolved, tags, query, regex, caseSensitive, folder, limit, gone, signal);
   }
 
-  return searchByWords({ deps, scope, resolved, folder, limit, context, query, gone, how: regex !== null ? { kind: 'regex', regex } : { kind: 'words', terms: queryTerms(query), caseSensitive } });
+  return searchByWords({ deps, scope, resolved, folder, limit, context, query, gone, how: regex !== null ? { kind: 'regex', regex } : { kind: 'words', terms: queryTerms(query), caseSensitive, forms: unquotedWords(query) } });
 }

@@ -20,12 +20,29 @@ export function pageBounds(request: SectionSearchPageRequest): { offset: number;
   };
 }
 
-/** The order of a paged result: path, then vault id, then line. */
-export function compareSectionHits(
-  a: { path: string; vaultId?: string; line: number },
-  b: { path: string; vaultId?: string; line: number },
-): number {
-  return a.path.localeCompare(b.path) || (a.vaultId ?? '').localeCompare(b.vaultId ?? '') || a.line - b.line;
+interface OrderedHit {
+  readonly path: string;
+  readonly vaultId?: string;
+  readonly line: number;
+  readonly form?: true;
+}
+
+/**
+ * The order of a result: path, then vault id, then line. A note in which the words stand only in other forms comes after
+ * all others, and so does such a section in its note.
+ */
+export function inHitOrder<T extends OrderedHit>(hits: readonly T[]): T[] {
+  const noteOf = ({ vaultId, path }: OrderedHit): string => `${vaultId ?? ''} ${path}`;
+  const typed = new Set(hits.filter((hit) => hit.form !== true).map(noteOf));
+  const later = (yes: boolean): number => (yes ? 1 : 0);
+  return [...hits].sort(
+    (a, b) =>
+      later(!typed.has(noteOf(a))) - later(!typed.has(noteOf(b))) ||
+      a.path.localeCompare(b.path) ||
+      (a.vaultId ?? '').localeCompare(b.vaultId ?? '') ||
+      later(a.form === true) - later(b.form === true) ||
+      a.line - b.line,
+  );
 }
 
 /**
@@ -54,7 +71,7 @@ export function pageWholeResult(
   chatsDirOf: (vaultId: string) => string,
 ): SectionSearchPage {
   const keep = createFileFilter(request, chatsDirOf);
-  const kept = hits.filter((hit) => keep(hit.vaultId ?? '', hit.path)).sort(compareSectionHits);
+  const kept = inHitOrder(hits.filter((hit) => keep(hit.vaultId ?? '', hit.path)));
   const { offset, limit } = pageBounds(request);
   const files = new Set(kept.map((hit) => `${hit.vaultId ?? ''} ${hit.path}`)).size;
   const page = kept.slice(offset, offset + limit).map((hit) => {

@@ -92,7 +92,7 @@ sequenceDiagram
 
 **4. The unsaved tabs are taken out** of the question (`exclude`) and searched as they stand, with the same functions the index uses. `unsavedNotes` says which tabs these are. The rule which notes belong to a search holds for them too, so an open template is not found either. Only the index knows what git ignores, so the main process is asked which of these notes are ignored (`ignored-notes`), and their tabs are left out.
 
-**5. The hits are merged** by path, vault and line (`mergeLoadedHits`). While pages are missing, an unsaved hit that belongs further down waits for its page. Otherwise it would stand at the end of the list and jump when you scroll.
+**5. The hits are merged** in the order of the pages (`mergeLoadedHits`, `inHitOrder`). While pages are missing, an unsaved hit that belongs further down waits for its page. Otherwise it would stand at the end of the list and jump when you scroll.
 
 **6. An answer that comes too late is thrown away.** Each run gets a number. If another search has started meanwhile, the number no longer fits.
 
@@ -112,9 +112,11 @@ sequenceDiagram
 
 A typed word with `ae`, `oe`, `ue`, `ss` or an umlaut or `ß` is also tried with the umlauts and `ß` of the text written out (`typedWord`, `spelledWithPositions`), so `Ueberweisung` marks "Überweisung". Only a real umlaut is written out, and a match never begins between its two letters.
 
+Other forms of a word come from a table of endings that stand for one another (`word-forms.ts`): "en" and nothing after "Rechnung", "ies" and "y" after "compan". `formsOf` makes the possible forms of the typed word, and only a whole word of the text that is one of them counts. Where the letters alone would mislead, the word in the text needs a capital or an umlaut: `Seiten` does not find "seit". A form is marked where it stands, but it is not what was typed: `replaceInNote` never looks for forms, and the list leaves them out while *Replace* is open (`TextMatchOptions.forms`).
+
 A regular expression is compared with the text as it is written, accents included. It is tried on each line first, and on the whole section only if no line matches.
 
-`compileSectionMatcher` returns the places together with the hit. A mark that Replace does not change is of another kind: a tag of the query, the name of the file, or a match that reaches over several lines.
+`compileSectionMatcher` returns the places together with the hit. A mark that Replace does not change is of another kind: a tag of the query, the name of the file, another form of a word, or a match that reaches over several lines.
 
 ## A pattern that does not end
 
@@ -135,6 +137,7 @@ The window never runs a pattern itself, not even for an open note. The patterns 
 | Rule | Why | Held by |
 |---|---|---|
 | **What is marked is what is replaced.** Both take their places from `compileSectionMatcher`. | A word would change that you never saw marked. | `section-search.spec.ts` |
+| **Another form of a word is never replaced.** | "Rechnung" would change though you typed "Rechnungen". | `section-search.spec.ts` |
 | **Replace does nothing while the list answers an older question** (`listIsCurrent`). | You would change hits that you have not seen. | `search-replace.spec.ts` |
 | **A note with unsaved text is searched in its tab and left out of the index question.** | You would find the old text, or the same note twice. | `search-session.spec.ts`, `search-replace.spec.ts` for a replacement |
 | **An answer that comes after a newer search is thrown away.** | The list would show hits for a word that no longer stands in the field. | `search-session.spec.ts` |
@@ -147,7 +150,7 @@ The window never runs a pattern itself, not even for an open note. The patterns 
 
 **Another rule for a match** goes into `compileSectionMatcher` in `shared/section-search`, and nowhere else: list, marks and Replace follow it. A new option also has to pass the core, which drops options it does not know (`parseSearchQuery` in `plugin-host.ts`). And the folded copy of the text in the index has to fit the new rule.
 
-**Another order of the hits:** in two places, together. `orderedFiles` in the main process orders the pages of the index, `compareSectionHits` orders the merged list. Both sort by path, vault and line. If only one changes, unsaved hits stand in the wrong place. `section-pages.spec.ts` compares the two orders.
+**Another order of the hits:** in two places, together. `orderedFiles` and `pageOf` in the main process order the pages of the index, `inHitOrder` orders the merged list. Both put notes with only other forms of a word last, and sort by path, vault and line. If only one changes, unsaved hits stand in the wrong place. `section-pages.spec.ts` compares the two orders.
 
 **A list of other things**, such as tasks, is a panel of its own in the plugin that has the data. `ui.createFindHeader` gives it the same field and scope.
 

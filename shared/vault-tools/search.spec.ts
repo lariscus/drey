@@ -17,13 +17,14 @@ const provider = { search: async () => SECTIONS } as unknown as SectionSearchPro
 function tools(
   getSearchProvider: VaultToolDeps['getSearchProvider'],
   getTaskProvider: VaultToolDeps['getTaskProvider'] = () => null,
+  notes: Readonly<Record<string, string>> = {},
 ): VaultTools {
   const vault: ToolVault = {
     listVaults: () => [{ id: 'notes', name: 'Notes', path: '/n', exists: true, active: true } as VaultStatus],
     getActiveVaultId: () => 'notes',
     listFiles: async () => [],
-    listMarkdownFiles: async () => [],
-    readFile: async () => ({ content: '', modifiedMs: 1 }),
+    listMarkdownFiles: async () => Object.keys(notes),
+    readFile: async (path) => ({ content: notes[path] ?? '', modifiedMs: 1 }),
     writeFile: async () => 1,
     ...NO_LINKS,
     deleteEntry: async () => ({ trashed: false }),
@@ -59,6 +60,22 @@ describe('vault_search with tags', () => {
 
   it('says the plugin is off where its provider is missing', async () => {
     expect(await search(tools(() => null), { tags: ['t'] })).toContain('searching by tag is not available');
+  });
+});
+
+describe('vault_search and other forms of a word', () => {
+  const notes = { 'a.md': '# May\nRechnung offen\n', 'b.md': '# June\nRechnungen offen\n# July\nRechnung da\n' };
+  const lines = async (args: Record<string, unknown>): Promise<string[]> =>
+    (await search(tools(() => null, undefined, notes), args)).split('\n').filter((line) => /^ {2}\d|^Other/.test(line)).map((line) => line.trim());
+
+  it('shows them after the last note, and only where the limit has room', async () => {
+    expect(await lines({ query: 'Rechnungen' })).toEqual(['2: Rechnungen offen', 'Other forms of the words:', '2: Rechnung offen', '4: Rechnung da']);
+    expect(await lines({ query: 'Rechnungen', max_results: 1 })).toEqual(['2: Rechnungen offen']);
+  });
+
+  it('leaves them out for a quoted word and where the case counts', async () => {
+    expect(await lines({ query: '"Rechnungen"' })).toEqual(['2: Rechnungen offen']);
+    expect(await lines({ query: 'Rechnungen', case_sensitive: true })).toEqual(['2: Rechnungen offen']);
   });
 });
 

@@ -28,6 +28,11 @@ export interface PageContext {
   readonly chatsDirOf: (vaultId: string) => string;
 }
 
+interface Found {
+  readonly vaultId: string;
+  readonly record: SearchableSection;
+}
+
 const byName = new Intl.Collator();
 
 /** The files of a scope in the order of the hits: path, then vault id (a file's records are in line order). */
@@ -49,24 +54,35 @@ export function orderedFiles(
   return files.sort((a, b) => byName.compare(a.path, b.path) || byName.compare(a.vaultId, b.vaultId));
 }
 
-/** One page over the files: every section is matched, for the total and the file count cover the whole result. */
+/**
+ * One page over the files: every section is matched, for the total and the file count cover the whole result. In the order
+ * of `inHitOrder`: notes that hold the words only in other forms come last, and such sections last in their note.
+ */
 export function pageOf(files: readonly ScopedFile[], query: TagSearchQuery, { offset, limit, withText }: PageBounds): SectionSearchPage {
   const matcher = compileSectionMatcher(query);
-  const hits: SectionHit[] = [];
-  let total = 0;
+  const first: Found[] = [];
+  const last: Found[] = [];
   let withHits = 0;
   for (const file of matcher === null ? [] : files) {
-    const before = total;
+    const typed: SearchableSection[] = [];
+    const forms: SearchableSection[] = [];
     for (const record of file.records) {
-      if (!matcher!.matches(record)) {
-        continue;
+      const as = matcher!.foundAs(record);
+      if (as !== null) {
+        (as === 'typed' ? typed : forms).push(record);
       }
-      if (total >= offset && hits.length < limit) {
-        hits.push({ ...matcher!.hit(record), vaultId: file.vaultId, ...(withText ? { text: record.text } : {}) });
-      }
-      total++;
     }
-    withHits += total > before ? 1 : 0;
+    if (typed.length + forms.length > 0) {
+      withHits++;
+    }
+    const place = typed.length > 0 ? first : last;
+    for (const record of [...typed, ...forms]) {
+      place.push({ vaultId: file.vaultId, record });
+    }
   }
-  return { hits, total, files: withHits };
+  const found = [...first, ...last];
+  const hits = found
+    .slice(offset, offset + limit)
+    .map(({ vaultId, record }): SectionHit => ({ ...matcher!.hit(record), vaultId, ...(withText ? { text: record.text } : {}) }));
+  return { hits, total: found.length, files: withHits };
 }
