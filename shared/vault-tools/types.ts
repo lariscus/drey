@@ -426,7 +426,7 @@ export interface VaultCallOptions {
   access?: VaultAccess;
   /** ADR-0141 rule 3: the conversation read *Private* — each change outside it is then asked (`ToolScope.writeAsks`). */
   bound?: () => boolean;
-  /** The sources of text from others the conversation read before this call (ADR-0152); while there is one, every change is asked, whatever `write` says. */
+  /** The sources of text from others the conversation read before this call (ADR-0152); while there is one, a change is asked whatever `write` says, but for one he can take back (ADR-0225). */
   foreign?: () => readonly string[];
   /** Files in scope beside the vaults of `scope` (the attached note); always changeable — a rule of `off` asks instead. */
   files?: readonly ScopeFile[];

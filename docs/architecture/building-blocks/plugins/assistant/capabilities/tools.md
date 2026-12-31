@@ -281,7 +281,7 @@ What the model has read, it can write somewhere else. So a bound chat gets less,
 
 ### After it has read text from others
 
-A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change except the result of an [errand](../../../../capabilities/errands.md) at its own place is asked, answers written into a comment thread included. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
+A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, a new note, a move, a deletion, a comment and a change of a file that acts as an instruction later are asked. A change of another note is written at once, for Undo takes it back. A suggestion waits for you anyway, and the result of an [errand](../../../../capabilities/errands.md) goes to its own place. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
 
 ## Rules for changes
 
@@ -291,7 +291,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 | **Only what was offered runs.** Every call goes through `callTools`. | A model that guesses a name could write, although writing is off. | `plugin-context.spec.ts`, `tool-loop.spec.ts` |
 | **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web, `plugin-context.spec.ts` for groups of other plugins |
 | **A bound chat asks before it writes outside private folders.** | The text would lie open in another note. | `write-asks.spec.ts` |
-| **A chat that read text from others asks before every change.** | A page could change your notes. | `foreign-text.spec.ts` for the note tools and groups, `foreign-reads.spec.ts` for the chat |
+| **A chat that read text from others asks before every change without a way back**, and before one of a file that acts later. | A page could make or delete notes, or leave an order behind. | `direct-write-foreign.spec.ts` for notes, `foreign-text.spec.ts` for the groups, `foreign-reads.spec.ts` for the chat |
 | **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts` |
 | **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
 | **A guide names nothing from a closed folder.** | Any model, and any program over MCP, may read it. | `guides-in-a-chat.spec.ts` for the tags. No test finds a new guide that does |

@@ -108,5 +108,5 @@ export function withForeignSources(before: readonly string[], more: readonly str
 
 /** What a model reads when the owner would have to be asked and nobody can be. */
 export function nobodyToAsk(sources: readonly string[]): string {
-  return `Error: this conversation read text from others (${sources.join(', ')}), so the user has to agree to every change, and nobody can be asked here. Nothing was changed. Say what you would have changed and leave it to the user.`;
+  return `Error: this conversation read text from others (${sources.join(', ')}), so the user has to agree to this change, and nobody can be asked here. Nothing was changed. Say what you would have changed and leave it to the user.`;
 }

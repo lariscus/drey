@@ -4,21 +4,22 @@ You let the Assistant write into your notes. Then it reads a web page, and somew
 
 ## The idea
 
-Nutty, the invented firm with the squirrel game, keeps its exported mail in the folder `Mail`. You mark it as **text from others**. You ask the Assistant what a supplier wrote, and it reads the mail. Then you ask it to write a summary into a note. Although you allowed writing without a question, Drey now shows you the change first and says why: text from `Mail` was read before.
+Nutty, the invented firm with the squirrel game, keeps its exported mail in the folder `Mail`. You mark it as **text from others**. You ask the Assistant what a supplier wrote, and it reads the mail. Then you ask it to put the delivery date into the plan. That is written at once, and Undo takes it back. You ask for a new note with a summary too. Although you allowed new notes without a question, Drey now shows it to you first and says why: text from `Mail` was read before.
 
 ```mermaid
 flowchart LR
     W["Web page, web search,<br/>foreign tool server"] --> C["The conversation<br/>remembers the source"]
     F["A folder you marked"] --> C
-    C --> Q{"A note is to<br/>be changed"}
-    Q --> A["You are asked,<br/>and told what was read"]
+    C --> Q{"Can you take<br/>the change back?"}
+    Q -->|yes| D["Written at once,<br/>with Undo"]
+    Q -->|"no, or the file acts later"| A["You are asked,<br/>and told what was read"]
     classDef you fill:#ffe2b8,stroke:#b86e00,color:#222
     class A you
 ```
 
 *Reading is never asked. The question comes with the change.*
 
-Nobody judges the text. A model cannot reliably tell an instruction in a page from yours, and a filter for suspicious words would miss the next wording. So Drey asks whenever foreign text was read, not when it looks dangerous.
+Nobody judges the text. A model cannot reliably tell an instruction in a page from yours, and a filter for suspicious words would miss the next wording. So Drey looks at the change, not at the words: what you can take back is written, everything else is asked.
 
 ## What counts
 
@@ -36,6 +37,16 @@ Nobody judges the text. A model cannot reliably tell an instruction in a page fr
 | An attached file outside every vault | always | the name of the file |
 | A saved chat that read some | always | the path of the chat |
 | What you type or paste, an unsaved tab, an unmarked note | no | |
+
+## What is asked then
+
+| Change | After text from others |
+|---|---|
+| A note that is there, at your request in a chat; a drawing too | Written at once, as the level for *Notes* says without it. The chat names the note, the note shows the places, and Undo takes them back |
+| A new file, a move, a deletion, a comment | Asked, whatever the level |
+| `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `SKILL.md`, the folders of templates and prompts, everything under a name that begins with a dot | Asked: a program reads it as an order later. A link that leads there counts (`actsLater`) |
+| A text file that is no note | Asked, for the text before is not kept |
+| Any change by a program on the MCP server | Asked, unless a step above refuses it |
 
 ## How long it lasts
 
@@ -66,15 +77,15 @@ sequenceDiagram
     CT->>CT: web_fetch brings a page
     CT->>A: read: example.org
     A->>A: write it into the chat note
-    CT->>VT: vault_write, read before: example.org
-    VT->>Y: the change, and why you are asked
+    CT->>VT: vault_write of a new note, read before: example.org
+    VT->>Y: the text, and why you are asked
     Y-->>VT: accept or decline
     VT-->>CT: result
 ```
 
 1. **What is refused anyway is refused first.** You are not asked for a change that a closed folder stops.
 2. **One change, one question.** If the write rule, a private read and foreign text all ask, one dialog says it.
-3. **A report asks with its own card.** The card says where the new note goes and which sources were read, and your click is the answer (`ReportFiling`). It does not show the text. If the conversation read more since the card was drawn, the click files nothing and the card names the new source. Adding the report to a note that exists is a change like any other: you see it and are asked.
+3. **A report asks with its own card.** The card says where the new note goes and which sources were read, and your click is the answer (`ReportFiling`). It does not show the text. If the conversation read more since the card was drawn, the click files nothing and the card names the new source. Adding the report to a note that exists is written at once and can be taken back.
 4. **A suggestion is not asked.** It waits beside the note until you accept it, and its reason names the source. The name of a private folder is left out there, for the reason lies in a file beside the note.
 5. **Nobody to ask means no.** Without a window the change is refused, with a reason that the model can pass on.
 
@@ -90,7 +101,8 @@ A call that you declined or that Drey refused brought nothing and names no sourc
 
 | Rule | Why | Held by |
 |---|---|---|
-| **After foreign text every change is asked, whatever the write rule.** The place of a started errand is the one exception. | A page could otherwise change your notes. | `foreign-asks.spec.ts`, `foreign-text.spec.ts` |
+| **After foreign text only a change with a way back goes unasked.** The place of a started errand is the one other exception. | A page could otherwise make, move or delete notes. | `foreign-asks.spec.ts`, `direct-write-foreign.spec.ts` |
+| **A file that acts later is always asked**, by its name and by where a link leads. | A page could write an order for the next chat. | `direct-write-foreign.spec.ts` |
 | **Every new tool that brings text from outside names its source.** | The change after it would not be asked. | `foreign-text.spec.ts` for today's kinds. No test finds a new one |
 | **The caller keeps the sources beyond the request.** | The page is sent again with the next message. | `foreign-reads.spec.ts` for the Assistant |
 | **No text goes on before its source is recorded.** | After a restart nobody would ask any more. | `foreign-reads.spec.ts`, `foreign-text.spec.ts` |
@@ -115,4 +127,5 @@ A call that you declined or that Drey refused brought nothing and names no sourc
 ## Architecture decisions
 
 - `⚠ proposed` [After text from others every change is asked](../../09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md)
+- `⚠ proposed` [A change that can be taken back is not asked](../../09_architecture_decisions/0225-after-text-from-others-a-change-with-a-way-back-is-not-asked.md)
 - [One set of note tools](../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)

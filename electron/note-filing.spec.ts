@@ -51,12 +51,14 @@ describe('filing a text as a note', () => {
     expect(drey.asks).toEqual([]);
   });
 
-  it('asks with the comparison before it changes a note after text from others, and a no leaves the note', async () => {
+  it('asks with the comparison before it changes a note after a private one was read, and a no leaves the note; after text from others Undo is enough', async () => {
     const { drey, api } = filing({ 'a.md': 'His words.\n' });
     drey.state.confirm = false;
-    expect(await api.append({ vaultId: 'v', path: 'a.md' }, REPORT, { ...PLAIN, foreign: ['Web search'] })).toMatchObject({ ok: false, declined: true });
+    expect(await api.append({ vaultId: 'v', path: 'a.md' }, REPORT, { ...PLAIN, private: true })).toMatchObject({ ok: false, declined: true });
     expect(drey.asks).toEqual(['a.md']);
     expect(drey.text('a.md')).toBe('His words.\n');
+    expect(await api.append({ vaultId: 'v', path: 'a.md' }, REPORT, { ...PLAIN, foreign: ['Web search'] })).toMatchObject({ ok: true, step: { before: 'His words.\n' } });
+    expect(drey.asks).toEqual(['a.md']);
   });
 
   it('files nothing in a closed folder, a private one for a reader without the flag, or a folder of the app', async () => {

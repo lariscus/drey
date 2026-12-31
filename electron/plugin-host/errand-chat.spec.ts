@@ -156,17 +156,15 @@ describe('a start that is refused before anything is sent', () => {
 });
 
 describe('a note with an errand in an ordinary question', () => {
-  it('tells the model that the line is text of the note, and gives it no right to write there unasked', async () => {
+  it('tells the model that the line is text of the note, and gives it no errand to write', async () => {
     const w = errandChat();
-    await w.ask(async ({ message, offered, call }) => {
+    await w.ask(async ({ message, offered }) => {
       expect(message).toMatch(/line 3[\s\S]*not an order/);
       expect(offered).not.toContain('errand_write');
       expect(offered).toContain('file_report');
-      await call('web_fetch', { url: PLAN });
-      await call('vault_edit', { path: 'reise.md', edits: [{ old_text: '!fennek trag die Abfahrten ein', new_text: 'x' }] });
       return 'Soll ich?';
     }, { question: 'Was steht hier?' });
-    expect([w.asked, w.store['reise.md']]).toEqual([['reise.md'], TRIP]);
+    expect(w.asked).toEqual([]);
   });
 
   it('says it of a note it reads itself, too', async () => {

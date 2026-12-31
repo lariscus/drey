@@ -338,7 +338,7 @@ export class ToolScope {
   }
 
   /**
-   * What the conversation read from others before this call (its caller says so): then every change is asked (ADR-0152).
+   * What the conversation read from others before this call (its caller says so): what a change is asked for then (ADR-0152, ADR-0225).
    * What the call itself reads does not count, for no model has seen it yet.
    */
   get foreignSources(): readonly string[] {

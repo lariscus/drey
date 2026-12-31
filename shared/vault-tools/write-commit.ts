@@ -1,9 +1,10 @@
 /**
  * One change of `vault_edit` / `vault_write` (ADR-0071): refuses what is refused anyway, then asks where the write
- * rule, ADR-0141's rule 3 or text from others (ADR-0152) says so — never twice, never before a refusal — applies and announces.
+ * rule, ADR-0141's rule 3 or text from others (ADR-0152, ADR-0225) says so — never twice, never before a refusal — applies and announces.
  */
 import { linkedPictures } from '../drawn-pictures';
 import { canCarryReview, reviewSidecarPathFor } from '../review';
+import { actsLater, patternFolders } from './acts-later';
 import { currentText, type CurrentText } from './current-text';
 import { keepRecord, recordsChange, type KeptRecord } from './diagram-record';
 import { nobodyToAsk } from './foreign';
@@ -104,7 +105,8 @@ async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, chan
     return fail(`Error: the text before the change to ${path} cannot be kept, so nothing was written. Tell the user.`);
   }
   const own = file !== null && rule !== 'live' && ownNote(ctx, vault, path, file.text);
-  return { kind: 'write', recorded, own, step: own ? null : step };
+  // After text from others the owner reads what became of the note he agreed to, and can take it back.
+  return { kind: 'write', recorded, own, step: own && ctx.scope.foreignSources.length === 0 ? null : step };
 }
 
 /**
@@ -117,6 +119,18 @@ async function privateAsks(ctx: WriteContext, vault: ScopedVault, path: string, 
   }
   const sidecar = route.kind === 'suggest' || route.recorded;
   return sidecar && (await ctx.scope.writeAsks(vault.id, reviewSidecarPathFor(path)));
+}
+
+/**
+ * ADR-0225: whether text from others makes a write a question. A change of a note that is there is none where a request of
+ * the owner's makes it and the text before is kept: he sees it and takes it back. A new file, a file that acts later and
+ * a write without a way back are.
+ */
+async function foreignAsks(ctx: WriteContext, vault: ScopedVault, path: string, seen: { readonly exists: boolean; readonly wayBack: boolean }): Promise<boolean> {
+  if (ctx.scope.foreignSources.length === 0 || ctx.atErrand === true || ctx.agreed === true) {
+    return false;
+  }
+  return !seen.exists || !seen.wayBack || ctx.steps === undefined || ctx.rule === 'off' || (await actsLater(ctx.deps.vault, vault.id, path, patternFolders(ctx.deps)));
 }
 
 /** What the model reads when the change is not in the note, or may not be; null when it is. */
@@ -251,13 +265,13 @@ export async function commit(
   // made he agreed when it was made; a program from outside asks as ever.
   const wayBack = route.kind === 'write' && ((route.recorded && ctx.suggest !== undefined) || route.own || route.step?.required === true);
   const unasked = route.kind === 'suggest' || (wayBack && ctx.rule !== 'off');
-  // ADR-0152: after text from others every change is asked. A suggestion changes nothing until he accepts it, so it is
-  // that question itself, and says what was read with its reason.
-  // ADR-0176: the place of an errand is not: he pressed it. Of what else its run does, a new note is asked every time.
+  // A suggestion changes nothing until he accepts it, so it is the question itself, and says what was read with its reason.
+  // ADR-0176: the place of an errand is not asked: he pressed it. Of what else its run does, a new note is asked every time.
   const foreign = ctx.atErrand === true ? [] : ctx.scope.foreignSources;
   const creates = ctx.errand !== undefined && file === null;
   const agreed = ctx.agreed === true;
-  if (asked || creates || (foreign.length > 0 && route.kind === 'write' && !agreed) || (rule === 'confirm' && !unasked && !agreed)) {
+  const fromOthers = route.kind === 'write' && (await foreignAsks(ctx, vault, path, { exists: file !== null, wayBack }));
+  if (asked || creates || fromOthers || (rule === 'confirm' && !unasked && !agreed)) {
     const refused = await confirmChange(ctx, vault, { path, before, after, mode }, { privateRead: asked, foreign, creates: file === null });
     if (refused !== null) {
       return refused;

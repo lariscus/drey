@@ -5,27 +5,13 @@
  */
 import type { FilingFolder, FilingPlace, FilingState } from '../plugin-api/note-filing';
 import type { VaultFileEntry } from '../plugin-api/vault-types';
-import { templateFolderPrefixes } from '../template-folders';
+import { actsLater } from './acts-later';
 import { cleanPath, type ToolScope } from './scope';
 import type { ToolVault, VaultToolDeps } from './types';
-import { landingOf } from './write-place';
 
 /** What no file of Windows can have in its name, a control character, and a part that ends in a dot or a space. */
 // eslint-disable-next-line no-control-regex -- they are exactly what is looked for
 const BAD_PART = /[<>:"|?*\u0000-\u001f]|[. ]$/;
-
-/** The files that a program reads as orders wherever they lie. */
-const ORDERS = new Set(['agents.md', 'claude.md', 'claude.local.md', 'skill.md']);
-
-/**
- * Whether a file at `path` acts later instead of being read: in a hidden folder (`.drey`, `.claude`, `.git`), among the
- * templates and prompts (`dirs`, as Settings name them), or an instruction file of an agent. A page the model read could
- * have written it, and the card does not show the text. Compared as Windows does, without regard to case.
- */
-function actsLater(path: string, dirs: readonly string[]): boolean {
-  const at = path.toLowerCase();
-  return at.split('/').some((part) => part.startsWith('.')) || ORDERS.has(at.slice(at.lastIndexOf('/') + 1)) || templateFolderPrefixes(dirs.map(cleanPath)).some((prefix) => at.startsWith(prefix.toLowerCase()));
-}
 
 /** What the rules for a place are read from. */
 export interface FilingContext {
@@ -59,9 +45,8 @@ function foldersOf(entries: readonly VaultFileEntry[]): string[] {
 const probeIn = (folder: string): string => (folder === '' ? 'note.md' : `${folder}/note.md`);
 
 async function mayFileAt({ vault, scope, patterns }: FilingContext, vaultId: string, path: string): Promise<boolean> {
-  // Null: a hard link, whose other names cannot be told.
-  const landing = await landingOf(vault, vaultId, path).catch(() => null);
-  if (landing === null || actsLater(path, patterns) || actsLater(landing, patterns)) {
+  // A page the model read could have written it, and the card does not show the text.
+  if (await actsLater(vault, vaultId, path, patterns)) {
     return false;
   }
   return !scope.isProtected(path, vaultId) && !scope.isReadOnly(path) && (await scope.writeRefusal(vaultId, path)) === null;

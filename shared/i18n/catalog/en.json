@@ -1718,7 +1718,7 @@
   "workspace.pia.gone_source": "Not a folder of this workspace",
   "workspace.pia.gone_folder": "Folder not found in {name}. If you renamed it, add it again under its new name.",
   "workspace.foreign.title": "Text from others",
-  "workspace.foreign.lead": "Folders with text you did not write, such as saved web pages or mails. Once a chat has read from one, you are asked before anything in your notes changes.",
+  "workspace.foreign.lead": "Folders with text you did not write, such as saved web pages or mails. Once a chat has read from one, you are asked before a new note, a move, a deletion or a change of an instruction file.",
   "workspace.foreign.unreadable": "The list in the workspace file can’t be read, so every folder counts as text from others. Fix the file to change it.",
   "workspace.pia.state.open": "Allow",
   "workspace.pia.state.none": "Deny",
