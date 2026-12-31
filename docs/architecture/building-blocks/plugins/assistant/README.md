@@ -81,7 +81,7 @@ These are the parts that the Assistant docks onto the chat panel of the core:
 - the line that names the chats of the open note (`doorStrip`),
 - the cards under an answer (`assistantCardRenderers`).
 
-The window also carries out two calls for the main process: `answerBuildCall` starts a build, `answerViewCall` checks a proposed view. A new card or menu entry belongs here.
+The window also carries out one call for the main process: `answerViewCall` checks a proposed view. A new card or menu entry belongs here.
 
 ### `AssistantResponder`: a turn arrives
 
@@ -152,24 +152,25 @@ The `/` menu inside a note is another one. It belongs to the editor and offers f
 
 The order of a turn, the failure cases and the prompt are on the capability pages. Two scenarios cross the two processes.
 
-### A model asks to build
+### A model proposes a view
 
 ```mermaid
 sequenceDiagram
     participant M as Model
     participant CE as ChatEngine
-    participant PA as answerBuildCall (window)
-    participant CR as Crew
-    M->>CE: tool call build
-    CE->>CE: refuse if the chat is bound
-    CE->>PA: note or order
-    PA->>CR: hand over
-    CR-->>PA: ticket, or why not
-    PA-->>CE: outcome
-    CE-->>M: result of the call
+    participant VR as ViewRelay
+    participant PA as answerViewCall (window)
+    M->>CE: tool call propose_view
+    CE->>CE: refuse files it has not seen
+    CE->>VR: name and layout
+    VR->>PA: chat:view
+    PA->>PA: check, fit the sizes
+    PA-->>VR: verdict
+    VR-->>CE: verdict
+    CE-->>M: what the card shows, or why there is none
 ```
 
-The engine runs in the main process, but only the window can hand a note to Crew. So the call waits for an answer from the window. The same holds for a proposed view. Three things end this wait: the answer, Stop, and a window that starts anew. A window that starts reports itself, and the engine then tells the model that the call got no answer ([A turn](capabilities/a-turn.md#rules-for-changes)).
+The engine runs in the main process, but only the window knows its panels and document kinds. So the call waits for an answer from the window. Three things end this wait: the answer, Stop, and a window that starts anew. A window that starts reports itself, and the engine then tells the model that the call got no answer ([A turn](capabilities/a-turn.md#rules-for-changes)).
 
 ### Answering comments
 
