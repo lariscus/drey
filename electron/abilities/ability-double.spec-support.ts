@@ -1,5 +1,6 @@
 /** Drey's side of the abilities with stand-ins for the read point and the owner, and a plugin that has nothing behind it. */
 import type { AbilityAsk, AbilityCall, AbilityConversation, AbilityDone, AbilityThings, AbilityTool, PluginAbility, PluginMcpToolProvider } from '../../shared/plugin-api';
+import { LookRoom, type LookSession, type Sight } from '../../shared/pictures';
 import { Abilities, type WorldQuestion } from './index';
 
 export const tool = (name: string, more: Partial<AbilityTool> = {}): AbilityTool => ({
@@ -14,6 +15,11 @@ export const tool = (name: string, more: Partial<AbilityTool> = {}): AbilityTool
 
 /** The things of an ability; every id is one. */
 export const things = (more: Partial<AbilityThings> = {}): { readonly things: AbilityThings } => ({ things: { read: async (id) => ({ title: `Thing ${id}` }), ...more } });
+
+/** The pictures a model of this sight can be shown. */
+export const lookOf = (kind: Exclude<Sight['kind'], 'unknown'>): LookSession => ({ model: 'Mock 1', sight: async () => ({ kind }), room: new LookRoom() });
+
+export const HASH = 'a'.repeat(32);
 
 export function abilityHost(more: { readonly stateLimitMs?: number; readonly mayUse?: (pluginId: string) => boolean } = {}) {
   const log: string[] = [];
@@ -33,6 +39,7 @@ export function abilityHost(more: { readonly stateLimitMs?: number; readonly may
         private: path.startsWith('private/'),
         ...(path.startsWith('mails/') ? { foreign: 'Mails' } : {}),
       }),
+      pictures: { picture: async (source) => ({ kind: 'made', picture: { attachment: { kind: 'image', mediaType: 'image/jpeg', base64: Buffer.from((await source())!).toString('base64') }, width: 4, height: 3, hash: HASH } }) },
       vaults: () => [{ id: 'v1', path: 'E:/home' }],
       askWorld: async (question) => (worldAsked.push(question), says.world),
       askOwner: async (call) => (programAsked.push(call.tool), says.program),
@@ -44,11 +51,11 @@ export function abilityHost(more: { readonly stateLimitMs?: number; readonly may
   );
   const register = (parts: Partial<PluginAbility> = {}): (() => void) => host.register('demo', { id: 'demo', name: 'Demo', ...parts });
   /** One answer of a chat, and what it left. */
-  const chat = ({ web = false, isPrivate = false, pointed = false, foreign = [] as readonly string[], guides: canRead = true, guidesRead = [] as readonly string[], mayReadPrivate = true, taken = [] as readonly string[] } = {}) => {
+  const chat = ({ web = false, isPrivate = false, pointed = false, foreign = [] as readonly string[], guides: canRead = true, guidesRead = [] as readonly string[], mayReadPrivate = true, taken = [] as readonly string[], away = false, look = undefined as LookSession | undefined } = {}) => {
     const asks: AbilityAsk[] = [];
     const done: AbilityDone[] = [];
     const conversation: AbilityConversation = { guidesRead, pointed, onAsk: (ask) => void asks.push(ask), onDone: (one) => void done.push(one) };
-    const calls = host.forChat({ conversation, taken: new Set(taken), guides: canRead, web: () => web, bound: () => isPrivate, foreign: () => foreign, vaultIds: ['v1'], workspaceId: 'w1', mayReadPrivate });
+    const calls = host.forChat({ conversation, taken: new Set(taken), guides: canRead, web: () => web, bound: () => isPrivate, foreign: () => foreign, vaultIds: ['v1'], workspaceId: 'w1', mayReadPrivate, ...(away ? { away: true as const } : {}), ...(look === undefined ? {} : { look }) });
     return { calls, asks, done, call: (name: string, args: Record<string, unknown> = {}, signal = new AbortController().signal) => calls.run(name, args, signal) };
   };
   const press = (ask: AbilityAsk, more: { readonly isPrivate?: boolean; readonly signal?: AbortSignal; readonly starting?: () => Promise<void> } = {}) =>

@@ -532,6 +532,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaultTools,
     approve: (request, signal) => deps.toolApprovalBridge.request(request, signal),
     judge: (file, opts) => judgeRead({ vaultManager, readPoint, packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader) }, file, opts),
+    pictures: pictures.maker,
     mayUse: (pluginId) => turnProfiles.mayUse(pluginId),
     reserved: DREY_TOOL_NAMES,
     log: (message) => consoleLog(message, 'warn'),

@@ -3,8 +3,10 @@
  * that waits. Who may call it is decided before (`ability-rule.ts`).
  */
 import type { AbilityAnswer, AbilityArgs, AbilityAsk, AbilityCall, AbilityCard, AbilityDone, AbilityTool } from '../../shared/plugin-api';
-import { untrustedResult, type ToolSpec } from '../../shared/llm';
+import { untrustedResult, type ChatAttachment, type ToolSpec } from '../../shared/llm';
+import type { LookSession } from '../../shared/pictures';
 import { raceSignal } from '../../shared/vault-tools';
+import { shownPicture, type AbilityPictures } from './ability-pictures';
 import type { RegisteredAbility } from './ability-registry';
 import type { CallNature } from './ability-rule';
 import { judgedText, type JudgedText, type TextJudge, type UnjudgedText } from './judged-text';
@@ -23,7 +25,11 @@ export interface Answered {
   readonly judged: JudgedText;
   readonly failed: boolean;
   readonly done: AbilityDone;
+  /** What the model is shown with the text. */
+  readonly pictures?: readonly ChatAttachment[];
 }
+
+export type RunPorts = TextJudge & AbilityPictures;
 
 /** Everything of a call but its signal, which ends with the ability too. */
 export type CallFacts = Omit<AbilityCall, 'signal'>;
@@ -51,23 +57,31 @@ async function whileThere<T>(owner: RegisteredAbility, stop: AbortSignal, work: 
 }
 
 /** Runs the tool. Rejects when it was stopped or its plugin went; a throw of the plugin's is an answer that failed. */
-export async function runAbility(deps: TextJudge, { owner, tool }: OwnedTool, args: AbilityArgs, { facts, stop, cut, nature }: { readonly facts: CallFacts; readonly stop: AbortSignal; readonly cut?: AbortSignal; readonly nature: CallNature }): Promise<Answered> {
+export async function runAbility(deps: RunPorts, { owner, tool }: OwnedTool, args: AbilityArgs, { facts, stop, cut, nature, look }: { readonly facts: CallFacts; readonly stop: AbortSignal; readonly cut?: AbortSignal; readonly nature: CallNature; readonly look?: LookSession }): Promise<Answered> {
   const answer = await whileThere(owner, stop, (signal) => tool.run(args, { ...facts, signal }), cut).catch((error: unknown): UnjudgedText & Pick<AbilityAnswer, 'isError'> => {
     if (stop.aborted || error instanceof AbilityGone) {
       throw error;
     }
     return { text: messageOf(error), isError: true };
   });
-  const said: UnjudgedText & Partial<AbilityAnswer> = typeof answer === 'string' ? { text: answer, files: [] } : { ...answer, text: String(answer.text) };
+  const said: UnjudgedText & Partial<AbilityAnswer> = typeof answer === 'string' ? { text: answer, files: [] } : withPictureFile({ ...answer, text: String(answer.text) });
   const foreign = said.foreign ?? (nature.outside === 'world' ? [owner.ability.name] : []);
   const judged = await judgedText(deps, { ...said, foreign }, facts.mayReadPrivate);
   const failed = said.isError === true;
   const shown = judged.closed ? {} : { ...(said.brief === undefined ? {} : { brief: said.brief }), ...(said.shows === undefined ? {} : { shows: said.shows }), ...(said.reports === undefined || failed ? {} : { reports: said.reports }) };
+  const picture = said.picture === undefined || judged.closed ? null : await shownPicture(deps, said.picture, look, stop);
   return {
-    judged: { ...judged, text: forModel(judged, failed) },
+    judged: { ...judged, text: `${forModel(judged, failed)}${picture === null ? '' : `\n${picture.text}`}` },
     failed: failed || judged.closed,
-    done: { ability: owner.ability.id, title: (judged.closed ? '' : (said.title?.trim() ?? '')) || tool.title, files: judged.files, ...shown },
+    ...(picture?.pictures === undefined ? {} : { pictures: picture.pictures }),
+    done: { ability: owner.ability.id, title: (judged.closed ? '' : (said.title?.trim() ?? '')) || tool.title, files: judged.files, ...shown, ...(picture?.at === undefined ? {} : { picture: picture.at }) },
   };
+}
+
+/** The file of the picture is judged with those of the text, also where the plugin named it only once. */
+function withPictureFile(said: UnjudgedText & Partial<AbilityAnswer>): UnjudgedText & Partial<AbilityAnswer> {
+  const file = said.picture?.file;
+  return file === undefined ? said : { ...said, files: [...(Array.isArray(said.files) ? said.files : []), { vaultId: file.vaultId, path: file.path }] };
 }
 
 /** A failure begins as every tool's does; text from others stands in a block that says so. */

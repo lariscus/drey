@@ -4,8 +4,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { AbilityArgs, AbilityConversation } from '../../shared/plugin-api';
-import { AWAY_ASKS, type ToolSpec } from '../../shared/llm';
+import { AWAY_ASKS, type ChatAttachment, type ToolSpec } from '../../shared/llm';
+import type { LookSession } from '../../shared/pictures';
 import { OWN_TABS_SOURCE } from '../../shared/vault-tools';
+import type { AbilityPictures } from './ability-pictures';
 import type { RegisteredAbility } from './ability-registry';
 import { natureOf, pressedAway, ruleInChat, type CallNature, type ChatStands } from './ability-rule';
 import { AbilityGone, cardOf, runAbility, specOf, type CallFacts, type OwnedTool } from './ability-run';
@@ -25,7 +27,7 @@ export interface WorldQuestion {
   readonly foreign: readonly string[];
 }
 
-export interface ChatCallPorts extends TextJudge {
+export interface ChatCallPorts extends TextJudge, AbilityPictures {
   readonly abilities: () => readonly RegisteredAbility[];
   readonly askWorld: (question: WorldQuestion, signal: AbortSignal) => Promise<boolean>;
   readonly log: (message: string) => void;
@@ -50,11 +52,14 @@ export interface ChatCallRequest {
   readonly mayReadPrivate: boolean;
   /** The message came from a page outside Drey (ADR-0215). */
   readonly away?: true;
+  /** The pictures the model of the answer can be shown; absent: none. */
+  readonly look?: LookSession;
 }
 
 /** What a call answers, with the marks its chat gets before the model reads it. */
 export interface ChatCallResult {
   readonly text: string;
+  readonly pictures?: readonly ChatAttachment[];
   readonly private?: true;
   readonly foreign?: readonly string[];
 }
@@ -80,7 +85,7 @@ const WAITS_ALREADY = 'Error: a card for exactly this call stands under your ans
 export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatCalls {
   const { conversation } = request;
   const away = request.away === true ? { away: true as const } : {};
-  const stands = (): ChatStands => ({ private: request.bound(), pointed: conversation.pointed, web: request.web() });
+  const stands = (): ChatStands => ({ private: request.bound(), pointed: conversation.pointed, web: request.web(), away: request.away === true });
   const offered = new Map<string, OwnedTool>();
   const asked = new Set<string>();
   const add = (owner: RegisteredAbility, which: (tool: OwnedTool['tool']) => boolean): readonly ToolSpec[] =>
@@ -104,6 +109,7 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     id: randomUUID(),
     from: 'chat',
     foreign: request.foreign(),
+    ...(request.bound() ? { private: true as const } : {}),
     workspaceId: request.workspaceId,
     vaultIds: request.vaultIds,
     mayReadPrivate: request.mayReadPrivate,
@@ -139,9 +145,9 @@ export function chatCalls(ports: ChatCallPorts, request: ChatCallRequest): ChatC
     if (nature.outside === 'world' && !(await ports.askWorld({ ability: ability.id, source: ability.name, tool: one.tool.name, title: one.tool.title, args, ...away, once: foreign.includes(OWN_TABS_SOURCE), foreign }, stop))) {
       return { text: request.away === true ? AWAY_ASKS : 'Error: the user declined this call.' };
     }
-    const { judged, done } = await runAbility(ports, one, args, { facts: facts(), stop, cut, nature });
+    const { judged, done, pictures } = await runAbility(ports, one, args, { facts: facts(), stop, cut, nature, look: request.look });
     conversation.onDone(done);
-    return { ...marksOf(judged), text: judged.text };
+    return { ...marksOf(judged), text: judged.text, ...(pictures === undefined ? {} : { pictures }) };
   };
   return {
     specs,

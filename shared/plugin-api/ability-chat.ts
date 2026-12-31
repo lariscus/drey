@@ -34,6 +34,8 @@ export interface AbilityDone {
   readonly shows?: readonly string[];
   /** SDK 1.277: the things that bring him an answer later (`AbilityAnswer.reports`). */
   readonly reports?: readonly string[];
+  /** SDK 1.285: the picture the model was shown with the answer. `vaultId` is `ability` where it lies in no file. */
+  readonly picture?: { readonly vaultId: string; readonly path: string; readonly hash: string };
   /** The files its answer holds something of: they are judged again when the answer is sent again. */
   readonly files: readonly AbilityFile[];
 }

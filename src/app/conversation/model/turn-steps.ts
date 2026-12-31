@@ -49,7 +49,8 @@ function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>,
     return { name: t('conversation.step.no_text', { file: named }), icon: stepIcon(entry.name), state: 'done', detail };
   }
   if (entry.done !== undefined && !failed) {
-    return { name: entry.done.title, icon: stepIcon(kind), state: 'done', ...(entry.done.brief === undefined ? {} : { result: entry.done.brief }), detail };
+    const shown = entry.done.picture;
+    return { name: entry.done.title, icon: stepIcon(kind), state: 'done', ...(entry.done.brief === undefined ? {} : { result: entry.done.brief }), ...(shown === undefined ? {} : { pictures: [{ src: lookedUrl({ ...shown, hashes: [shown.hash] }, 0), alt: shown.path }] }), detail };
   }
   const target = pictures === undefined ? named : lookedTarget(t, result, named);
   const read = failed ? null : readNote(entry.name, entry.arguments, result);

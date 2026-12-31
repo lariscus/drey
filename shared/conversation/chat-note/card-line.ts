@@ -21,11 +21,15 @@ const OF: ReadonlySet<unknown> = new Set<AbilityFile['of']>(['name', 'folder']);
 const fileOf = (raw: unknown): AbilityFile =>
   isObject(raw) && isString(raw['vaultId']) && isString(raw['path']) ? { vaultId: raw['vaultId'], path: raw['path'], ...(OF.has(raw['of']) ? { of: raw['of'] as 'name' } : {}) } : { vaultId: '', path: '' };
 
+/** A picture whose line is mangled is not shown again. */
+const pictureOf = (raw: unknown): Pick<AbilityDone, 'picture'> =>
+  isObject(raw) && isString(raw['vaultId']) && isString(raw['path']) && isString(raw['hash']) && /^[0-9a-f]{32}$/.test(raw['hash']) ? { picture: { vaultId: raw['vaultId'], path: raw['path'], hash: raw['hash'] } } : {};
+
 export function parseDone(raw: unknown): AbilityDone | undefined {
   if (!isObject(raw) || !isString(raw['ability']) || !isString(raw['title']) || !Array.isArray(raw['files'])) {
     return undefined;
   }
-  return { ability: raw['ability'], title: raw['title'], files: raw['files'].map(fileOf), ...text(raw, 'brief'), ...(isStrings(raw['shows']) ? { shows: raw['shows'] } : {}) };
+  return { ability: raw['ability'], title: raw['title'], files: raw['files'].map(fileOf), ...pictureOf(raw['picture']), ...text(raw, 'brief'), ...(isStrings(raw['shows']) ? { shows: raw['shows'] } : {}) };
 }
 
 function parseAsk(raw: unknown): AbilityAsk | null {

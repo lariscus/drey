@@ -4,4 +4,4 @@ export type { LookSession, MadePicture, PagesMade, PictureFault, PictureMade, Pi
 export { LookRoom, PICTURES_PER_ANSWER, type NoRoom } from './look-room';
 export { blindModel, blindRefusal, lookedAt, lookedLine, lookedUrl } from './looked';
 export type { Looked } from './looked';
-export { FAULTS, NO_ROOM } from './why-not';
+export { FAULTS, NO_ROOM, unseenWords } from './why-not';

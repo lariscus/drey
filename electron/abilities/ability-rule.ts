@@ -12,6 +12,8 @@ export interface CallNature {
   readonly does: AbilityEffect;
   readonly outside: AbilityOutside | null;
   readonly asks: boolean;
+  /** The tool puts its question itself, inside the answer (ADR-0228). */
+  readonly asksItself: boolean;
 }
 
 /** A word that is none, and a function that throws, count as the strictest. */
@@ -22,6 +24,7 @@ export function natureOf(tool: AbilityTool, args: AbilityArgs): CallNature {
     does: EFFECTS.has(does) ? (does as AbilityEffect) : 'deletes',
     outside: outside === null ? null : OUTSIDE.has(outside) ? (outside as AbilityOutside) : 'world',
     asks: tool.asks !== undefined,
+    asksItself: tool.asksItself === true,
   };
 }
 
@@ -47,12 +50,14 @@ export interface ChatStands {
   readonly pointed: boolean;
   /** The Web button is on. */
   readonly web: boolean;
+  /** The message came from a page outside Drey, where nobody sees a question of a window. */
+  readonly away: boolean;
 }
 
 /** `private` and `no-web`: it does not run, for that reason. */
 export type ChatRule = 'runs' | 'card' | 'private' | 'no-web';
 
-export function ruleInChat({ does, outside, asks }: CallNature, chat: ChatStands): ChatRule {
+export function ruleInChat({ does, outside, asks, asksItself }: CallNature, chat: ChatStands): ChatRule {
   if (outside !== null && chat.private) {
     return 'private';
   }
@@ -60,7 +65,8 @@ export function ruleInChat({ does, outside, asks }: CallNature, chat: ChatStands
     return 'no-web';
   }
   const prepares = does === 'prepares' && (chat.private || chat.pointed);
-  return asks || prepares || does === 'changes' || does === 'deletes' ? 'card' : 'runs';
+  const changes = does === 'changes' && (!asksItself || chat.away);
+  return asks || prepares || changes || does === 'deletes' ? 'card' : 'runs';
 }
 
 /** Whether a program connected over MCP needs the owner's yes. Its own question comes before Drey hears of the call. */
