@@ -1230,7 +1230,12 @@ export interface MainPluginContext {
      * reduced to what such a page may bring (`scopedTurn`). Never rejects.
      */
     runRemote(responderId: string, turn: TurnRequest, sink: TurnSink): Promise<TurnResult>;
-    /** SDK 1.276: Stop for a turn of `runRemote`. */
+    /**
+     * SDK 1.284 (ADR-0227): starts a turn on a responder of this plugin that no window sent, with all a turn of a window
+     * may bring. Never rejects.
+     */
+    runOwn(responderId: string, turn: TurnRequest, sink: TurnSink): Promise<TurnResult>;
+    /** SDK 1.276: Stop for a turn of `runRemote`, SDK 1.284 and of `runOwn`. */
     stopRemote(turnId: string): void;
     /**
      * SDK 1.199 (D-293, ADR-0141): whether chat `chatId` of the conversation target `targetId` (this plugin's own; the

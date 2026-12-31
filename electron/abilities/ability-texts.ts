@@ -1,5 +1,5 @@
 /** What an ability says by itself for one message (ADR-0204): how things stand with it, and what the model should know of one thing. */
-import type { AbilityRequest, AbilityState, AbilityText, AbilityThing } from '../../shared/plugin-api';
+import type { AbilityOutcome, AbilityRequest, AbilityState, AbilityText, AbilityThing } from '../../shared/plugin-api';
 import { capResult } from '../../shared/llm';
 import { raceSignal } from '../../shared/vault-tools';
 import type { RegisteredAbility } from './ability-registry';
@@ -35,6 +35,16 @@ export async function toldOf(ports: AbilityTextPorts, owner: RegisteredAbility, 
   const told = stateFrom(name, said);
   // Nobody knows whether a thing that could not be read is private.
   return said === 'failed' && !request.mayReadPrivate ? { ...told, closed: true } : told;
+}
+
+/** What came of a thing. One that could not be read now is asked for again later. */
+export async function outcomeOf(ports: AbilityTextPorts, owner: RegisteredAbility, id: string, request: AbilityRequest): Promise<AbilityOutcome | null> {
+  const { things } = owner.ability;
+  if (things?.outcome === undefined) {
+    return { text: null, private: false, foreign: [], files: [] };
+  }
+  const said = await textOf(ports, owner, request, { what: `what came of "${id}"`, ask: (now) => things.outcome!(id, now) });
+  return said === null || said === 'failed' ? null : { text: said.closed ? null : said.text, private: said.private, foreign: said.foreign, files: said.files };
 }
 
 const stateFrom = (ability: string, said: JudgedText | 'failed'): AbilityState => (said === 'failed' ? { ability, text: null, private: false, foreign: [] } : { ability, text: said.text, private: said.private, foreign: said.foreign, ...(said.closed ? { closed: true as const } : {}) });

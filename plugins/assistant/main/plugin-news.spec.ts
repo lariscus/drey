@@ -41,7 +41,7 @@ function setUp(notes: Record<string, string> = {}, config = new Map<string, unkn
         const all = workspaceId === 'w1' || (workspaceId === null && vaultIds[0] === 'v1') ? Object.entries(lists).map(([ability, news]) => ({ ability, news: news?.map((one) => ('unknown' in one || !one.private || mayReadPrivate ? one : { ...one, text: null, private: false, foreign: [] })) ?? null })) : [];
         says.vault = says.switchTo ?? says.vault;
         return all;
-      } },
+      }, outcome: async () => null, thing: async () => null },
       home: async () => ({ vaultId: says.vault, vaultIds: [says.vault], workspaceId: says.workspace }),
       store,
       newChat: () => ({ provider: 'openai-compat', model: 'm' }),
@@ -49,6 +49,8 @@ function setUp(notes: Record<string, string> = {}, config = new Map<string, unkn
       books: new NewsBooks({ get: async <T>(key: string) => structuredClone(config.get(key)) as T, set: async (key, value) => void config.set(key, structuredClone(value)) }),
       sentence: (why) => `Something ${why}.`,
       told: (one) => void told.push(one),
+      answer: async () => ({ kind: 'ended' }),
+      reportTitle: (title) => title,
       log: (line) => void log.push(line),
     });
   const news = start();

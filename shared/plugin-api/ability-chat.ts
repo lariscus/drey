@@ -109,6 +109,15 @@ export interface AbilityNewsSaid extends Pick<AbilityNews, 'id' | 'why' | 'key'>
   readonly foreign: readonly string[];
 }
 
+/** SDK 1.284: what came of a thing he ordered, judged for the reader. */
+export interface AbilityOutcome {
+  /** Null: held back from this reader, or the plugin has nothing to read. */
+  readonly text: string | null;
+  readonly private: boolean;
+  readonly foreign: readonly string[];
+  readonly files: readonly AbilityFile[];
+}
+
 /** SDK 1.268: the chats that belong to things, from the plugin that keeps the chats. */
 export interface AbilityChats {
   /** Shows the newest chat of the thing in that window, or a new one that belongs to it. */
@@ -152,6 +161,8 @@ export interface PluginAbilities {
   states(request: AbilityRequest): Promise<readonly AbilityState[]>;
   /** SDK 1.275: what waits or is broken by now, of every ability that says so. */
   news(request: AbilityRequest): Promise<readonly AbilityNewsList[]>;
+  /** SDK 1.284: what came of a thing. Null: it is still at work, or nobody can say now. */
+  outcome(ability: string, id: string, request: AbilityRequest): Promise<AbilityOutcome | null>;
   press(press: AbilityPress): Promise<AbilityPressed>;
   /** A thing as it is now; null: it is gone, or its plugin is. */
   thing(ability: string, id: string): Promise<AbilityThing | null>;

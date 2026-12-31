@@ -51,8 +51,8 @@ export function askNote(request: AskRequest): TurnNote | undefined {
   return note === null ? undefined : { path: note.path, ...(note.vaultId === undefined ? {} : { vaultId: note.vaultId }) };
 }
 
-/** What only the Assistant asks of a message from a page outside Drey: main holds it, for a remote turn carries no blocks. */
-export type AwayAsk = Partial<Pick<AskRequest, 'about' | 'things' | 'answers' | 'typed' | 'images' | 'imageVaults' | 'profile' | 'pickedModel' | 'effort'>>;
+/** What only the Assistant asks of a turn main started itself: main holds it, for a remote turn carries no blocks. */
+export type AwayAsk = Partial<Pick<AskRequest, 'back' | 'about' | 'things' | 'answers' | 'typed' | 'images' | 'imageVaults' | 'profile' | 'pickedModel' | 'effort'>>;
 
 /**
  * The ask of a turn, through the one rule of a remote turn (D-253, `scopedTurn`). One from a page outside Drey is marked
@@ -60,7 +60,7 @@ export type AwayAsk = Partial<Pick<AskRequest, 'about' | 'things' | 'answers' | 
  */
 export function askOfTurn(request: TurnRequest, own: AwayAsk = {}): AskRequest {
   const turn = scopedTurn(request);
-  return turn.remote === true ? { ...askFromTurn(turn), ...own, away: true } : askFromTurn(turn);
+  return turn.remote === true ? { ...askFromTurn(turn), ...own, away: true } : { ...askFromTurn(turn), ...(own.back === undefined ? {} : { back: own.back }) };
 }
 
 /** A desk turn's ask: the base's fields, the note main admitted, and the Assistant's own block, parsed by the ask's parser. */

@@ -7,6 +7,7 @@ import type { ChatNoteStore } from '../../../shared/conversation';
 import type { AbilityDone, AbilityPressed, FilingReads, PluginAbilities } from '../../../shared/plugin-api';
 import { ABILITY_IPC, seenOf, type CardPressed, type CardRef, type PressRef, type TabRef, type ThingRef } from '../shared/ability-card.js';
 import { findCard, type ChatCardEntry, type ChatNoteView } from '../shared/chat-note.js';
+import type { OrderedBy } from './own-answers';
 
 export interface AbilityCardsDeps {
   readonly store: Pick<ChatNoteStore, 'read' | 'setCard'>;
@@ -16,7 +17,7 @@ export interface AbilityCardsDeps {
   /** Records with the chat what was read; rejects where that cannot be written. */
   readonly noteReads: (chat: string, reads: { readonly private: boolean; readonly foreign: readonly string[] }) => Promise<void>;
   /** The call of a card ran. */
-  readonly ran: (chat: string, done: AbilityDone) => void;
+  readonly ran: (chat: string, done: AbilityDone, order: OrderedBy) => void;
   /** A card got another state: a window that shows it reads it again. */
   readonly changed: () => void;
   readonly log: (message: string) => void;
@@ -100,10 +101,10 @@ export class AbilityCards {
     if (pressed?.kind === 'refused') {
       await reopen();
     }
-    return pressed === null ? { kind: 'gone' } : this.settle(chat, card, pressed);
+    return pressed === null ? { kind: 'gone' } : this.settle(chat, card, { pressed, order: { at: askedAbove(view, id), ...(away ? { away: true as const } : {}) } });
   }
 
-  private async settle(chat: string, card: ChatCardEntry, pressed: AbilityPressed): Promise<CardPressed> {
+  private async settle(chat: string, card: ChatCardEntry, { pressed, order }: { readonly pressed: AbilityPressed; readonly order: OrderedBy }): Promise<CardPressed> {
     switch (pressed.kind) {
       case 'refused':
         return pressed;
@@ -115,7 +116,7 @@ export class AbilityCards {
         return { kind: 'settled' };
       case 'done': {
         const { reports: _reports, ...done } = pressed.done;
-        this.deps.ran(chat, pressed.done);
+        this.deps.ran(chat, pressed.done, order);
         const kept = await this.deps.noteReads(chat, pressed).then(
           () => ({ answer: pressed.text, done }),
           (error: unknown) => {
@@ -139,6 +140,12 @@ export class AbilityCards {
       this.deps.log(`chat ${chat}: its note does not say what came of "${card.ask.tool}"`);
     }
   }
+}
+
+/** When he sent the message above the card: what he starts there belongs to it. */
+function askedAbove({ turns }: ChatNoteView, card: string): string {
+  const under = turns.findIndex(({ tool }) => tool.some((entry) => entry.kind === 'card' && entry.ask.id === card));
+  return turns.slice(0, under).filter(({ role }) => role === 'user').at(-1)?.at ?? '';
 }
 
 const keyOf = ({ chat, id }: CardRef): string => JSON.stringify([chat, id]);

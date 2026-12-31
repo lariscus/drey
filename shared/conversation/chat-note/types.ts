@@ -66,6 +66,8 @@ export interface ChatTurnMeta {
   skills?: ChatSkillMeta[];
   /** ADR-0214: nobody asked for this turn: a plugin reported these, and its text is their sentences, a paragraph each. */
   news?: ChatNewsMeta[];
+  /** ADR-0227: he wrote nothing for this answer: the agents of an earlier message were back. The order it answers. */
+  back?: string;
   /**
    * Milestone 896: a model on this computer answered this turn from a *Local only* folder
    * (an attachment, a retrieved section, a tool read) or from an earlier turn that did. Such a turn is never replayed

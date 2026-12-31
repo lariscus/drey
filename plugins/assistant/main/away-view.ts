@@ -1,6 +1,6 @@
 /** A chat as a page outside Drey shows it (ADR-0215): words, what abilities did, their things and cards. No reasoning, and no step of another tool, which could name a note. */
 import { createHash } from 'node:crypto';
-import { isUnasked, thingOfKey, type ConversationMeta, type ThingRef } from '../../../shared/conversation';
+import { thingOfKey, type ConversationMeta, type ThingRef } from '../../../shared/conversation';
 import type { AbilityAsk, AbilityThing, OwnerChat, OwnerChatCard, OwnerChatRow, OwnerChatTurn } from '../../../shared/plugin-api';
 import { seenOf } from '../shared/ability-card.js';
 import type { ChatCardEntry, ChatNoteTurn } from '../shared/chat-note.js';
@@ -34,7 +34,7 @@ export async function awayTurns(turns: readonly ChatNoteTurn[], ports: AwayViewP
     const pictures = turn.attachments.filter(({ kind }) => kind === 'image').length;
     const questions = turn === asking ? (turn.meta.questions ?? []) : [];
     return {
-      by: turn.role === 'user' ? 'owner' : isUnasked(turn) ? 'said' : 'assistant',
+      by: turn.role === 'user' ? 'owner' : turn.meta.news !== undefined ? 'said' : 'assistant',
       at: turn.at,
       ...(turn.meta.profile === undefined ? {} : { profile: turn.meta.profile }),
       text: turn.text,

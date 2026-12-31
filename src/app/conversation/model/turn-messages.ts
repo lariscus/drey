@@ -134,14 +134,14 @@ function usageOf(usage: ChatTurnUsage, model: string | undefined, manifest: Mani
 
 /** The answer itself: its words with their buttons, the responder's cards under them, its tokens. */
 function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manifest: ManifestView | undefined): Omit<ConversationMessage, 'id'> {
-  const { model, durationMs, usage } = turn.meta;
+  const { model, durationMs, usage, back } = turn.meta;
   // An answer that only announces its edit chip says nothing the chip does not.
   const proposed = turn.tool.some((entry) => entry.kind === 'edit') && turn.text.startsWith(EDIT_PROPOSAL_MARKER);
   const text = proposed ? '' : turn.text;
   return {
     role: 'agent',
     text,
-    ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' }), ...cards.actions] } : {}),
+    ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), ...(back === undefined ? [action(t, MODEL_ACTION.retry, 'rotate-ccw')] : []), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' }), ...cards.actions] } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
     cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...sourceLines(t, { id, chat: '', turn }), ...changedNoteCards({ id, chat: '', turn }), ...cards.under],
@@ -170,7 +170,7 @@ function newsMessages(t: Translate, { id, turn }: ModelTurn, rows: readonly Conv
 /** An answer as its messages: the cards before it, the head, the build line, the reply. */
 function answerMessages(t: Translate, at: ModelTurn, manifest: ManifestView | undefined, hook: CardsHook | undefined): ConversationMessage[] {
   const drawn = cardsOf(hook, at);
-  if (isUnasked(at.turn)) {
+  if (at.turn.meta.news !== undefined) {
     return newsMessages(t, at, drawn.before);
   }
   const cards = { ...drawn, written: [...lookCards(at), ...drawn.written] };

@@ -117,6 +117,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0224](09_architecture_decisions/0224-what-the-owner-asks-to-see-opens-at-once-in-the-window-he-wrote-in.md) | What the owner asks to see opens at once, in the window he wrote in | Proposed |
 | [0225](09_architecture_decisions/0225-after-text-from-others-a-change-with-a-way-back-is-not-asked.md) | After text from others, a change of a note that can be taken back is not asked | Proposed |
 | [0226](09_architecture_decisions/0226-pia-looks-into-earlier-chats-and-each-is-judged-by-itself.md) | Pia looks into earlier chats, and each one is judged by itself | Proposed |
+| [0227](09_architecture_decisions/0227-pia-answers-by-herself-once-all-he-ordered-with-one-message-is-back.md) | Pia answers by herself once all he ordered with one message is back | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

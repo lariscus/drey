@@ -2,6 +2,7 @@
  * Pia speaks without being asked (ADR-0214): only of what a plugin lists as waiting for the owner, broken or the answer he
  * asked for, each once, in the plugin's own sentence. No model runs, so nothing is started, offered or searched. What
  * comes of something he asked for stands in the chat he asked in, all else in the chat of the thing or in the general chat of the day, and never in a chat in which he writes or she answers: that is looked at again after.
+ * Once all he ordered with one message is back, a model does run, for the answer over all of it (ADR-0227, `own-answers.ts`).
  */
 import { dayOfChat, keyOfThing, newsText, type ChatNoteStore, type ConversationMeta } from '../../../shared/conversation';
 import type { AbilityDone, AbilityNewsList, AbilityNewsSaid, PluginAbilities } from '../../../shared/plugin-api';
@@ -9,6 +10,7 @@ import { formatDateTime } from '../../../shared/timestamp';
 import type { ChatNewsMeta } from '../shared/chat-note.js';
 import type { NewsTold } from '../shared/news.js';
 import { AskedIn } from './asked-in';
+import { OwnAnswers, type OrderedBy, type OwnAnswersDeps } from './own-answers';
 import type { NewsBooks } from './news-books';
 import { occasionOf, partsOf, thingOfTold, toldEntry, toldOf, type Told } from './told-news';
 
@@ -34,7 +36,7 @@ export interface PluginNewsDeps {
   readonly enabled: () => boolean;
   /** *Speaks by herself*. Off, only what he asked for is said. */
   readonly speaksUp: () => boolean;
-  readonly abilities: Pick<PluginAbilities, 'news'>;
+  readonly abilities: Pick<PluginAbilities, 'news'> & OwnAnswersDeps['abilities'];
   readonly home: () => Promise<Home | null>;
   readonly store: Pick<ChatNoteStore, 'list' | 'read' | 'create' | 'append'>;
   readonly newChat: () => { readonly provider: string; readonly model: string | null };
@@ -50,6 +52,10 @@ export interface PluginNewsDeps {
   /** Drey's own words where the plugin's are held back. */
   readonly sentence: (why: AbilityNewsSaid['why']) => string;
   readonly told: (news: NewsTold) => void;
+  /** Runs the answer she gives by herself once what he ordered is back. */
+  readonly answer: OwnAnswersDeps['run'];
+  /** The words of a report's step in it. */
+  readonly reportTitle: (thing: string) => string;
   readonly log: (message: string) => void;
   readonly now?: () => Date;
 }
@@ -77,9 +83,24 @@ export class PluginNews {
   private readonly ending = new AbortController();
 
   private readonly askedIn: AskedIn;
+  private readonly own: OwnAnswers;
 
   constructor(private readonly deps: PluginNewsDeps) {
     this.askedIn = new AskedIn({ list: (key) => deps.books.list('asked', key), set: (key, list) => this.keep('asked', key, list) });
+    this.own = new OwnAnswers({
+      books: { list: (key) => deps.books.list('orders', key), set: (key, list) => this.keep('orders', key, list) },
+      abilities: deps.abilities,
+      store: deps.store,
+      mayReadPrivate: (chat) => deps.turns.mayReadPrivate(chat),
+      free: (chat) => this.free(chat),
+      between: (chat, write) => deps.turns.between(chat, write),
+      run: deps.answer,
+      told: (chat) => this.stands(chat),
+      again: this.look,
+      title: deps.reportTitle,
+      signal: this.ending.signal,
+      log: deps.log,
+    });
   }
 
   /** Something may be new. */
@@ -103,8 +124,8 @@ export class PluginNews {
     }
   }
 
-  /** A call that ran in the chat brings him an answer later: it is said there. */
-  asked(chat: string, { ability, reports = [] }: Pick<AbilityDone, 'ability' | 'reports'>): void {
+  /** A call that ran in the chat brings him an answer later: it is said there. `order`: his hand set it to work, so she answers him over all of it. */
+  asked(chat: string, { ability, reports = [] }: Pick<AbilityDone, 'ability' | 'reports'>, order: OrderedBy | null = null): void {
     if (reports.length === 0) {
       return;
     }
@@ -112,6 +133,9 @@ export class PluginNews {
       const home = await this.deps.home();
       if (home !== null) {
         await this.askedIn.note(bookOf(home, ability), chat, reports);
+        if (order !== null) {
+          await this.own.note(placeOf(home), chat, order, { ability, ids: reports });
+        }
         this.look(); // the answer may be there already
       }
     });
@@ -131,9 +155,10 @@ export class PluginNews {
     clearTimeout(this.timer ?? undefined);
   }
 
-  /** Resolves once what was due is said. */
-  idle(): Promise<void> {
-    return this.running;
+  /** Resolves once what was due is said and answered. */
+  async idle(): Promise<void> {
+    await this.running;
+    await this.own.idle();
   }
 
   private now(): Date {
@@ -170,9 +195,13 @@ export class PluginNews {
 
   private async pass(): Promise<void> {
     const home = this.deps.enabled() ? await this.deps.home() : null;
-    if (home === null) {
-      return;
+    if (home !== null) {
+      await this.speak(home);
+      await this.own.look({ key: placeOf(home), vaultIds: home.vaultIds, workspaceId: home.workspaceId });
     }
+  }
+
+  private async speak(home: Home): Promise<void> {
     const may = await this.deps.turns.mayReadPrivate(null);
     const due = await this.due(home, may);
     if (due.length === 0 || this.ending.signal.aborted) {
@@ -282,12 +311,26 @@ export class PluginNews {
         await this.keep('told', book, [...(await this.deps.books.list('told', book)), ...said.map((item) => toldEntry(item, into, at))]);
         await this.askedIn.said(book, said.filter(({ why }) => why === 'done').map((item) => [item.id, occasionOf(item)]));
       }
-      const unread = await this.deps.books.list('unread', home.vaultId);
-      await this.keep('unread', home.vaultId, [...unread.filter((one) => one !== into && to.known.includes(one)), into]);
+      await this.unseen(home, into, to.known);
       this.deps.told({ chat: into, day: to.day });
     } catch (error) {
       log(`what a plugin has to say was not written into the chat: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+
+  /** Her answer stands in the chat. */
+  private async stands(chat: string): Promise<void> {
+    const home = await this.deps.home();
+    const known = (await this.deps.store.list()).map(({ id }) => id);
+    if (home !== null && known.includes(chat)) {
+      await this.unseen(home, chat, known);
+    }
+    this.deps.told({ chat, day: false });
+  }
+
+  private async unseen(home: Home, chat: string, known: readonly string[]): Promise<void> {
+    const unread = await this.deps.books.list('unread', home.vaultId);
+    await this.keep('unread', home.vaultId, [...unread.filter((one) => one !== chat && known.includes(one)), chat]);
   }
 
   /** It holds for this session also where the file did not take it. */

@@ -11,12 +11,14 @@ import type { AwayAsk } from '../shared/ask-turn.js';
 import type { AwayRun } from '../shared/away.js';
 import { findCard, type ChatAnswerMeta, type ChatNoteView } from '../shared/chat-note.js';
 import type { NewsTold } from '../shared/news.js';
+import type { BackWork } from '../shared/own-answer.js';
 import type { AbilityCards } from './ability-cards';
 import { askingIn, foundAt, wordsOf } from './away-message';
 import { AwayPictures, type PictureFiles, type RefusedWords } from './away-pictures';
 import { awayChat, awayTurns, markOf } from './away-view';
 import { AskRefused } from './chat-engine';
 import { ChatTurns } from './chat-turns';
+import type { OwnEnd } from './own-answers';
 import type { SentBook, SentPlace } from './sent-book';
 import { WaitingQuestions } from './waiting-questions';
 
@@ -38,6 +40,8 @@ export interface AwayChatsDeps {
   readonly abilities: Pick<PluginAbilities, 'pressedAway' | 'thing'>;
   /** Drey runs the turn on the Assistant's own responder. */
   readonly run: (turn: TurnRequest, sink: TurnSink) => Promise<TurnResult>;
+  /** The same for a turn no page sent. */
+  readonly runOwn: (turn: TurnRequest, sink: TurnSink) => Promise<TurnResult>;
   /** A window runs his answer to her questions, as one he sends there. */
   readonly atDesk: (turn: DeskAnswer) => Promise<TurnResult>;
   readonly stop: (turnId: string) => void;
@@ -74,6 +78,8 @@ interface AwayTurn {
 
 export class AwayChats implements OwnerChats {
   private readonly turns = new Map<string, AwayTurn>();
+  /** The answers she gives by herself. */
+  private readonly own = new Map<string, { readonly back: BackWork; stopped: boolean }>();
   private readonly running: ChatTurns;
   private readonly sending = new Map<string, Promise<OwnerChatAnswered>>();
   private readonly questions: WaitingQuestions;
@@ -141,7 +147,13 @@ export class AwayChats implements OwnerChats {
 
   stop(chat: string): Promise<boolean> {
     const running = this.running.of(chat);
-    running.forEach((turnId) => this.deps.stop(turnId));
+    for (const turnId of running) {
+      const own = this.own.get(turnId);
+      if (own !== undefined) {
+        own.stopped = true;
+      }
+      this.deps.stop(turnId);
+    }
     return Promise.resolve(running.length > 0);
   }
 
@@ -176,7 +188,28 @@ export class AwayChats implements OwnerChats {
 
   /** What the message of a turn asks besides its words. */
   askOf(turnId: string): AwayAsk | undefined {
-    return this.turns.get(turnId)?.ask;
+    const own = this.own.get(turnId);
+    return own === undefined ? this.turns.get(turnId)?.ask : { back: own.back };
+  }
+
+  /** An answer she gives by herself (ADR-0227) runs like a turn of a page: every side shows it, and he can stop it from each. */
+  async answerOwn(chat: string, back: BackWork, { vaultIds, away }: { readonly vaultIds: readonly string[]; readonly away: boolean }): Promise<OwnEnd> {
+    const turnId = randomUUID();
+    const turn = { back, stopped: false };
+    this.own.set(turnId, turn);
+    this.running.begin(turnId, chat, true);
+    this.tell({ kind: 'began', chat });
+    try {
+      const run = away ? this.deps.run : this.deps.runOwn;
+      const { error, cancelled } = await run({ turnId, conversation: { id: chat }, text: '', vaults: away ? [] : [...vaultIds], web: false }, this.sinkOf({ place: { chat } }));
+      if (cancelled === true) {
+        return { kind: turn.stopped ? 'stopped' : 'ended' };
+      }
+      return error === undefined ? { kind: 'answered' } : { kind: 'failed', why: error };
+    } finally {
+      this.own.delete(turnId);
+      this.running.end(turnId);
+    }
   }
 
   /** Why the message of a turn cannot be answered, before anything was written. */
@@ -352,7 +385,7 @@ export class AwayChats implements OwnerChats {
     return view === null ? this.isChat(place.chat).catch(() => true) : foundAt(view.turns, place, text) !== 'gone';
   }
 
-  private sinkOf(turn: AwayTurn): TurnSink {
+  private sinkOf(turn: { readonly place: Pick<NonNullable<SentPlace>, 'chat'> | null }): TurnSink {
     return {
       delta: (text) => (turn.place === null ? undefined : this.tell({ kind: 'words', chat: turn.place.chat, text })),
       reasoning: () => undefined,

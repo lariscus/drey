@@ -17,6 +17,7 @@ import { parseErrandPlace, type ErrandPlace } from '../../../shared/errands/plac
 import { isEffortLevel, type AskOutcome, type EffortLevel } from '../../../shared/llm';
 import type { ChosenModel, ViewProposalFacts } from '../../../shared/plugin-api';
 import { parseAnswers, type ChatAnswerMeta } from './chat-question.js';
+import type { BackWork } from './own-answer.js';
 import { chosenModelOf } from './profiles.js';
 import { parseViewFacts } from './view-facts.js';
 
@@ -153,6 +154,8 @@ export interface AskRequest {
   typed?: true | string;
   /** ADR-0215: he wrote it on a page outside Drey. Main alone sets it, by the turn's mark. */
   away?: true;
+  /** ADR-0227: no message of his: the agents he had sent out are back, and she answers by herself. Main alone sets it. */
+  back?: BackWork;
   /** ADR-0181: the skills he put on this message; their text goes along with it. */
   skills?: AskSkill[];
   /** The question of the last answer once more, now with the web, while that answer stays: what it did must not be done twice. */

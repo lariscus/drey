@@ -31,6 +31,18 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
     expect([built[2]!.cards, built[2]!.usage]).toEqual([[], { input: 1, output: 2 }]);
   });
 
+  it('an answer she gave by herself (ADR-0227) is drawn like every other, but for Retry: no message of his could be sent again', () => {
+    const back = turn('assistant', 'Take the second.', { meta: { back: 'o1' } });
+    expect(messages([turn('user', 'Hi.'), back]).at(-1)!.actions?.map((one) => one.id)).toEqual(['copy', 'insert']);
+    const next = (more: ChatNoteTurn): string[] => {
+      const seen: string[] = [];
+      messages([turn('assistant', 'Which one?'), more], (at) => (seen.push(at.next?.text ?? 'open'), { before: [], steps: {}, written: [], under: [], actions: [] }));
+      return seen;
+    };
+    // A question of hers before it stays open, unless it asks something itself.
+    expect([next(back)[0], next({ ...back, meta: { back: 'o1', questions: [{ q: 'A?', options: ['x', 'y'] }] } } as ChatNoteTurn)[0]]).toEqual(['open', 'Take the second.']);
+  });
+
   it('his message carries what the answer to it was given (ADR-0166)', () => {
     const lessons = [{ text: 'A folder can be missing.', from: 'Revisit · T-0018' }];
     expect(messages([turn('user', 'Hi.', { meta: { lessons } }), turn('user', 'And?')]).map((one) => one.given)).toEqual([lessons, undefined]);

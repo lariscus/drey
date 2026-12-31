@@ -173,6 +173,7 @@ test('the answer he asked for comes back into the chat he asked in, and the chat
   fs.writeFileSync(orders, JSON.stringify([{ ...SEARCH, state: 'With an agent', why: undefined }, { ...LIST, why: undefined }]));
   await ask(page, 'Have someone check why the search got slower.');
   await expect(thread(page)).toContainText('An agent is looking into it.');
+  await expect(page.locator('.assistant-panel button.send')).not.toHaveClass(/\bstop\b/); // while she answers, no other chat opens
   await call('openOrderChat', '1');
   await expect(page.locator('.assistant-panel .composer-chips .chip.lead')).toHaveText(LIST.title);
   // Something else he finished is no news.
