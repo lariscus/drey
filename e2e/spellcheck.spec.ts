@@ -77,3 +77,11 @@ test.describe('spellcheck — accepted words', () => {
     expect(testfhal.length).toBeGreaterThan(0);
   });
 });
+
+test('Chromium has no language to fetch a dictionary for, in any session', async ({ electronApp }) => {
+  // With a language set, each session asks Google for its dictionary, before any page is loaded.
+  const languages = await electronApp.evaluate(({ session }) =>
+    [session.defaultSession, session.fromPartition('persist:webtab'), session.fromPartition('in-memory')].map((one) => one.getSpellCheckerLanguages()),
+  );
+  expect(languages).toEqual([[], [], []]);
+});
