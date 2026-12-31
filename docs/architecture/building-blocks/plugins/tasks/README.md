@@ -51,21 +51,21 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 
 ### `TasksPanel`: the panel
 
-`TasksPanel` draws the panel: the head that `ui.createFindHeader` makes, with a filter and a scope that belong to Tasks alone, and the list below it. A search in the Search panel does not touch it. Its choices (`TaskPrefs`) are: the scope, done tasks shown or hidden, which kinds of line, and the order by due date, file or priority. By due date the tasks stand in groups; *Later* and *No date* begin folded if another group stands above them. The words in the filter are not stored, because a list that starts filtered would hide tasks. `filterVisibleTasks` picks the tasks. For one note it reads the text of the tab; for a vault or all vaults it reads the index and replaces the lines of each unsaved tab with those of the tab (`withOpenBufferHits`), except for a note that git ignores (`ignoredTabs`). While the first reading round runs, it says that the index is being built. If a vault, a folder or a note in the scope could not be read, it names it.
+`TasksPanel` draws the panel: the head that `ui.createFindHeader` makes, with a filter and a scope that belong to Tasks alone, and the list below it. A search in the Search panel does not touch it. Its choices (`TaskPrefs`) are: the scope, done tasks shown or hidden, which kinds of line, and the order by due date, file or priority. By due date the tasks stand in groups; *Later* and *No date* begin folded if another group stands above them. The words in the filter are not stored, because a list that starts filtered would hide tasks. `TaskList` holds these choices and what the window knows of the tasks. It picks the tasks for the panel (`select`). For one note it reads the text of the tab; for a vault or all vaults it reads the index and replaces the lines of each unsaved tab with those of the tab, except for a note that git ignores. While the first reading round runs, it says that the index is being built. If a vault, a folder or a note in the scope could not be read, it names it.
 
-### `taskToggleExtension`, `taskCompletionExtension` and their neighbours: help in the editor
+### `taskToggle`, `taskCompletionExtension` and `taskMarksExtension`: help in the editor
 
-These editor extensions work on the line in the open text. With the first, `Ctrl+Enter` and a row in the Selection menu tick a checkbox or make a line a task, and add or remove the completion date in the same undo step. The second offers dates and priorities when you type `due` or `prio` on a task line. `taskMetaExtension` colours the marks in the text and opens a picker on a click. `taskBadgeExtension` draws them in Live Preview as badges that open the same picker. Nothing is saved by them.
+These editor extensions work on the line in the open text. With the first, `Ctrl+Enter` and a row in the Selection menu tick a checkbox or make a line a task, and add or remove the completion date in the same undo step. The second offers dates and priorities when you type `due` or `prio` on a task line. The third shows the marks: as badges in Live Preview and in the reading view, and coloured where the text shows as written. A click on either opens the picker of the list. Nothing is saved by them.
 
-What is due depends on today. So when the day changes (`onDayChange`), `dayRedrawExtension` has the marks drawn again, and the list is drawn again too.
+What is due depends on today. So when the day changes (`onDayChange`), the marks are drawn again. The list goes by the new day the next time it is drawn.
 
 ### `startReminders`: the daily digest
 
-`startReminders` sends at most one notification a day, with the number of tasks due today, overdue, or both. It looks after each fetch of the list and once a minute, so that a change of day is noticed. It waits until the first reading round of every vault is over, because a count from half of the notes would use up the day. It counts the open tasks of all vaults as they stand in the files, and stores the day only when it sent something. `reminderDigest` counts, `digestNotification` writes the text. The digest owns its timer, and the switch and the day in the plugin's configuration. The switch stands on the settings page (`createTasksSettingsPage`).
+`startReminders` sends at most one notification a day, with the number of tasks due today, overdue, or both. It looks after each fetch of the list and once a minute, so that a change of day is noticed. It waits until the first reading round of every vault is over, because a count from half of the notes would use up the day. It counts the open tasks of all vaults as they stand in the files, and stores the day only when it sent something. The digest owns its timer, and the switch and the day in the plugin's configuration. The switch stands on the settings page (`reminderSettings`).
 
 ### `TaskQueryProvider`: answers for other readers
 
-`createTaskQueryProvider` makes the one object that Tasks registers with the core for other readers. It filters and orders the tasks, so that each reader gets the same answer to the same question. It can wait for the first reading round, name the vaults that could not be read, and list the folders and notes that the index misses. It does not judge who may read: its caller does.
+This is the one object that Tasks registers with the core for other readers. It filters and orders the tasks (`queryTasks`), so that each reader gets the same answer to the same question. It can wait for the first reading round, name the vaults that could not be read, and list the folders and notes that the index misses. It does not judge who may read: its caller does.
 
 ### `TaskIndex`: all task lines
 
@@ -73,11 +73,11 @@ What is due depends on today. So when the day changes (`onDayChange`), `dayRedra
 
 ### `changeTask` and `changeTaskIn`: one task changes
 
-They apply one change to one task where its text lives. There is a `changeTask` in each part of the plugin: a note open in a tab is changed in the tab and saved by the one in the window; a closed note is rewritten in its file by the one in the main process, and the index is updated at once. That one also serves the task provider, and there changes an open note in its tab. Both leave the line to `changeTaskIn`, which finds it in the text of this moment and changes nothing if it cannot tell which line is meant. ([Ticking a task from the list](capabilities/changing-a-task.md))
+They apply one change to one task where its text lives. Each part of the plugin has a way: a note open in a tab is changed in the tab and saved by the window (`change` of `TaskList`); a closed note is rewritten in its file by `changeTask` in the main process, and the index is updated at once. `changeTask` also serves the task provider, and there changes an open note in its tab. Both leave the line to `changeTaskIn`, which finds it in the text of this moment and changes nothing if it cannot tell which line is meant. ([Ticking a task from the list](capabilities/changing-a-task.md))
 
 ### `scanTasks` and `resolveTaskLine`: what a task line is
 
-These two functions and their neighbours in `shared/tasks.ts` hold the rules for a task line. They say what a task is: a checkbox in a list with `-`, `*`, `+` or a number (`1.`, `1)`), or any other line with the tag `#task` (done with `#task/done`), except a heading. Lines in a fenced code block do not count. The marks are a due date `📅`, a priority `🔺`, `⏫` or `🔽` and a completion date `✅`, in the form of the Tasks plugin for Obsidian; `due:` and `done:` from imported meeting notes are read but never written. Setting or removing a due date in the list also removes the `due:` word, and opening a task again removes `done:`. `scanTasks` finds the tasks of a note, `resolveTaskLine` finds one of them again. A new mark or another rule for finding a line belongs here.
+These two functions and the rules for one line in `shared/task-line.ts` say what a task line is. They say what a task is: a checkbox in a list with `-`, `*`, `+` or a number (`1.`, `1)`), or any other line with the tag `#task` (done with `#task/done`), except a heading. Lines in a fenced code block do not count. The marks are a due date `📅`, a priority `🔺`, `⏫` or `🔽` and a completion date `✅`, in the form of the Tasks plugin for Obsidian; `due:` and `done:` from imported meeting notes are read but never written. Setting or removing a due date in the list also removes the `due:` word, and opening a task again removes `done:`. `scanTasks` finds the tasks of a note, `resolveTaskLine` finds one of them again. A new mark or another rule for finding a line belongs here.
 
 ## Runtime view
 
@@ -126,15 +126,15 @@ A change to a task (done, due date, priority) is made on the line of its own not
 The list may say "line 4" although another program has added two lines at the top meanwhile. The text alone is not enough either, because two lines can read the same. [Ticking a task from the list](capabilities/changing-a-task.md) shows how the line is found.
 
 
-Held by `tasks-scan.spec.ts` (a moved line is followed, a vanished one is refused, and so is one with several candidates), `tasks.spec.ts` (equal tasks that have moved, changed places or got a further copy are refused), `task-provider.spec.ts` (nothing is written when the note keeps changing) and `change-task.spec.ts` (the tab of the task's own vault, not one with the same path in another).
+Held by `task-lines.spec.ts` (a moved line is followed, a vanished one is refused, and so is one with several candidates; equal tasks that have moved, changed places or got a further copy are refused), `tasks-main.spec.ts` (nothing is written when the note keeps changing) and `tasks-panel.spec.ts` (the tab of the task's own vault, not one with the same path in another).
 
 | Rule | Why | Held by |
 |---|---|---|
-| A mark is read and written only by the task line rules (`shared/tasks.ts`). | Index, open tab, editor and provider must agree about a line. | The editor helpers read a line with `taskLineTokens` and change a mark that stands there with the shared setters (`task-meta.spec.ts`); a mark that is new they still write at the caret themselves |
-| A due date or priority is not part of the task's text. | A change finds its line by the text, so a changed date must not hide the task. | `tasks.spec.ts` |
-| A section and a tag mean here what they mean in the core. The plugin has its own copy of the rules, except for what a code block is: that comes from the core (`fencedLineFlags`). | A task takes over the tags of its section, so a search and the list must agree. | *nothing* compares the copy with the core |
-| An empty digest does not use up the day, and no digest goes out before the index is complete. | The owner would miss what is due today, because only one digest is sent a day. | `reminders.spec.ts` |
-| Say "being built" or "could not be read", not "no tasks", while something is missing. | An empty list reads as "nothing to do". | `tasks-panel.spec.ts`, `first-round.spec.ts` |
+| A mark is read and written only by the task line rules (`shared/task-line.ts`). | Index, open tab, editor and provider must agree about a line. | The editor helpers read a line with `marksOf`, write a mark with `markText`, and change one that stands there with `changeTaskLine` (`tasks-editor.spec.ts`); where a new mark goes, at the caret, they decide themselves |
+| A due date or priority is not part of the task's text. | A change finds its line by the text, so a changed date must not hide the task. | `task-lines.spec.ts` |
+| A section and a tag mean here what they mean in the core. What a code block, the frontmatter and a tag are comes from the core (`fencedLineFlags`, `frontmatterEnd`, `extractTagOccurrences`); where a section ends the plugin says itself. | A task takes over the tags of its section, so a search and the list must agree. | *nothing* compares the sections with the core |
+| An empty digest does not use up the day, and no digest goes out before the index is complete. | The owner would miss what is due today, because only one digest is sent a day. | `tasks-panel.spec.ts` |
+| Say "being built" or "could not be read", not "no tasks", while something is missing. | An empty list reads as "nothing to do". | `tasks-panel.spec.ts`, `tasks-main.spec.ts` |
 | Each reader that serves a model puts the core's task gate around the provider ([INV-SYS-05](../../../README.md#inv-sys-05-the-core-decides-what-may-reach-a-model-connection)). | The provider gives out all tasks. | `tasks-gate.spec.ts` tests the gate; *nothing* stops a new reader from leaving it out |
 
 A new way to complete a task calls the task change. It does not look for the line itself.

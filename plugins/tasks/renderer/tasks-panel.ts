@@ -1,31 +1,10 @@
 // i18n: catalog
 import type { DreyPluginApi, FindQuery, PanelMenuRow, PluginWidgetContrib } from '../../../shared/plugin-api/renderer';
-import type { TaskKind, TaskRecord } from '../shared/tasks.js';
+import type { TaskRecord } from '../shared/tasks.js';
 import { button, el } from './dom.js';
-import type { TaskSort } from './filter.js';
-import { groupByDue, groupByNote, type DueGroupId } from './groups.js';
-import { taskRow, type TaskActions } from './task-row.js';
-
-/** What the panel needs from the plugin: the tasks, the owner's choices, and the changes. */
-export interface TasksPanelHost extends TaskActions {
-  /** The tasks the filter selects, in the chosen order. */
-  visibleTasks(query: FindQuery): TaskRecord[];
-  /** Whether the index behind the folder and the workspace is still in its first round. */
-  indexBuilding(): boolean;
-  /** What of the folders the filter covers could not be read, by name. */
-  unread(query: FindQuery): readonly string[];
-  /** Whether *Folder* covers the notes folder too. */
-  withNotes(): boolean;
-  prefs(): { readonly scope: FindQuery['scope']; readonly hideDone: boolean; readonly kinds: readonly TaskKind[]; readonly sort: TaskSort };
-  setScope(scope: FindQuery['scope']): void;
-  setHideDone(hide: boolean): void;
-  toggleKind(kind: TaskKind): void;
-  setSort(sort: TaskSort): void;
-  vaultName(vaultId: string): string;
-  activeVaultId(): string | null;
-  /** Fires when the tasks or the choices change. */
-  onChange(listener: () => void): () => void;
-}
+import { dueState } from './marks.js';
+import type { TaskList } from './task-list.js';
+import { taskRow } from './task-row.js';
 
 const SORTS = [
   ['file', 'tasks.panel.sort.file'],
@@ -33,14 +12,14 @@ const SORTS = [
   ['priority', 'tasks.panel.sort.priority'],
 ] as const;
 
-/** The groups that can wait, by due date. */
-const LATER: readonly string[] = ['later', 'none'] satisfies DueGroupId[];
+const DUE_GROUPS = ['overdue', 'today', 'later', 'none'] as const;
 
-/** One group of the list. */
+/** One group of the list. One that can wait begins folded, where another stands above it. */
 interface Group {
   readonly key: string;
   readonly head: readonly HTMLElement[];
   readonly title?: string;
+  readonly canWait?: boolean;
   readonly tasks: readonly TaskRecord[];
 }
 
@@ -52,14 +31,14 @@ export class TasksPanel {
   private query: FindQuery;
   private focusField: (() => void) | null = null;
   private focusWaits = false;
-  /** The groups folded other than they begin: *Later* and *No date* begin folded where another group stands above them. */
+  /** The groups that are folded other than they begin. */
   private readonly flipped = new Set<string>();
 
   constructor(
     private readonly api: DreyPluginApi,
-    private readonly host: TasksPanelHost,
+    private readonly list: TaskList,
   ) {
-    this.query = { tags: [], text: '', scope: host.prefs().scope };
+    this.query = { tags: [], text: '', scope: list.prefs.scope };
   }
 
   get widget(): PluginWidgetContrib {
@@ -94,35 +73,62 @@ export class TasksPanel {
   }
 
   private status(): string | null {
-    const count = this.host.visibleTasks(this.query).filter((task) => !task.done).length;
-    return count === 0 ? null : this.api.i18n.t(this.query.scope === 'file' ? 'tasks.panel.status.open_note' : 'tasks.panel.status.open', { count });
+    const count = this.list.select(this.query).filter((task) => !task.done).length;
+    return count === 0
+      ? null
+      : this.api.i18n.t(this.query.scope === 'file' ? 'tasks.panel.status.open_note' : 'tasks.panel.status.open', {
+          count,
+        });
   }
 
   private moreButton(at: HTMLElement): () => void {
-    const kind = (id: TaskKind, label: string): PanelMenuRow => ({ kind: 'check', label, checked: this.host.prefs().kinds.includes(id), run: () => this.host.toggleKind(id) });
     const t = this.api.i18n.t;
+    const toggle = (kind: TaskRecord['kind']): void => {
+      const { kinds } = this.list.prefs;
+      const next = kinds.includes(kind) ? kinds.filter((other) => other !== kind) : [...kinds, kind];
+      // Without any kind the list would be empty, with no sign of why.
+      if (next.length > 0) {
+        this.list.choose({ kinds: next });
+      }
+    };
+    const row = (kind: TaskRecord['kind'], label: string): PanelMenuRow => ({
+      kind: 'check',
+      label,
+      checked: this.list.prefs.kinds.includes(kind),
+      run: () => toggle(kind),
+    });
     const more = this.menuButton('more-horizontal', t('tasks.panel.more'), () => [
-      kind('checkbox', t('tasks.panel.menu.checkbox_tasks')),
-      kind('tag', t('tasks.panel.menu.task_lines')),
+      row('checkbox', t('tasks.panel.menu.checkbox_tasks')),
+      row('tag', t('tasks.panel.menu.task_lines')),
     ]);
     at.appendChild(more);
     return () => more.remove();
   }
 
+  private orderButton(): HTMLButtonElement {
+    const { list } = this;
+    const t = this.api.i18n.t;
+    return this.menuButton('arrow-up-down', t('tasks.panel.menu.order'), () =>
+      SORTS.map(([sort, label]) => ({
+        kind: 'check',
+        label: t(label),
+        checked: list.prefs.sort === sort,
+        run: () => list.choose({ sort }),
+      })),
+    );
+  }
+
   /** An icon that opens a menu of the panel, and closes it again. */
   private menuButton(icon: string, label: string, rows: () => PanelMenuRow[]): HTMLButtonElement {
     let close: (() => void) | null = null;
-    const opener = button(
-      'icon-btn',
-      (at) => {
-        if (close !== null) {
-          close();
-        } else {
-          close = this.api.ui.openPanelMenu(at, rows(), () => (close = null));
-        }
-      },
-      label,
-    );
+    const toggle = (at: HTMLElement): void => {
+      if (close !== null) {
+        close();
+      } else {
+        close = this.api.ui.openPanelMenu(at, rows(), () => (close = null));
+      }
+    };
+    const opener = button('icon-btn', toggle, label);
     opener.appendChild(this.api.ui.icon(icon));
     opener.setAttribute('aria-haspopup', 'menu');
     opener.setAttribute('aria-expanded', 'false');
@@ -130,7 +136,7 @@ export class TasksPanel {
   }
 
   private mount(body: HTMLElement): () => void {
-    const { api, host } = this;
+    const { api, list } = this;
     const t = api.i18n.t;
     body.classList.add('tasks-panel');
     const header = api.ui.createFindHeader({
@@ -140,39 +146,44 @@ export class TasksPanel {
       onChange: (query, cause) => {
         this.query = query;
         if (cause === 'scope') {
-          host.setScope(query.scope);
+          list.choose({ scope: query.scope });
         }
         render();
       },
     });
-    const done = button('icon-btn', () => host.setHideDone(!host.prefs().hideDone), t('tasks.panel.menu.show_done'));
-    done.appendChild(api.ui.icon('circle-check'));
-    const sort = this.menuButton('arrow-up-down', t('tasks.panel.menu.order'), () =>
-      SORTS.map(([id, label]) => ({ kind: 'check', label: t(label), checked: host.prefs().sort === id, run: () => host.setSort(id) })),
+    const done = button(
+      'icon-btn',
+      () => list.choose({ hideDone: !list.prefs.hideDone }),
+      t('tasks.panel.menu.show_done'),
     );
-    header.actions.append(done, sort);
-    const list = el('div', 'find-list find-tasks');
-    header.attachList(list);
+    done.appendChild(api.ui.icon('circle-check'));
+    header.actions.append(done, this.orderButton());
+    const rows = el('div', 'find-list find-tasks');
+    header.attachList(rows);
     const foot = el('div', 'find-foot');
-    body.append(header.element, list, foot);
+    body.append(header.element, rows, foot);
     this.focusField = () => header.focus();
 
     let drawn = '';
     const render = (): void => {
-      header.show(this.query, { withNotes: host.withNotes() });
-      done.setAttribute('aria-pressed', String(!host.prefs().hideDone));
-      const tasks = host.visibleTasks(this.query);
-      this.drawFoot(foot);
-      const shows = JSON.stringify([tasks, host.prefs(), foot.textContent, host.activeVaultId()]);
+      header.show(this.query, { withNotes: list.withNotes });
+      done.setAttribute('aria-pressed', String(!list.prefs.hideDone));
+      const tasks = list.select(this.query);
+      const gaps = this.gaps();
+      const shows = JSON.stringify([tasks, list.prefs, gaps, list.activeVaultId]);
       if (shows === drawn) {
         return;
       }
       drawn = shows;
+      foot.hidden = gaps === '';
+      foot.replaceChildren(api.ui.icon('triangle-alert'), el('span', '', gaps));
       api.ui.refreshStatus();
-      redraw(list, tasks.length > 0 ? this.rows(tasks) : this.nothing());
-      header.announce(this.status() ?? list.textContent);
+      // "No tasks" would be a claim that an index with gaps cannot make.
+      const nothing = gaps === '' ? [api.ui.state({ kind: 'empty', text: t('tasks.panel.empty') })] : [];
+      redraw(rows, tasks.length > 0 ? this.rows(tasks) : nothing);
+      header.announce(this.status() ?? rows.textContent);
     };
-    const stop = host.onChange(render);
+    const stop = list.onChange(render);
     render();
     this.takeFocus();
     return () => {
@@ -182,59 +193,64 @@ export class TasksPanel {
     };
   }
 
-  /** A note's own tasks are read from its tab; only the other scopes wait for the index. */
-  private gaps(): string[] {
+  private gaps(): string {
     const t = this.api.i18n.t;
-    const unread = this.host.unread(this.query);
+    const { building, unread } = this.list.gaps(this.query.scope);
+    const places = Object.values(unread).flat().join(', ');
     return [
-      ...(this.query.scope !== 'file' && this.host.indexBuilding() ? [t('tasks.panel.index_building')] : []),
-      ...(unread.length > 0 ? [t('tasks.panel.unread', { places: unread.join(', ') })] : []),
-    ];
-  }
-
-  private drawFoot(foot: HTMLElement): void {
-    const text = this.gaps().join(' ');
-    foot.hidden = text === '';
-    if (foot.textContent !== text) {
-      foot.replaceChildren(this.api.ui.icon('triangle-alert'), el('span', '', text));
-    }
-  }
-
-  /** "No tasks" would be a claim that an index with gaps cannot make. */
-  private nothing(): HTMLElement[] {
-    return this.gaps().length > 0 ? [] : [this.api.ui.state({ kind: 'empty', text: this.api.i18n.t('tasks.panel.empty') })];
+      ...(building ? [t('tasks.panel.index_building')] : []),
+      ...(places === '' ? [] : [t('tasks.panel.unread', { places })]),
+    ].join(' ');
   }
 
   private rows(tasks: readonly TaskRecord[]): HTMLElement[] {
-    const { sort } = this.host.prefs();
+    const { sort } = this.list.prefs;
     if (sort === 'priority' || (sort === 'file' && this.query.scope === 'file')) {
-      return tasks.map((task) => taskRow(this.api, this.host, task));
+      return tasks.map((task) => taskRow(this.api, this.list, task));
     }
-    const groups = sort === 'due' ? this.dueGroups(tasks) : this.noteGroups(tasks);
-    return groups.map((group, index) => this.group(group, index > 0 && LATER.includes(group.key)));
+    return (sort === 'due' ? this.dueGroups(tasks) : this.noteGroups(tasks)).map((group, at) =>
+      this.group(group, at > 0 && group.canWait === true),
+    );
   }
 
   private dueGroups(tasks: readonly TaskRecord[]): Group[] {
-    return groupByDue(tasks).map(({ id, tasks: own }) => ({ key: id, head: [el('span', 'find-group-name', this.api.i18n.lookup(`tasks.panel.group.${id}`))], tasks: own }));
-  }
-
-  private noteGroups(tasks: readonly TaskRecord[]): Group[] {
-    return groupByNote(tasks).map(({ key, vaultId, name, folder, path, tasks: own }) => ({
+    const groupOf = ({ due }: TaskRecord): (typeof DUE_GROUPS)[number] => {
+      const state = due === null ? 'none' : dueState(due);
+      return state === 'future' ? 'later' : state;
+    };
+    return DUE_GROUPS.map((key) => ({
       key,
-      title: path,
-      head: [
-        el('span', 'find-group-name', name),
-        ...(folder === '' ? [] : [el('span', 'find-group-folder', folder)]),
-        ...(vaultId === this.host.activeVaultId() ? [] : [el('span', 'find-group-vault', this.host.vaultName(vaultId))]),
-      ],
-      tasks: own,
-    }));
+      head: [el('span', 'find-group-name', this.api.i18n.lookup(`tasks.panel.group.${key}`))],
+      canWait: key === 'later' || key === 'none',
+      tasks: tasks.filter((task) => groupOf(task) === key),
+    })).filter((group) => group.tasks.length > 0);
   }
 
-  private group({ key, head, title, tasks }: Group, startsFolded: boolean): HTMLElement {
+  /** One group per note, in the order of the list. */
+  private noteGroups(tasks: readonly TaskRecord[]): Group[] {
+    const groups = new Map<string, TaskRecord[]>();
+    for (const task of tasks) {
+      const key = `${task.vaultId} ${task.path}`;
+      groups.set(key, [...(groups.get(key) ?? []), task]);
+    }
+    return [...groups].map(([key, own]) => {
+      const { path, vaultId } = own[0]!;
+      const cut = path.lastIndexOf('/');
+      const head = [el('span', 'find-group-name', path.slice(cut + 1))];
+      if (cut > 0) {
+        head.push(el('span', 'find-group-folder', path.slice(0, cut)));
+      }
+      if (vaultId !== this.list.activeVaultId) {
+        head.push(el('span', 'find-group-vault', this.list.vaultName(vaultId)));
+      }
+      return { key, title: path, head, tasks: own };
+    });
+  }
+
+  private group({ key, head, title = '', tasks }: Group, startsFolded: boolean): HTMLElement {
     const rows = el('div', 'find-group-rows');
     rows.hidden = startsFolded !== this.flipped.has(key);
-    rows.append(...tasks.map((task) => taskRow(this.api, this.host, task)));
+    rows.append(...tasks.map((task) => taskRow(this.api, this.list, task)));
     const fold = button('find-group-head', () => {
       rows.hidden = !rows.hidden;
       fold.setAttribute('aria-expanded', String(!rows.hidden));
@@ -245,22 +261,25 @@ export class TasksPanel {
     const chevron = el('span', 'find-chevron');
     chevron.appendChild(this.api.ui.icon('chevron-down'));
     fold.append(chevron, ...head, el('span', 'find-group-count', String(tasks.length)));
-    fold.title = title ?? '';
+    fold.title = title;
     fold.dataset['findRow'] = key;
     fold.setAttribute('aria-expanded', String(!rows.hidden));
     const line = el('div', 'find-group-line');
     line.dataset['findLine'] = '';
     line.appendChild(fold);
-    const wrap = el('div', 'find-group');
-    wrap.append(line, rows);
-    return wrap;
+    const group = el('div', 'find-group');
+    group.append(line, rows);
+    return group;
   }
 }
 
 /** Puts other rows into the list; it keeps its place, and the focus its row where that is still there. */
 function redraw(list: HTMLElement, content: readonly HTMLElement[]): void {
-  const at = list.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest('[data-find-line]')?.querySelector<HTMLElement>('[data-find-row]') : null;
-  const focused = at?.dataset['findRow'];
+  const focused = list.contains(document.activeElement)
+    ? document.activeElement!.closest('[data-find-line]')?.querySelector<HTMLElement>('[data-find-row]')?.dataset[
+        'findRow'
+      ]
+    : undefined;
   const top = list.scrollTop;
   list.replaceChildren(...content);
   list.scrollTop = top;

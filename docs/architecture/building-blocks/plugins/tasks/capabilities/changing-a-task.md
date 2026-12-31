@@ -20,7 +20,7 @@ There is a second decision: where the text is. If the note is open in a tab, the
 
 ```mermaid
 flowchart TB
-    L["TasksPanel<br/>the list"] --> CW["changeTask, window<br/>tab or file?"]
+    L["TasksPanel<br/>the list"] --> CW["TaskList, window<br/>tab or file?"]
     CW -->|"open"| T["Open tab (core)"]
     CW -->|"not open"| CM["changeTask, main-process part"]
     AS["Task list in the Assistant"] --> CM
@@ -33,7 +33,7 @@ flowchart TB
 
 | Component | Decides | Does not decide |
 |---|---|---|
-| `changeTask` in the window | whether the change goes through a tab or to the file | which line is meant |
+| `TaskList` in the window (`change`) | whether the change goes through a tab or to the file | which line is meant |
 | `changeTask` in the main-process part | whether the note is open: then the change goes into its tab, else into its file. The index is updated at once when something was saved | which line is meant |
 | `changeTaskIn` | which line is meant (with `resolveTaskLine`), and how the new line reads | where the text comes from |
 | Save and `rewrite` of the core (the function `rewriteFile`) | whether the note may be written at all | what a task is |
@@ -97,9 +97,9 @@ sequenceDiagram
 
 | Outcome | What happened | What you see |
 |---|---|---|
-| `changed` | the change is in the file | the task is ticked |
+| `saved` | the change is in the file | the task is ticked |
 | `unsaved` | the change is in the tab, but the save did not happen | "Task changed in the open tab, but ... was not saved." |
-| `refused` | the task was not found, or you took the version on disk | "Task not changed: ... has changed in the meantime." |
+| `undone` | the task was not found, or you took the version on disk | "Task not changed: ... has changed in the meantime." |
 
 A task in a tab that belongs to no vault can be ticked in the tab as well. There is no other way for it.
 
@@ -113,7 +113,7 @@ A task in a tab that belongs to no vault can be ticked in the tab as well. There
 
 ### Ticking in the editor
 
-`Ctrl+Enter` (`taskToggleExtension`) and a click on a checkbox in the text need none of this: you point at the line yourself. The box changes in the tab and nothing is saved. In the same step, and therefore in the same undo, the completion date is added or removed.
+`Ctrl+Enter` (`taskToggle`) and a click on a checkbox in the text need none of this: you point at the line yourself. The box changes in the tab and nothing is saved. In the same step, and therefore in the same undo, the completion date is added or removed.
 
 ## What is written where
 
@@ -127,17 +127,17 @@ A task in a tab that belongs to no vault can be ticked in the tab as well. There
 
 | Rule | Why | Held by |
 |---|---|---|
-| **Find the line only through `changeTaskIn`, in the text of this moment** ([INV-TASKS-01](../README.md#inv-tasks-01-a-task-change-lands-on-its-line-or-nowhere)). | A line number from the list can be old. | `tasks-scan.spec.ts`, `task-provider.spec.ts` |
-| **With several candidates, change nothing.** | A wrong tick is hard to notice, a refused one is not. | `tasks-scan.spec.ts`, `tasks.spec.ts` |
-| **Look for the tab with vault and path.** | The same path exists in several vaults. | `change-task.spec.ts` |
-| **An open tab is changed in the tab, never behind its back.** | The file would become newer than the tab, and your unsaved text would run into a question at the next save. | `change-task.spec.ts` for the Tasks list. `task-provider.spec.ts` for the task provider |
-| **A tab takes a change only of the text it holds now.** | What you typed in between would be gone. | `task-provider.spec.ts`, `open-docs-apply.spec.ts` |
-| **Tell "in the tab only" from "not at all".** | In the first case saving is enough, in the second you must look at the note. | `change-task.spec.ts` |
-| **Update the index before the answer goes out.** | The next question would still get the old state. | `task-provider.spec.ts` |
+| **Find the line only through `changeTaskIn`, in the text of this moment** ([INV-TASKS-01](../README.md#inv-tasks-01-a-task-change-lands-on-its-line-or-nowhere)). | A line number from the list can be old. | `task-lines.spec.ts`, `tasks-main.spec.ts` |
+| **With several candidates, change nothing.** | A wrong tick is hard to notice, a refused one is not. | `task-lines.spec.ts` |
+| **Look for the tab with vault and path.** | The same path exists in several vaults. | `tasks-panel.spec.ts` |
+| **An open tab is changed in the tab, never behind its back.** | The file would become newer than the tab, and your unsaved text would run into a question at the next save. | `tasks-panel.spec.ts` for the Tasks list. `tasks-main.spec.ts` for the task provider |
+| **A tab takes a change only of the text it holds now.** | What you typed in between would be gone. | `tasks-main.spec.ts`, `open-docs-apply.spec.ts` |
+| **Tell "in the tab only" from "not at all".** | In the first case saving is enough, in the second you must look at the note. | `tasks-panel.spec.ts` |
+| **Update the index before the answer goes out.** | The next question would still get the old state. | `tasks-main.spec.ts` |
 
 ## Where a change goes
 
-- **A new kind of change**, such as moving a task by a week: a case in `TaskChange` and in `changeTaskIn`. Both ways then have it.
+- **A new kind of change**, such as moving a task by a week: a case in `TaskChange` and in `changeTaskLine`. Both ways then have it.
 - **Another rule for finding the line:** `resolveTaskLine`, and only there.
 - **Another part of Drey should tick tasks:** through the task provider of the SDK. It changes an open note in its tab and saves it from there, and any other note in its file.
 
