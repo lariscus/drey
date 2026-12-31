@@ -53,7 +53,6 @@ function harness(over: { tools?: boolean; mayReadPrivate?: boolean; workspaces?:
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     seenDocuments: { read: async (vault, chat) => seen.get(`${vault}|${chat}`) ?? null, write: async (vault, chat, one) => void seen.set(`${vault}|${chat}`, one) },
   };
   const start = (): ChatEngine =>

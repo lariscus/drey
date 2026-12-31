@@ -62,7 +62,6 @@ function harness() {
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     sentence: (key) => (key === 'assistant.ask.bound' ? SENTENCE : `catalog: ${key}`),
   };
   // The host's read point, by real path: `notes/link.md` is a link into `private/`, `gone/old.md` lies on Deny now.

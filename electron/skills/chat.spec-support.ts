@@ -40,7 +40,6 @@ export function chatOver(world: ReturnType<typeof skillsOver>) {
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     judgeRead: world.judge,
     skills: world.reader,
   };

@@ -68,7 +68,6 @@ export interface PromptTools {
    */
   vault?: { write: 'off' | 'confirm' | 'auto'; /** `vault_look` rides the call. */ look?: true };
   tasks?: boolean;
-  templates?: { write: 'off' | 'confirm' | 'auto' };
   /**
    * What reaches outside the machine in this call: `web_search`,
    * `web_fetch`, the tools of the user's MCP servers. Absent while the
@@ -186,19 +185,12 @@ function hasTools(input: SystemPromptInput): boolean {
     tools.vault !== undefined ||
     tools.review === true ||
     tools.tasks === true ||
-    tools.templates !== undefined ||
     tools.views === true ||
     tools.skillDraft === true ||
     (input.away === true && tools.question === true) ||
     tools.repos === true ||
     tools.external !== undefined
   );
-}
-
-function writeRule(what: string, write: 'confirm' | 'auto'): string {
-  return write === 'confirm'
-    ? `The owner confirms every ${what} in a diff dialog before it is applied.`
-    : `A ${what} applies immediately, without confirmation: write what was asked for.`;
 }
 
 function environment(input: SystemPromptInput): string {
@@ -340,13 +332,6 @@ function toolList(input: SystemPromptInput): string {
   if (tools.tasks === true) {
     lines.push(
       "- tasks_list: the owner's tasks. A question about tasks (open, done, due, overdue, by person, topic, tag or date) is answered from this tool; put the question's restriction into its arguments. It says nothing about what else a vault contains. The app shows the returned list itself: keep your text to a brief highlight.",
-    );
-  }
-  if (tools.templates !== undefined) {
-    lines.push(
-      tools.templates.write === 'off'
-        ? "- template_list, template_read: the owner's template library (reusable Markdown blocks). You cannot change it in this conversation."
-        : `- template_list, template_read, template_write, template_delete: the owner's template library (reusable Markdown blocks). List before you create one. ${writeRule('template_write or template_delete', tools.templates.write)}`,
     );
   }
   if (tools.views === true) {

@@ -62,7 +62,6 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     s('profiles', 'assistant.profiles', i18n.t('settings.profiles.title'), 'Name, model, effort, instructions, rights, notes, read only, write, web'),
     s('tools', 'tools.rounds', i18n.t('settings.tools.rounds')),
     s('tools', 'tools.tasks', i18n.t('settings.tools.tasks')),
-    s('tools', 'tools.templates', i18n.t('settings.tools.templates')),
     s('web', 'tools.web-search', i18n.t('settings.tools.web_search'), 'DuckDuckGo, SearXNG, search provider'),
     s('web', 'tools.web-fetch', i18n.t('settings.tools.web_fetch'), 'Read a page'),
     s('web', 'tools.blocked-sites', i18n.t('settings.tools.blocked_sites'), 'Bank, private pages, never read, block list'),

@@ -79,7 +79,6 @@ function harness(options: { assistantName?: () => string; companion?: CompanionL
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     companion: () => (options.companion === undefined ? null : options.companion),
     toolSpecs: (opts) => [...((opts as { tools?: readonly ToolSpec[] } | undefined)?.tools ?? [])],
     manifests: { append: async (_vault, _chat, manifest) => void manifests.push(manifest) },

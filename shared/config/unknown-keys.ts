@@ -7,7 +7,7 @@ type Fields = Readonly<Record<string, unknown>>;
 const OWNER_KEYED = new Set(['llm.contextWindows', 'llm.pluginModel', 'llm.apiKeys', 'tools.webSearch.apiKeys', 'tools.abilities', 'profiles.all', 'profiles.all.*.model', 'profiles.all.*.rights.uses', 'spellcheck.languageWords', 'keybindings.overrides', 'tools.servers.transport.env', 'tools.servers.transport.headers']);
 
 /** Settings this Drey removed: known, and dropped with the next save. `tools.vault.enabled` still means something when read. */
-const RETIRED = new Set(['entry', 'templates.snippets', 'editor.trackChanges', 'editor.fontScale', 'tools.vault.enabled']);
+const RETIRED = new Set(['entry', 'templates.snippets', 'editor.trackChanges', 'editor.fontScale', 'tools.vault.enabled', 'tools.templates']);
 
 /** What makes a server or a transport another one, so nothing said about the old one is carried over. */
 const IDENTITY = ['id', 'key', 'kind', 'url', 'command'];

@@ -4,7 +4,6 @@ import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import type { MainAppSettings, ProfileInForce, TurnProfileRequest } from '../../../shared/plugin-api';
 import type { AskRequest } from '../shared/ask';
 import { ChatEngine, type ChatEnginePorts } from './chat-engine';
-import { createTemplateTools, templateRule } from './template-tools';
 
 /** What the engine hands the model of its own tools. */
 type CallOptions = { readonly tools?: readonly { readonly name: string }[]; readonly onToolCall?: (name: string, argsJson: string) => Promise<string> };
@@ -25,16 +24,14 @@ function harness(call: (options: CallOptions) => Promise<void> = async () => und
     remove: async (path) => void files.delete(path),
   });
   let running: TurnProfileRequest = {};
-  const rights = { notes: 'auto' as 'off' | 'confirm' | 'auto' };
   const settings = (as: TurnProfileRequest = running): MainAppSettings => {
     const profile = ALL.find(({ id }) => id === (as.profile ?? 'pia'));
     if (profile === undefined) {
       throw new Error('gone');
     }
-    return { ...DEFAULT_APP_CONFIG, tools: { ...DEFAULT_APP_CONFIG.tools, templates: { enabled: true, write: 'auto' }, vault: { ...DEFAULT_APP_CONFIG.tools.vault, write: rights.notes }, webSearch: { ...DEFAULT_APP_CONFIG.tools.webSearch, enabled: true } }, profile, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'anthropic', model: as.model?.id ?? (profile === PIA ? 'sonnet' : 'haiku') } };
+    return { ...DEFAULT_APP_CONFIG, tools: { ...DEFAULT_APP_CONFIG.tools, vault: { ...DEFAULT_APP_CONFIG.tools.vault, write: 'auto' }, webSearch: { ...DEFAULT_APP_CONFIG.tools.webSearch, enabled: true } }, profile, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'anthropic', model: as.model?.id ?? (profile === PIA ? 'sonnet' : 'haiku') } };
   };
   const sent: { readonly effort: string | undefined; readonly text: string; readonly web: boolean }[] = [];
-  const templates: string[] = [];
   const ports: ChatEnginePorts = {
     readVaultText: async () => null,
     listVaults: async () => [{ id: 'v1', name: 'Home', active: true }],
@@ -45,7 +42,6 @@ function harness(call: (options: CallOptions) => Promise<void> = async () => und
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => createTemplateTools({ templatesDir: () => 'templates', listMarkdownFiles: async () => [], read: () => Promise.reject(new Error('missing')), writeAnnounced: async (path) => void templates.push(path), remove: async () => true, rule: () => templateRule(settings().tools) }),
   };
   const engine = new ChatEngine(
     store,
@@ -62,26 +58,10 @@ function harness(call: (options: CallOptions) => Promise<void> = async () => und
     running = await engine.profileOf(request);
     return (await engine.ask(request)).chatPath;
   };
-  return { engine, sent, files, run, store, rights, templates };
+  return { engine, sent, files, run, store };
 }
 
 describe('the profile of a chat', () => {
-  it('changes no template with Read only, not even when it was set while the answer is written', async () => {
-    const said: string[] = [];
-    const offered: string[][] = [];
-    const h = harness(async ({ tools, onToolCall }) => {
-      offered.push((tools ?? []).map(({ name }) => name).filter((name) => name.startsWith('template_')));
-      said.push(String(await onToolCall!('template_write', '{"name":"a","content":"x"}')));
-      h.rights.notes = 'off';
-      said.push(String(await onToolCall!('template_write', '{"name":"b","content":"x"}')));
-    });
-    await h.run(ask({}));
-    await h.run(ask({}));
-    expect(offered).toEqual([['template_list', 'template_read', 'template_write', 'template_delete'], ['template_list', 'template_read']]);
-    expect(h.templates).toEqual(['templates/a.md']);
-    expect(said.slice(1).every((answer) => answer.includes('may not'))).toBe(true);
-  });
-
   it('answers with its effort and its instructions, stays in the chat, and stands above what it said', async () => {
     const { sent, files, run, store } = harness();
     const chatPath = await run(ask({ profile: 'pia', pickedModel: null }));

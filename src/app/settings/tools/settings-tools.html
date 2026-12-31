@@ -36,40 +36,6 @@
         (change)="setTasksEnabled($any($event.target).checked)"
       />
     </app-set-row>
-
-    <app-set-row
-      key="tools.templates"
-      for="tools-templates"
-      [label]="'settings.tools.templates' | t"
-      [description]="'settings.tools.templates_hint' | t"
-    >
-      <input
-        id="tools-templates"
-        type="checkbox"
-        role="switch"
-        class="sc-switch"
-        [checked]="tools.templates.enabled"
-        (change)="setTemplatesEnabled($any($event.target).checked)"
-      />
-    </app-set-row>
-    <app-set-row
-      [sub]="true"
-      for="tools-templates-write"
-      [label]="'settings.tools.templates_write' | t"
-    >
-      <select
-        id="tools-templates-write"
-        [disabled]="!tools.templates.enabled"
-        (change)="setTemplatesWrite($any($event.target).value)"
-      >
-        <option value="confirm" [selected]="tools.templates.write === 'confirm'">
-          {{ 'settings.tools.ask_first' | t }}
-        </option>
-        <option value="auto" [selected]="tools.templates.write === 'auto'">
-          {{ 'settings.tools.without_asking' | t }}
-        </option>
-      </select>
-    </app-set-row>
   </app-set-card>
 
   <app-set-card [title]="'settings.assistant.section.web' | t" section="web">

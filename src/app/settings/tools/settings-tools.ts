@@ -6,7 +6,6 @@ import {
   TOOL_ROUNDS_MAX,
   TOOL_ROUNDS_MIN,
   ToolApprovalMode,
-  ToolWriteMode,
   WEB_SEARCH_PROVIDERS,
   WebSearchProvider,
   WebSearchProviderInfo,
@@ -120,14 +119,6 @@ export class SettingsTools {
 
   protected setTasksEnabled(on: boolean): void {
     this.settings.patchTools((t) => void (t.tasks.enabled = on));
-  }
-
-  protected setTemplatesEnabled(on: boolean): void {
-    this.settings.patchTools((t) => void (t.templates.enabled = on));
-  }
-
-  protected setTemplatesWrite(mode: string): void {
-    this.settings.patchTools((t) => void (t.templates.write = this.writeMode(mode)));
   }
 
   protected readonly searchProviders = WEB_SEARCH_PROVIDERS;
@@ -368,10 +359,6 @@ export class SettingsTools {
       id = `${base}-${n}`;
     }
     return id;
-  }
-
-  private writeMode(mode: string): ToolWriteMode {
-    return mode === 'auto' ? 'auto' : 'confirm';
   }
 
   private approvalMode(mode: string): ToolApprovalMode {

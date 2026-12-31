@@ -73,7 +73,7 @@ sequenceDiagram
 
 **1. What goes along** is shown as **chips** above the input: the open note, the selection, attached files, the web. Plugins can add chips. A file that Drey shows only for reading, for example one from an agent's folder, is never sent by its tab.
 
-**2. The vaults.** A turn may search all vaults of the workspace in front, and the notes folder beside it. It keeps these vaults to its end, also when another project is opened meanwhile. The tools for templates, and Blender's tools for notes, know the active vault only. If the list of vaults cannot be read, the turn opens none, or it ends with that reason.
+**2. The vaults.** A turn may search all vaults of the workspace in front, and the notes folder beside it. It keeps these vaults to its end, also when another project is opened meanwhile. Blender's tools for notes know the active vault only. If the list of vaults cannot be read, the turn opens none, or it ends with that reason.
 
 **3. The check.** `AttachmentGate` follows each link to the real place of a file and judges it there. It leaves out what is gone (the open note goes along even then, with the text of its tab), what lies outside the vault or in a closed folder, files that hold a key or a password, and files that have a second name on the disk (a hard link), because then nobody can say where they lie. What was left out is named with its reason, and the turn goes on without it. A text that goes along in full is cut after 100,000 characters, and the model is told. The open note is not cut, because a change made from half a note would lose the other half. The Assistant takes 84 pictures at most, for a provider takes 100 in one request and its tools may add some.
 

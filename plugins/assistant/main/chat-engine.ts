@@ -110,7 +110,7 @@ import { systemLayers, type PromptAction, type SystemPromptInput } from './syste
 import { ERRAND_KEYS, errandBlock, namesOf, openErrands, startErrand } from './errand-turn';
 import type { ErrandPlace, FoundErrand } from '../../../shared/errands';
 import type { WebClosed } from './web-reach';
-import { templateAt, templateRule, type TemplateTools } from './template-tools';
+import { templateAt } from './template-place';
 import {
   TASKS_LIST_TOOL_NAME,
 } from './tasks-tool.js';
@@ -236,8 +236,6 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
    * `exists: false` marks a vault whose folder is gone (D-141).
    */
   listVaults(): Promise<readonly { id: string; name: string; active: boolean; chatsDir?: string; exists?: boolean; path?: string; dailyDir?: string }[]>;
-  /** The vault in front now, where the template library is read; absent: the turn's own. */
-  vaultInFront?(): Promise<string | null>;
   /** Delta forwarding to the panel (the plugin's own `chat:delta` event). */
   onDelta(taskId: string, text: string): void;
   /** His message stands in the chat, before anything is sent. */
@@ -263,15 +261,6 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
     spec: ToolSpec;
     run(argsJson: string, signal?: AbortSignal): Promise<string>;
   } | null;
-  /**
-   * The template_* tools (SDK 1.14): list/read/write/
-   * delete over the vault's configured template folder. Gated by the
-   * `tools.templates` group; its write rule defaults to unconfirmed
-   * (structural, low-risk content; deletes go to
-   * the recycle bin). `read.bound` (ADR-0141 rule 3): the conversation read *Private* — a template change outside it is
-   * asked; `read.foreign` (ADR-0152): after text from others every one is.
-   */
-  templateTools(access: TurnAccess, onPrivate: () => Promise<void>, mayReadPrivate: boolean, read: { readonly bound: () => boolean; readonly foreign: ForeignTurn }): TemplateTools | null;
   /** ADR-0208: Pia's memory (`ctx.memory`) and the workspace a turn runs in. Absent: a chat remembers nothing. */
   readonly memory?: MemoryPort;
   /** Where a report may be filed (`ctx.vault.filing`). Absent: `file_report` is never attached, and a report stays in the chat. */
@@ -458,8 +447,6 @@ function offeredExternal(offered: readonly ToolSpec[]): ExternalToolSources {
 const VAULT_EDIT_TOOL = 'vault_edit';
 /** req-817: the host offers the listing only where a call reaches a vault — the sign the right gave her one. */
 const VAULT_LIST_TOOL = 'vault_list';
-/** What the model reads when the owner opened another project while its turn runs. */
-const TEMPLATES_ELSEWHERE = 'Error: the templates of this project cannot be reached now: another project was opened. Answer without them.';
 /** req-611: the repository tool whose presence in the host's merged set says the four ride the call. */
 const REPO_LIST_TOOL = 'repo_list';
 /** The comment tool the open-comments block names (req-654a). */
@@ -901,11 +888,6 @@ export class ChatEngine {
     // the scoped vaults).
     const tasksTool =
       noNotes || unreadable || !groups.tasks.enabled || !activeInScope ? null : this.ports.tasksTool(turnAccess, notePrivate, new Set(vaults.map((vault) => vault.id)), foreign);
-    // The template tools ride every ask too (SDK 1.14) while
-    // their group is on; whether a write asks first is the group's rule.
-    // Same scope rule as the tasks tool: they read the active vault only.
-    const templateTools =
-      noNotes || errand !== null || !groups.templates.enabled || !activeInScope ? null : this.ports.templateTools(turnAccess, notePrivate, local, { bound: boundNow, foreign });
     const skillDraft = !canCall || noNotes || errand !== null || unreadable || groups.vault.write === 'off' ? null : (this.ports.skillDraft?.(turnAccess, local, { bound: boundNow, foreign }) ?? null);
     const skillOpen = action === 'ask' && note !== null && (await isSkillNote(this.ports.skills, note, local));
     const promptMode = answerOnly ? 'answer' : 'ask';
@@ -960,7 +942,6 @@ export class ChatEngine {
               ? { vault: { write: groups.vault.write, ...(offered?.some((tool) => tool.name === VAULT_LOOK_TOOL) === true ? { look: true as const } : {}) } }
               : {}),
             ...(tasksTool !== null ? { tasks: true } : {}),
-            ...(templateTools !== null ? { templates: { write: templateRule(groups) } } : {}),
             ...(viewSpec !== null ? { views: true } : {}),
             ...(questionTool !== null ? { question: true } : {}),
             ...(reports !== null ? { report: true } : {}),
@@ -1098,11 +1079,10 @@ export class ChatEngine {
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || templateTools !== null || viewSpec !== null || opensIn !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
+        : tasksTool !== null || viewSpec !== null || opensIn !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
             ? {
                 tools: [
                   ...ownTools([
-                    ...(templateTools !== null ? templateTools.specs : []),
                     ...(tasksTool !== null ? [tasksTool.spec] : []),
                     ...(viewSpec !== null ? [viewSpec] : []),
                     ...(opensIn !== null ? [opensIn.opener.spec()] : []),
@@ -1119,18 +1099,6 @@ export class ChatEngine {
                   const refused = companionTools.some((tool) => tool.name === name) ? null : ownToolRefusal(name, this.getConfig().tools.vault.write);
                   if (refused !== null) {
                     return refused;
-                  }
-                  if (templateTools !== null && templateTools.names.has(name)) {
-                    // The library read is the one of the project in front: after a switch that is another project's.
-                    const own = activeVault?.id ?? null;
-                    const inFront = this.ports.vaultInFront === undefined ? own : await this.ports.vaultInFront();
-                    if (inFront !== own) {
-                      return TEMPLATES_ELSEWHERE;
-                    }
-                    if (own !== null) {
-                      callVaults.workedIn(own);
-                    }
-                    return templateTools.run(name, argsJson, signal);
                   }
                   if (viewPort !== undefined && name === PROPOSE_VIEW_TOOL_NAME) {
                     const asked = viewAskOf(argsJson, seenFiles);

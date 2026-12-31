@@ -43,7 +43,6 @@ function harness(shelf: GivenSkill[], { tools = true, trusted = true, reads = []
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     skills,
     ...(companion === undefined ? {} : { companion: () => companion }),
   };

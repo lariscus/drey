@@ -157,9 +157,6 @@ function chatHarness(
       onReasoning: (taskId, text) => reasonings.push({ taskId, text }),
       onToolEvent: () => undefined,
       tasksTool: () => harness.tasksTool,
-      // The template tools would change the prompt shape in every ASK
-      // below (SDK 1.14); these tests pin the pre-template prompts.
-      templateTools: () => null,
       // req-674: what a chat's last turn saw of the document, in memory (survives a restart, as the file does).
       activeVaultId: async () => 'v1',
       seenDocuments: {

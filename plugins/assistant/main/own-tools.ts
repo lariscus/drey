@@ -19,10 +19,6 @@ export type ToolGate = 'reads' | 'card' | 'memory' | 'notes';
 /** One without a row is not offered and does not run. */
 export const OWN_TOOL_GATES: Readonly<Record<string, ToolGate>> = {
   [TASKS_LIST_TOOL_NAME]: 'reads',
-  template_list: 'reads',
-  template_read: 'reads',
-  template_write: 'notes',
-  template_delete: 'notes',
   [PROPOSE_VIEW_TOOL_NAME]: 'card',
   [QUESTION_TOOL_NAME]: 'card',
   [OPEN_TOOL_NAME]: 'reads',

@@ -59,7 +59,7 @@ test.beforeEach(() => {
 const config = (searchForms: boolean) => ({
   appearance: { theme: 'dark' as const },
   llm: { enabled: true, provider: 'openai-compat' as const, baseUrl: `http://127.0.0.1:${MODEL_PORT}/v1`, apiKey: null, model: 'scripted-model' },
-  tools: { vault: { write: 'auto' as const }, tasks: { enabled: false }, templates: { enabled: false, write: 'auto' as const }, webFetch: { enabled: true, approval: 'allow' as const, searchForms }, servers: [] },
+  tools: { vault: { write: 'auto' as const }, tasks: { enabled: false }, webFetch: { enabled: true, approval: 'allow' as const, searchForms }, servers: [] },
 });
 test.use({
   launchEnv: { DREY_E2E_WEB_SITES: `ferries.example:${site.port},frames.example:${site.port},partner.example:${site.port}` },

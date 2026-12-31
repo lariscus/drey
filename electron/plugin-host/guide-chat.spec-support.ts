@@ -125,7 +125,6 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     guides: () => guides.list(),
     toolSpecs: (options) => toolsFor(options).merged,
   };

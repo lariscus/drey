@@ -59,7 +59,6 @@ function world(ability: Partial<PluginAbility>) {
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     guides: () => guides.list(),
     toolSpecs: (options) => toolsFor(options).merged,
     abilitiesReachWorld: () => double.host.reachesWorld(),

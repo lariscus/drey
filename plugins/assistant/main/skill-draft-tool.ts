@@ -7,7 +7,7 @@
 import type { ToolSpec } from '../../../shared/llm';
 import { linkedPictures } from '../../../shared/drawn-pictures';
 import { LINE_MAX, newSkillText, onOneLine, SKILL_FILE, skillSlug } from '../../../shared/skills';
-import type { TemplateJudging } from './template-judge.js';
+import type { DraftJudging } from './draft-judge.js';
 
 export const SKILL_DRAFT_TOOL = 'skill_draft';
 
@@ -44,7 +44,7 @@ export interface SkillDraftPorts {
   readonly home: { readonly vaultId: string; readonly dir: string };
   /** The files below a folder of that vault. */
   readonly files: (under: string) => Promise<readonly string[]>;
-  readonly judging: TemplateJudging;
+  readonly judging: DraftJudging;
   readonly landingRefusal: (path: string) => Promise<string | null>;
   readonly foreign: () => readonly string[];
   readonly confirm: (ask: SkillDraftAsk, signal?: AbortSignal) => Promise<boolean>;
@@ -126,7 +126,7 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
       if (taken !== null) {
         return taken;
       }
-      const closed = (await judging.judge(path, false)) ?? (await ports.landingRefusal(path));
+      const closed = (await judging.judge(path)) ?? (await ports.landingRefusal(path));
       if (closed !== null) {
         return closed;
       }

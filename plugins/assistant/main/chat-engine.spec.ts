@@ -15,7 +15,7 @@ import { DEFAULT_APP_CONFIG } from '../../../shared/config/defaults';
  * filter (`vaultToolsScope`) is armed from the REGISTRY-resolved targets —
  * never from the retrieval's outcome — so a disabled or failed retrieval
  * cannot silently re-arm the base tools' active-vault default. And the
- * aux tools that read ONLY the active vault (tasks, templates) are
+ * aux tools that read ONLY the active vault (tasks) are
  * withheld when the chip's scope excludes it (observed trap: a
  * `tasks_list` result answered "what is this vault about").
  */
@@ -52,7 +52,6 @@ const CONFIG: AppConfig = {
     ...DEFAULT_APP_CONFIG.tools,
     vault: { write: 'confirm' },
     tasks: { enabled: true },
-    templates: { enabled: true, write: 'confirm' },
     webFetch: { enabled: false, approval: 'ask', searchForms: false },
     webSearch: { ...DEFAULT_APP_CONFIG.tools.webSearch },
     servers: [],
@@ -87,7 +86,6 @@ interface Harness {
   store: VaultChatNoteStore;
   calls: Array<{ messages: readonly ChatMessage[]; options: Record<string, unknown> }>;
   tasksCalls: number;
-  templatesCalls: number;
   reads: Array<{ path: string; vaultId: string | null }>;
   /** The chat notes as written, by path. */
   files: Map<string, string>;
@@ -113,7 +111,7 @@ function makeHarness(overrides?: {
 }): Harness {
   const calls: Harness['calls'] = [];
   const reads: Harness['reads'] = [];
-  const state = { tasksCalls: 0, templatesCalls: 0 };
+  const state = { tasksCalls: 0 };
   const ports: ChatEnginePorts = {
     readVaultText: async (path, vaultId) => {
       reads.push({ path, vaultId });
@@ -133,10 +131,6 @@ function makeHarness(overrides?: {
         run: async () => '',
         query: async () => [],
       };
-    },
-    templateTools: () => {
-      state.templatesCalls += 1;
-      return { specs: [], names: new Set(), run: async () => '' };
     },
     ...(overrides?.proposeView !== undefined ? { proposeView: overrides.proposeView } : {}),
     ...(overrides?.toolSpecs !== undefined ? { toolSpecs: overrides.toolSpecs } : {}),
@@ -169,9 +163,6 @@ function makeHarness(overrides?: {
     get tasksCalls() {
       return state.tasksCalls;
     },
-    get templatesCalls() {
-      return state.templatesCalls;
-    },
   };
 }
 
@@ -188,16 +179,14 @@ describe('ChatEngine scope enforcement (ADR-0069, ADR-0071)', () => {
     const h = makeHarness();
     await h.engine.ask(askRequest({ vaultIds: ['docs'] }));
     expect(h.tasksCalls).toBe(0);
-    expect(h.templatesCalls).toBe(0);
     const system = h.calls[0].messages[0]?.content ?? '';
     expect(typeof system).toBe('string');
     // The prompt binds "the vault" to the turn's vaults.
     expect(system).toContain('The vault for this question: docs (`docs`)');
     // Tools that are not attached are not mentioned at all (ADR-0071):
-    // tasks and templates went with the active vault. The vault tools
+    // tasks went with the active vault. The vault tools
     // stay — the host bounds them to the scope.
     expect(system).not.toContain('tasks_list');
-    expect(system).not.toContain('template_list');
     expect(system).toContain('- vault_list, vault_search, vault_read');
     expect(h.calls[0].options['vaultTools']).toBe(true);
     expect(h.calls[0].options['vaultToolsScope']).toEqual(['docs']);
@@ -208,7 +197,6 @@ describe('ChatEngine scope enforcement (ADR-0069, ADR-0071)', () => {
     await h.engine.ask(askRequest({ vaultIds: ['test', 'docs'] }));
     expect(h.calls[0].options['vaultToolsScope']).toEqual(['test', 'docs']);
     expect(h.tasksCalls).toBe(1);
-    expect(h.templatesCalls).toBe(1);
     const system = h.calls[0].messages[0]?.content ?? '';
     expect(system).toContain('it defaults to the active vault (`test`)');
     expect(system).toContain('A question about tasks');

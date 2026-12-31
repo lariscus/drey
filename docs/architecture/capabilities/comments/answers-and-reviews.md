@@ -95,7 +95,7 @@ If a conversation has read something private, you are asked before a comment is 
 
 ## Which files the model reaches
 
-A send and a review reach this one note only, whatever vaults and repositories the workspace opens to the model otherwise. The tools for tasks, templates and repositories, and Pia's own tools, are left out. If the note lies in a Private folder, the model still needs the right to read it.
+A send and a review reach this one note only, whatever vaults and repositories the workspace opens to the model otherwise. The tools for tasks and repositories, and Pia's own tools, are left out. If the note lies in a Private folder, the model still needs the right to read it.
 
 ## When something fails
 

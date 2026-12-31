@@ -39,7 +39,6 @@ function world() {
     onReasoning: nothing,
     onToolEvent: nothing,
     tasksTool: nothing,
-    templateTools: nothing,
     sentence: (key: string) => key,
   } as unknown as ChatEnginePorts;
   let at = '';

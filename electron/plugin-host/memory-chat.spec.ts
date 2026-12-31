@@ -85,7 +85,6 @@ function world(options: { readonly local?: boolean; readonly companion?: Compani
       onReasoning: () => undefined,
       onToolEvent: () => undefined,
       tasksTool: () => null,
-      templateTools: () => null,
       companion: () => options.companion ?? null,
       memory: { of: memory, project: async () => front },
       judgeRead: async (_path, { mayReadPrivate }) => (closed && !mayReadPrivate ? { closed: 'closed', private: false } : { closed: null, private: false }),

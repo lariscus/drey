@@ -35,7 +35,6 @@ function world(reply: Reply, ports: Partial<ChatEnginePorts> = {}) {
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     ...ports,
   } as ChatEnginePorts;
   const start = (): ChatEngine =>

@@ -58,7 +58,6 @@ function harness(config: AppConfig, workspace: AccessWorkspace = RULES) {
       const provider = gatedTasks(INDEX, async (): Promise<VaultAccess | undefined> => access(), () => [...vaultIds]);
       return { spec: TASKS_LIST_SPEC, run: (argsJson) => runTasksListTool(provider, argsJson) };
     },
-    templateTools: () => null,
   };
   const engine = new ChatEngine(
     store,

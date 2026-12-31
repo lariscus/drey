@@ -68,7 +68,6 @@ function harness(script: (options: Options, seen: unknown[]) => Promise<void>, a
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     companion: () => companion,
   };
   const config = { now: LOCAL };

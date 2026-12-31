@@ -50,7 +50,7 @@ describe('keepUnknownSettings', () => {
   });
 
   it('drops the settings this Drey removed itself', () => {
-    const file = saved({ entry: {}, templates: { snippets: [] }, editor: { fontScale: 2, trackChanges: true }, tools: { vault: { enabled: false, write: 'auto' } } });
+    const file = saved({ entry: {}, templates: { snippets: [] }, editor: { fontScale: 2, trackChanges: true }, tools: { vault: { enabled: false, write: 'auto' }, templates: { enabled: true, write: 'auto' } } });
     expect(file).toEqual(normalizeAppConfig({ tools: { vault: { write: 'off' } } }));
   });
 });

@@ -337,7 +337,6 @@ test.describe('Assistant tool loop', () => {
         // One group stays on, so an ask with the chip off still carries
         // tools — and the test below can see that none of them is a vault tool.
         tasks: { enabled: true },
-        templates: { enabled: false, write: 'auto' },
         webFetch: { enabled: false, approval: 'ask', searchForms: false },
         // A SearXNG "instance" served by the mock below: the search runs
         // for real, against this machine only.

@@ -56,10 +56,9 @@ import { ASSISTANT_RESPONDER_ID, MODEL_CHAT } from '../shared/ask';
 import { chatPrivacy } from './chat-privacy';
 import { hostReadJudge } from './replay-access';
 import { skillDraftOf } from './skill-draft-wiring';
-import { templateJudging } from './template-judge';
 import { DEFAULT_CHATS_DIR } from '../../../shared/structural-folders';
 import { formatDateTime } from '../../../shared/timestamp';
-import { createTemplateTools, templateAt, templateRule } from './template-tools';
+import { templateAt } from './template-place';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { app } from 'electron';
 import * as path from 'node:path';
@@ -372,7 +371,6 @@ const plugin: MainPluginModule = {
         manifests,
         seenDocuments,
         discarded: (chatPath, vaultId) => sideFiles.forget(vaultId, chatPath),
-        vaultInFront: async () => (await vaultInfos()).find((vault) => vault.active)?.id ?? null,
         activeVaultId: async () => (await turnVaults()).find((vault) => vault.active)?.id ?? null,
         // req-817: the workspaces with Pia's right on their folders — the gate decides the reach inside one.
         workspaces: turnWorkspaces,
@@ -481,31 +479,6 @@ const plugin: MainPluginModule = {
         proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
         opener: new Opener({ abilities: ctx.abilities, window: openRelay, workspaceId: turnWorkspace, line: (name) => ctx.i18n.t('assistant.open.line', { name }) }),
         skillDraft: (access, mayReadPrivate, read) => skillDraftOf(ctx, { access, mayReadPrivate, ...read }),
-        templateTools: (access, onPrivate, mayReadPrivate, { bound, foreign }) => {
-          // The library of the turn's project, also for a change whose question is answered after a switch.
-          const home = ctx.conversations.turnProject()?.vaults.find((vault) => vault.active);
-          const at = home === undefined ? {} : { vaultId: home.id };
-          return createTemplateTools({
-            templatesDir: () => ctx.appConfig.get().templates?.dir,
-            promptsDir: () => ctx.appConfig.get().templates?.promptsDir,
-            listMarkdownFiles: () => ctx.vault.listMarkdownFiles(at),
-            read: (path) => ctx.vault.read(path, at),
-            // What he sees and what is compared after his answer is the open tab's text, unsaved words included.
-            current: async (path) => (await ctx.vault.openTab(path, at))?.content ?? ctx.vault.read(path, at),
-            // D-274: a model's template write or delete never lands outside the vault through a folder link.
-            writeAnnounced: (path, content) => ctx.vault.writeAnnounced(path, content, { ...at, insideOnly: true }),
-            remove: async (path) => ctx.vault.delete(path, { ...at, insideOnly: true }),
-            landingRefusal: (path) => ctx.vault.landingRefusal(path, at),
-            rule: () => templateRule(ctx.appConfig.get().tools),
-            confirm: (request, signal) => ctx.vault.confirmWrite(request, signal),
-            // ADR-0071: a model's deletion is always asked.
-            confirmDelete: (request, signal) => ctx.vault.confirmWrite(request, signal),
-            // ADR-0152: and every change after text from others.
-            foreign: foreign.sources,
-            // ADR-0141: the template library is judged by the one read point, under the turn's reader.
-            ...templateJudging({ judgeRead: hostReadJudge(ctx.vault), access, active: async () => home ?? (await vaultInfos()).find((vault) => vault.active), mayReadPrivate, onPrivate, onForeign: foreign.note, bound, landing: (path) => ctx.vault.landingOf?.(path, at) ?? Promise.resolve(path) }),
-          });
-        },
       },
     );
 

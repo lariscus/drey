@@ -132,7 +132,6 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     expect(text).not.toContain('web_search');
     expect(text).not.toContain('mcp__');
     expect(text).not.toContain('vault_search');
-    expect(text).not.toContain('template_list');
     expect(text.indexOf('You can call these tools')).toBeLessThan(text.indexOf(TOOL_RULES));
   });
 
@@ -177,7 +176,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
 
   it('states the write rule of each writing group', () => {
     const confirm = prompt({
-      tools: { ...CONFIRM, templates: { write: 'auto' } },
+      tools: CONFIRM,
       scopeVaultIds: ['test'],
     });
     const auto = prompt({
@@ -187,9 +186,6 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
 
     expect(confirm).toContain('- vault_edit, vault_write, vault_move, vault_delete:');
     expect(confirm).toContain('A change to an existing note is written at once, and the owner can take it back. A new file, a move and a deletion are confirmed by the owner in a dialog.');
-    expect(confirm).toContain(
-      'A template_write or template_delete applies immediately, without confirmation',
-    );
     expect(auto).toContain('A new file or a move happens at once');
     expect(auto).toContain('A deletion is always confirmed by the owner.');
   });

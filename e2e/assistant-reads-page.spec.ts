@@ -59,7 +59,6 @@ test.use({
     tools: {
       vault: { write: 'auto' },
       tasks: { enabled: false },
-      templates: { enabled: false, write: 'auto' },
       webFetch: { enabled: true, approval: 'allow', searchForms: false },
       webSearch: { enabled: true, provider: 'searxng', apiKey: '', baseUrl: `http://127.0.0.1:${SEARCH_PORT}`, approval: 'allow' },
       servers: [],

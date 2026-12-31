@@ -94,7 +94,7 @@ test.use({
   appConfig: {
     appearance: { theme: 'dark' },
     llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${MODEL_PORT}/v1`, apiKey: null, model: 'scripted-model' },
-    tools: { vault: { write: 'auto' }, tasks: { enabled: false }, templates: { enabled: false, write: 'auto' }, webFetch: { enabled: true, approval: 'allow', searchForms: false }, webSearch: { enabled: false }, servers: [] },
+    tools: { vault: { write: 'auto' }, tasks: { enabled: false }, webFetch: { enabled: true, approval: 'allow', searchForms: false }, webSearch: { enabled: false }, servers: [] },
   },
 });
 

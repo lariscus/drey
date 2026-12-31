@@ -47,10 +47,6 @@ const RIGHTS: Readonly<Record<string, 'reads' | 'notes' | 'comments' | 'web' | '
   web_tab_read: 'web',
   web_tab_use: 'web',
   tasks_list: 'reads',
-  template_list: 'reads',
-  template_read: 'reads',
-  template_write: 'notes',
-  template_delete: 'notes',
   skill_draft: 'notes',
   file_report: 'notes',
   owner_skill_read: 'reads',
@@ -85,8 +81,8 @@ describe('the right each tool of Pia rests on', () => {
     const specs = Object.keys(OWN_TOOL_GATES).map((name) => ({ name, description: '', parameters: { type: 'object' as const, properties: {} } }));
     const missing = (notes: 'off' | 'confirm') => specs.filter((spec) => !ownTools(specs, notes).includes(spec)).map(({ name }) => name);
     expect(missing('confirm')).toEqual([]);
-    expect(missing('off').sort()).toEqual(['file_report', 'skill_draft', 'template_delete', 'template_write']);
-    expect(ownToolRefusal('template_write', 'off')).toContain('may not do this');
+    expect(missing('off').sort()).toEqual(['file_report', 'skill_draft']);
+    expect(ownToolRefusal('skill_draft', 'off')).toContain('may not do this');
     expect(ownToolRefusal('a_new_one', 'auto')).toContain('no tool');
     expect(ownToolRefusal(TASKS_LIST_TOOL_NAME, 'off')).toBeNull();
   });

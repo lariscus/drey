@@ -20,7 +20,7 @@ This page opens the block *Templates* of [Drey](../../../README.md#5-building-bl
 - the two folder settings: the core owns them, in the settings of the device or the workspace,
 - the `/` menu itself: the editor of the [Shell](../../shell/README.md) owns it and merges the sources,
 - writing files: the plugin changes only the text of the open tab, which the core saves,
-- the templates a model reads and writes: the [Assistant](../assistant/README.md) has its own tools for that,
+- the templates a model reads and writes: the note tools of the [Vault toolset](../../vault-toolset/README.md) do that,
 - leaving template folders out of tag and task lists: the [section index](../../../capabilities/search/the-section-index.md) and [Tasks](../tasks/README.md) do that.
 
 ### Interfaces
@@ -31,6 +31,7 @@ This page opens the block *Templates* of [Drey](../../../README.md#5-building-bl
 |---|---|---|
 | The command `template.insert` | Keyboard, command palette, the editor's `⋯` menu | Open the picker at the caret |
 | A source of entries for the `/` menu | Editor | The row *Template…* and templates by typed name |
+| Guide `templates` | A model of the Assistant, or a program over MCP | [Where templates lie, and what is filled in](../assistant/capabilities/tools.md#guides) |
 
 **Uses**
 
@@ -60,7 +61,7 @@ It is a second completion source beside the one of the editor. A bare `/` offers
 
 ### The main process part
 
-Only the main process hears where a renamed or moved file was before. This part passes the two paths of a rename in the active vault to the window, so the list of the last used templates follows. It does nothing else.
+Only the main process hears where a renamed or moved file was before. This part passes the two paths of a rename in the active vault to the window, so the list of the last used templates follows. It also registers the guide `templates`.
 
 ### `TemplateLibrary`: the templates of a vault
 

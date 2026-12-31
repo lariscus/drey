@@ -68,7 +68,6 @@ function harness(workspaces: () => Promise<readonly AccessWorkspace[]> = async (
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
   };
   const engine = new ChatEngine(
     store,

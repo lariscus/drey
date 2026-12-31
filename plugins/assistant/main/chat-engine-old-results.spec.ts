@@ -36,7 +36,6 @@ function world(contextWindows: Record<string, number>) {
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     toolSpecs: () => TOOLS,
   } as unknown as ChatEnginePorts;
   const model: ChatFn = async (messages, options) => {

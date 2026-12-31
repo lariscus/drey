@@ -58,7 +58,6 @@ export function assistantMain(world: MainWorld, files: Map<string, string>, aski
     onReasoning: none,
     onToolEvent: none,
     tasksTool: none,
-    templateTools: none,
     sentence: (key: string) => key,
   } as unknown as ChatEnginePorts;
   const engine = new ChatEngine(

@@ -397,15 +397,9 @@ function normalizeTools(raw: unknown, vault: ToolsConfig['vault']): ToolsConfig 
   }
   const source = raw as Record<string, unknown>;
   const group = (key: string): Record<string, unknown> => (source[key] ?? {}) as Record<string, unknown>;
-  const write = (value: unknown, def: 'confirm' | 'auto'): 'confirm' | 'auto' =>
-    value === 'confirm' || value === 'auto' ? value : def;
   return {
     vault,
     tasks: { enabled: bool(group('tasks')['enabled'], fallback.tasks.enabled) },
-    templates: {
-      enabled: bool(group('templates')['enabled'], fallback.templates.enabled),
-      write: write(group('templates')['write'], fallback.templates.write),
-    },
     webFetch: {
       enabled: bool(group('webFetch')['enabled'], fallback.webFetch.enabled),
       approval: group('webFetch')['approval'] === 'allow' ? 'allow' : 'ask',

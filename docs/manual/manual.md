@@ -1265,8 +1265,8 @@ How far it may change notes is a right of its [profile](#profiles). **Notes** th
 
 A deletion is always asked, and the file goes to the recycle bin.
 
-**Tasks** lets Pia answer questions about your tasks. **Templates**
-lets her read and write templates. A profile with *Read only* changes none. **Tool rounds per question** limits how often
+**Tasks** lets Pia answer questions about your tasks. She changes a template
+like any other note. **Tool rounds per question** limits how often
 she may look something up or change something before she must answer: 50 times, or up to 200.
 When they are used up, she answers with what she has, and **Continue** stands under the
 answer. She goes on from there with as many rounds again. The same button stands there

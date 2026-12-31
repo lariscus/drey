@@ -53,7 +53,7 @@ const HEADING = /^#{1,6}[ \t]+\S/gm;
 const FENCED = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm;
 
 /** The tools that make or change a note: an answer about such work is no text to file. */
-const WRITES: ReadonlySet<string> = new Set(['vault_write', 'vault_edit', 'vault_propose', 'template_write', 'file_report']);
+const WRITES: ReadonlySet<string> = new Set(['vault_write', 'vault_edit', 'vault_propose', 'file_report']);
 
 /** Whether the answer is long and ordered like a report, and its turn left no note. Counts only, reads no words. */
 export function looksLikeReport({ text, tool }: Pick<ChatNoteTurn, 'text' | 'tool'>): boolean {

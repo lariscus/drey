@@ -45,9 +45,8 @@
 </a>
 <a href="capabilities/tools.md">
 <rect x="341.3" y="382" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="488" y="409" font-size="15" text-anchor="middle" font-weight="600">TemplateTools etc. <tspan fill="#2F6FAB">&#9656;</tspan></text>
-<text x="488" y="427" font-size="13" text-anchor="middle" fill="#52606D">tasks, templates, questions, views,</text>
-<text x="488" y="445" font-size="13" text-anchor="middle" fill="#52606D">building</text>
+<text x="488" y="418" font-size="15" text-anchor="middle" font-weight="600">runTasksListTool etc. <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="488" y="436" font-size="13" text-anchor="middle" fill="#52606D">tasks, questions, views, skills</text>
 </a>
 <rect x="646.7" y="382" width="293.3" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
 <text x="793.3" y="418" font-size="15" text-anchor="middle" font-weight="600">TurnManifestStore</text>

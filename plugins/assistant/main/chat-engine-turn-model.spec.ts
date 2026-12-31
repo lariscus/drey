@@ -75,7 +75,6 @@ function harness(settings: AppConfig = SETTINGS_LOCAL) {
       }, () => [...vaultIds]);
       return { spec: TASKS_LIST_SPEC, run: (argsJson) => runTasksListTool(provider, argsJson) };
     },
-    templateTools: () => null,
   };
   const engine = new ChatEngine(
     store,

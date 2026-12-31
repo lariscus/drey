@@ -71,7 +71,6 @@ export function defaultToolsConfig(): ToolsConfig {
   return {
     vault: { write: 'confirm' },
     tasks: { enabled: true },
-    templates: { enabled: true, write: 'auto' },
     webFetch: { enabled: false, approval: 'ask', searchForms: false },
     webSearch: { enabled: false, provider: 'duckduckgo', apiKeys: {}, baseUrl: '', approval: 'ask' },
     servers: [],

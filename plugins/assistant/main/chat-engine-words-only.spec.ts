@@ -41,7 +41,6 @@ function harness(reply: LlmChatResult, options: { readonly tools?: boolean; read
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
-    templateTools: () => null,
     sentence: (key) => `catalog: ${key}`,
     landingOf: async (path) => options.landing ?? path,
     confirmOutside: async (change, signal) => {

@@ -38,7 +38,6 @@ export function mainSettingsOf({ assistant, llm, templates, daily, vault, tools,
     tools: {
       vault: { write: tools.vault.write },
       tasks: { enabled: tools.tasks.enabled },
-      templates: { enabled: tools.templates.enabled, write: tools.templates.write },
       webFetch: { enabled: tools.webFetch.enabled },
       webSearch: { enabled: webSearch.enabled, provider: webSearch.provider, apiKeys: { ...webSearch.apiKeys }, baseUrl: webSearch.baseUrl },
       servers: [...tools.servers, ...otherServers].map(({ enabled: on }) => ({ enabled: on })),
