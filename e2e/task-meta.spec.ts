@@ -176,13 +176,13 @@ test.describe('task metadata click-to-change', () => {
     await page.keyboard.press('Enter');
 
     // The open buffer was patched + saved; the panel list follows.
-    await expect(row.locator('.find-badge').first()).toHaveText('Apr 4');
+    await expect(row.locator('.find-badge').first()).toHaveAttribute('aria-label', 'Change due date (2026-04-04)');
 
     // And it is on disk: after a reload the badge still shows the new date.
     await reloadApp(page);
     const reloaded = page.locator('app-panel-frame', { has: page.locator('.find-tasks') });
     await expect(
       reloaded.locator('.find-task', { hasText: 'water the orchids' }).locator('.find-badge').first(),
-    ).toHaveText('Apr 4');
+    ).toHaveAttribute('aria-label', 'Change due date (2026-04-04)');
   });
 });

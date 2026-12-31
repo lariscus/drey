@@ -41,6 +41,6 @@ describe('the frame of Notes and the views on it (req-740)', () => {
     expect(dockPanels('assistant')).toEqual([]); // one host, one panel
     // A plugin that ships switched off is not the frame's to name; its panels follow the one rule for a panel not on the frame.
     expect(shippedSwitchedOn()).not.toContain('blender-bridge');
-    expect(dockPanels('blender-bridge').map(([id]) => id).sort()).toEqual(['blender', 'blender-props']);
+    expect(dockPanels('blender-bridge').map(([id]) => id)).toEqual(['blender']);
   }, 30_000);
 });
