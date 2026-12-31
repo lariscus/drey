@@ -18,10 +18,8 @@
     </app-set-row>
 
     <app-set-row key="llm.provider" for="llm-provider" [label]="'settings.llm.provider' | t">
-      @if (capabilityHints(activePreset().capabilities); as hints) {
-        @if (hints.length > 0) {
-          <p sc-desc class="sc-desc">{{ hints.join(' · ') }}.</p>
-        }
+      @if (capabilityHints(activePreset().capabilities).join(' · '); as hints) {
+        <p sc-desc class="sc-desc">{{ hints }}.</p>
       }
       @if (llm.pluginModel; as picked) {
         <p sc-desc class="sc-desc">{{ 'settings.llm.plugin_in_use' | t: { name: picked.name } }}</p>

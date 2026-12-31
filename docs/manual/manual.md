@@ -1241,7 +1241,7 @@ Settings → **AI model** connects one model.
 | LM Studio (the default) | on your computer, at `http://localhost:1234/v1` |
 | OpenAI-compatible server | wherever the server is: Ollama, llama.cpp, vLLM and others |
 | OpenRouter, Anthropic API, Z.ai GLM | at the provider; your question and the notes it reads are sent there |
-| Claude Code (CLI) | through the Claude Code program on your computer, with its own sign-in, at Anthropic |
+| Claude Code (CLI, no tools) | through the Claude Code program on your computer, with its own sign-in, at Anthropic |
 
 With **Claude Code** Pia has no tools: she sees the attached notes and
 pictures and nothing else of your workspace, and proposes changes to the
