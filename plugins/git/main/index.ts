@@ -29,6 +29,7 @@ import { GitError, GitRunner } from './git-runner';
 import { pullArguments, pullRebases, refuseInTheWay, type Incoming } from './in-the-way';
 import { stageCalls, stashPushCall } from './machine-state-args';
 import { openFolder } from './open-folder';
+import { startPipeline } from './pipeline';
 import { REBASE_CONTINUE, readOperation } from './operation';
 import { RewriteAnnouncer } from './rewrite-announcer';
 import { stashPlace } from './stash-entry';
@@ -103,6 +104,9 @@ function pathsOf(payload: unknown): string[] {
   const paths = (payload as { paths?: unknown } | null)?.paths;
   return Array.isArray(paths) ? paths.filter((p): p is string => typeof p === 'string' && p !== '') : [];
 }
+
+/** Ends what goes on by itself. */
+let stop: (() => void) | null = null;
 
 const plugin: MainPluginModule = {
   async activate(ctx: MainPluginContext) {
@@ -460,6 +464,7 @@ const plugin: MainPluginModule = {
       for (const controller of running.values()) {
         controller.abort();
       }
+      stop?.();
     });
 
     ctx.save.onNoteSaved((event) => {
@@ -1215,9 +1220,35 @@ const plugin: MainPluginModule = {
       return refreshNow();
     });
 
+    // The repositories of these folders a build pipeline can belong to: one without a remote has none.
+    stop = startPipeline(ctx, async (vaultIds) => {
+      const vaults = (await ctx.vault.listVaults()).filter(({ id, exists }) => exists && vaultIds.includes(id));
+      const found = await Promise.all(
+        vaults.map(async ({ id: vaultId, name }) => {
+          const own = await locate(vaultId);
+          if (own.kind === 'repo') {
+            return [{ vaultId, name, repo: own.repo }];
+          }
+          if (own.kind === 'none' && !discovered.has(vaultId)) {
+            await refreshNow(vaultId);
+          }
+          const below = await Promise.all((discovered.get(vaultId) ?? []).map(({ subPath }) => repoOf(vaultId, subPath).catch(() => null)));
+          return below.flatMap((repo) => (repo === null ? [] : [{ vaultId, name: repo.subPath, repo }]));
+        }),
+      );
+      const repos = found.flat().filter(({ repo }, at, all) => all.findIndex((one) => sameFolder(one.repo.root, repo.root)) === at);
+      const reachable = await Promise.all(repos.map(({ repo }) => hasRemote(repo, null).catch(() => false)));
+      return repos.filter((_, at) => reachable[at]).map(({ vaultId, name, repo }) => ({ vaultId, name, root: repo.root, subPath: repo.subPath }));
+    });
+
     ctx.log('activated');
     // No status run here: activation must not block on git. The refresh
     // round after activation and the panel's first `status` call start it.
+  },
+
+  deactivate() {
+    stop?.();
+    stop = null;
   },
 };
 

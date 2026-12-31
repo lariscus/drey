@@ -12,4 +12,6 @@ Drey / Plugins / Git
     discoverRepos > capabilities/finding-repositories.md: finds repositories below a vault
     refuseUnsaved [guard]: stops commands that would overwrite typed text
     GitRunner: starts git, one command per repository
-below: Plugin host: connects the two parts and the core | Vault layer: hears of rewritten files | git: the installed program | Repositories [store]: folders with history
+    --
+    PipelineAbility: lets Pia read the build pipeline and wait for a run
+below: Plugin host: connects the two parts and the core | Vault layer: hears of rewritten files | git, gh: the installed programs | Repositories [store]: folders with history

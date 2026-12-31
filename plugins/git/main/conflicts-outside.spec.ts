@@ -34,6 +34,7 @@ async function activate(): Promise<(method: string, payload?: object) => Promise
       unsavedTabs: () => Promise.resolve(unsaved),
     },
     save: { onNoteSaved: () => () => undefined },
+    abilities: { register: () => () => undefined },
     i18n: { t: (key: string, params?: { files?: string; path?: string }) => `${key} ${params?.files ?? params?.path ?? ''}`.trim() },
     log: () => undefined,
   } as unknown as MainPluginContext);

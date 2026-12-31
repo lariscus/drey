@@ -47,6 +47,7 @@ async function harness(managedIds: readonly string[]): Promise<{
       ),
     },
     save: { onNoteSaved: () => () => undefined },
+    abilities: { register: () => () => undefined },
     i18n: { t: (key: string) => key },
     log: () => undefined,
   } as unknown as MainPluginContext;

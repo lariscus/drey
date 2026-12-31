@@ -36,6 +36,7 @@ async function activate(): Promise<(method: string, payload?: object) => Promise
       keepVersion: (path: string) => (kept.push([path, read(path)]), Promise.resolve(keeps)),
     },
     save: { onNoteSaved: () => () => undefined },
+    abilities: { register: () => () => undefined },
     i18n: { t: (key: string, params: object = {}) => `${key} ${JSON.stringify(params)}` },
     log: () => undefined,
   } as unknown as MainPluginContext);

@@ -46,6 +46,7 @@ async function activate(ids: readonly string[]): Promise<(method: string, payloa
       unsavedTabs: () => Promise.resolve([]),
     },
     save: { onNoteSaved: () => () => undefined },
+    abilities: { register: () => () => undefined },
     i18n: { t: (key: string) => key },
     log: () => undefined,
   } as unknown as MainPluginContext);
