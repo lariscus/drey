@@ -84,7 +84,7 @@ export class PipelineAbility {
             look: { type: 'string', enum: ['runs', 'run', 'log', 'releases'] },
             repository: REPOSITORY,
             branch: { type: 'string', description: 'With "runs": only those of this branch or tag.' },
-            run: { ...RUN, description: 'With "run": its id.' },
+            run: { ...RUN, description: 'With "run" and "log": its id.' },
             job: { type: 'integer', description: 'With "log": the id of the job.' },
             part: { type: 'integer', description: 'With "log": 1 is the end of the log, 2 what stands before it, and so on.' },
           },
@@ -137,9 +137,16 @@ export class PipelineAbility {
         });
       }
       case 'log': {
+        const id = neededId(args, 'run');
         const job = neededId(args, 'job');
         const part = idIn(args, 'part') ?? 1;
-        return this.inRepo(args, call, async (repo) => ({ text: partOfLog(await host.failedLog(repo.root, job, signal), part) }));
+        return this.inRepo(args, call, async (repo) => {
+          const found = (await host.run(repo.root, id, signal)).jobs.find((one) => one.id === job);
+          if (found === undefined) {
+            throw new AskedWrongly(`Run ${id} has no job ${job}: look "run" lists its jobs.`);
+          }
+          return { text: partOfLog(await host.failedLog(repo.root, found, signal), part) };
+        });
       }
       case 'releases':
         return this.inRepo(args, call, async (repo) => ({ text: releasesText(await host.releases(repo.root, signal), repo.name) }));

@@ -32,7 +32,7 @@ const model = new ScriptedModel([
 
 const job = (databaseId: number, name: string, conclusion: string): object => ({
   databaseId, name, conclusion, status: conclusion === '' ? 'in_progress' : 'completed',
-  steps: [{ name: 'Set up job', number: 1, status: 'completed', conclusion: 'success' }, { name: 'Unit tests', number: 2, status: conclusion === '' ? 'in_progress' : 'completed', conclusion }],
+  steps: [{ name: 'Set up job', number: 1, status: 'completed', conclusion: 'success', startedAt: '2026-12-31T10:00:00Z', completedAt: '2026-12-31T10:01:00Z' }, { name: 'Unit tests', number: 2, status: conclusion === '' ? 'in_progress' : 'completed', conclusion, startedAt: '2026-12-31T10:01:00Z', completedAt: '2026-12-31T10:04:58Z' }],
 });
 const run = (number: number, displayTitle: string, conclusion: string): object => ({
   attempt: 1, conclusion, databaseId: 20_481_006_000 + number, displayTitle, headBranch: 'main', headSha: '5f0c1d2e3a4b', number, startedAt: '2026-12-31T10:00:00Z', status: conclusion === '' ? 'in_progress' : 'completed',
@@ -40,7 +40,7 @@ const run = (number: number, displayTitle: string, conclusion: string): object =
   jobs: [job(71, 'test (windows)', conclusion), job(72, 'test (linux)', conclusion === 'failure' ? 'success' : conclusion), job(73, 'lint', 'success')],
 });
 const RED = run(412, 'Sort the beds by name', 'failure');
-const LOG = ['npm test', 'FAIL src/beds.spec.ts > sortBeds keeps the order of the rows', "AssertionError: expected [ 'Bed 10', 'Bed 2' ] to deeply equal [ 'Bed 2', 'Bed 10' ]", '##[error]Process completed with exit code 1.'].map((line) => `test (windows)\tUnit tests\t2026-12-31T10:04:58.1234567Z ${line}\n`).join('');
+const LOG = ['npm test', 'FAIL src/beds.spec.ts > sortBeds keeps the order of the rows', "AssertionError: expected [ 'Bed 10', 'Bed 2' ] to deeply equal [ 'Bed 2', 'Bed 10' ]", '##[error]Process completed with exit code 1.', 'Post job cleanup.'].map((line) => `2026-12-31T10:04:58.1234567Z ${line}\n`).join('');
 
 const test = base.extend<{ github: GhStandIn }>({
   github: async ({}, use, testInfo) => use(new GhStandIn(testInfo.outputPath('github'))),
@@ -96,6 +96,7 @@ test('she says why the pipeline is red, and by herself when the next run is thro
   await expect(thread).toContainText('One test is red', { timeout: 30_000 });
   const read = model.answersOf('why')[0]!;
   expect(said(read)).toContain('to deeply equal');
+  expect(said(read)).not.toContain('Post job cleanup');
   expect(github.calls()).toEqual(['run list', 'run view', 'run view']);
   await shot(page, 'why-it-is-red');
 

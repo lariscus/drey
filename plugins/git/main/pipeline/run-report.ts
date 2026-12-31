@@ -9,7 +9,7 @@ const headline = (run: PipelineRun): string =>
   `run ${run.id}: ${run.name} on ${run.branch}, ${run.word}. ${JSON.stringify(run.title)}, commit ${run.commit}, started ${run.startedAt}${run.endedAt === null ? '' : `, ended ${run.endedAt}`}. ${run.url}`;
 
 const jobLine = ({ id, name, word, failedSteps }: PipelineJob): string =>
-  `- job ${id} ${JSON.stringify(name)}: ${word}${failedSteps.length === 0 ? '' : ` in ${failedSteps.map((step) => JSON.stringify(step)).join(', ')}`}`;
+  `- job ${id} ${JSON.stringify(name)}: ${word}${failedSteps.length === 0 ? '' : ` in ${failedSteps.map((step) => JSON.stringify(step.name)).join(', ')}`}`;
 
 export const runsText = (runs: readonly PipelineRun[], repository: string, branch?: string): string => {
   const where = `${JSON.stringify(repository)}${branch === undefined ? '' : ` on ${branch}`}`;
@@ -26,8 +26,8 @@ export function redRun(runs: readonly PipelineRun[]): PipelineRun | null {
 export async function runText(host: PipelineHost, folder: string, run: PipelineRunDetail, signal: AbortSignal): Promise<string> {
   const failed = run.jobs.filter(({ state }) => state === 'failed');
   const parts = [`${headline(run)}\nJobs:\n${run.jobs.map(jobLine).join('\n')}`];
-  for (const { id, name } of failed.slice(0, JOBS_WITH_LOG)) {
-    parts.push(`Log of the failed steps of job ${id} ${JSON.stringify(name)}. ${await logEnd(host, folder, id, signal)}`);
+  for (const job of failed.slice(0, JOBS_WITH_LOG)) {
+    parts.push(`Log of the failed steps of job ${job.id} ${JSON.stringify(job.name)}. ${await logEnd(host, folder, job, signal)}`);
   }
   if (failed.length > JOBS_WITH_LOG) {
     parts.push(`The logs of the other ${failed.length - JOBS_WITH_LOG} failed jobs are not shown here; ask for one by its job id.`);
@@ -36,7 +36,7 @@ export async function runText(host: PipelineHost, folder: string, run: PipelineR
 }
 
 /** Without its log the rest of the run still says something. */
-async function logEnd(host: PipelineHost, folder: string, job: number, signal: AbortSignal): Promise<string> {
+async function logEnd(host: PipelineHost, folder: string, job: PipelineJob, signal: AbortSignal): Promise<string> {
   try {
     return endOfSteps(await host.failedLog(folder, job, signal)) || 'It is empty.';
   } catch (error) {

@@ -26,12 +26,19 @@ export interface PipelineRun {
   readonly url: string;
 }
 
+/** Its times are whole seconds; '' where the host gives none. */
+export interface FailedStep {
+  readonly name: string;
+  readonly startedAt: string;
+  readonly endedAt: string;
+}
+
 export interface PipelineJob {
   readonly id: number;
   readonly name: string;
   readonly state: RunState;
   readonly word: string;
-  readonly failedSteps: readonly string[];
+  readonly failedSteps: readonly FailedStep[];
 }
 
 export interface PipelineRunDetail extends PipelineRun {
@@ -61,7 +68,7 @@ export interface PipelineHost {
   runs(folder: string, only: { readonly branch?: string }, signal: AbortSignal): Promise<readonly PipelineRun[]>;
   run(folder: string, id: number, signal: AbortSignal): Promise<PipelineRunDetail>;
   /** The log of the failed steps of one job. */
-  failedLog(folder: string, job: number, signal: AbortSignal): Promise<readonly StepLog[]>;
+  failedLog(folder: string, job: PipelineJob, signal: AbortSignal): Promise<readonly StepLog[]>;
   releases(folder: string, signal: AbortSignal): Promise<readonly PipelineRelease[]>;
 }
 

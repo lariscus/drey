@@ -91,7 +91,7 @@ All git calls of the plugin pass through it. It starts git without a shell, with
 
 ### `PipelineAbility`: looking at the build pipeline
 
-It gives Pia tools that read the pipeline of a repository of the open workspace. The model names a run, a job, a branch or a repository; code checks each and builds the call, so no command and no free argument reaches a program. What comes back is short on purpose: the failed steps and the end of their log, with more on request. Every call reaches the internet, so it needs the Web button and is asked about until the owner always allows it, and every answer counts as text from others ([ADR-0204](../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)). In a *Private* repository an answer makes the chat private.
+It gives Pia tools that read the pipeline of a repository of the open workspace. The model names a run, a job, a branch or a repository; code checks each and builds the call, so no command and no free argument reaches a program. What comes back is short on purpose: the failed steps, and of their log the lines up to the first error and the end, with more on request. `gh` often gives the log of the whole job and names no step; the times of the steps then say which lines are theirs. Every call reaches the internet, so it needs the Web button and is asked about until the owner always allows it, and every answer counts as text from others ([ADR-0204](../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)). In a *Private* repository an answer makes the chat private.
 
 `PipelineHost` is the one place where the server is spoken to, today by `GitHubHost` through `GhProgram`. Another server is one more class behind it.
 

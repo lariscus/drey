@@ -52,7 +52,7 @@ const jobOf = (fields: Fields): PipelineJob => ({
   id: number(fields['databaseId']),
   name: text(fields['name']),
   ...stateOf(fields),
-  failedSteps: list(fields['steps']).filter((step) => stateOf(step).state === 'failed').map((step) => text(step['name'])),
+  failedSteps: list(fields['steps']).filter((step) => stateOf(step).state === 'failed').map((step) => ({ name: text(step['name']), startedAt: time(step['startedAt']) ?? '', endedAt: time(step['completedAt']) ?? '' })),
 });
 
 const releaseOf = (fields: Fields): PipelineRelease => ({
@@ -90,8 +90,8 @@ export class GitHubHost implements PipelineHost {
     return { ...runOf(fields), jobs: list(fields['jobs']).map(jobOf) };
   }
 
-  async failedLog(folder: string, job: number, signal: AbortSignal): Promise<ReturnType<typeof stepLogs>> {
-    return stepLogs(await this.gh.run(folder, ['run', 'view', `--job=${job}`, '--log-failed'], signal));
+  async failedLog(folder: string, job: PipelineJob, signal: AbortSignal): Promise<ReturnType<typeof stepLogs>> {
+    return stepLogs(await this.gh.run(folder, ['run', 'view', `--job=${job.id}`, '--log-failed'], signal), job.failedSteps);
   }
 
   async releases(folder: string, signal: AbortSignal): Promise<readonly PipelineRelease[]> {
