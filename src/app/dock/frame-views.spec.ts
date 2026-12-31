@@ -45,7 +45,7 @@ describe('the views that stand on the frame', () => {
     const views = new FrameViews(storage());
     views.declare('acme.review', presetDescription({ frame: true, left: ['review', 'files'], open: ['review', 'log'] }));
     expect([...views.own('acme.review')].sort()).toEqual(['assistant', 'backlinks', 'files', 'find', 'log', 'outline', 'review', 'tasks']);
-    expect(views.lists('acme.review')?.left).toEqual(['review', 'files']);
+    expect(views.lists('acme.review')?.left).toEqual(['review', 'files', 'calendar', 'git']);
 
     views.declare('acme.review', { left: { size: 300, panels: ['review'] } });
     expect([...views.own('acme.review')]).toEqual(['review']);

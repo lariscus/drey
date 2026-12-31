@@ -66,14 +66,16 @@ export function ownPanels({ left, right, bottom, open }: ViewLayoutDescription):
   return new Set([left, right, bottom].flatMap((side) => side?.panels ?? []).concat(open ?? []));
 }
 
-/** The strips a panel is placed by in a layout on the frame; undefined for any other, where the registry's rule stands. */
+/**
+ * The strips a panel is placed by in a layout on the frame; undefined for any other, where the registry's rule stands.
+ * A panel of the frame that the layout does not name keeps the frame's side, so it is at the same edge in every view.
+ */
 export function frameLists(description: ViewLayoutDescription): RegionLists | undefined {
   if (description.frame !== true) {
     return undefined;
   }
-  return {
-    left: description.left?.panels ?? [],
-    right: description.right?.panels ?? [],
-    bottom: description.bottom?.panels ?? [],
-  };
+  const [left, right, bottom] = [description.left, description.right, description.bottom].map((region) => region?.panels ?? []);
+  const named = new Set([...left, ...right, ...bottom]);
+  const others = (side: readonly string[]): readonly string[] => side.filter((id) => !named.has(id));
+  return { left: [...left, ...others(VIEW_FRAME.left)], right: [...right, ...others(VIEW_FRAME.right)], bottom };
 }

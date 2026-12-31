@@ -6,10 +6,10 @@ import { FRAME_LAYOUT, frameLists, presetDescription } from './preset-descriptio
 import { WidgetRegistryService } from './widget-registry.service';
 
 describe('a preset read as a description (req-743)', () => {
-  it("gives a preset on the frame the frame's widths, and its strips where it names none", () => {
-    const work = presetDescription({ frame: true, left: ['stub'], leftW: 500, bottom: [], open: ['stub'], folded: [] });
+  it("gives a preset on the frame the frame's widths, and keeps the frame's panels it does not name at their side", () => {
+    const work = presetDescription({ frame: true, left: ['stub', 'files'], right: ['assistant'], leftW: 500, bottom: [], open: ['stub'], folded: [] });
     expect([work.left?.size, work.right?.size]).toEqual([VIEW_FRAME.leftW, VIEW_FRAME.rightW]);
-    expect(frameLists(work)).toEqual({ left: ['stub'], right: VIEW_FRAME.right, bottom: [] });
+    expect(frameLists(work)).toEqual({ left: ['stub', 'files', 'calendar', 'git'], right: ['assistant', 'find', 'tasks', 'outline', 'backlinks'], bottom: [] });
     expect(frameLists(presetDescription({ left: ['files'] }))).toBeUndefined();
   });
 
