@@ -2,23 +2,21 @@ import { TestBed } from '@angular/core/testing';
 import { VIEW_FRAME } from '../../../shared/view-frame';
 import { DockService } from './dock.service';
 import { NOTES_LAYOUT } from './notes-layout';
-import { FRAME_LAYOUT, frameLists, onTheFrame, presetDescription } from './preset-description';
+import { FRAME_LAYOUT, frameLists, presetDescription } from './preset-description';
 import { WidgetRegistryService } from './widget-registry.service';
 
 describe('a preset read as a description (req-743)', () => {
-  it("gives a preset on the frame the frame's own strips and widths, whatever it names besides", () => {
+  it("gives a preset on the frame the frame's widths, and its strips where it names none", () => {
     const work = presetDescription({ frame: true, left: ['stub'], leftW: 500, bottom: [], open: ['stub'], folded: [] });
     expect([work.left?.size, work.right?.size]).toEqual([VIEW_FRAME.leftW, VIEW_FRAME.rightW]);
-    expect(onTheFrame(work)).toBe(true);
-    expect(frameLists(work)).toEqual({ left: VIEW_FRAME.left, right: VIEW_FRAME.right, bottom: [] });
-    // A copy of the frame's lists is not the frame, and neither is a description off it.
-    expect(onTheFrame(presetDescription({ ...NOTES_LAYOUT, left: [...(NOTES_LAYOUT.left ?? [])] }))).toBe(false);
+    expect(frameLists(work)).toEqual({ left: ['stub'], right: VIEW_FRAME.right, bottom: [] });
     expect(frameLists(presetDescription({ left: ['files'] }))).toBeUndefined();
   });
 
   it("is the frame's own description for Notes: its two strips, their sizes, what Notes opens and what it folds to a header", () => {
     expect(presetDescription(NOTES_LAYOUT)).toEqual(FRAME_LAYOUT);
     expect(FRAME_LAYOUT).toEqual({
+      frame: true,
       left: { size: VIEW_FRAME.leftW, panels: VIEW_FRAME.left },
       right: { size: VIEW_FRAME.rightW, panels: VIEW_FRAME.right },
       bottom: { size: 280, panels: [] },

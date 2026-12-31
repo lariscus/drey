@@ -67,7 +67,7 @@ function notify(api: DreyPluginApi, today: number, overdue: number, onClick: () 
   });
 }
 
-/** Settings, Panels and plugins, Tasks: the switch of the reminder. */
+/** Settings, Tasks: the switch of the reminder. */
 export function reminderSettings(api: DreyPluginApi): PluginSettingsPageContrib {
   const t = api.i18n.t;
   const entry = {
@@ -79,7 +79,6 @@ export function reminderSettings(api: DreyPluginApi): PluginSettingsPageContrib 
     id: 'tasks',
     label: t('tasks.settings.label'),
     hint: t('tasks.settings.hint'),
-    placement: 'plugins',
     entries: [entry],
     mount: (body) => {
       const card = api.ui.settings.card();

@@ -23,11 +23,11 @@ plugin/
 | To | Run |
 |---|---|
 | look at the plugin | `npm run try`: builds it and starts the kit's Drey with it and the notes of `try/`. Nothing is installed |
-| install it in the Drey you work with | `npm run package`: builds it, writes `dist/<id>-<version>.zip` and prints the path. Then *Settings → Panels and plugins → Install…* and a restart |
+| install it in the Drey you work with | `npm run package`: builds it, writes `dist/<id>-<version>.zip` and prints the path. Then *Settings → All plugins → Install…* and a restart |
 
 A running Drey keeps the code it started with.
 
-When you hand a build to somebody, say all the steps: `npm run package` in a terminal in the project's folder (in Drey that is the *Terminal* panel, a plugin that may first have to be switched on under *Panels and plugins*), then *Install…* on the same page, choose the `.zip`, restart.
+When you hand a build to somebody, say all the steps: `npm run package` in a terminal in the project's folder (in Drey that is the *Terminal* panel, a plugin that may first have to be switched on under *All plugins*), then *Install…* on the same page, choose the `.zip`, restart.
 
 ## Renderer rules
 

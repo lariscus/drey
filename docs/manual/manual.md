@@ -134,8 +134,8 @@ Your notes work without any of these. Switch on what you want in Settings:
 - **The MCP server**, which lets another program read your notes. See
   [Tools and MCP](#11-tools-and-mcp).
 - **Web search and web fetch** for Pia.
-- **Terminal**, **Blender** and **Voice**, under *Panels and plugins*.
-- **The architecture of a project**, also there. See
+- **Terminal**, **Blender** and **Voice**, under *All plugins*.
+- **The architecture of a project**, under *Architecture*. See
   [The architecture of a project](#architecture).
 
 The only thing Drey does on the network by itself is ask GitHub at the start
@@ -152,8 +152,8 @@ whether a newer version exists. You can turn that off under Settings → *About*
   neighbors open one menu directly). Then come the back and forward arrows, the
   [views](#views) in the middle, and three buttons that show or hide the left,
   bottom and right dock.
-- **Rail.** The narrow strip at the left edge. On top are actions of plugins,
-  such as *New diagram* and *New browser tab*, below them your
+- **Rail.** The narrow strip at the left edge. The **+** on top makes something
+  new: a note, a diagram or a browser tab. Below it are actions of plugins and your
   [workspaces](#workspaces). *Help* and *Settings* are at the foot. Drag an
   action to reorder it; right-click → *Hide from rail* removes it, and *Reset
   rail* brings everything back.
@@ -170,7 +170,14 @@ whether a newer version exists. You can turn that off under Settings → *About*
 
 ### Panels and docks
 
-The icons at the top of a dock open and close its panels. You can also:
+The icons at the top of a dock open and close its panels. Each view shows the
+icons of its own panels; the others are behind the `⋯` after them. A dot on an
+icon or on the `⋯` says that a closed panel has news. A panel opened from the
+`⋯` keeps its icon until you close it. Right-click an icon → *Move behind ⋯ in
+this view* takes it out of the row, right-click a panel in the `⋯` menu → *Keep
+icon in this view* puts it there. On the keyboard, `Shift+F10` opens the same menu.
+
+You can also:
 
 - fold a panel to its header with its chevron,
 - drag a panel by its header to another dock, or right-click the header to move
@@ -945,7 +952,7 @@ in a chat belongs to its provider in the same way.
 ### Having answers read aloud {#voice}
 
 The **Voice** plugin reads an answer aloud while it is written, in German or
-English. It is off at first: switch it on in Settings → *Panels and plugins* and
+English. It is off at first: switch it on in Settings → *All plugins* and
 restart Drey.
 
 Then [install](#settings-voice) German, English or both, or one voice for both.
@@ -1535,8 +1542,7 @@ to the workspace as a folder of its own.
 
 Drey can show what a program does and how its parts work together, read from its
 code. Tick
-*Show the architecture of a project* under Settings → *Panels and plugins* →
-*Architecture*. A view *Architecture* then stands in the title bar and in the
+*Show the architecture of a project* under Settings → *Architecture*. A view *Architecture* then stands in the title bar and in the
 left rail. It needs a Git repository with TypeScript or JavaScript in the open
 workspace.
 
@@ -1667,10 +1673,10 @@ holds values, are only listed.
 The draw.io editor is part of Drey and works without a network.
 
 - `/diagram` in a note, or *Insert* in the `⋯` menu, makes a diagram and puts it
-  into the note. *New diagram* on the rail makes one on its own.
+  into the note. **+** → *Diagram* on the rail makes one on its own.
 - A diagram is a picture file (`.drawio.svg` or `.drawio.png`) that carries the
   drawing inside, so other programs show it like any picture. Settings →
-  *Panels and plugins* → *Diagrams* sets which of the two new diagrams get.
+  *Diagrams* sets which of the two new diagrams get.
 - Opening a diagram file, or right-click → *Edit diagram* on its picture, opens
   the editor in a tab. It saves by itself, and notes that show the diagram
   follow.
@@ -1813,13 +1819,13 @@ shows a card with their details and opens them in the program you choose.
 ### Blender
 
 The **Blender** plugin connects Drey to a running Blender. It is off at first:
-switch it on in Settings → *Panels and plugins* and restart Drey. In Blender you
+switch it on in Settings → *All plugins* and restart Drey. In Blender you
 need the add-on *MCP for Blender*. While that add-on listens, any program on
 your computer can run code in Blender.
 
 - The *Blender* panel shows the scene and a current picture, and *Proof render*
-  renders through the project's camera. The *Properties* panel changes switches
-  of the scene.
+  renders through the project's camera. Below them, *Properties* changes the
+  switches of the scene.
 - In every chat, Pia can work in the open scene: look at it, change it, render
   and run scripts. You see all code before it runs and allow or deny it. She
   sees the pictures she takes if your model can read pictures.
@@ -1993,7 +1999,7 @@ holds your own profiles, the font, the cursor, and these questions.
 
 ### Web browser
 
-*New browser tab* on the rail, or `Ctrl+Shift+B`, opens a web page as a tab
+**+** → *Browser tab* on the rail, or `Ctrl+Shift+B`, opens a web page as a tab
 beside your notes. Type an address or words to search for. `Ctrl+F` searches in
 the page. Links in notes open in your normal browser.
 
@@ -2082,8 +2088,8 @@ setting on any page. `Esc` closes the settings.
 | MCP server | [access for other programs](#mcp-server) |
 | Spelling | dictionaries and your own words |
 | [Workspace](#settings-workspace) | workspaces, notes folder, links, history |
-| [Panels and plugins](#settings-panels-plugins) | what is switched on, and the settings of small plugins |
-| Tags, 3D models, Blender, Terminal, Voice | pages of plugins that are switched on |
+| [All plugins](#settings-panels-plugins) | which plugins are switched on |
+| Architecture, Diagrams, Git, Tags, Tasks, 3D models, Blender, Terminal, Voice | pages of plugins that are switched on |
 | [About](#settings-about) | version, updates, licenses |
 
 ### Appearance {#settings-appearance}
@@ -2139,12 +2145,13 @@ Keys the editor itself needs, such as copy and undo, cannot be changed.
 The × at a workspace removes it from the list. Its folders and files stay where
 they are; **Add workspace…** brings it back.
 
-### Panels and plugins {#settings-panels-plugins}
+### All plugins {#settings-panels-plugins}
 
-![Panels and plugins settings](img/settings-panels-plugins.png)
+![All plugins settings](img/settings-panels-plugins.png)
 
-One switch for every panel and every plugin. After a change to a plugin, Drey
-asks you to restart. If a plugin could not be loaded, its row says why.
+One switch for every plugin. A plugin that is off has no panel, no command and no
+settings page. After a change, Drey asks you to restart. If a plugin could not be
+loaded, its row says why.
 
 *Install…* adds a plugin from a file. A plugin is a program that runs with your
 rights: install only what you trust.
@@ -2152,8 +2159,6 @@ rights: install only what you trust.
 A plugin can hand Drey another plugin to install. Drey then asks you, names the
 plugin, its version and the one it replaces, and installs it only on *Install*.
 The settings and data of the plugin stay. It runs after a restart.
-
-Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*.
 
 ### A plugin of your own
 
@@ -2391,10 +2396,10 @@ workspace…* there. API keys have to be entered again.
   answer in Drey's window.
 - **New files from another program do not appear.** Choose *Refresh* in the menu
   of the Files head, or switch on *Watch for external changes*.
-- **A panel is missing.** Look in the *View* menu, then in Settings → *Panels and
-  plugins*.
+- **A panel is missing.** Look behind the `⋯` at the top of the dock or in the
+  *View* menu, then in Settings → *All plugins*.
 - **Source control is empty.** The folder is not in a Git repository, or Drey
-  does not find Git: set its path in Settings → *Panels and plugins* → *Git*.
+  does not find Git: set its path in Settings → *Git*.
 - **Quick capture does nothing.** Another program uses the same keys; choose
   others in Settings → *Keyboard shortcuts*.
 - **A search misses a note.** Check where it looks: *Note*, *Folder* or

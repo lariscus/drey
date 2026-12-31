@@ -16,7 +16,6 @@ import { PaneService } from '../panes';
 import { DocHistoryService } from '../services/doc-history.service';
 import { EditorService } from '../services/editor.service';
 import { EditTargetService } from '../services/edit-target.service';
-import { SettingsService } from '../services/settings.service';
 import { SettingsTabService } from '../settings/settings-tab.service';
 import { VaultService } from '../vault';
 import { WorkspaceService } from '../workspace';
@@ -75,7 +74,6 @@ export class MenuService {
   private readonly editor = inject(EditorService);
   private readonly history = inject(DocHistoryService);
   private readonly editTarget = inject(EditTargetService);
-  private readonly settings = inject(SettingsService);
   private readonly settingsTab = inject(SettingsTabService);
   private readonly vault = inject(VaultService);
   private readonly widgets = inject(WidgetRegistryService);
@@ -420,7 +418,6 @@ export class MenuService {
         SEP,
         ...this.widgets
           .widgets()
-          .filter((w) => w.removable && this.settings.widgetEnabled(w.id))
           .map((w) => this.widgetRow(w.id, w.title)),
         SEP,
         // The one zoom of the app: the whole window (req-475).

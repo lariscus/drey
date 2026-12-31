@@ -1,4 +1,6 @@
+import type { ViewLayoutDescription } from '../views';
 import { FRAME_VIEWS_BEFORE } from './frame-migration';
+import { FRAME_LAYOUT, frameLists, ownPanels, type RegionLists } from './preset-description';
 
 const KEY = 'drey.views.framed';
 const NOTES = 'notes';
@@ -6,12 +8,13 @@ const NOTES = 'notes';
 /**
  * The views that stand on the frame: Notes, and every plugin view whose layout says so (`ViewPresetLayout.frame`).
  * A plugin registers its views a moment after the stored layout of the last view is read, so the list is kept from
- * one start to the next: that layout is read by the frame's rule before its plugin is there.
+ * one start to the next: that layout is read by the frame's rule before its plugin is there. What a view names is
+ * known as it says it this session: its plugin registers its views before its panels.
  */
 export class FrameViews {
   private readonly ids: Set<string>;
-  /** The panels each view on the frame opens, as it says this session: its plugin registers its views before its panels. */
-  private readonly opened = new Map<string, readonly string[]>();
+  private readonly declared = new Map<string, { readonly own: ReadonlySet<string>; readonly lists: RegionLists | undefined }>();
+  private readonly notes = { own: ownPanels(FRAME_LAYOUT), lists: frameLists(FRAME_LAYOUT) };
 
   constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'>) {
     this.ids = new Set(this.read());
@@ -21,14 +24,21 @@ export class FrameViews {
     return view === NOTES || this.ids.has(view);
   }
 
-  /** True for a panel that a view on the frame opens itself. */
-  opens(panel: string): boolean {
-    return [...this.opened.values()].some((panels) => panels.includes(panel));
+  /** The panels a view names for itself: they have an icon in its strips. A view of the user's own has those of Notes. */
+  own(view: string): ReadonlySet<string> {
+    return (this.declared.get(view) ?? this.notes).own;
   }
 
-  /** What a view says of itself when it is registered: whether it stands on the frame, and which panels it opens. */
-  declare(view: string, onFrame: boolean, opens: readonly string[] = []): void {
-    this.opened.set(view, onFrame ? opens : []);
+  /** The strips of a view on the frame, in their order. */
+  lists(view: string): RegionLists | undefined {
+    return this.declared.get(view)?.lists ?? this.notes.lists;
+  }
+
+  /** What a view says of itself when it is registered. */
+  declare(view: string, layout: ViewLayoutDescription): void {
+    const lists = frameLists(layout);
+    const onFrame = lists !== undefined;
+    this.declared.set(view, { own: ownPanels(layout), lists });
     if (this.ids.has(view) === onFrame) {
       return;
     }

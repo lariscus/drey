@@ -27,6 +27,8 @@ export interface LayoutRegion {
  * `DockService` compiles (`layOut`, `resetTo`).
  */
 export interface DockDescription {
+  /** On the frame of Notes (`shared/view-frame.ts`): a preset that says so, never a description handed in. */
+  readonly frame?: true;
   readonly left?: LayoutRegion;
   readonly right?: LayoutRegion;
   readonly bottom?: LayoutRegion;

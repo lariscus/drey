@@ -417,15 +417,6 @@ export interface PluginSettingsPageContrib {
    * `section`, else the first element with this exact `label`).
    */
   readonly entries?: readonly PluginSettingsEntry[];
-  /**
-   * SDK 1.87 (req-491): where the page shows. `'page'` (the default) is an
-   * entry of its own in the Plugins group; `'plugins'` is for a plugin with a
-   * setting or two -- no page of its own, its `mount` fills a section of
-   * Settings → Panels and plugins under the plugin's `label` (the host draws
-   * that head; `description` and `sections` are not shown). Its `entries`
-   * stay searchable and its id still opens there.
-   */
-  readonly placement?: 'page' | 'plugins';
   mount(el: HTMLElement): () => void;
 }
 
@@ -713,14 +704,14 @@ export interface LinkHint {
  * The first layout of a view preset (SDK 1.39): which panels sit in which
  * dock. Panel ids are dock widget ids (`ui.registerWidget`, or a core
  * panel's). Unknown ids are skipped; a panel named nowhere stays in its
- * default dock, closed. Only used the first time the view is shown --
+ * default dock, closed, behind the strip's `⋯` (SDK 1.287). Only used the first time the view is shown --
  * afterwards the user's own arrangement is what is saved.
  */
 export interface ViewPresetLayout {
   /**
-   * SDK 1.212: the view stands on the frame of Notes: the same panels in the same two strips at the same widths, so
-   * no panel moves when the owner switches between them; `left`, `right`, `leftW` and `rightW` are not read. A panel
-   * the frame does not name stands after the frame's in its default dock, by its `order`; the ones `open` names first.
+   * SDK 1.212: the view stands on the frame of Notes, at its two widths (`leftW` and `rightW` are not read) and, where
+   * `left` or `right` is absent, with its strip on that side. A strip it does name (SDK 1.287) holds the icons of
+   * these panels in this order. A panel no strip names stands after them in its default dock, by its `order`.
    * `open` names what is open, the plugin's own panels too. A panel in the bottom dock waits there folded, unless
    * `folded` is given: then only the docks it names are folded at first (`[]`: none).
    */
@@ -728,7 +719,7 @@ export interface ViewPresetLayout {
   readonly left?: readonly string[];
   readonly right?: readonly string[];
   readonly bottom?: readonly string[];
-  /** Listed panels shown open; the others show only their dock-strip icon. Default: all listed. */
+  /** Panels shown open; the other listed ones show only their dock-strip icon. Default: all listed. */
   readonly open?: readonly string[];
   /** Side docks folded away at first. */
   readonly folded?: readonly ('left' | 'right')[];
@@ -2003,7 +1994,7 @@ export interface StatusItemSpec {
  * while that tab is the focused tab), a view preset (switched to; active while
  * it is the active view), or a command (run; never drawn active). An item that
  * opens a view is the rail's switcher, drawn in the group above its foot
- * (req-741); the others are actions at the top.
+ * (req-741); the others are actions at the top, or rows of the plus above them (`RailItemSpec.creates`).
  */
 export type RailItemTarget =
   | { readonly kind: 'tab'; readonly docKind: string; readonly path: string }
@@ -2025,6 +2016,11 @@ export interface RailItemSpec {
   /** Lower first; ties by registration order. The owner's own order wins. */
   readonly order?: number;
   readonly opens: RailItemTarget;
+  /**
+   * SDK 1.287: the item makes something new. It is a row of the menu behind the plus at the top of the rail, by its
+   * `order`, and has no button of its own; its `label` names only the thing: "Diagram".
+   */
+  readonly creates?: true;
   /** A command whose chord the tooltip shows (for a tab or view item that has one). */
   readonly shortcutCommandId?: string;
 }

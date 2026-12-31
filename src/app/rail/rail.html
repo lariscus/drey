@@ -24,6 +24,22 @@
 
 <div class="body" #body>
   <nav class="items" [attr.aria-label]="'rail.label' | t" (dragover)="onDragOver($event)" (drop)="onDrop($event, null)">
+    <button
+      type="button"
+      class="rb"
+      data-rail-new
+      [class.on]="popup()?.kind === 'new'"
+      [attr.aria-label]="'rail.new' | t"
+      [title]="'rail.new' | t"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="popup()?.kind === 'new'"
+      (click)="openBeside('new', $event)"
+    >
+      <app-icon name="plus" />
+      @if (creatorWaits()) {
+        <span class="dot" aria-hidden="true"></span>
+      }
+    </button>
     @for (entry of shownActions(); track entry.key) {
       <ng-container [ngTemplateOutlet]="button" [ngTemplateOutletContext]="{ $implicit: entry }" />
     }
@@ -36,7 +52,7 @@
         [title]="'rail.more' | t"
         aria-haspopup="menu"
         [attr.aria-expanded]="popup()?.kind === 'overflow'"
-        (click)="openOverflow($event)"
+        (click)="openBeside('overflow', $event)"
       >
         <app-icon name="more-horizontal" />
       </button>
@@ -85,6 +101,21 @@
 @if (popup(); as p) {
   <div class="ctx-backdrop" appOverlayGuard (pointerdown)="close()" (contextmenu)="$event.preventDefault(); close()"></div>
   @switch (p.kind) {
+    @case ('new') {
+      <div class="ctx-menu rail-menu" role="menu" [attr.aria-label]="'rail.new' | t" [style.left.px]="p.x" [style.top.px]="p.y" (appMenuKeys)="close()">
+        <button type="button" role="menuitem" [title]="keys.titled(('rail.new.note' | t), 'note.new')" (click)="newNote()">
+          <app-icon name="square-pen" /><span class="name">{{ 'rail.new.note' | t }}</span>
+        </button>
+        @for (entry of creators(); track entry.key) {
+          <button type="button" role="menuitem" [attr.data-rail-item]="entry.key" [title]="titleOf(entry)" (click)="open(entry)">
+            <app-icon [name]="entry.icon" /><span class="name">{{ entry.spec.label }}</span>
+            @if (hasBadge(entry)) {
+              <span class="dot inline" aria-hidden="true"></span>
+            }
+          </button>
+        }
+      </div>
+    }
     @case ('overflow') {
       <div class="ctx-menu rail-menu" role="menu" [style.left.px]="p.x" [style.top.px]="p.y">
         @for (entry of folded(); track entry.key) {

@@ -44,6 +44,7 @@
   "browser.nav.forward": "Forward",
   "browser.new_tab": "New tab",
   "browser.new": "New browser tab",
+  "browser.tab": "Browser tab",
   "browser.address": "Enter a URL or search",
   "browser.point": "Point at an element",
   "browser.point.stop": "Stop pointing",

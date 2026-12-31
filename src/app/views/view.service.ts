@@ -187,7 +187,7 @@ export class ViewService {
       ...(opener !== undefined ? { opener } : {}),
     };
     this.presets.update((list) => [...list, entry]);
-    this.layouts.declareOnFrame(id, preset.layout?.frame === true, preset.layout?.open);
+    this.layouts.declare(id, preset.layout ?? {});
     return () => {
       if (this._activeId() === id) {
         this.switchTo(DEFAULT_VIEW_ID);

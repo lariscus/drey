@@ -1,6 +1,6 @@
 /**
  * Local plugin installation from a .zip package: the Settings →
- * Panels and plugins "Install from file…" flow and the matching Remove for
+ * All plugins "Install from file…" flow and the matching Remove for
  * user-installed plugins.
  *
  * A package is the zip of a built plugin folder — `plugin.json` at the

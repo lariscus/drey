@@ -21,13 +21,7 @@
     "src/app/plugin-host/plugin-widget-host.ts",
     "src/app/rail/index.ts",
     "src/app/rail/rail.ts",
-    "src/app/settings/dock-widgets/settings-dock-widgets.ts",
-    "src/app/settings/settings-registry.service.ts",
     "src/app/settings/settings-tab.service.ts",
-    "src/app/settings/settings.ts",
-    "src/app/settings/vault/settings-vault.ts",
-    "src/app/settings/vault/workspace-page.ts",
-    "src/app/settings/vault/workspace-plugin-cards.ts",
     "src/app/titlebar/index.ts",
     "src/app/titlebar/menu-button.ts",
     "src/app/titlebar/menu.service.ts",
@@ -40,5 +34,11 @@
     "src/app/views/view-proposals.ts",
     "src/app/views/view-space.ts",
     "src/app/views/view.service.ts"
+  ],
+  [
+    "src/app/settings/settings-registry.service.ts",
+    "src/app/settings/vault/settings-vault.ts",
+    "src/app/settings/vault/workspace-page.ts",
+    "src/app/settings/vault/workspace-plugin-cards.ts"
   ]
 ]

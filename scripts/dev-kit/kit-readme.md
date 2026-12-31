@@ -54,7 +54,7 @@ The kit goes to `~/.drey-kits/`, where all projects of the machine share it (`DR
 
 - `npm run try` in the example, `node node_modules/@drey/plugin-tools/try.mjs dist` elsewhere, starts the kit's Drey with the built plugin and with a home, settings and vault of this start only; they are deleted when the window is closed. The notes of `try/` are copied into the vault.
 - `node node_modules/@drey/plugin-tools/build-plugin.mjs <plugin folder>` writes `dist/<id>/`, the folder Drey loads. It refuses what Drey's installer would refuse, with the rule and an allowed example. The main side is bundled with every package it uses. The window side may bundle its own files and what `@drey/*` gives it, nothing else.
-- `npm run package` in the example, `node node_modules/@drey/plugin-tools/package-plugin.mjs <plugin folder>` elsewhere, builds the plugin and writes `dist/<id>-<version>.zip` for *Settings → Panels and plugins → Install…*.
+- `npm run package` in the example, `node node_modules/@drey/plugin-tools/package-plugin.mjs <plugin folder>` elsewhere, builds the plugin and writes `dist/<id>-<version>.zip` for *Settings → All plugins → Install…*.
 - A Playwright spec takes `test` and `expect` from `@drey/e2e`. Every test gets a Drey of its own with a temporary home, vault and settings; `extraPluginDir` names the folder that holds your built plugin's folder. The other options are described in `DreyFixtures`.
 - Extend the fixture for things of your own: `test.extend<Mine>({ ... })`, with `launchEnv` for environment variables.
 - `playwright.config.ts` of the example ends what an interrupted run left behind. Keep these lines.

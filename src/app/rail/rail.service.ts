@@ -42,8 +42,11 @@ export class RailService {
   private readonly badges = signal<ReadonlySet<string>>(new Set());
   private readonly arrangement = signal<RailArrangement>(this.load());
 
-  /** Visible items in their order, and the hidden ones (for the `⋯` menu). */
-  readonly arranged = computed(() => arrangeItems(this.entries(), this.arrangement()));
+  /** What the plus at the top offers beside a note: the items that make something new, in their spec order. */
+  readonly creators = computed(() => arrangeItems(this.entries().filter((entry) => entry.spec.creates), EMPTY_ARRANGEMENT).visible);
+
+  /** The other items: the visible ones in their order, and the hidden ones (for the `⋯` menu). */
+  readonly arranged = computed(() => arrangeItems(this.entries().filter((entry) => !entry.spec.creates), this.arrangement()));
 
   /** The rail's two groups (req-741): the actions above, the view switchers below. */
   readonly groups = computed<RailGroups<RailEntry>>(() => splitGroups(this.arranged()));

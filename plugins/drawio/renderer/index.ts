@@ -121,7 +121,7 @@ const plugin: PluginRendererModule = {
       if (note !== null && embed !== null) {
         if (!isInFront(api.documents, note)) {
           if (!embedBehind(api.documents, note, markdown)) {
-            await api.ui.showMessage(api.i18n.t('drawio.not_embedded', { note: note.path, markdown }), api.i18n.t('drawio.rail.new'));
+            await api.ui.showMessage(api.i18n.t('drawio.not_embedded', { note: note.path, markdown }), api.i18n.t('drawio.new'));
           }
         } else if (embed === 'caret') {
           await insertAtCaret(note, markdown);
@@ -140,8 +140,7 @@ const plugin: PluginRendererModule = {
     api.ui.registerMenuContributions([
       { menu: 'file', label: 'New diagram', commandId: 'drawio.new' },
     ]);
-    // req-493: New diagram on the left rail.
-    api.ui.registerRailItem({ id: 'new', icon: 'shapes', label: api.i18n.t('drawio.rail.new'), order: 30, opens: { kind: 'command', commandId: 'drawio.new' } });
+    api.ui.registerRailItem({ id: 'new', icon: 'shapes', label: api.i18n.t('drawio.rail.diagram'), order: 30, creates: true, opens: { kind: 'command', commandId: 'drawio.new' } });
 
     // The formatting bar's Insert-menu row and the slash menu's entry.
     api.editor.registerToolbarButtons([
@@ -214,7 +213,6 @@ const plugin: PluginRendererModule = {
       id: 'drawio',
       label: api.i18n.t('drawio.settings.label'),
       hint: api.i18n.t('drawio.settings.hint'),
-      placement: 'plugins',
       entries: [{ key: 'drawio.format', label: api.i18n.t('drawio.settings.format') }],
       mount: (body) => {
         const card = api.ui.settings.card();

@@ -3,7 +3,7 @@ import { offerChangeFiles } from './change-files';
 import { Requests } from './requests';
 import { SHOW_KEY, Waking } from './waking';
 
-/** Settings, Panels and plugins, Architecture: the switch that wakes the plugin. Off until the owner ticks it. */
+/** Settings, Architecture: the switch that wakes the plugin. Off until the owner ticks it. */
 function settingsPage(api: DreyPluginApi, waking: Waking): PluginSettingsPageContrib {
   const { t } = api.i18n;
   const row = { label: t('architecture.settings.show'), description: t('architecture.settings.show_desc'), key: 'architecture.show' };
@@ -11,7 +11,6 @@ function settingsPage(api: DreyPluginApi, waking: Waking): PluginSettingsPageCon
     id: 'architecture',
     label: t('architecture.title'),
     hint: t('architecture.settings.hint'),
-    placement: 'plugins',
     entries: [row],
     mount: (body) => {
       const card = api.ui.settings.card();

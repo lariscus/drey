@@ -460,7 +460,6 @@ describe('the daily reminder', () => {
       id: 'tasks',
       label: 'Tasks',
       hint: label,
-      placement: 'plugins',
       entries: [{ key: 'tasks.reminders', label, description: 'Once a day, a notification counts the open tasks due today or overdue.' }],
     });
     const gone = drey.page.mount(body);

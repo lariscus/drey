@@ -32,7 +32,7 @@ This page covers the main window: its regions, its views and what is stored abou
 | Plugin calls | Result |
 |---|---|
 | `api.ui.registerWidget` | A panel. `WidgetRegistryService` lists it, and `DockService` gives it a place: the stored one, otherwise the default dock. |
-| `api.ui.registerView` | A view. With `layout` it shows exactly the panels it names. With `preset` it only says where panels stand at first: those that it does not name stand in their default dock, closed. With `frame` in the preset the view stands on the frame of *Notes*: the same panels in the same strips, only others are open. With `mount` the plugin draws the whole space. |
+| `api.ui.registerView` | A view. With `layout` it shows exactly the panels it names. With `preset` it says which panels have an icon in its strips and where they stand at first: those that it does not name stand in their default dock, closed, behind the `⋯` of the strip. With `frame` in the preset the view stands on the frame of *Notes*: the same widths, and the same strips where it names none of its own. With `mount` the plugin draws the whole space. |
 | `api.ui.registerDocKind` | A new kind of tab, for example the browser. It can name a home view. |
 
 ## Solution strategy
@@ -456,7 +456,7 @@ A change of workspace saves the session and loads the whole window again. All of
 | Term | Meaning |
 |---|---|
 | **Panel** | A tool such as *Files* or *Search*. It stands in one dock; some panels can stand among the documents as a tab instead. In the code a panel is called a widget. |
-| **Dock** | One of three areas that hold panels: left, right, bottom. Each has a strip with one icon per panel; a bottom dock with a single panel shows no strip. |
+| **Dock** | One of three areas that hold panels: left, right, bottom. Each has a strip with an icon for each panel of the view; the other panels wait behind its `⋯`. A bottom dock with a single panel shows no strip. |
 | **Pane** | A place for documents. A pane on the band holds one document. A dock can hold one pane too, and that one can have several tabs. |
 | **Area** | A part of the document area with a band and a tab row of its own. There is one until the owner divides it. |
 | **Band** | The panes of an area, in one order. |

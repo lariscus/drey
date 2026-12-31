@@ -2,8 +2,8 @@
   [leftLabel]="'dock.strip.scroll_left' | t"
   [rightLabel]="'dock.strip.scroll_right' | t"
 >
-  @for (item of items(); track item.id; let i = $index) {
-    @if (dropIndex() === i) {
+  @for (item of items(); track item.id) {
+    @if (dropBefore() === item.id) {
       <span class="drop-mark"></span>
     }
     <button
@@ -18,6 +18,7 @@
       [title]="item.tip"
       (mousedown)="dock.beginStripPress(item.id, item.title, $event)"
       (click)="onClick(item.id, $event)"
+      (contextmenu)="openPanelMenu(item.id, $event)"
     >
       @if (item.icon; as name) {
         <app-icon [name]="name" />
@@ -29,7 +30,60 @@
       }
     </button>
   }
-  @if (dropIndex() === items().length) {
+  @if (dropBefore() === 'last') {
     <span class="drop-mark"></span>
   }
 </app-scroll-strip>
+@if (more().length > 0) {
+  <button
+    type="button"
+    class="icon-btn more"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="menu()?.kind === 'more'"
+    [attr.aria-label]="('dock.strip.more' | t) + (moreNews() ? ' · ' + ('dock.strip.news' | t) : '')"
+    [title]="('dock.strip.more' | t) + (moreNews() ? ' · ' + ('dock.strip.news' | t) : '')"
+    (click)="openMore($event)"
+  >
+    <app-icon name="more-horizontal" />
+    @if (moreNews()) {
+      <span class="strip-led" aria-hidden="true"></span>
+    }
+  </button>
+}
+
+@if (menu(); as m) {
+  <div
+    class="ctx-backdrop"
+    appOverlayGuard
+    (pointerdown)="closeMenu()"
+    (contextmenu)="$event.preventDefault(); closeMenu()"
+  ></div>
+  @if (m.kind === 'more') {
+    <div class="ctx-menu" role="menu" [attr.aria-label]="'dock.strip.more' | t" [appMenuFit]="m.at" (appMenuKeys)="closeMenu()">
+      @for (item of more(); track item.id) {
+        <button
+          type="button"
+          role="menuitem"
+          [attr.data-widget]="item.id"
+          (click)="show(item.id)"
+          (contextmenu)="openPanelMenu(item.id, $event)"
+        >
+          @if (item.icon; as name) {
+            <app-icon [name]="name" />
+          } @else {
+            <span class="letter">{{ item.letter }}</span>
+          }
+          <span>{{ item.title }}{{ item.attention ? ' · ' + ('dock.strip.news' | t) : '' }}</span>
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="ctx-menu" role="menu" [appMenuFit]="m.at" (appMenuKeys)="closeMenu()">
+      @if (dock.tucked(m.id)) {
+        <button type="button" role="menuitem" (click)="setTucked(m.id, false)">{{ 'dock.strip.keep' | t }}</button>
+      } @else {
+        <button type="button" role="menuitem" (click)="setTucked(m.id, true)">{{ 'dock.strip.tuck' | t }}</button>
+      }
+    </div>
+  }
+}

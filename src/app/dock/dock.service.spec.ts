@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { PaneService } from '../panes';
-import { SettingsService } from '../services/settings.service';
 import { DockService } from './dock.service';
 import { CORE_WIDGETS } from './widget-registry';
 import { WidgetRegistryService } from './widget-registry.service';
@@ -798,57 +797,6 @@ describe('DockService', () => {
       // The old list is not written back.
       dock.toggle('files');
       expect(JSON.parse(localStorage.getItem('drey.dock')!).hidden).toBeUndefined();
-    });
-  });
-
-  describe('reconcileEnabled (Settings -> Widgets)', () => {
-    it('drops a disabled widget from its dock', () => {
-      const dock = make();
-      dock.reconcileEnabled(new Set(['files', 'stub']));
-      expect(dock.leftIds()).toEqual(['calendar']);
-      expect(dock.sideOf('files')).toBeNull();
-      expect(dock.sideOf('stub')).toBeNull();
-    });
-
-    it('also drops a disabled widget that was closed', () => {
-      const dock = make();
-      dock.toggle('files');
-      dock.reconcileEnabled(new Set(['files']));
-      expect(dock.sideOf('files')).toBeNull();
-    });
-
-    it('re-homes a widget that is enabled again and now nowhere', () => {
-      const dock = make();
-      dock.reconcileEnabled(new Set(['stub']));
-      expect(dock.leftIds()).not.toContain('stub');
-      dock.reconcileEnabled(new Set());
-      expect(dock.leftIds()).toEqual(['calendar', 'files', 'stub']);
-    });
-
-    it('is a no-op when nothing is disabled', () => {
-      const dock = make();
-      const before = JSON.stringify(localStorage.getItem('drey.dock'));
-      dock.reconcileEnabled(new Set());
-      expect(JSON.stringify(localStorage.getItem('drey.dock'))).toBe(before);
-    });
-  });
-
-  describe('a widget disabled in the persisted config', () => {
-    // Regression: the registry-absorb effect re-placed a disabled widget and
-    // the reconcile effect removed it again, forever -- the renderer froze
-    // and ate memory on every start once any widget was switched off.
-    it('settles instead of ping-ponging between the two effects', () => {
-      const setItem = vi.spyOn(Storage.prototype, 'setItem');
-      TestBed.configureTestingModule({
-        providers: [{ provide: SettingsService, useValue: { widgetsDisabled: () => new Set(['files']) } }],
-      });
-      const dock = make();
-      for (let i = 0; i < 5; i++) {
-        TestBed.tick();
-      }
-      expect(dock.sideOf('files')).toBeNull();
-      expect(dock.leftIds()).toEqual(['calendar', 'stub']);
-      expect(setItem.mock.calls.length).toBeLessThan(10);
     });
   });
 

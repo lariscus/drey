@@ -16,7 +16,7 @@ import { StatusItemsService } from './status-items.service';
 import { CardRenderersService, ComposerRegistryService, ConversationContextService } from '../conversation';
 
 /**
- * req-606 guard: switching a plugin off in Settings → Panels and plugins takes every
+ * req-606 guard: switching a plugin off in Settings → All plugins takes every
  * renderer contribution away at once -- rail items, panels, settings pages and cards,
  * workspace cards, commands (a system-wide one too), status items, doc kinds, editor
  * extensions, menu items and its stylesheets. Its main side applies on restart
@@ -40,13 +40,6 @@ function everythingPlugin(id: string): { activate(api: DreyPluginApi): void; dea
         mount: () => () => undefined,
       });
       api.ui.registerSettingsPage({ id: `${id}-page`, label: `${id} page`, hint: '', mount: () => () => undefined });
-      api.ui.registerSettingsPage({
-        id: `${id}-card`,
-        label: `${id} card`,
-        hint: '',
-        placement: 'plugins',
-        mount: () => () => undefined,
-      });
       api.ui.registerWorkspaceSettingsCard({ id: `${id}-ws`, label: `${id} workspace card`, mount: () => () => undefined });
       api.commands.register({ id: `${id}.open`, label: `${id} open`, keybinding: 'Mod+Alt+9', run: () => undefined });
       api.commands.register({ id: `${id}.global`, label: `${id} global`, keybinding: 'Mod+Alt+8', global: true, run: () => undefined });
@@ -147,7 +140,6 @@ describe('switching a plugin off (req-606)', () => {
     if (TestBed.inject(WidgetRegistryService).widgets().some((w) => w.id === `${id}-panel`)) found.push('panel');
     const settings = TestBed.inject(SettingsCategoryRegistry);
     if (settings.categories().some((c) => c.id === `${id}-page`)) found.push('settings page');
-    if (settings.pluginCards().some((c) => c.contrib.id === `${id}-card`)) found.push('settings card');
     if (settings.workspaceCards().some((c) => c.id === `${id}-ws`)) found.push('workspace card');
     const keys = TestBed.inject(KeybindingService);
     if (keys.all().some((c) => c.id.startsWith(`${id}.`))) found.push('command');
@@ -178,7 +170,6 @@ describe('switching a plugin off (req-606)', () => {
         'rail item',
         'panel',
         'settings page',
-        'settings card',
         'workspace card',
         'command',
         'system-wide chord',
@@ -218,7 +209,7 @@ describe('switching a plugin off (req-606)', () => {
     expect(modules.get(id)!.deactivated).toBe(true);
     expect(TestBed.inject(EditorExtensionRegistry).revision()).toBeGreaterThan(extensionsBefore);
     const other = ids.find((x) => x !== id)!;
-    expect(leftovers(other)).toHaveLength(14);
+    expect(leftovers(other)).toHaveLength(13);
   });
 
   it('says that a restart is due', async () => {

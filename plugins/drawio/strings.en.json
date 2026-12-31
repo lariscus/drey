@@ -21,5 +21,6 @@
   "drawio.settings.label": "Diagrams",
   "drawio.settings.hint": "Format of new diagrams",
   "drawio.settings.format": "Format of new diagrams",
-  "drawio.rail.new": "New diagram"
+  "drawio.new": "New diagram",
+  "drawio.rail.diagram": "Diagram"
 }

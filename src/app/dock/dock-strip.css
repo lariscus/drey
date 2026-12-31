@@ -26,6 +26,11 @@
   pointer-events: none;
 }
 
+/* The icons take their own width, so the ⋯ stands right after the last one; they scroll when the room is short. */
+app-scroll-strip {
+  flex: 0 1 auto;
+}
+
 /* A button keeps its 28px (req-497): once the row no longer fits it scrolls, with ‹ › at its ends,
    instead of squeezing the icons. An open panel is a button that is on (styles.css). */
 .icon-btn {
@@ -76,4 +81,53 @@
   left: -2px;
   width: 2px;
   background: var(--accent);
+}
+
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ctx-menu {
+  position: fixed;
+  z-index: 41;
+  min-width: 168px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.ctx-menu button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ctx-menu button:hover,
+.ctx-menu button:focus-visible {
+  background: var(--hover-bg-strong);
+}
+
+.ctx-menu button:active {
+  background: var(--press-bg);
+}
+
+.ctx-menu app-icon,
+.letter {
+  flex: none;
+  color: var(--text-4);
+}
+
+/* As wide as the icons above and below it. */
+.letter {
+  width: 16px;
+  text-align: center;
 }

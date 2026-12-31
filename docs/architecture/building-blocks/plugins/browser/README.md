@@ -30,7 +30,7 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 | Interface | Who uses it | What it is for |
 |---|---|---|
 | Tab kind `browser` | Shell | Draw, restore and close browser tabs |
-| Command `browser.new`, File menu row, rail item | Owner | Open a new tab (`Mod+Shift+B`) |
+| Command `browser.new`, File menu row, row of the rail's plus | Owner | Open a new tab (`Mod+Shift+B`) |
 | `WebTabReader`, registered with `ctx.webTabs` | `PageReading`, `OwnTabs` and `OwnTabsUse` of the core | Read a page in a tab of the Assistant's and work with its form; list and read the tabs the owner has open, and use one he released |
 
 **Uses**

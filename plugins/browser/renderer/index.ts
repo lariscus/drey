@@ -145,8 +145,7 @@ const plugin: PluginRendererModule = {
       keybinding: 'Mod+Shift+B',
       run: () => store.openTab(),
     });
-    // req-493: a browser tab from the left rail.
-    api.ui.registerRailItem({ id: 'new', icon: 'globe', label: api.i18n.t('browser.new'), order: 40, opens: { kind: 'command', commandId: 'browser.new' } });
+    api.ui.registerRailItem({ id: 'new', icon: 'globe', label: api.i18n.t('browser.tab'), order: 40, creates: true, opens: { kind: 'command', commandId: 'browser.new' } });
     api.ui.registerMenuContributions([
       {
         menu: 'file',

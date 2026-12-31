@@ -27,18 +27,19 @@ export interface RegionLists {
 /**
  * A preset's layout as a description. Each list the preset names, or names
  * a size for, is a region; a size it leaves out is the base's. Its lists
- * stay by reference, so a preset declared on the frame stays declared on
- * the frame (`onTheFrame`). What the preset does with a size or a panel id
+ * stay in their order. What the preset does with a size or a panel id
  * the table or the registry has no room for is the dock's to do, as it
  * always was for a preset: held at the least, skipped. A preset on the frame
- * (`frame`) has the frame's strips and widths, whatever it names besides.
+ * (`frame`) has the frame's widths, and the frame's strips where it names none.
  */
 export function presetDescription(layout: ViewPresetLayout): ViewLayoutDescription {
-  const sides = layout.frame === true ? VIEW_FRAME : layout;
-  const left = region(sides.left, sides.leftW, BASE_SIZES.leftW);
-  const right = region(sides.right, sides.rightW, BASE_SIZES.rightW);
+  const onFrame = layout.frame === true;
+  const { leftW, rightW } = onFrame ? VIEW_FRAME : layout;
+  const left = region(layout.left ?? (onFrame ? VIEW_FRAME.left : undefined), leftW, BASE_SIZES.leftW);
+  const right = region(layout.right ?? (onFrame ? VIEW_FRAME.right : undefined), rightW, BASE_SIZES.rightW);
   const bottom = region(layout.bottom, layout.bottomH, BASE_SIZES.bottomH);
   return {
+    ...(onFrame ? { frame: true } : {}),
     ...(left !== undefined ? { left } : {}),
     ...(right !== undefined ? { right } : {}),
     ...(bottom !== undefined ? { bottom } : {}),
@@ -60,14 +61,14 @@ function region(panels: readonly string[] | undefined, size: number | undefined,
  */
 export const FRAME_LAYOUT: ViewLayoutDescription = presetDescription(NOTES_LAYOUT);
 
-/** True for a description whose two strips are the frame's, by reference: the frame's own, or a preset's declared on the frame (req-456, req-740). */
-export function onTheFrame(description: ViewLayoutDescription): boolean {
-  return description.left?.panels === VIEW_FRAME.left && description.right?.panels === VIEW_FRAME.right;
+/** The panels a layout names, in a strip or as open: the view's own, with an icon in its strips. */
+export function ownPanels({ left, right, bottom, open }: ViewLayoutDescription): ReadonlySet<string> {
+  return new Set([left, right, bottom].flatMap((side) => side?.panels ?? []).concat(open ?? []));
 }
 
-/** The frame's lists while a panel is placed into a layout declared on the frame; undefined for any other, where the registry's rule stands. */
+/** The strips a panel is placed by in a layout on the frame; undefined for any other, where the registry's rule stands. */
 export function frameLists(description: ViewLayoutDescription): RegionLists | undefined {
-  if (!onTheFrame(description)) {
+  if (description.frame !== true) {
     return undefined;
   }
   return {

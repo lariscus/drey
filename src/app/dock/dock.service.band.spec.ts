@@ -50,7 +50,7 @@ const OPEN = { drawn: true, terminal: true };
 const NO_BAND = { dock: { left: ['calendar', 'files'], right: ['outline'] }, open: { outline: true }, leftW: 320, rightW: 360 };
 
 /** The same as a view saved (*Save view*) and *Revert view* hands back: an empty bottom dock, nothing folded. */
-const SAVED_NO_BAND = { ...NO_BAND, dock: { ...NO_BAND.dock, bottom: [] }, flexes: {}, collapsed: {}, bottomH: 280, foldedSides: [] };
+const SAVED_NO_BAND = { ...NO_BAND, dock: { ...NO_BAND.dock, bottom: [] }, flexes: {}, collapsed: {}, tucked: {}, bottomH: 280, foldedSides: [] };
 
 describe('a view of the frame has no bottom band (D-185)', () => {
   beforeEach(() => {
@@ -209,27 +209,6 @@ describe('a view of the frame has no bottom band (D-185)', () => {
     registerTerminal();
 
     expect(dock.bottomIds()).toEqual(['calendar', 'terminal']);
-    expect(dock.sideFolded('bottom')).toBe(false);
-    expect(band(dock)).toEqual(OPEN);
-  });
-
-  it('disabled in Settings and enabled again: it comes back folded where the bottom dock holds nothing, and as he left it where he keeps a band', () => {
-    const dock = TestBed.inject(DockService);
-    registerTerminal();
-    dock.toggleBottom();
-    expect(band(dock)).toEqual(OPEN);
-    dock.reconcileEnabled(new Set(['terminal']));
-    expect(dock.hasBottom()).toBe(false);
-    expect(dock.sideFolded('bottom')).toBe(false);
-    dock.reconcileEnabled(new Set());
-    expect(band(dock)).toEqual(FOLDED);
-
-    // His band: the Calendar under the editor, the dock open. The Terminal leaves it and comes back to it, open.
-    dock.toggleBottom();
-    dock.move('calendar', 'bottom', 0);
-    dock.reconcileEnabled(new Set(['terminal']));
-    expect(dock.bottomIds()).toEqual(['calendar']);
-    dock.reconcileEnabled(new Set());
     expect(dock.sideFolded('bottom')).toBe(false);
     expect(band(dock)).toEqual(OPEN);
   });

@@ -1,24 +1,18 @@
 // i18n: catalog
-import { NgComponentOutlet } from '@angular/common';
 import type { MessageKey } from '../../../../shared/i18n';
 import type { PluginInService } from '../../../../shared/ipc-api';
 import { pluginEnabled, type PluginDescriptorForRenderer } from '../../../../shared/plugin-api/renderer';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { WidgetRegistryService } from '../../dock';
 import { I18nPipe, I18nService } from '../../i18n';
-import { WIDGET_CAPABILITY_LABELS } from '../../widgets';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { PluginCatalogService } from '../../services/plugin-catalog.service';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
-import { SettingsCategoryRegistry } from '../settings-registry.service';
 import { SettingsPane } from '../settings-pane/settings-pane';
 
 /**
- * "Panels and plugins" settings category: switch a dock panel (ADR-0034) or a
- * whole plugin (ADR-0044) off. A disabled panel leaves every dock *and* the
- * View menu; a disabled plugin is never discovered again after a restart.
- * The dock reconciles as soon as the toggle is saved. Switching a plugin off
+ * "All plugins" settings category: switch a plugin (ADR-0044) on or off. A disabled plugin is never discovered
+ * again after a restart. Switching a plugin off
  * takes its UI away at once (req-606: every renderer contribution is
  * disposed); its main side, and switching a plugin on, apply on the next
  * app start, and the row says so until then. The switch says whether a
@@ -31,10 +25,6 @@ import { SettingsPane } from '../settings-pane/settings-pane';
  * main validates + installs it under `<userData>/plugins/`, "Remove"
  * deletes a user-installed one. Both apply on the next start — the offer
  * to relaunch rides the shared in-renderer dialog.
- *
- * After the two cards come the small plugins' own sections (SDK 1.87
- * `placement: 'plugins'`), each drawn by the plugin settings host in
- * `section` mode.
  */
 /** The states the switch cannot show, and the catalog key of their mark. */
 const PROBLEM_LABELS: Partial<Record<PluginDescriptorForRenderer['status'], MessageKey>> = {
@@ -56,32 +46,16 @@ const GOES_ON: Readonly<Record<Exclude<PluginInService['state'], 'runs'>, Messag
 };
 
 @Component({
-  selector: 'app-settings-dock-widgets',
+  selector: 'app-settings-plugins',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, NgComponentOutlet, SettingsCard, SettingsPane, SettingsRow],
-  templateUrl: './settings-dock-widgets.html',
+  imports: [I18nPipe, SettingsCard, SettingsPane, SettingsRow],
+  templateUrl: './settings-plugins.html',
 })
-export class SettingsDockWidgets {
+export class SettingsPlugins {
   protected readonly settings = inject(SettingsService);
-  private readonly widgets = inject(WidgetRegistryService);
   private readonly catalog = inject(PluginCatalogService);
   private readonly dialogs = inject(ConfirmDialogService);
   private readonly i18n = inject(I18nService);
-
-  /** The small plugins' sections, drawn after the two cards. */
-  protected readonly pluginCards = inject(SettingsCategoryRegistry).pluginCards;
-
-  /** Every registered widget, with its resolved enabled state + capability labels. */
-  protected readonly rows = computed(() => {
-    const disabled = this.settings.widgetsDisabledDraft();
-    return this.widgets.widgets().map((w) => ({
-      id: w.id,
-      title: w.title,
-      removable: w.removable,
-      enabled: !disabled.has(w.id),
-      capabilities: w.capabilities.map((c) => WIDGET_CAPABILITY_LABELS[c]).join(' · '),
-    }));
-  });
 
   /** Every discovered plugin, with its live status + draft enable state. */
   protected readonly pluginRows = computed(() => {
@@ -151,10 +125,6 @@ export class SettingsDockWidgets {
     }
     const work = part.words ?? (part.work > 0 ? this.i18n.t('service_quit.message', { count: part.work }) : '');
     return work === '' ? this.i18n.t('settings.widgets.runs.service') : this.i18n.t('settings.widgets.runs.service_work', { work });
-  }
-
-  protected onToggle(id: string, enabled: boolean): void {
-    this.settings.setWidgetEnabled(id, enabled);
   }
 
   protected onPluginToggle(id: string, enabled: boolean, offByDefault = false): void {

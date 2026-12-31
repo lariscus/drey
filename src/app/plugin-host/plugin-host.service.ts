@@ -108,7 +108,7 @@ export class PluginHostService {
       this.handlePluginEvent(payload.pluginId, payload.event, payload.data),
     );
 
-    // Settings → Panels and plugins switches a plugin off through the catalog (req-606).
+    // Settings → All plugins switches a plugin off through the catalog (req-606).
     this.catalog.setStopHandler((id) => this.deactivate(id));
 
     this.synthesizeDocumentEvents();

@@ -162,8 +162,9 @@
  * 1.284 (ADR-0227): `AbilityThings.outcome`: what came of a thing the owner ordered in a chat. Once all he ordered with one message have one, Pia answers him by herself. `PluginAbilities.outcome` and `ctx.conversations.runOwn` are for the plugin that holds the conversation.
  * 1.285 (ADR-0228): a picture in an ability's answer that the model sees (`AbilityAnswer.picture`), `AbilityTool.asksItself` for a tool that asks the owner inside the answer, `AbilityCall.private`, and `DecisionCardOption.picture`: the answers of a question side by side with their pictures.
  * 1.286: `MainAppSettings.tools.templates` is gone, for a model changes a template like any note; removed under a minor as in 1.203, as only the Assistant read it.
+ * 1.287: `RailItemSpec.creates` puts an item behind the plus of the rail. A view's strips hold the icons of the panels it names, the others wait behind the strip's `⋯`, and a preset on the frame may name its own strips (`ViewPresetLayout.left`, `right`). `PluginSettingsPageContrib.placement` is gone, for every plugin's settings have a page; removed under a minor as in 1.203, as only own plugins used it.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 286 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 287 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

@@ -202,8 +202,6 @@ export class WidgetRegistryService {
         defaultFlex: contrib.defaultFlex,
         ...(typeof contrib.order === 'number' && Number.isFinite(contrib.order) ? { order: contrib.order } : {}),
         ...(contrib.flush !== undefined ? { flush: contrib.flush } : {}),
-        removable: true,
-        capabilities: [],
         ...(status !== undefined
           ? { status: (context: WidgetStatusContext) => status(context) }
           : {}),

@@ -1,6 +1,5 @@
 import { Type } from '@angular/core';
 import type { IconName } from '../icons/icon';
-import type { WidgetCapability } from '../widgets';
 import type { DockSide } from './dock.service';
 import { CalendarPanel } from './panels/calendar-panel';
 import { FilesPanel } from './panels/files-panel';
@@ -63,10 +62,6 @@ export interface WidgetDescriptor {
    * calendar's month/year dropdown IS its heading.
    */
   headerReplacesTitle?: boolean;
-  /** Can be disabled in Settings. */
-  removable: boolean;
-  /** Read surfaces it declares (descriptive; see `WidgetCapability`). */
-  capabilities: readonly WidgetCapability[];
   /** Header status value (right-aligned, dimmed); recomputed on change detection. */
   status?(context: WidgetStatusContext): string | null;
   /** `true` while the panel needs a look (SDK 1.67): the strip icon of a closed panel carries the orange LED. */
@@ -107,8 +102,6 @@ export const CORE_WIDGETS: readonly WidgetDescriptor[] = [
     defaultFlex: 250,
     contentHeight: true,
     headerReplacesTitle: true,
-    removable: true,
-    capabilities: ['active-document'],
   },
   {
     id: 'files',
@@ -119,8 +112,6 @@ export const CORE_WIDGETS: readonly WidgetDescriptor[] = [
     defaultOpen: true,
     order: 20,
     defaultFlex: 340,
-    removable: true,
-    capabilities: ['file-tree', 'active-document'],
   },
   // `tasks` and `search` were core widgets until the ADR-0044 conversions;
   // the Tasks and Tags plugins register them at bootstrap through the same
