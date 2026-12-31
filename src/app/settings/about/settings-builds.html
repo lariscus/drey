@@ -14,9 +14,11 @@
         @if (view().mode === 'stuck') {
           <p sc-desc class="sc-desc status-error">{{ 'live.stuck.line' | t: { build: trial.build } }}</p>
         }
+        @if ((view().mode === 'trial' || view().mode === 'stuck') && rejecting()) {
+          <textarea sc-desc class="builds-reason" rows="3" [attr.aria-label]="'live.reject.label' | t" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+        }
         @if (view().mode === 'trial' || view().mode === 'stuck') {
           @if (rejecting()) {
-            <textarea sc-desc class="builds-reason" rows="3" [attr.aria-label]="'live.reject.label' | t" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
             <button type="button" class="btn quiet" (click)="rejecting.set(false)">{{ 'live.reject.cancel' | t }}</button>
             <button type="button" class="btn" data-builds="confirm-reject" [disabled]="locked()" (click)="confirmReject()">{{ 'live.reject.confirm' | t }}</button>
           } @else {
@@ -74,10 +76,8 @@
         @if (row.reopened.length > 0) {
           <p sc-desc class="sc-desc">{{ 'settings.about.builds.reopened' | t: { tickets: row.reopened.join(', ') } }}</p>
         }
-        @if (row.noTicket) {
-          @for (title of row.titles; track title) {
-            <p sc-desc class="sc-desc builds-title">{{ title }}</p>
-          }
+        @for (title of row.noTicket ? row.titles : []; track title) {
+          <p sc-desc class="sc-desc builds-title">{{ title }}</p>
         }
       </app-set-row>
     }

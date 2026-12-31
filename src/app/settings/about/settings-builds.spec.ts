@@ -49,6 +49,7 @@ describe('SettingsBuilds', () => {
     expect(text()).toContain('Rejected, no ticket');
     expect(text()).toContain('ddddddddd: the board flickers');
     expect(text()).toContain('Milestone 948 - x');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.sc-ctl .sc-desc')).toBeNull(); // what is said stands under the name, not beside it
     const tryBuild = vi.spyOn(live, 'tryBuild').mockResolvedValue(undefined);
     const back = vi.spyOn(live, 'back').mockResolvedValue(undefined);
     buttons().find((b) => b.textContent?.trim() === 'Try')?.click();
@@ -68,6 +69,7 @@ describe('SettingsBuilds', () => {
     rejectButton?.click();
     fixture.detectChanges();
     const area = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>('textarea');
+    expect(area?.closest('.sc-text')).not.toBeNull();
     area!.value = 'slow';
     area!.dispatchEvent(new Event('input'));
     buttons().find((b) => b.textContent?.trim() === 'Reject and go back')?.click();
