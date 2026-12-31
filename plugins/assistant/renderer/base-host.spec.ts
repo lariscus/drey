@@ -88,30 +88,6 @@ describe('req-945 B2: the Assistant in the base host', () => {
     expect([turn.note, turn.vaults, turn.blocks?.some((block) => block.source === 'base.selection')]).toEqual([undefined, ['v1', 'v2'], false]);
   });
 
-  it('offers to build only where somebody takes orders: another conversation beside this chat is no crew', async () => {
-    const blender = { id: 'blender-bridge.scene', label: 'Blender', thread: () => ({ id: null, title: '', messages: [], busy: false }), subscribe: () => () => undefined } as unknown as ConversationTarget;
-    const alone = await start({ others: [blender] });
-    await alone.select(null);
-    await alone.ask('Build it');
-    expect(askOfTurn(alone.started[0]!.turn).crew).toBeUndefined();
-  });
-
-  it('says nothing of tickets without the plugin that has them, and hands on its sentence with it', async () => {
-    const without = await start();
-    await without.ask('Make a ticket');
-    expect(askOfTurn(without.started[0]!.turn)).not.toHaveProperty('crewAnswer');
-    const notSetUp = await start({ workAnswer: 'Start the service.' });
-    await notSetUp.ask('Make a ticket');
-    expect(askOfTurn(notSetUp.started[0]!.turn)).toMatchObject({ crew: 'absent', crewAnswer: 'Start the service.' });
-  });
-
-  it('offers to build where the crew is set up', async () => {
-    const w = await start({ crew: true, workAnswer: 'Open the panel.' });
-    await w.ask('Build it');
-    expect(askOfTurn(w.started[0]!.turn).crew).toBe('elsewhere');
-    expect(askOfTurn(w.started[0]!.turn).crewAnswer).toBe('Open the panel.');
-  });
-
   it('Stop cancels the turn and says so quietly; a failed one gives the words back with its reason in the chat', async () => {
     const w = await start();
     await w.ask('Long one');

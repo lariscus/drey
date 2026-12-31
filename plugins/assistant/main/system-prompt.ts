@@ -75,10 +75,6 @@ export interface PromptTools {
    * Web chip is off or nothing of it is switched on.
    */
   external?: { webSearch: boolean; webFetch: boolean; servers: boolean };
-  /** req-551: `crew_request` — a crew is there but not in this chat; a request for it gets the crew's own sentence. */
-  crew?: boolean;
-  /** req-684: `build` — a crew exists; "build it" starts the analysis at once. */
-  build?: boolean;
   /** `file_report`: a report is handed over, and the owner says where it goes. */
   report?: boolean;
   /** req-746: `propose_view` — the owner's composer turn, with the facts of the views the host can draw. */
@@ -191,8 +187,6 @@ function hasTools(input: SystemPromptInput): boolean {
     tools.review === true ||
     tools.tasks === true ||
     tools.templates !== undefined ||
-    tools.crew === true ||
-    tools.build === true ||
     tools.views === true ||
     tools.skillDraft === true ||
     (input.away === true && tools.question === true) ||
@@ -355,16 +349,6 @@ function toolList(input: SystemPromptInput): string {
         : `- template_list, template_read, template_write, template_delete: the owner's template library (reusable Markdown blocks). List before you create one. ${writeRule('template_write or template_delete', tools.templates.write)}`,
     );
   }
-  if (tools.crew === true) {
-    lines.push(
-      '- crew_request: tickets, runs and errands belong to the crew. For any request to create or change a ticket, start or steer a run, or run an errand, call it and give its answer to the owner word for word; the crew does the work.',
-    );
-  }
-  if (tools.build === true) {
-    lines.push(
-      '- build: when the owner asks to build or implement something (the attached note, a note they name, or a plain order in words), call it at once. The crew does the work: it starts the analysis, which only reads and ends in proposed tickets. Then say in one sentence what started, or why nothing did.',
-    );
-  }
   if (tools.views === true) {
     lines.push(
       '- propose_view: when the owner asks for a view, a layout or an arrangement of panels and documents, propose one. It shows on a card; the owner keeps it as a new view or discards it. For a change to a view that exists, propose a new one. Name panels and kinds its description lists, and files you read or found in this conversation. After a proposal, say in one sentence what it is for.',
@@ -406,7 +390,7 @@ export function systemLayers(input: SystemPromptInput): ContextLayer[] {
   return [
     // req-844: on a concept the architect speaks, so his layer comes first: his profile, the writing rule and the start
     // of a concept. The companion's layers stay out (`ChatEngine`).
-    { id: 'concept-architect', group: 'identity', text: concept ? conceptArchitect(input.tools.build === true) : '' },
+    { id: 'concept-architect', group: 'identity', text: concept ? conceptArchitect() : '' },
     { id: 'role', group: 'identity', text: role(input) },
     // req-675, req-699: the review rule rides a composer turn only — a reply is answered in its thread, not reviewed (F-2).
     // req-829: nor on a review pass — its hand-over makes each finding a suggestion, where the composer's rule says comments only.

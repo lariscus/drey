@@ -9,11 +9,11 @@ vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => '' } }));
 
 /**
  * What each tool of Pia rests on. `notes`: the right to notes, of the attached note asked first with *Read only*.
- * `comments`: beside the text, which stays as it is, so every profile may. `card`, `memory` and `plugin`: `ToolGate`. The
+ * `comments`: beside the text, which stays as it is, so every profile may. `card` and `memory`: `ToolGate`. The
  * tools of other plugins, of tool servers and of plugin folders have no names here: `callTools` holds them to `web`, to
  * their plugin and to `notes` by what they are.
  */
-const RIGHTS: Readonly<Record<string, 'reads' | 'notes' | 'comments' | 'web' | 'card' | 'memory' | 'plugin'>> = {
+const RIGHTS: Readonly<Record<string, 'reads' | 'notes' | 'comments' | 'web' | 'card' | 'memory'>> = {
   vault_list: 'reads',
   vault_search: 'reads',
   vault_read: 'reads',
@@ -57,8 +57,6 @@ const RIGHTS: Readonly<Record<string, 'reads' | 'notes' | 'comments' | 'web' | '
   memory_search: 'reads',
   remember: 'memory',
   forget: 'memory',
-  crew_request: 'plugin',
-  build: 'plugin',
   propose_view: 'card',
   question: 'card',
   open: 'reads',
@@ -85,12 +83,11 @@ describe('the right each tool of Pia rests on', () => {
 
   it('holds for the Assistant’s own: not offered without it, and not run once it is gone', () => {
     const specs = Object.keys(OWN_TOOL_GATES).map((name) => ({ name, description: '', parameters: { type: 'object' as const, properties: {} } }));
-    const missing = (notes: 'off' | 'confirm', plugin: boolean) => specs.filter((spec) => !ownTools(specs, { notes, plugin }).includes(spec)).map(({ name }) => name);
-    expect(missing('confirm', true)).toEqual([]);
-    expect(missing('off', true).sort()).toEqual(['file_report', 'skill_draft', 'template_delete', 'template_write']);
-    expect(missing('confirm', false).sort()).toEqual(['build', 'crew_request']);
-    expect(ownToolRefusal('template_write', { notes: 'off', plugin: true })).toContain('may not do this');
-    expect(ownToolRefusal('a_new_one', { notes: 'auto', plugin: true })).toContain('no tool');
-    expect(ownToolRefusal(TASKS_LIST_TOOL_NAME, { notes: 'off', plugin: false })).toBeNull();
+    const missing = (notes: 'off' | 'confirm') => specs.filter((spec) => !ownTools(specs, notes).includes(spec)).map(({ name }) => name);
+    expect(missing('confirm')).toEqual([]);
+    expect(missing('off').sort()).toEqual(['file_report', 'skill_draft', 'template_delete', 'template_write']);
+    expect(ownToolRefusal('template_write', 'off')).toContain('may not do this');
+    expect(ownToolRefusal('a_new_one', 'auto')).toContain('no tool');
+    expect(ownToolRefusal(TASKS_LIST_TOOL_NAME, 'off')).toBeNull();
   });
 });

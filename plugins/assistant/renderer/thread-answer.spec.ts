@@ -98,7 +98,6 @@ describe('the answer to his comments, sent (req-849; req-699 until then)', () =>
     });
     expect(request.reply).toContain('[thread c1] line 11');
     expect(request.reply).toContain('Robert: No, only where needed.');
-    expect(request).not.toHaveProperty('crew');
     h.answer({ kind: 'answer', text: 'Agreed, changed.' });
     expect(await answer?.done).toEqual({ text: 'Agreed, changed.', author: 'Pia' });
     expect(h.landed).toEqual(['chats/csv-new.md']);

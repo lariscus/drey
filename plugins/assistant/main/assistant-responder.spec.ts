@@ -213,8 +213,6 @@ describe('req-945: main decides what the Assistant reads — no `extra`', () => 
       review: 'HAND-OVER',
       author: 'UX review',
       answers: [{ q: 'Platform?', ticks: [0] }],
-      crew: 'absent',
-      crewAnswer: 'Start the service.',
     };
     const request = askFromTurn(turn('t', sent));
     expect(request).toEqual({
@@ -226,8 +224,6 @@ describe('req-945: main decides what the Assistant reads — no `extra`', () => 
       noteKey: 'v1::notes/a.md',
       vaultIds: ['v1', 'v2'],
       web: false,
-      crew: 'absent',
-      crewAnswer: 'Start the service.',
       reply: 'THREAD',
       review: 'HAND-OVER',
       author: 'UX review',

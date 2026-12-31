@@ -84,8 +84,3 @@ export const CONCEPT_START =
   'When the owner changes a term the concept is built on (a name, a word for a thing), search the whole note for the old term and change every place in one call (a renamed term is one change with a place each), or name what you leave and why; say in your answer that the vocabulary changed.\n' +
   'The first answer holds steps 1 to 3 and the first questions of step 4. What goes into ' +
   'the note is what the owner agreed to.';
-
-/** Step 8, for a call that can hand the concept to a crew (`build`): without one there is nothing to start. */
-export const CONCEPT_BUILD =
-  '8. Build. A part is built when the owner says "build it" or presses Build: the analysis proposes tickets that ' +
-  'wait for the owner. He starts it, and the analysis cuts the tickets.';

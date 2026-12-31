@@ -13,7 +13,6 @@ const CONFIG = { ...DEFAULT_APP_CONFIG, llm: { ...DEFAULT_APP_CONFIG.llm, enable
 
 function world(files = new Map<string, string>()) {
   const state = { reads: [] as readonly string[], fails: false, agrees: false, locked: false, during: undefined as ((options: NonNullable<ChatCallOptions>) => Promise<void>) | undefined };
-  const built: unknown[] = [];
   /** What the host was told the conversation had read, per call. */
   const told: (readonly string[])[] = [];
   const asked: unknown[] = [];
@@ -39,8 +38,6 @@ function world(files = new Map<string, string>()) {
     tasksTool: nothing,
     templateTools: nothing,
     log: nothing,
-    build: async (order: unknown) => (built.push(order), { ok: true, ticket: 'T-1', started: true }),
-    confirmCall: async (call: unknown) => (asked.push(call), state.agrees ? null : 'Error: declined'),
   } as unknown as ChatEnginePorts;
   const chat = async (_messages: unknown, options: ChatCallOptions): Promise<{ text: string }> => {
     told.push(options!.vaultToolsForeign!());
@@ -55,7 +52,7 @@ function world(files = new Map<string, string>()) {
   };
   const engine = new ChatEngine(store, () => CONFIG, chat as never, () => ({ tools: true, streaming: false, sessions: false, modelListing: false, imageAttachments: false }), ports);
   const ask = (chatPath: string | null, more: Partial<AskRequest> = {}) => engine.ask({ question: 'Hello.', note: null, extraFiles: [], images: [], chatPath, noteKey: null, vaultIds: [], web: false, ...more });
-  return { files, state, told, asked, built, ports, engine, ask, recorded: (path: string) => readChatNoteFrontmatter(files.get(path)!).readForeign };
+  return { files, state, told, asked, ports, engine, ask, recorded: (path: string) => readChatNoteFrontmatter(files.get(path)!).readForeign };
 }
 
 describe('text of his open web tabs', () => {
@@ -138,23 +135,6 @@ describe('what a chat read of text from others', () => {
     w.engine.forget(renamed.slice(0, renamed.lastIndexOf('/')));
     await w.ask(renamed);
     expect(w.told.at(-1)).toEqual([]);
-  });
-
-  it('is asked with the whole order before work goes to Crew; declined, or with nobody to ask, nothing starts', async () => {
-    const w = world();
-    const order = `Build it.\n${'x'.repeat(3000)}`;
-    const answers: string[] = [];
-    w.state.during = async (options) => void answers.push(await options.onToolCall!('build', JSON.stringify({ order })));
-    await w.ask(null, { crew: 'elsewhere' });
-    expect([w.asked, w.built]).toEqual([[], [{ kind: 'order', text: order }]]);
-    const from = { crew: 'elsewhere' as const, extraFiles: [{ path: 'mails/m.md', body: 'x', vaultId: 'v1' }] };
-    const { chatPath } = await w.ask(null, from);
-    expect(w.asked).toEqual([{ tool: 'build', args: { order }, foreign: ['Home/mails'] }]);
-    expect(answers.at(-1)).toBe('Error: declined');
-    Object.assign(w.ports, { confirmCall: undefined });
-    await w.ask(chatPath, { crew: 'elsewhere' });
-    expect(answers.at(-1)).toContain('nobody can be asked');
-    expect(w.built).toHaveLength(1);
   });
 
   it('is asked before the answer goes into a comment thread; declined, the words stay in the chat', async () => {

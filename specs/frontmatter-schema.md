@@ -284,7 +284,7 @@ assistant turn whose model reasoned openly holds that reasoning
 in a ````drey-thinking fenced block (four backticks, or one more than the longest run
 of them the thinking has on a line, so code fences inside it survive) directly under the meta comment; it is shown
 folded in the panel and, like `written`, never replayed to the
-model. An assistant turn whose `build` tool started an analysis carries
+model. An assistant turn that records a build carries
 `"build":{"ticket":"T-0142","note":"nuts.md"}` in its meta comment (`note` is
 left out for a plain order); the panel draws it as one line above the answer,
 *Analysing nuts.md · T-0142*, the ticket a link. Not replayed to the model

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OWNER_BRIEFING } from '../../../shared/owner-briefing';
 import { SENIOR_ARCHITECT_PROFILE } from '../../../shared/senior-architect';
 import { CONCEPT_ARCHITECT_LEAD, CONCEPT_ARCHITECT_REPOSITORY, conceptArchitect } from './concept-architect';
-import { CONCEPT_BUILD, CONCEPT_SKILLS, CONCEPT_START, CONCEPT_START_TITLE } from './concept-skills';
+import { CONCEPT_SKILLS, CONCEPT_START, CONCEPT_START_TITLE } from './concept-skills';
 
 describe('the architect on a concept (req-844)', () => {
   it('is the lead, the senior architect profile, the writing rule, where the agreed goes and the start of a concept, in that order', () => {
@@ -27,9 +27,8 @@ describe('the architect on a concept (req-844)', () => {
     expect(CONCEPT_ARCHITECT_REPOSITORY).toContain('only where this call reaches the repository');
   });
 
-  it('speaks of building and of tickets only in a call that can start a build', () => {
+  it('speaks of no ticket and no crew, for a guide says how a build starts', () => {
     expect(conceptArchitect()).not.toMatch(/ticket|crew|"build it"/i);
-    expect(conceptArchitect(true)).toContain(CONCEPT_BUILD);
   });
 
   it("req-806: the start of a concept, in the owner's order, one step at a time", () => {

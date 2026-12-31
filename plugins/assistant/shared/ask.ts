@@ -47,9 +47,6 @@ export interface AskFile {
  * paths: they persist as attachment links in the note and ride the call
  * as vision parts when the provider supports them.
  */
-/** Where the crew is for an ask from the model's chat (D-155): not set up, or running behind its own conversation. */
-export type AskCrew = 'absent' | 'elsewhere';
-
 /** The file a selection was made in: its path (vault-relative, or absolute outside the vaults) and its vault. */
 export interface SelectionFile {
   path: string;
@@ -120,21 +117,6 @@ export interface AskRequest {
    * the file main judged (the selection block's subject), which the chat note records (`meta.selection`).
    */
   selectionIn?: SelectionFile;
-  /**
-   * req-551, D-155: where the crew is for this ask. `absent`: the plugin is there, but its crew is not set
-   * up. `elsewhere`: the crew runs, but this chat is the model's and has no board tools; the call then
-   * carries `build` (req-684), which starts a build's analysis at once. Read in the renderer at send
-   * time; unset = no plugin takes orders, and no crew tool is attached.
-   */
-  crew?: AskCrew;
-  /**
-   * The crew's own sentence for a request this chat cannot do (`editor.workAnswer()`). With it the call carries
-   * `crew_request`, whose answer is this sentence, so a request for a ticket, a run or an errand never gets
-   * invented work.
-   */
-  crewAnswer?: string;
-  /** The plugin behind `crew` and `crewAnswer`: a profile that may not use it gets neither. */
-  crewPlugin?: string;
   /**
    * req-746: what a proposed view may name now and this window's limits (`api.ui.viewProposals.facts()`), read in
    * the renderer at send time. Present: the call carries `propose_view`, its lists filled from these. Absent = not attached.
@@ -270,7 +252,7 @@ export function parseAskPayload(payload: unknown): {
   taskId?: string;
 } {
   const shape = (payload ?? {}) as Record<string, unknown>;
-  const { question, note, extraFiles, images, chatPath, noteKey, vaultIds, web, selection, crew, crewAnswer, reply, review, author, model, taskId } = shape;
+  const { question, note, extraFiles, images, chatPath, noteKey, vaultIds, web, selection, reply, review, author, model, taskId } = shape;
   const answers = isAnswers(shape['answers']) ? parseAnswers(shape['answers']) : undefined;
   const foreign = Array.isArray(shape['foreign']) ? shape['foreign'].filter((source): source is string => typeof source === 'string' && source !== '') : [];
   const views = parseViewFacts(shape['views']);
@@ -319,9 +301,6 @@ export function parseAskPayload(payload: unknown): {
       ...(typeof shape['profile'] === 'string' && shape['profile'] !== '' ? { profile: shape['profile'] } : {}),
       ...(shape['pickedModel'] === null ? { pickedModel: null } : chosenModelOf(shape['pickedModel']) === undefined ? {} : { pickedModel: chosenModelOf(shape['pickedModel']) }),
       ...(typeof selection === 'string' && selection.trim() !== '' ? { selection } : {}),
-      ...(crew === 'absent' || crew === 'elsewhere' ? { crew } : {}),
-      ...(typeof crewAnswer === 'string' && crewAnswer.trim() !== '' ? { crewAnswer } : {}),
-      ...(typeof shape['crewPlugin'] === 'string' ? { crewPlugin: shape['crewPlugin'] } : {}),
       ...(typeof reply === 'string' && reply.trim() !== '' ? { reply } : {}),
       ...(typeof review === 'string' && review.trim() !== '' ? { review } : {}),
       ...(typeof author === 'string' && author.trim() !== '' ? { author: author.trim() } : {}),

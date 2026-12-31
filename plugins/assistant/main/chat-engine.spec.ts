@@ -5,7 +5,6 @@ import { composeLayers, OWNER_WRITING, parseLayerFile, PLAIN_WRITING } from '../
 import { VaultChatNoteStore, type ChatNoteVaultPorts } from '../../../shared/conversation/vault-store';
 import type { AskRequest } from '../shared/ask';
 import { askBlocks, askFromTurn } from '../shared/ask-turn';
-import type { BuildOutcome, BuildRequest } from './build-tool';
 import type { ViewProposal, ViewProposalFacts, ViewProposalVerdict } from '../../../shared/plugin-api';
 import type { ChatMessage, LlmCapabilities, LlmChatResult, ToolSpec } from '../../../shared/llm';
 import type { AppConfig } from '../../../shared/app-config';
@@ -68,8 +67,6 @@ const CAPS: LlmCapabilities = {
   imageAttachments: false,
 };
 
-const ELSEWHERE_SENTENCE = 'This chat cannot reach the crew.';
-const CREW_SENTENCE = 'The crew is not running; start Drey Service to do this.';
 
 function askRequest(overrides?: Partial<AskRequest>): AskRequest {
   return {
@@ -103,8 +100,6 @@ function makeHarness(overrides?: {
   chatNote?: Record<string, string>;
   /** Plays the host: what the model's tool calls do during the one call. */
   reply?: (options: { onVaultChange?: (change: NoteChange) => void; onToolCall?: (name: string, argsJson: string) => Promise<string> }) => LlmChatResult | Promise<LlmChatResult>;
-  /** Plays the renderer's desk (req-684): the `build` port. */
-  build?: (request: BuildRequest) => Promise<BuildOutcome>;
   /** Plays the host's check of a proposed view (req-746). */
   proposeView?: (proposal: ViewProposal) => Promise<ViewProposalVerdict>;
   config?: AppConfig;
@@ -143,7 +138,6 @@ function makeHarness(overrides?: {
       state.templatesCalls += 1;
       return { specs: [], names: new Set(), run: async () => '' };
     },
-    ...(overrides?.build !== undefined ? { build: overrides.build } : {}),
     ...(overrides?.proposeView !== undefined ? { proposeView: overrides.proposeView } : {}),
     ...(overrides?.toolSpecs !== undefined ? { toolSpecs: overrides.toolSpecs } : {}),
     ...(overrides?.openCommentCount !== undefined ? { openCommentCount: overrides.openCommentCount } : {}),
@@ -492,36 +486,7 @@ describe('ChatEngine — the attached note through the vault tools (milestone 78
 
 });
 
-describe('ChatEngine with no crew conversation (req-551)', () => {
-  type ToolOptions = { tools?: readonly { name: string }[]; onToolCall?: (name: string, argsJson: string) => Promise<string> };
-
-  it('attaches crew_request, names it in the prompt, and its answer is the one-sentence service message', async () => {
-    const h = makeHarness();
-    await h.engine.ask(askRequest({ question: 'Make a ticket for the CSV export', crew: 'absent', crewAnswer: CREW_SENTENCE }));
-    const options = h.calls[0].options as ToolOptions;
-    expect(options.tools?.map((tool) => tool.name)).toContain('crew_request');
-    expect(await options.onToolCall?.('crew_request', '{"request":"a ticket for the CSV export"}')).toBe(CREW_SENTENCE);
-    expect(String(h.calls[0].messages[0]?.content)).toContain('- crew_request: tickets, runs and errands belong to the crew.');
-  });
-
-  it('a notes question still runs with the other tools; with a crew conversation the tool is never attached nor named', async () => {
-    const h = makeHarness();
-    await h.engine.ask(askRequest({ question: 'What is in my daily note?' }));
-    const options = h.calls[0].options as ToolOptions;
-    expect(options.tools?.map((tool) => tool.name) ?? []).not.toContain('crew_request');
-    expect(String(h.calls[0].messages[0]?.content)).not.toContain('crew_request');
-    expect(h.tasksCalls).toBe(1);
-  });
-
-  it("with the crew running behind its own conversation, a ticket request in the model's chat gets the sentence that says where (D-155)", async () => {
-    const h = makeHarness();
-    await h.engine.ask(askRequest({ question: 'Lege drei Tickets an und starte sie', crew: 'elsewhere', crewAnswer: ELSEWHERE_SENTENCE }));
-    const options = h.calls[0].options as ToolOptions;
-    expect(options.tools?.map((tool) => tool.name)).toContain('crew_request');
-    expect(await options.onToolCall?.('crew_request', '{"request":"three tickets"}')).toBe(ELSEWHERE_SENTENCE);
-    expect(String(h.calls[0].messages[0]?.content)).toContain('the crew does the work');
-  });
-
+describe('ChatEngine -- the prompt layers', () => {
   it('req-842: the call carries the owner rule composed over his layers in place of the default', async () => {
     const plain = makeHarness();
     await plain.engine.ask(askRequest({ question: 'Hello' }));
@@ -562,97 +527,6 @@ describe('ChatEngine with no crew conversation (req-551)', () => {
     expect(plainPrompt).not.toContain(PLAIN_WRITING.text);
   });
 
-  it('req-684: with the crew elsewhere and a build port the call offers build beside crew_request and names it in the prompt', async () => {
-    const h = makeHarness({ build: async () => ({ ok: true, ticket: 'T-1', started: true }) });
-    await h.engine.ask(askRequest({ question: 'build it', crew: 'elsewhere', crewAnswer: ELSEWHERE_SENTENCE }));
-    const options = h.calls[0].options as ToolOptions;
-    expect(options.tools?.map((tool) => tool.name)).toEqual(expect.arrayContaining(['build', 'crew_request']));
-    const crewSpec = options.tools?.find((tool) => tool.name === 'crew_request') as { description?: string } | undefined;
-    expect(crewSpec?.description).not.toContain('build a concept');
-    expect(String(h.calls[0].messages[0]?.content)).toContain('- build: when the owner asks to build or implement');
-  });
-
-  it('req-684: a build call with no arguments builds the attached note; the outcome is the tool result and meta.build is persisted', async () => {
-    const seen: BuildRequest[] = [];
-    let answer = '';
-    const h = makeHarness({
-      build: async (request) => {
-        seen.push(request);
-        return { ok: true, ticket: 'T-0012', started: true };
-      },
-      reply: async (options) => {
-        answer = (await options.onToolCall?.('build', '{}')) ?? '';
-        return { text: 'Started.' };
-      },
-    });
-    const note = { path: 'concepts/nuts.md', body: '# Nuts\n', vaultId: 'test' };
-    await h.engine.ask(askRequest({ question: 'build it', note, crew: 'elsewhere', crewAnswer: ELSEWHERE_SENTENCE }));
-    expect(seen).toEqual([{ kind: 'note', vaultId: 'test', path: 'concepts/nuts.md' }]);
-    expect(answer).toContain('T-0012');
-    const persisted = [...h.files.values()].join('\n');
-    expect(persisted).toContain('"build":{"ticket":"T-0012","note":"nuts.md"}');
-  });
-
-  it('req-684: a plain order builds without a note and the persisted meta carries the ticket only', async () => {
-    const seen: BuildRequest[] = [];
-    const h = makeHarness({
-      build: async (request) => {
-        seen.push(request);
-        return { ok: true, ticket: 'T-7', started: false };
-      },
-      reply: async (options) => {
-        await options.onToolCall?.('build', '{"order":"add a CSV export"}');
-        return { text: 'Created.' };
-      },
-    });
-    await h.engine.ask(askRequest({ question: 'build a CSV export', crew: 'elsewhere', crewAnswer: ELSEWHERE_SENTENCE }));
-    expect(seen).toEqual([{ kind: 'order', text: 'add a CSV export' }]);
-    expect([...h.files.values()].join('\n')).toContain('"build":{"ticket":"T-7"}');
-  });
-
-  it('req-684: a refused build answers its sentence as an error and persists no meta.build; bad arguments never reach the desk', async () => {
-    let reached = 0;
-    let refusal = '';
-    let bad = '';
-    const h = makeHarness({
-      build: async () => {
-        reached += 1;
-        return { ok: false, sentence: 'This note is in a reference folder.' };
-      },
-      reply: async (options) => {
-        refusal = (await options.onToolCall?.('build', '{}')) ?? '';
-        bad = (await options.onToolCall?.('build', '{"note":"../x.md"}')) ?? '';
-        return { text: 'Not started.' };
-      },
-    });
-    const note = { path: 'ideas/nuts.md', body: '# Nuts\n', vaultId: 'test' };
-    await h.engine.ask(askRequest({ question: 'build it', note, crew: 'elsewhere', crewAnswer: ELSEWHERE_SENTENCE }));
-    expect(refusal).toBe('Error: This note is in a reference folder. Nothing was started.');
-    expect(bad.startsWith('Error:')).toBe(true);
-    expect(reached).toBe(1);
-    expect([...h.files.values()].join('\n')).not.toContain('"build"');
-  });
-
-  it('req-684: with the crew absent, or no build port, no build tool is offered; crew_request answers its sentence', async () => {
-    const note = { path: 'concepts/nuts.md', body: '# Nuts\n', vaultId: 'test' };
-    const absent = makeHarness({ build: async () => ({ ok: true, ticket: 'T-1', started: true }) });
-    await absent.engine.ask(askRequest({ question: 'build it', note, crew: 'absent', crewAnswer: CREW_SENTENCE }));
-    const options = absent.calls[0].options as ToolOptions;
-    expect(options.tools?.map((tool) => tool.name)).not.toContain('build');
-    expect(await options.onToolCall?.('crew_request', '{}')).toBe(CREW_SENTENCE);
-    expect(String(absent.calls[0].messages[0]?.content)).not.toContain('- build:');
-    const noPort = makeHarness();
-    await noPort.engine.ask(askRequest({ question: 'build it', note, crew: 'elsewhere', crewAnswer: ELSEWHERE_SENTENCE }));
-    const two = noPort.calls[0].options as ToolOptions;
-    expect(two.tools?.map((tool) => tool.name)).not.toContain('build');
-    expect(await two.onToolCall?.('crew_request', '{}')).toBe(ELSEWHERE_SENTENCE);
-  });
-
-  it('a provider without a tool loop gets neither the tool nor its line', async () => {
-    const h = makeHarness({ caps: { ...CAPS, tools: false } });
-    await h.engine.ask(askRequest({ crew: 'absent', crewAnswer: CREW_SENTENCE }));
-    expect(String(h.calls[0].messages[0]?.content)).not.toContain('crew_request');
-  });
 });
 
 describe('ChatEngine -- propose_view (req-746)', () => {

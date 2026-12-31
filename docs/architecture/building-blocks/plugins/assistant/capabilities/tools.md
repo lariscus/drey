@@ -44,8 +44,6 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
 | `open` | [opens](#opening-what-you-ask-to-see) a file, a chat, a panel, a view or a settings page at once, and what a plugin adds | in an answer to your own message in the chat panel, not on the phone |
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
-| `build` | hands a note or an order to Crew | in the chat panel, while somebody takes orders. Crew says whether it does (`editor.takesOrders`); another conversation in the panel, such as Blender's, does not count |
-| `crew_request` | tells you in a fixed sentence where tickets are made | in the chat panel, while Crew is there. The sentence is Crew's (`editor.workAnswer`); without Crew the model hears nothing of tickets |
 | `owner_skill_read` | reads the text of one of your [skills](#skills) in use, three at most for one answer | in the chat panel and in an errand, while a skill is in use |
 | `skill_draft` | makes the draft of a new skill and opens it | in the chat panel, unless writing is switched off |
 | `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
@@ -56,7 +54,7 @@ Other plugins can add [abilities](#abilities), and groups of tools (`Conversatio
 
 **An open drawing goes along by its name.** When the draw.io editor is in front, its file is what your message is about, as an open note is. Its text never goes along where the model can read it with a tool, and a rewrite of that text in an answer is not offered as a change. A drawing in a `.png` is not attached this way, because a picture is no text.
 
-**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them changes or makes a drawing. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
+**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them changes or makes a drawing. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view` or the web.
 
 Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and no tool for Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
 
@@ -287,7 +285,7 @@ What the model has read, it can write somewhere else. So a bound chat gets less,
 
 ### After it has read text from others
 
-A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change except the result of an [errand](../../../../capabilities/errands.md) at its own place is asked, templates and answers written into a comment thread included, and so is an order to Crew (`build`), which you see as a whole. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
+A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change except the result of an [errand](../../../../capabilities/errands.md) at its own place is asked, templates and answers written into a comment thread included. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
 
 ## Rules for changes
 
@@ -295,7 +293,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 |---|---|---|
 | **A vault tool keeps its name.** A tool of a plugin under the name of a vault tool is not offered, and the log says so. | It would answer past the check of the private folders. | `plugin-context.spec.ts` |
 | **Only what was offered runs.** Every call goes through `callTools`. | A model that guesses a name could write, although writing is off. | `plugin-context.spec.ts`, `tool-loop.spec.ts` |
-| **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web, `chat-engine-leak.spec.ts` for `build`, `plugin-context.spec.ts` for groups of other plugins |
+| **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web, `plugin-context.spec.ts` for groups of other plugins |
 | **A bound chat asks before it writes outside private folders.** | The text would lie open in another note. | `write-asks.spec.ts` for notes, `template-tools.spec.ts` for templates |
 | **A chat that read text from others asks before every change.** | A page could change your notes. | `foreign-text.spec.ts` for the note tools and groups, `foreign-reads.spec.ts` for the chat and templates |
 | **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts`, `template-tools.spec.ts` |

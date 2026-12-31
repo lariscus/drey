@@ -26,7 +26,7 @@ import type {
 } from '../../../shared/llm';
 import { isUnasked } from '../../../shared/conversation';
 import { LearnedWindows, PICTURE_TOKENS, againOf, calledToolsOf, manifestFor, manifestUsageOf, partialOf, windowExceeded } from '../../../shared/llm';
-import { accessReach, nobodyToAsk, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
+import { accessReach, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
 import { connectionKey } from '../../../shared/config/connection-key';
 import { isLocalEndpoint } from '../../../shared/config/local-endpoint';
 import type {
@@ -37,7 +37,7 @@ import type {
   ThingRef,
 } from '../../../shared/conversation';
 import { seedIdentity } from '../../../packages/companion/src';
-import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, SKILL_AWAY_KEY, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
+import { BOUND_KEY, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, SKILL_AWAY_KEY, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
 import { SKILL_DRAFT_TOOL, type SkillDraftTool } from './skill-draft-tool.js';
 import { SKILL_READ_TOOL, TurnSkills, isSkillNote, pickedSkills, skillsBlock, skillsOfLastQuestion } from './turn-skills.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
@@ -48,9 +48,8 @@ import { foreignOf, judgeOne, nameJudge, type ReadJudge } from './replay-access.
 import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
 import { pickPreviewStyle } from '../../../shared/text-diff';
 import { isPdfPath, PDF_NAMED } from '../../../shared/pdf-text';
-import { ownToolRefusal, ownTools, type RightsNow } from './own-tools.js';
-import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
-import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
+import { ownToolRefusal, ownTools } from './own-tools.js';
+
 import { isHisOwn, type Opener } from './open-tool.js';
 import { OPEN_TOOL_NAME } from '../shared/open.js';
 import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
@@ -77,7 +76,6 @@ import type { AskRequest, AssistantOutcome } from '../shared/ask';
 import { MAX_WITH_SCANS, quoteSelection } from '../shared/ask.js';
 import { extractDocumentFence } from '../shared/document-fence';
 import {
-  ChatBuildMeta,
   ChatViewMeta,
   ChatNoteAttachment,
   ChatNoteFrontmatter,
@@ -222,8 +220,6 @@ export type TurnAccess = () => Promise<VaultAccess | undefined>;
 export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, WaitingBesidePorts {
   /** req-874: the base's title service (`ctx.conversations.titles`); absent = the chat keeps its first-question title. */
   titles?: ConversationTitles;
-  /** Whether the profile of the turn may use what a plugin adds; absent: all. */
-  mayUse?(pluginId: string): boolean;
   /** The assistant's name in force; absent = the shipped one. */
   assistantName?(): string;
   /**
@@ -285,12 +281,6 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
    * asked; `read.foreign` (ADR-0152): after text from others every one is.
    */
   templateTools(access: TurnAccess, onPrivate: () => Promise<void>, mayReadPrivate: boolean, read: { readonly bound: () => boolean; readonly foreign: ForeignTurn }): TemplateTools | null;
-  /**
-   * req-684: the `build` tool's work — the attached or named note, or a plain order, handed to the crew
-   * through the desk (the renderer's hand-over seam, the bar's very Build). Absent = the tool is never
-   * attached; it is attached only while a crew exists (`crew: 'elsewhere'`, ADR-0071).
-   */
-  build?(request: BuildRequest, signal?: AbortSignal): Promise<BuildOutcome>;
   /** ADR-0208: Pia's memory (`ctx.memory`) and the workspace a turn runs in. Absent: a chat remembers nothing. */
   readonly memory?: MemoryPort;
   /** Where a report may be filed (`ctx.vault.filing`). Absent: `file_report` is never attached, and a report stays in the chat. */
@@ -350,8 +340,7 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   promptLayers?(): Promise<readonly ComposedPrompt[]>;
   /** ADR-0152: the marked folders whose prompt files ride along with the message (`prompt-sources.ts`). */
   promptSources?(message: string, layers: readonly ComposedPrompt[]): Promise<readonly string[]>;
-  /** ADR-0152: asks the owner for a call of the Assistant's own (`ctx.llm.confirmCall`); absent: nobody can be asked. */
-  confirmCall?(call: { readonly tool: string; readonly args: Readonly<Record<string, unknown>>; readonly foreign: readonly string[]; readonly signal?: AbortSignal }): Promise<string | null>;
+
   /**
    * req-654a: how many comment threads on the attached note are open (SDK 1.105
    * `ctx.vault.openCommentCount`). Absent: the open comments do not ride the turn.
@@ -928,16 +917,6 @@ export class ChatEngine {
       noNotes || errand !== null || !groups.templates.enabled || !activeInScope ? null : this.ports.templateTools(turnAccess, notePrivate, local, { bound: boundNow, foreign });
     const skillDraft = !canCall || noNotes || errand !== null || unreadable || groups.vault.write === 'off' ? null : (this.ports.skillDraft?.(turnAccess, local, { bound: boundNow, foreign }) ?? null);
     const skillOpen = action === 'ask' && note !== null && (await isSkillNote(this.ports.skills, note, local));
-    // req-551: a request for a ticket, a run or an errand reaches crew_request, whose answer is the crew's own
-    // sentence for it. Without a crew plugin there is no sentence, and neither the tool nor its line.
-    // req-684: where a crew exists, "build it" reaches the `build` tool, which starts the analysis at once
-    // (no card, no question: it changes nothing) — the attached note, a note the owner names, or a plain order.
-    const rightsNow = (): RightsNow => ({ notes: this.getConfig().tools.vault.write, plugin: request.crewPlugin === undefined || this.ports.mayUse?.(request.crewPlugin) !== false });
-    const crewUsable = rightsNow().plugin;
-    const crewSentence = canCall && errand === null && crewUsable ? request.crewAnswer : undefined;
-    const buildPort = canCall && errand === null && crewUsable && request.crew === 'elsewhere' ? this.ports.build : undefined;
-    let buildStarted: ChatBuildMeta | undefined;
-    const attachedNote = note !== null && typeof note.vaultId === 'string' ? { vaultId: note.vaultId, path: note.path } : null;
     const promptMode = answerOnly ? 'answer' : 'ask';
     // req-746: Pia proposes a view on a card. The lists she may name are this call's: the renderer's facts and the
     // files of this conversation; a composer turn only — a reply in a thread proposes nothing.
@@ -991,8 +970,6 @@ export class ChatEngine {
               : {}),
             ...(tasksTool !== null ? { tasks: true } : {}),
             ...(templateTools !== null ? { templates: { write: templateRule(groups) } } : {}),
-            ...(crewSentence !== undefined ? { crew: true } : {}),
-            ...(buildPort !== undefined ? { build: true } : {}),
             ...(viewSpec !== null ? { views: true } : {}),
             ...(questionTool !== null ? { question: true } : {}),
             ...(reports !== null ? { report: true } : {}),
@@ -1127,19 +1104,15 @@ export class ChatEngine {
       // ADR-0175: a comment may ask for a tag or a task too; a review pass changes neither.
       ...(withTools && action !== 'review' ? { guides: true as const } : {}),
       ...(withTools && abilities !== null ? { abilities } : {}),
-      // req-677, D-155: crew_request's sentence ends the turn word for word — the model gets no round to add promises.
-      ...(withTools && crewSentence !== undefined ? { finalTools: [CREW_REQUEST_TOOL_NAME] } : {}),
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || opensIn !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
+        : tasksTool !== null || templateTools !== null || viewSpec !== null || opensIn !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
             ? {
                 tools: [
                   ...ownTools([
                     ...(templateTools !== null ? templateTools.specs : []),
                     ...(tasksTool !== null ? [tasksTool.spec] : []),
-                    ...(crewSentence !== undefined ? [crewRequestSpec(buildPort !== undefined)] : []),
-                    ...(buildPort !== undefined ? [BUILD_SPEC] : []),
                     ...(viewSpec !== null ? [viewSpec] : []),
                     ...(opensIn !== null ? [opensIn.opener.spec()] : []),
                     ...(questionTool !== null ? [QUESTION_SPEC] : []),
@@ -1148,11 +1121,11 @@ export class ChatEngine {
                     ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
                     ...(skills.lines.length > 0 ? [skills.spec] : []),
                     ...(skillDraft !== null ? [skillDraft.spec] : []),
-                  ], rightsNow()),
+                  ], this.getConfig().tools.vault.write),
                   ...companionTools,
                 ],
                 onToolCall: async (name: string, argsJson: string, signal?: AbortSignal) => {
-                  const refused = companionTools.some((tool) => tool.name === name) ? null : ownToolRefusal(name, rightsNow());
+                  const refused = companionTools.some((tool) => tool.name === name) ? null : ownToolRefusal(name, this.getConfig().tools.vault.write);
                   if (refused !== null) {
                     return refused;
                   }
@@ -1167,28 +1140,6 @@ export class ChatEngine {
                       callVaults.workedIn(own);
                     }
                     return templateTools.run(name, argsJson, signal);
-                  }
-                  if (crewSentence !== undefined && name === CREW_REQUEST_TOOL_NAME) {
-                    return Promise.resolve(crewSentence);
-                  }
-                  if (buildPort !== undefined && name === BUILD_TOOL_NAME) {
-                    // Point 9: nothing of a bound conversation is handed to the crew.
-                    if (boundNow()) {
-                      return Promise.resolve(BUILD_BOUND);
-                    }
-                    const asked = buildRequestOf(argsJson, attachedNote);
-                    if (typeof asked === 'string') {
-                      return Promise.resolve(asked);
-                    }
-                    // ADR-0152: a text from others may have dictated the order; he sees all of it before Crew does.
-                    const refused = await this.refusedBuild(asked, foreign.sources(), signal);
-                    if (refused !== null) {
-                      return refused;
-                    }
-                    return buildPort(asked, signal).then((outcome) => {
-                      buildStarted = outcome.ok ? buildMetaOf(asked, outcome) : buildStarted;
-                      return buildResultText(asked, outcome);
-                    });
                   }
                   if (viewPort !== undefined && name === PROPOSE_VIEW_TOOL_NAME) {
                     const asked = viewAskOf(argsJson, seenFiles);
@@ -1445,12 +1396,6 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       throw new Error('The model returned no message content.');
     }
 
-    // req-677, D-155: a turn that called crew_request answers with its sentence and nothing else (the loop
-    // ends on it; this holds it for a provider that ran the call without the loop's final-tool rule).
-    const crewCalled = crewSentence !== undefined && calledToolsOf(result.toolTrace).includes(CREW_REQUEST_TOOL_NAME);
-    if (crewCalled) {
-      result = { ...result, text: crewSentence ?? result.text };
-    }
     const modelCalledTasks = (result.toolTrace ?? []).some(
       (message) =>
         message.role === 'assistant' &&
@@ -1587,7 +1532,6 @@ ${openCommentsBlock(noteFile.path, openComments)}`
           : {}),
         ...(result.truncated === true ? { truncated: true as const } : {}),
         ...(result.contextFull === true ? { contextFull: true as const } : {}),
-        ...(buildStarted !== undefined ? { build: buildStarted } : {}),
         ...(viewProposed !== undefined ? { view: viewProposed } : {}),
         ...questions.meta(),
         ...(needsWeb && webMissing() ? { needsWeb: true as const } : {}),
@@ -1689,15 +1633,6 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       this.ports.log?.(`the skills were not read: ${String(error)}`, 'warn');
       return [];
     })) ?? [];
-  }
-
-  /** Null: the build may start; else the refusal the model reads. */
-  private async refusedBuild(asked: BuildRequest, foreign: readonly string[], signal: AbortSignal | undefined): Promise<string | null> {
-    if (foreign.length === 0) {
-      return null;
-    }
-    const args = asked.kind === 'order' ? { order: asked.text } : { note: asked.path };
-    return this.ports.confirmCall?.({ tool: BUILD_TOOL_NAME, args, foreign, ...(signal === undefined ? {} : { signal }) }) ?? nobodyToAsk(foreign);
   }
 
   /** What a chat read so far, for a text of it that becomes a note: its reader, *Private* folders, text from others. */

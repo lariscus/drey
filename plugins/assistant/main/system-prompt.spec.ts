@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OWNER_RULE_ONLY, PLAIN_WRITING } from '../../../shared/owner-briefing';
 import { REVIEW_HANDOVER_LEAD } from '../shared/review-handover';
 import { ASK_ANSWER_SYSTEM, ASK_SYSTEM, REVIEW_SYSTEM, askToolsSystem } from './ask-prompts';
-import { CONCEPT_BUILD, CONCEPT_SKILLS, CONCEPT_START, CONCEPT_START_TITLE } from '../shared/concept-skills';
+import { CONCEPT_SKILLS, CONCEPT_START, CONCEPT_START_TITLE } from '../shared/concept-skills';
 import { conceptArchitect } from '../shared/concept-architect';
 import { SENIOR_ARCHITECT_PROFILE } from '../../../shared/senior-architect';
 import { NOTE_DIAGRAM_RULE, NOTE_REVIEW_COMMENT_RULE, NOTE_REVIEW_RULE } from './note-voice';
@@ -72,8 +72,6 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     const text = prompt({ concept: true });
 
     expect(text).toContain(conceptArchitect());
-    expect(text).not.toContain(CONCEPT_BUILD);
-    expect(prompt({ concept: true, tools: { build: true } })).toContain(CONCEPT_BUILD);
     expect(text.startsWith('## The architect')).toBe(true);
     expect(text).toContain(SENIOR_ARCHITECT_PROFILE);
     for (const skill of CONCEPT_SKILLS.slice(1)) {
@@ -92,10 +90,10 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
   });
 
   it('req-806: the start of a concept rides after the profile and the writing rule, in the owner\'s order, and never on a review pass', () => {
-    const text = prompt({ concept: true, tools: { build: true } });
+    const text = prompt({ concept: true });
     expect(text).toContain(`### ${CONCEPT_START_TITLE}`);
     expect(text.indexOf(`### ${CONCEPT_START_TITLE}`)).toBeGreaterThan(text.indexOf(SENIOR_ARCHITECT_PROFILE));
-    const steps = ['1. The idea.', '2. What exists.', '3. Build or install.', '4. What is open.', '5. The frame.', '6. The way.', '7. The concept.', '8. Build.'];
+    const steps = ['1. The idea.', '2. What exists.', '3. Build or install.', '4. What is open.', '5. The frame.', '6. The way.', '7. The concept.'];
     for (const [index, step] of steps.entries()) {
       expect(text).toContain(step);
       if (index > 0) {
@@ -369,12 +367,6 @@ describe('req-611 — the repository tools', () => {
     const withRepos = prompt({ tools: { repos: true } });
     expect(withRepos).toContain(REPO_LINE);
     expect(withRepos).toContain(TOOL_RULES);
-  });
-
-  it('req-684: names the build tool only when it is attached', () => {
-    expect(prompt({ tools: { crew: true, build: true } })).toContain('- build: when the owner asks to build or implement something');
-    expect(prompt({ tools: { crew: true } })).not.toContain('- build:');
-    expect(prompt({ tools: { build: true } })).toContain('You can call these tools');
   });
 
   it('req-746: names propose_view only when it is attached, and says she changes no view that exists', () => {

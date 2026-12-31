@@ -7,7 +7,7 @@
  * failed or was cut from the note leaves it.
  * What a turn carries and what its earlier turns carried is judged at the read point by real path (`ReadJudge`).
  */
-import { HAND_OVER_BOUND, OWN_TABS_SOURCE, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
+import { OWN_TABS_SOURCE, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
 import type { AskRequest } from '../shared/ask';
 import type { ChatNoteAttachment, ChatNoteTurn, ChatNoteView } from '../shared/chat-note.js';
 import type { ErrandRefusalKey } from './errand-turn';
@@ -32,9 +32,6 @@ export const SKILL_AWAY_KEY = 'assistant.ask.skill_away';
 
 /** The catalog keys a turn is refused with before anything is sent. */
 export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY | typeof SKILL_AWAY_KEY | ErrandRefusalKey;
-
-/** Point 9 of the access review: the refusal of `build` in a bound conversation — to the model (Pia's too). */
-export const BUILD_BOUND = HAND_OVER_BOUND;
 
 /** M3: the refusal of a web or MCP call in a bound conversation — to the model. */
 export const EXTERNAL_BOUND =

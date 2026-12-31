@@ -31,7 +31,7 @@ export function registerReview(api: DreyPluginApi, landed: (chatPath: string) =>
       const open = api.documents.list().find((doc) => doc.vaultId === vaultId && doc.path === path);
       return open !== undefined && open.kind === 'text' ? { path: open.path, body: open.buffer, vaultId } : null;
     },
-    // No `crew`, no `views`: a review pass starts no build, no crew request and proposes no view.
+    // No `views`: a review pass proposes no view.
     ask: (request, taskId) => turns.ask(request, taskId),
     cancel: (taskId) => turns.cancel(taskId),
     afterWriteReason: (failed) => afterWriteReason(failed, (key, params) => api.i18n.t(key, params)),

@@ -1,6 +1,4 @@
 import type { ToolSpec } from '../../../shared/llm';
-import { BUILD_TOOL_NAME } from './build-tool.js';
-import { CREW_REQUEST_TOOL_NAME } from './crew-tool.js';
 import { FORGET_TOOL, MEMORY_SEARCH_TOOL, REMEMBER_TOOL } from './memory-tools.js';
 import { NEEDS_WEB_TOOL_NAME } from './needs-web-tool.js';
 import { QUESTION_TOOL_NAME } from './question-tool.js';
@@ -14,9 +12,9 @@ import { PROPOSE_VIEW_TOOL_NAME } from './view-tool.js';
 /**
  * What a tool of the Assistant's own rests on. `reads`: it changes nothing. `card`: it puts something before the owner, and
  * his click does it. `memory`: the memory is one for all profiles, and he sees each line with Undo. `notes`: the right to
- * notes. `plugin`: the plugin behind it.
+ * notes.
  */
-export type ToolGate = 'reads' | 'card' | 'memory' | 'notes' | 'plugin';
+export type ToolGate = 'reads' | 'card' | 'memory' | 'notes';
 
 /** One without a row is not offered and does not run. */
 export const OWN_TOOL_GATES: Readonly<Record<string, ToolGate>> = {
@@ -25,8 +23,6 @@ export const OWN_TOOL_GATES: Readonly<Record<string, ToolGate>> = {
   template_read: 'reads',
   template_write: 'notes',
   template_delete: 'notes',
-  [CREW_REQUEST_TOOL_NAME]: 'plugin',
-  [BUILD_TOOL_NAME]: 'plugin',
   [PROPOSE_VIEW_TOOL_NAME]: 'card',
   [QUESTION_TOOL_NAME]: 'card',
   [OPEN_TOOL_NAME]: 'reads',
@@ -39,20 +35,16 @@ export const OWN_TOOL_GATES: Readonly<Record<string, ToolGate>> = {
   [NEEDS_WEB_TOOL_NAME]: 'reads',
 };
 
-export interface RightsNow {
-  readonly notes: 'off' | 'confirm' | 'auto';
-  /** Whether the profile may use the plugin behind `build` and `crew_request`. */
-  readonly plugin: boolean;
-}
+/** The right to notes as it is now. */
+type NotesNow = 'off' | 'confirm' | 'auto';
 
 /** Why a tool does not run with the rights as they are now; null: it may. */
-export function ownToolRefusal(name: string, { notes, plugin }: RightsNow): string | null {
+export function ownToolRefusal(name: string, notes: NotesNow): string | null {
   const gate = Object.hasOwn(OWN_TOOL_GATES, name) ? OWN_TOOL_GATES[name] : undefined;
   if (gate === undefined) {
     return `Error: there is no tool "${name}" in this call.`;
   }
-  const closed = (gate === 'notes' && notes === 'off') || (gate === 'plugin' && !plugin);
-  return closed ? `Error: the profile that answers may not do this, so ${name} does not run. Nothing was changed. Say what is left to do.` : null;
+  return gate === 'notes' && notes === 'off' ? `Error: the profile that answers may not do this, so ${name} does not run. Nothing was changed. Say what is left to do.` : null;
 }
 
-export const ownTools = (specs: readonly ToolSpec[], rights: RightsNow): readonly ToolSpec[] => specs.filter(({ name }) => ownToolRefusal(name, rights) === null);
+export const ownTools = (specs: readonly ToolSpec[], notes: NotesNow): readonly ToolSpec[] => specs.filter(({ name }) => ownToolRefusal(name, notes) === null);

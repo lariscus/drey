@@ -43,7 +43,6 @@ import { SentBook } from './sent-book';
 import { AssistantPromptLayers } from './assistant-prompt-layers';
 import { promptSources } from './prompt-sources';
 import { ensureLayerFile } from './ensure-layer-file';
-import { BuildRelay } from './build-tool';
 import { Opener, OpenRelay } from './open-tool';
 import { ViewRelay } from './view-tool';
 import { WindowCalls } from './window-calls';
@@ -256,8 +255,6 @@ const plugin: MainPluginModule = {
       handleReports((channel, run) => ctx.ipc.handle(channel, run), reports);
     }
 
-    // req-684: a `build` call goes to the renderer (`chat:build`), its outcome comes back (`chat:buildResult`).
-    const buildRelay = new BuildRelay((call) => ctx.ipc.emit('chat:build', call));
     // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
     const pictureCalls = new WindowCalls<boolean>('picture', false);
     // ADR-0223: an answer to her questions given in a window beside the chat goes out through a window's own turn.
@@ -358,7 +355,6 @@ const plugin: MainPluginModule = {
         // req-581: Pia's layers through the SDK's companion seam (the tickets plugin's provider), the
         // tools a call offers as the host merges them, and the note turns' manifests on this machine.
         companion: () => ctx.companion.layersProvider(),
-        mayUse: (pluginId) => ctx.conversations.mayUse(pluginId),
         assistantName: () => ctx.i18n.t('assistant.speaker.assistant'),
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
@@ -399,7 +395,6 @@ const plugin: MainPluginModule = {
             message,
             layers,
           ),
-        confirmCall: (call) => ctx.llm.confirmCall(call),
         log: (message, level) => ctx.log(message, level),
         // ADR-0141: an earlier turn's file, judged first (`judgeRead`), is read in the vault it was judged in — no other.
         readVaultText: (path, vaultId) => ctx.vault.read(path, vaultId === null ? undefined : { vaultId }).catch(() => null),
@@ -484,8 +479,6 @@ const plugin: MainPluginModule = {
         // name in the tool descriptions.
         // The conversation binding: a turn refused before anything is sent fails with the catalog's sentence.
         sentence: (key) => ctx.i18n.t(key),
-        // req-684: the `build` tool's work is the desk's — the renderer's hand-over seam runs the bar's Build.
-        build: (request, signal) => buildRelay.request(request, signal),
         proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
         opener: new Opener({ abilities: ctx.abilities, window: openRelay, workspaceId: turnWorkspace, line: (name) => ctx.i18n.t('assistant.open.line', { name }) }),
         skillDraft: (access, mayReadPrivate, read) => skillDraftOf(ctx, { access, mayReadPrivate, ...read }),
@@ -549,7 +542,6 @@ const plugin: MainPluginModule = {
       return provider.setDone(task as SdkTaskRecord, done);
     });
 
-    ctx.ipc.handle('chat:buildResult', (payload) => buildRelay.settle(payload));
     // ADR-0177: what the owner said on the card of a page that waits; false: it waits no more.
     ctx.ipc.handle('chat:pageAnswer', (payload) => {
       const { need, answer } = (payload ?? {}) as { need?: unknown; answer?: unknown };
@@ -573,7 +565,6 @@ const plugin: MainPluginModule = {
     // The window keeps the id it gets back and sends it with each of his messages.
     ctx.ipc.handle('chat:windowStarted', (_payload, windowId) => {
       openRelay.windowStarted();
-      buildRelay.windowStarted();
       viewRelay.windowStarted();
       pictureCalls.windowStarted();
       deskAnswers.windowStarted();

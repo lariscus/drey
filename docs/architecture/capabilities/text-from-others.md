@@ -94,7 +94,7 @@ A call that you declined or that Drey refused brought nothing and names no sourc
 | **Every new tool that brings text from outside names its source.** | The change after it would not be asked. | `foreign-text.spec.ts` for today's kinds. No test finds a new one |
 | **The caller keeps the sources beyond the request.** | The page is sent again with the next message. | `foreign-reads.spec.ts` for the Assistant |
 | **No text goes on before its source is recorded.** | After a restart nobody would ask any more. | `foreign-reads.spec.ts`, `foreign-text.spec.ts` |
-| **A tool of a plugin that acts outside the vault asks too.** | A page could have written the order. | `foreign-reads.spec.ts` for `build`, `tool-runner.spec.ts` for Blender. No test finds a new one |
+| **A tool of a plugin that acts outside the vault asks too.** | A page could have written the order. | `tool-runner.spec.ts` for Blender. No test finds a new one |
 | **After the answer the file is compared again.** | What you typed while the question stood would be lost. | `vault-tools.spec.ts`, `foreign-reads.spec.ts` for templates |
 | **A report's card holds only for the sources it named.** | A click would allow text the card did not speak of. | `report-filing.spec.ts`, `note-filing.spec.ts` |
 | **No note tool changes the marks.** | A page could have its own mark taken off. | `foreign-asks.spec.ts` |
