@@ -8,6 +8,7 @@ import { activeLlm } from '../../shared/config/plugin-model';
 import { AWAY_ASKS, resultCharsFor, type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
 import { attachmentPath } from '../../shared/conversation';
+import { ATTACHMENTS_DIR } from '../../shared/asset-name';
 import { isPdfPath } from '../../shared/pdf-text';
 import { LookRoom } from '../../shared/pictures';
 import { DEFAULT_CHATS_DIR } from '../../shared/structural-folders';
@@ -278,11 +279,11 @@ export const GROUP_BOUND =
 /** All that a message from a page outside Drey may do with a file (ADR-0215): read the PDF that came with it. */
 const AWAY_TOOLS: ReadonlySet<string> = new Set(['vault_read', 'vault_look']);
 
-/** Of the files a caller names for such a message, the PDFs that lie with the chats: what a page sends is kept there. */
+/** Of the files a caller names for such a message, the PDFs beside a chat: what a page sends is kept there. */
 function awayFiles(files: VaultCallOptions['files'], vaults: readonly { readonly id: string; readonly chatsDir?: string }[]): NonNullable<VaultCallOptions['files']> {
   return (files ?? []).filter(({ vaultId, path }) => {
     const vault = vaults.find(({ id }) => id === vaultId);
-    return vault !== undefined && isPdfPath(path) && attachmentPath(path) === path && path.startsWith(`${vault.chatsDir ?? DEFAULT_CHATS_DIR}/attachments/`);
+    return vault !== undefined && isPdfPath(path) && attachmentPath(path) === path && path.startsWith(`${vault.chatsDir ?? DEFAULT_CHATS_DIR}/`) && path.split('/').at(-2) === ATTACHMENTS_DIR;
   });
 }
 
