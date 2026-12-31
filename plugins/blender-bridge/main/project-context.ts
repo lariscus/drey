@@ -29,6 +29,13 @@ export interface ReadVerdict {
   readonly foreign?: string;
 }
 
+/** The same on the scene open in Blender. `files`: what its file is in the folders Drey knows; one place, or more where they lie in each other. */
+export interface SceneVerdict {
+  readonly closed: boolean;
+  readonly private: boolean;
+  readonly files: readonly Pick<VaultFile, 'vaultId' | 'path'>[];
+}
+
 /** The project as one turn's connection may read it: the defaults when the file is closed to it. */
 export interface TurnProject {
   readonly project: ProjectFile;
@@ -105,6 +112,23 @@ export class ProjectContext {
       () => verdict,
       () => ({ closed: `Error: ${file} has more than one name on disk (a hard link), so its other names cannot be checked against the access lists. It is not read.`, private: false }),
     );
+  }
+
+  /**
+   * The verdict on the scene open in Blender, by where its file lies: what a model hears and sees of the scene is that
+   * file's. One that lies in no folder of Drey's, or was never saved, is open.
+   */
+  async judgeScene(blend: string, mayReadPrivate: boolean): Promise<SceneVerdict> {
+    const vaults = blend === '' ? [] : await this.ctx.vault.listAllVaults().catch(() => null);
+    if (vaults === null) {
+      return { closed: true, private: false, files: [] };
+    }
+    const files = vaults.flatMap(({ id, path: root }) => {
+      const at = path.relative(root, blend);
+      return at === '' || at.startsWith('..') || path.isAbsolute(at) ? [] : [{ vaultId: id, path: at.split(path.sep).join('/') }];
+    });
+    const verdicts = await Promise.all(files.map((file) => this.judge(file, mayReadPrivate)));
+    return { closed: verdicts.some(({ closed }) => closed !== null), private: verdicts.some((verdict) => verdict.private), files };
   }
 
   /** The project file for a turn on such a connection. */

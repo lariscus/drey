@@ -141,44 +141,6 @@
   outline-offset: 2px;
 }
 
-/* The strip pinned above Pia's thread. */
-.bb-pinned:empty {
-  display: none;
-}
-
-.bb-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-2);
-  font-size: var(--fs-text);
-}
-
-.bb-thumb {
-  width: 132px;
-  flex: none;
-  height: auto;
-  border-radius: var(--radius-card);
-  background: var(--fill);
-}
-
-.bb-strip-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.bb-drop {
-  margin: var(--space-2) var(--space-3);
-  padding: var(--space-4);
-  border: 1px dashed var(--accent);
-  border-radius: var(--radius-card);
-  background: var(--accent-surface);
-  color: var(--accent-fg);
-  font-size: var(--fs-text);
-  text-align: center;
-}
-
 /* The approval dialog: the host's .plugin-modal box, 560 px wide. */
 .plugin-modal.bb-approval {
   width: 560px;

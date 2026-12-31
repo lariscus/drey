@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { cancelledError, isAbortError } from '../../../shared/abort';
-import { HAND_OVER_BOUND } from '../../../shared/vault-tools';
 import { ApprovalPolicy, type ApprovalAnswer } from '../shared/approvals';
 import { DEFAULT_PROJECT } from '../shared/project-file';
 import type { ApprovedCode } from '../shared/python-instance';
@@ -15,7 +14,6 @@ const OPEN: ReadVerdict = { closed: null, private: false };
 function rig(answer: ApprovalAnswer = 'always') {
   const world = {
     instance: 'first',
-    holdsPrivate: false,
     current: true,
     whileLooking: (): void => undefined,
     vaultId: 'v1',
@@ -28,15 +26,13 @@ function rig(answer: ApprovalAnswer = 'always') {
     set: [] as unknown[],
     ran: [] as ApprovedCode[],
     imported: [] as [string, boolean][],
-    tickets: 0,
     judged: [] as [string, string, boolean][],
     bound: 0,
     whileAsking: (): void => undefined,
   };
   const blender = {
     address: 'localhost:9876',
-    instance: async () => ({ id: world.instance, version: '5.3.0', private: world.holdsPrivate }),
-    holdsPrivate: async () => world.holdsPrivate,
+    instance: async () => ({ id: world.instance, version: '5.3.0', file: '', private: false }),
     look: async () => (world.whileLooking(), new Uint8Array([1])),
     runApproved: async (code: ApprovedCode) => {
       if (code.instance !== world.instance) {
@@ -61,7 +57,6 @@ function rig(answer: ApprovalAnswer = 'always') {
       world.whileAsking();
       return world.answer;
     },
-    makeTicket: async () => (world.tickets++, true),
     announce: () => undefined,
     privateAsks: async () => false,
     confirmPrivate: async () => true,
@@ -196,22 +191,16 @@ describe('ToolRunner: text from others (ADR-0152)', () => {
     expect(read).toEqual([['Notes/downloads']]);
   });
 
-  it('asks with the whole text before work goes to Crew and before a property changes; declined, nothing happens', async () => {
+  it('asks with the whole call before a property changes; declined, nothing happens', async () => {
     const { world, call } = rig();
     const after = { foreign: ['example.org'] };
-    const ticket = { title: 'T', plan: 'Do it', deliverables: 'A chair' };
     world.refusal = 'Error: declined';
-    expect(await call('blender_make_ticket', ticket, after)).toBe('Error: declined');
     expect(await call('blender_set_prop', { name: 'height', value: 2 }, after)).toBe('Error: declined');
-    expect([world.tickets, world.set]).toEqual([0, []]);
-    expect(world.confirmed).toEqual([
-      { tool: 'blender_make_ticket', args: { title: 'T', description: 'Do it\n\n### Deliverables\n\nA chair', picture: 'none' }, foreign: ['example.org'] },
-      { tool: 'blender_set_prop', args: { scene: 'Room', name: 'height', value: 2 }, foreign: ['example.org'] },
-    ]);
+    expect(world.set).toEqual([]);
+    expect(world.confirmed).toEqual([{ tool: 'blender_set_prop', args: { scene: 'Room', name: 'height', value: 2 }, foreign: ['example.org'] }]);
     world.refusal = null;
-    await call('blender_make_ticket', ticket, after);
     await call('blender_set_prop', { name: 'height', value: 2 });
-    expect([world.tickets, world.set, world.confirmed.length]).toEqual([1, [2], 3]);
+    expect([world.set, world.confirmed.length]).toEqual([[2], 1]);
   });
 });
 
@@ -228,25 +217,9 @@ describe('ToolRunner: what is Private is marked where it goes', () => {
     expect(world.ran.map((code) => code.private)).toEqual([false, true, true, true]);
     expect(world.imported.map(([, isPrivate]) => isPrivate)).toEqual([false, true]);
   });
-
-  it('on a picture of such a Blender or of a bound conversation, and no ticket takes it', async () => {
-    const { world, images, call } = rig();
-    const ticket = (over?: Partial<ToolCaller>): Promise<string> => call('blender_make_ticket', { title: 'T', plan: 'P' }, over);
-    await call('blender_look');
-    expect(images.current?.private).toBe(false);
-    expect(await ticket()).toMatch(/was handed to the Crew plugin/);
-    expect(await ticket({ bound: true })).toBe(HAND_OVER_BOUND);
-    await call('blender_look', {}, { bound: true });
-    expect(images.current?.private).toBe(true);
-    world.holdsPrivate = true;
-    await call('blender_look');
-    expect(images.current?.private).toBe(true);
-    expect(await ticket()).toBe(HAND_OVER_BOUND);
-    expect(world.tickets).toBe(1);
-  });
 });
 
-describe('ToolRunner: a call of a conversation that ended', () => {
+describe('ToolRunner: a call of an answer that was stopped', () => {
   it('leaves no picture, and runs nothing though the owner still allows it', async () => {
     const { world, images, call, execute, script } = rig('once');
     world.whileLooking = () => void (world.current = false);
@@ -266,11 +239,10 @@ describe('ToolRunner: Stop ends the question of a call', () => {
   function waiting(privateAsks: boolean) {
     const until = (signal?: AbortSignal): Promise<never> => new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(cancelledError()), { once: true }));
     const done: string[] = [];
-    const blender = { address: 'a', instance: async () => ({ id: 'i', version: '5' }), holdsPrivate: async () => false, props: async () => ({ scene: 'Room', props: [{ name: 'height', type: 'float' }] }), setProp: async () => void done.push('set'), runApproved: async () => void done.push('ran'), render: async () => void done.push('rendered') } as unknown as BlenderService;
+    const blender = { address: 'a', instance: async () => ({ id: 'i', version: '5' }), props: async () => ({ scene: 'Room', props: [{ name: 'height', type: 'float' }] }), setProp: async () => void done.push('set'), runApproved: async () => void done.push('ran'), render: async () => void done.push('rendered') } as unknown as BlenderService;
     const project = { proofTarget: () => ({ vaultId: 'v1', path: 'r.png', absolute: 'C:/r.png' }) } as unknown as ProjectContext;
     const runner = new ToolRunner(blender, project, new ImageStore(), new ApprovalPolicy(), {
       ask: (_question, signal) => until(signal),
-      makeTicket: async () => (done.push('ticket'), true),
       announce: () => undefined,
       privateAsks: async () => privateAsks,
       confirmPrivate: (_file, signal) => until(signal),

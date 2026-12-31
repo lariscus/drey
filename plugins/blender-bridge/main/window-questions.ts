@@ -1,5 +1,5 @@
 /**
- * The questions the main side puts to the window (an approval, a ticket hand-over), answered by id. No time limit: a
+ * The questions the main side puts to the window (an approval), answered by id. No time limit: a
  * question the owner can see waits for him (ADR-0014). One he can no longer see (the window closed, reloaded or
  * crashed, or the plugin stopped in it) is answered with null at once, which every caller reads as refused, so no
  * turn waits for an answer that cannot come. One whose turn was stopped goes out of the window and rejects as the

@@ -8,13 +8,11 @@ import { makeTranslate } from './i18n';
 import { registerPropsPanel } from './props-panel';
 import { registerSettingsPage } from './settings-page';
 import { BridgeState } from './state';
-import { registerTarget } from './target';
-import { handOverTicket } from './ticket';
 
 /**
- * The Blender plugin (req-638): two panels, Blender as a conversation
- * target, the approval before Python runs, the ticket hand-over, the Files
- * rows and Settings → Blender. Every call goes through the plugin's main
+ * The Blender plugin (req-638): two panels, the approval before Python
+ * runs, the Files rows and Settings → Blender. Pia works in it from every
+ * chat, through the main side (`main/blender-ability.ts`). Every call goes through the plugin's main
  * side; this side is plain DOM.
  */
 let teardown: (() => void)[] = [];
@@ -25,17 +23,16 @@ const plugin: PluginRendererModule = {
     const bridge = makeBridge(api);
     const state = new BridgeState(bridge);
     state.start();
-    const panel = registerBlenderPanel(api, t, state);
+    const panel = registerBlenderPanel(api, t, bridge, state);
     teardown = [
       () => state.dispose(),
       panel.unregister,
       panel.dispose,
       registerPropsPanel(api, t, state),
-      registerTarget(api, t, bridge, state),
       registerFilesMenu(api, t, bridge),
       registerSettingsPage(api, t, bridge, state),
       registerApprovals(api, t, bridge),
-      bridge.on('ticket', (request) => handOverTicket(api, bridge, request)),
+      bridge.on('showPanel', () => api.ui.revealWidget('blender')),
       () => void bridge.call('windowGone').catch(() => undefined),
     ];
     void bridge.call('windowReady').catch(() => undefined);

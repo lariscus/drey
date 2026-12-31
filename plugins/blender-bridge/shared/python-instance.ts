@@ -12,8 +12,8 @@ const MARK_PRIVATE = ["if ARGS['private']:", '    import sys', `    sys.${PRIVAT
 
 /**
  * Which running Blender answers: an id this program leaves in the process the first time it runs there, so a Blender
- * started again has another one; its version for the question the owner is asked; and whether it holds something of a
- * *Private* folder.
+ * started again has another one; its version for the question the owner is asked; the file open in it; and whether it
+ * holds something of a *Private* folder.
  */
 export function instanceProgram(): string {
   return program(
@@ -22,7 +22,7 @@ export function instanceProgram(): string {
       'import sys, uuid',
       `if not hasattr(sys, '${ID}'):`,
       `    sys.${ID} = uuid.uuid4().hex`,
-      `RESULT = {'id': sys.${ID}, 'version': bpy.app.version_string, 'private': getattr(sys, '${PRIVATE}', False)}`,
+      `RESULT = {'id': sys.${ID}, 'version': bpy.app.version_string, 'file': bpy.data.filepath, 'private': getattr(sys, '${PRIVATE}', False)}`,
     ].join('\n'),
   );
 }

@@ -1,6 +1,6 @@
 // i18n: catalog
 /**
- * What both panels and the conversation target share: the connection's
+ * What both panels share: the connection's
  * status, the newest picture and the scene's properties, fed by the plugin's
  * events and by the panels' own refreshes.
  */

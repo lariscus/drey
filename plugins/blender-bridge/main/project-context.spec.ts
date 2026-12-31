@@ -16,7 +16,7 @@ afterEach(() => rmSync(vault, { recursive: true, force: true }));
 async function context(judgeRead: MainPluginContext['vault']['judgeRead'], landingOf: MainPluginContext['vault']['landingOf'] = async (file) => file): Promise<ProjectContext> {
   const ctx = {
     config: { get: async () => undefined },
-    vault: { listVaults: async () => [{ id: 'v1', active: true }], resolveAssetPath: (file: string) => path.join(vault, file), judgeRead, landingOf },
+    vault: { listVaults: async () => [{ id: 'v1', active: true }], listAllVaults: async () => [{ id: 'v1', path: vault }, { id: 'v2', path: path.join(vault, 'sub') }], resolveAssetPath: (file: string) => path.join(vault, file), judgeRead, landingOf },
     log: () => undefined,
   } as unknown as MainPluginContext;
   const project = new ProjectContext(ctx);
@@ -50,5 +50,22 @@ describe('ProjectContext: the project file for a turn', () => {
     expect(await linked.projectFor(true)).toMatchObject({ project: { body: '' }, closed: true });
     expect((await linked.judge({ vaultId: 'v1', path: 'a.py' }, true)).closed).toMatch(/^Error: a\.py has more than one name on disk/);
     expect((await (await context(open)).projectFor(true)).closed).toBe(false);
+  });
+});
+
+describe('ProjectContext: the scene open in Blender', () => {
+  it('is what its file is, in every folder it lies in', async () => {
+    const asked: string[] = [];
+    const project = await context(async (file, { vaultId }) => (asked.push(`${vaultId}:${file}`), { closed: null, private: vaultId === 'v2' }));
+    expect(await project.judgeScene(path.join(vault, 'sub', 'flat.blend'), true)).toEqual({ closed: false, private: true, files: [{ vaultId: 'v1', path: 'sub/flat.blend' }, { vaultId: 'v2', path: 'flat.blend' }] });
+    expect(asked).toEqual(['v1:sub/flat.blend', 'v2:flat.blend']);
+    expect((await (await context(async () => ({ closed: 'Error: private.', private: false }))).judgeScene(path.join(vault, 'flat.blend'), false)).closed).toBe(true);
+  });
+
+  it('is open when it was never saved, or lies in no folder of the owner\'s', async () => {
+    const project = await context(() => Promise.reject(new Error('not asked')));
+    for (const blend of ['', path.join(os.tmpdir(), 'elsewhere.blend')]) {
+      expect(await project.judgeScene(blend, false)).toEqual({ closed: false, private: false, files: [] });
+    }
   });
 });

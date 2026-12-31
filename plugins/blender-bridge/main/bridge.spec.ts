@@ -37,7 +37,7 @@ function rig(answer: unknown) {
   const caller = { bound: false, mayReadPrivate: true, project: DEFAULT_PROJECT, readPrivate: () => undefined, current: () => true };
   const execute = (bound = false): Promise<string> => bridge.runner.run('blender_execute', { code: 'x = 1' }, { ...caller, bound });
   const script = (): Promise<string> => bridge.runner.run('blender_run_script', { path: 'a.py' }, caller);
-  return { asked, execute, script, bridge };
+  return { asked, execute, script };
 }
 
 describe('BlenderBridge: an answer counts only for a question that offers it', () => {
@@ -54,29 +54,5 @@ describe('BlenderBridge: an answer counts only for a question that offers it', (
     const { execute, script } = rig(answer);
     expect(await execute()).toMatch(/^Error: the owner declined/);
     expect(await script()).toMatch(/^Error: the owner declined/);
-  });
-});
-
-describe('BlenderBridge: only a picture meant for the question goes to Pia', () => {
-  const panelRig = () => {
-    const { bridge } = rig('deny');
-    Object.assign(bridge.blender, { look: async () => new Uint8Array([1]), holdsPrivate: async () => false });
-    return bridge;
-  };
-
-  it('a picture the panel takes is shown and is not one for Pia', async () => {
-    const bridge = panelRig();
-    expect(await bridge.look()).toMatchObject({ source: 'viewport', unsent: false });
-    expect(bridge.images.unsent).toBeNull();
-  });
-
-  it('a dropped screenshot still waits after the next live picture, and the strip still names it', async () => {
-    const bridge = panelRig();
-    bridge.dropPicture('BBBB', 'image/png');
-    const view = await bridge.look();
-    expect(view).toMatchObject({ source: 'viewport', unsent: false, waiting: { source: 'dropped', unsent: true } });
-    expect(bridge.images.unsent?.base64).toBe('BBBB');
-    bridge.images.markSent();
-    expect(await bridge.look()).not.toHaveProperty('waiting');
   });
 });
