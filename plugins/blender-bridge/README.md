@@ -111,4 +111,4 @@ node plugins/blender-bridge/tools/pack.mjs <out-folder>
 Compress-Archive -Path <out-folder>\* -DestinationPath blender-bridge.zip
 ```
 
-Install it with *Settings → All plugins → Install from file…*, restart, then switch it on in the same list.
+Install it with *Settings → All plugins → From file…*, restart, then switch it on in the same list.

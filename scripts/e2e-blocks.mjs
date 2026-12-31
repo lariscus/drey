@@ -98,6 +98,7 @@ export const E2E_BLOCKS = {
   'mermaid.spec.ts': ['base'],
   'missing-folder.spec.ts': ['base'],
   'new-plugin.spec.ts': ['base'],
+  'offered-plugins.spec.ts': ['base'],
   'open-replaces.spec.ts': ['base'],
   'outcome-inks.spec.ts': ['plugin:assistant', 'base'],
   'pane-dock.spec.ts': ['base', 'plugin:assistant'],

@@ -81,6 +81,10 @@ for notes, plus any other folders you want beside it.
 Drey then shows today's [daily note](#5-daily-notes-and-quick-capture) with the
 cursor under the time: you can write at once, and `Ctrl+S` saves.
 
+If your Git has access to the plugins of Lariscus, they stand below the two
+buttons, each with *Install*. You can also install them later, in
+[*All plugins*](#settings-panels-plugins).
+
 As long as there is no workspace, everything that needs one, such as `Ctrl+N`
 or a click on a day, opens the same dialog. Later you make more workspaces with
 *File → New workspace…*. For a plugin of your own there is
@@ -2216,7 +2220,14 @@ One switch for every plugin. A plugin that is off has no panel, no command and n
 settings page. After a change, Drey asks you to restart. If a plugin could not be
 loaded, its row says why.
 
-*Install…* adds a plugin from a file. A plugin is a program that runs with your
+**From Lariscus** lists the plugins of the maker of Drey. *Install* fetches one and
+installs it, *Cancel* stops. It runs after a restart. When there is a newer version, the
+row has *Update*; the settings and data of the plugin stay. The card is there if
+[Git](https://git-scm.com) is installed and signed in at GitHub with an account that has
+access to these plugins. Drey does not ask you to sign in. Without a connection it shows
+only the ones you have installed.
+
+*From file…* adds a plugin from a file. A plugin is a program that runs with your
 rights: install only what you trust.
 
 A plugin can hand Drey another plugin to install. Drey then asks you, names the
@@ -2238,7 +2249,7 @@ three commands for a [terminal](#16-terminal-and-web-browser) in that folder:
 | --- | --- |
 | `npm run try` | opens a Drey of its own with the plugin; yours is not touched |
 | `npm run check` | checks the code, builds the plugin and runs its tests |
-| `npm run package` | writes the file for *Install…* |
+| `npm run package` | writes the file for *From file…* |
 
 Git has to be installed. Node comes with the build tools if the computer has none.
 
@@ -2355,8 +2366,9 @@ to the model you chose, as if you had typed it.
 
 ### About and updates {#settings-about}
 
-- **Check for updates on start** asks GitHub for the newest version. Nothing
-  about you or your notes is sent. Downloading and installing always wait for
+- **Check for updates on start** asks GitHub for the newest version, and with your
+  Git for the plugins [*From Lariscus*](#settings-panels-plugins). Nothing about your
+  notes is sent. Downloading and installing always wait for
   your click.
 - **Versions** says what Drey looks for. *Stable* gets finished releases.
   *Development* gets the newest state of Drey, which is tested less. With *Stable*

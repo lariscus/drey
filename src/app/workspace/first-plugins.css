@@ -1,0 +1,4 @@
+:host {
+  width: min(560px, 100%);
+  margin-top: var(--space-7);
+}

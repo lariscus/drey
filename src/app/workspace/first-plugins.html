@@ -1,0 +1,15 @@
+@if (rows().length) {
+  <app-set-card [title]="'settings.offered.title' | t" section="offered">
+    @for (row of rows(); track row.id) {
+      <app-set-row [label]="row.name">
+        <p sc-desc class="sc-desc" [class.status-error]="row.line.error">{{ row.waits ? ('settings.offered.restart' | t) : row.line.text }}</p>
+        <span class="badge plugin-status">{{ row.line.version }}</span>
+        @if (row.waits) {
+          <button type="button" class="ghost" (click)="catalog.relaunchApp()">{{ 'settings.widgets.restart_now' | t }}</button>
+        } @else if (row.line.press; as press) {
+          <button type="button" class="ghost sc-steady" [attr.data-offer]="row.id" [disabled]="press.disabled" [title]="press.title" (click)="press.act === 'cancel' ? offers.cancel() : offers.install(row.id)">{{ press.label }}</button>
+        }
+      </app-set-row>
+    }
+  </app-set-card>
+}

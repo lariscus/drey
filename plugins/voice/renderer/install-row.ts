@@ -16,7 +16,7 @@ export function installRow(api: DreyPluginApi, card: Card, spec: { readonly labe
   const text = row.element.querySelector<HTMLElement>('.sc-desc')!;
   const bar = document.createElement('div');
   const fill = document.createElement('span');
-  bar.className = 'voice-bar';
+  bar.className = 'sc-bar';
   bar.append(fill);
   text.after(bar);
   const buttons = ['', ''].map((label) => row.button({ label, onClick: () => undefined }));

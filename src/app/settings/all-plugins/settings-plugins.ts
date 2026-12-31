@@ -1,14 +1,16 @@
 // i18n: catalog
 import type { MessageKey } from '../../../../shared/i18n';
-import type { PluginInService } from '../../../../shared/ipc-api';
-import { pluginEnabled, type PluginDescriptorForRenderer } from '../../../../shared/plugin-api/renderer';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { I18nPipe, I18nService } from '../../i18n';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
+import { OfferedPluginsService } from '../../services/offered-plugins.service';
 import { PluginCatalogService } from '../../services/plugin-catalog.service';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
 import { SettingsPane } from '../settings-pane/settings-pane';
+import type { OfferPress } from './offer-line';
+import { PluginRowsService } from './plugin-rows.service';
 
 /**
  * "All plugins" settings category: switch a plugin (ADR-0044) on or off. A disabled plugin is never discovered
@@ -21,80 +23,36 @@ import { SettingsPane } from '../settings-pane/settings-pane';
  * While something of a switched-off plugin still runs, the line of its description says what, and why.
  * A plugin that did not come with Drey says its version, for it is updated on its own.
  *
- * Local plugin packages: "Install from file…" picks a .zip,
+ * The publisher's own plugins stand in a card of their own (ADR-0233): offered, or installed with their switch.
+ *
+ * Local plugin packages: "From file…" picks a .zip,
  * main validates + installs it under `<userData>/plugins/`, "Remove"
  * deletes a user-installed one. Both apply on the next start — the offer
  * to relaunch rides the shared in-renderer dialog.
  */
-/** The states the switch cannot show, and the catalog key of their mark. */
-const PROBLEM_LABELS: Partial<Record<PluginDescriptorForRenderer['status'], MessageKey>> = {
-  failed: 'settings.widgets.status.failed',
-  incompatible: 'settings.widgets.status.incompatible',
-};
-
-/** The catalog key of the mark on a plugin of the development folder. */
-const DEVELOPMENT_LABELS: Readonly<Record<'adds' | 'replaces', MessageKey>> = {
-  adds: 'settings.widgets.development',
-  replaces: 'settings.widgets.development_replaces',
-};
-
-/** Why the part of a switched-off plugin goes on in Drey Service. */
-const GOES_ON: Readonly<Record<Exclude<PluginInService['state'], 'runs'>, MessageKey>> = {
-  used: 'settings.widgets.runs.used',
-  kept: 'settings.widgets.runs.kept',
-  left: 'settings.widgets.runs.left',
-};
-
 @Component({
   selector: 'app-settings-plugins',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, SettingsCard, SettingsPane, SettingsRow],
+  imports: [I18nPipe, NgTemplateOutlet, SettingsCard, SettingsPane, SettingsRow],
   templateUrl: './settings-plugins.html',
 })
 export class SettingsPlugins {
-  protected readonly settings = inject(SettingsService);
+  private readonly settings = inject(SettingsService);
+  private readonly offers = inject(OfferedPluginsService);
+  protected readonly rows = inject(PluginRowsService);
   private readonly catalog = inject(PluginCatalogService);
   private readonly dialogs = inject(ConfirmDialogService);
   private readonly i18n = inject(I18nService);
 
-  /** Every discovered plugin, with its live status + draft enable state. */
-  protected readonly pluginRows = computed(() => {
-    const disabled = this.settings.pluginsDisabledDraft();
-    const enabled = this.settings.pluginsEnabledDraft();
-    const inService = new Map(this.catalog.inService().map((one) => [one.pluginId, one]));
-    return this.catalog.plugins().map((p) => {
-      const on = pluginEnabled(p.manifest, { disabled: [...disabled], enabled: [...enabled] });
-      return {
-        id: p.id,
-        name: p.name,
-        description: p.description ?? '',
-        stillRuns: on ? '' : this.stillRuns(p, inService.get(p.id)),
-        // The line of a plugin that is off is there before Drey knows what to say in it.
-        keepsLine: !on && p.manifest.main !== undefined,
-        // What is not installed cannot be removed: a shipped plugin, and one of the development folder.
-        removable: !p.builtin && p.development === undefined,
-        version: p.builtin ? '' : this.versionOf(p.version, p.manifest.build?.commit),
-        developmentFolder: p.development?.folder,
-        developmentLabel: DEVELOPMENT_LABELS[p.development?.replacesBuiltin === true ? 'replaces' : 'adds'],
-        status: p.status,
-        error: p.error ?? '',
-        problem: PROBLEM_LABELS[p.status],
-        offByDefault: p.manifest.defaultEnabled === false,
-        enabled: on,
-        // req-606: the switch says what the next start does; until then the row says so.
-        pending: this.catalog.needsRestart(p.id, on),
-      };
-    });
-  });
+  /** A plugin of the card *From Lariscus* waits for a restart: the line stands at the top, above that card. */
+  protected readonly restartAtTop = computed(() => this.rows.offered().some((row) => row.pending));
 
-  /** A package was installed or removed, or a plugin switched (req-606) — the next start applies it. */
-  protected readonly restartPending = computed(
-    () => this.catalog.pluginChangePending() || this.pluginRows().some((row) => row.pending),
-  );
+  /** A package was installed or removed, or a plugin switched (req-606): the next start applies it. */
+  protected readonly restartBelow = computed(() => !this.restartAtTop() && (this.catalog.pluginChangePending() || this.rows.others().some((row) => row.pending)));
 
-  /** Which sentence the restart callout says: a package change, or only switched plugins. */
+  /** Which sentence the restart line says: a package change, or only switched plugins. */
   protected readonly restartMessage = computed<MessageKey>(() =>
-    this.catalog.pluginChangePending()
+    this.catalog.pluginChangePending() || this.offers.view().plugins.some((plugin) => plugin.waits)
       ? 'settings.widgets.restart_pending'
       : 'settings.widgets.restart_toggle',
   );
@@ -102,29 +60,18 @@ export class SettingsPlugins {
   /** Guards against stacking native pick dialogs on a double click. */
   protected readonly installBusy = signal(false);
 
-  /** The version of a plugin that did not come with Drey, with the commit its package was built from when it says one. */
-  private versionOf(version: string, commit: string | undefined): string {
-    return commit === undefined ? version : this.i18n.t('settings.widgets.version_build', { version, commit });
-  }
-
   constructor() {
     void this.catalog.lookInService();
     void this.catalog.lookForChanges();
+    this.offers.look();
   }
 
-  /** What of a switched-off plugin still runs; empty when nothing does. */
-  private stillRuns(plugin: PluginDescriptorForRenderer, part: PluginInService | undefined): string {
-    if (part !== undefined && part.state !== 'runs') {
-      return this.i18n.t(GOES_ON[part.state]);
+  protected onOffer(id: string, act: OfferPress['act']): void {
+    if (act === 'cancel') {
+      this.offers.cancel();
+    } else {
+      this.offers.install(id);
     }
-    if (plugin.status !== 'active' || plugin.manifest.main === undefined) {
-      return '';
-    }
-    if (part === undefined) {
-      return this.i18n.t('settings.widgets.runs.drey');
-    }
-    const work = part.words ?? (part.work > 0 ? this.i18n.t('service_quit.message', { count: part.work }) : '');
-    return work === '' ? this.i18n.t('settings.widgets.runs.service') : this.i18n.t('settings.widgets.runs.service_work', { work });
   }
 
   protected onPluginToggle(id: string, enabled: boolean, offByDefault = false): void {
@@ -181,6 +128,7 @@ export class SettingsPlugins {
       });
       return;
     }
+    void this.offers.refresh();
     await this.offerRestart(this.i18n.t('settings.widgets.removed', { name }));
   }
 

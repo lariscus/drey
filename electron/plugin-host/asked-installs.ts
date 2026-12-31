@@ -1,7 +1,6 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import type { InstalledPlugin, MainPluginContext, PluginInstallAnswer, PluginManifest } from '../../shared/plugin-api';
 import { i18n } from '../../shared/i18n';
+import { installedManifest } from './installed-manifest';
 import type { PluginDialogs } from './plugin-dialogs';
 import type { PluginInstaller } from './plugin-installer';
 
@@ -78,15 +77,7 @@ export class AskedInstalls {
   }
 
   private onDisk(id: string): Pick<PluginManifest, 'name' | 'version'> | null {
-    if (path.basename(id) !== id) {
-      return null;
-    }
-    try {
-      const { name, version } = JSON.parse(fs.readFileSync(path.join(this.deps.userRoot, id, 'plugin.json'), 'utf8')) as Partial<PluginManifest>;
-      return typeof name === 'string' && typeof version === 'string' ? { name, version } : null;
-    } catch {
-      return null;
-    }
+    return installedManifest(this.deps.userRoot, id);
   }
 }
 

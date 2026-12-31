@@ -43,9 +43,10 @@
 <text x="121.6" y="436" font-size="13" text-anchor="middle" fill="#52606D">finds and checks</text>
 <text x="121.6" y="454" font-size="13" text-anchor="middle" fill="#52606D">plugin folders</text>
 <rect x="219.2" y="382" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="304.8" y="418" font-size="15" text-anchor="middle" font-weight="600">PluginInstaller etc.</text>
-<text x="304.8" y="436" font-size="13" text-anchor="middle" fill="#52606D">packages, and projects</text>
-<text x="304.8" y="454" font-size="13" text-anchor="middle" fill="#52606D">of new plugins</text>
+<text x="304.8" y="409" font-size="15" text-anchor="middle" font-weight="600">PluginInstaller etc.</text>
+<text x="304.8" y="427" font-size="13" text-anchor="middle" fill="#52606D">packages, projects,</text>
+<text x="304.8" y="445" font-size="13" text-anchor="middle" fill="#52606D">what the publisher</text>
+<text x="304.8" y="463" font-size="13" text-anchor="middle" fill="#52606D">offers</text>
 <rect x="402.4" y="382" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="488" y="409" font-size="15" text-anchor="middle" font-weight="600">PluginHost</text>
 <text x="488" y="427" font-size="13" text-anchor="middle" fill="#52606D">starts plugins,</text>

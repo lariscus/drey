@@ -293,6 +293,12 @@ export const IPC_CHANNELS = {
   pluginInstallPackage: 'plugin:install-package',
   pluginUninstall: 'plugin:uninstall',
   pluginChangePending: 'plugin:change-pending',
+  // The publisher's own plugins (ADR-0233): the window names an id, never an address or a file.
+  offeredPluginsGet: 'offered-plugins:get',
+  offeredPluginsLook: 'offered-plugins:look',
+  offeredPluginsInstall: 'offered-plugins:install',
+  offeredPluginsCancel: 'offered-plugins:cancel',
+  offeredPluginsChanged: 'offered-plugins:changed', // push main -> renderer
   newPluginLook: 'new-plugin:look',
   newPluginCreate: 'new-plugin:create',
   newPluginStop: 'new-plugin:stop',

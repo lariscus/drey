@@ -77,7 +77,8 @@ For developers: [architecture](docs/architecture/README.md),
 Your notes are files on your computer. These things can leave it:
 
 - **Update check.** At the start Drey asks GitHub for the newest version. It sends no
-  notes, no settings and no id.
+  notes, no settings and no id. With it, your Git asks GitHub for the list of the
+  publisher's own plugins, with the account it is signed in with. One switch turns both off.
 - **Pictures from the web.** A note that shows one requests it from that server.
 - **Maps.** A map in a note comes from OpenStreetMap, which sees the area you look at.
   It loads after a click, or always if you set that.

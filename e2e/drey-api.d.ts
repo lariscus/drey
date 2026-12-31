@@ -61,6 +61,7 @@ interface DreyApiForE2E {
   uninstallPlugin(pluginId: string): Promise<Record<string, unknown>>;
   listAgentPlugins(): Promise<readonly unknown[]>;
   listMemory(): Promise<readonly { readonly about: string; readonly lines: readonly { readonly text: string }[] }[]>;
+  lookForOfferedPlugins(): Promise<void>;
   listPlugins(): Promise<
     Array<{
       id: string;

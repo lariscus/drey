@@ -53,9 +53,7 @@ test.describe('switching a plugin off (req-606)', () => {
     await page.locator('#plugin-sample').click();
 
     // The row and the callout say the rest waits for the next start.
-    await expect(page.locator('app-set-row', { has: page.locator('#plugin-sample') }).locator('[data-plugin-pending]')).toHaveText(
-      'Takes effect after restart',
-    );
+    await expect(page.locator('app-set-row', { has: page.locator('#plugin-sample') }).locator('[data-plugin-pending]')).toHaveText('After restart');
     await expect(page.locator('[data-plugin-restart-hint]')).toBeVisible();
 
     // Its settings page is gone already.

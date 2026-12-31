@@ -132,6 +132,7 @@ if (fs.existsSync(asarPath)) {
   check('asar: playwright-core', ['lib/coreBundle.js', 'lib/utilsBundle.js', 'LICENSE', 'NOTICE'].every((file) => listed.includes(`node_modules/playwright-core/${file}`)));
   check('asar: playwright-core without its viewer and tools', !listed.some((p) => /^node_modules\/playwright-core\/(lib\/(vite|tools)|bin|types)\//.test(p)));
   check('asar: no sites of a test', !listed.includes('dist-electron/electron/web-tabs/test-sites.js'));
+  check('asar: no plugin list of a test', !listed.includes('dist-electron/electron/offered-plugins/test-list.js'));
   // The in-app user manual (Help menu): markdown + at least one screenshot
   // in the packaged renderer output.
   check(

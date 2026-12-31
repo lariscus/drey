@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { I18nPipe } from '../i18n';
+import { FirstPlugins } from './first-plugins';
 import { WorkspaceService } from './workspace.service';
 
 /**
@@ -9,7 +10,8 @@ import { WorkspaceService } from './workspace.service';
 @Component({
   selector: 'app-no-document',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe],
+  imports: [FirstPlugins, I18nPipe],
+  host: { '[class.first]': 'ws.missing()' },
   template: `
     @if (ws.missing()) {
       <p class="need">{{ 'workspace.first.need' | t }}</p>
@@ -17,6 +19,7 @@ import { WorkspaceService } from './workspace.service';
         <button type="button" class="btn primary" data-action="first-folder" (click)="ws.createInExisting()">{{ 'workspace.first.choose' | t }}</button>
         <button type="button" class="btn" data-action="first-new" (click)="ws.creating.set(true)">{{ 'workspace.first.new' | t }}</button>
       </div>
+      <app-first-plugins />
     } @else {
       <p>{{ 'workspace.nothing_open' | t }}</p>
     }

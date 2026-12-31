@@ -110,6 +110,8 @@ files:
   - '!**/node_modules/playwright-core/cli.js'
   # The sites a test serves itself under invented names: a shipped Drey has no such file.
   - '!dist-electron/electron/web-tabs/test-sites.js'
+  # The list of plugins a test serves itself, for the same reason.
+  - '!dist-electron/electron/offered-plugins/test-list.js'
   # The reader of code: electron-builder leaves every `.d.ts` out of the main file set, and the
   # reader needs those of the language. It stays last: an entry with `from` ends the list above,
   # and an exclusion after it no longer holds for the files before it.

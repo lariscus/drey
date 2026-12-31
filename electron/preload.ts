@@ -50,6 +50,7 @@ import {
   PluginIpcEventPayload,
   PluginInstallResult,
   NewPluginLook,
+  OfferedPluginsView,
   NewPluginProgress,
   NewPluginResult,
   PluginInService,
@@ -589,6 +590,15 @@ const dreyApi: DreyApi = {
   uninstallPlugin: (pluginId: string): Promise<PluginUninstallResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.pluginUninstall, pluginId),
   isPluginChangePending: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.pluginChangePending),
+  getOfferedPlugins: (): Promise<OfferedPluginsView> => ipcRenderer.invoke(IPC_CHANNELS.offeredPluginsGet),
+  lookForOfferedPlugins: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.offeredPluginsLook),
+  installOfferedPlugin: (id: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.offeredPluginsInstall, id),
+  cancelOfferedPlugin: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.offeredPluginsCancel),
+  onOfferedPluginsChanged: (listener: (view: OfferedPluginsView) => void): (() => void) => {
+    const wrapped = (_event: IpcRendererEvent, view: OfferedPluginsView): void => listener(view);
+    ipcRenderer.on(IPC_CHANNELS.offeredPluginsChanged, wrapped);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.offeredPluginsChanged, wrapped);
+  },
   lookAtNewPlugin: (name: string, parent: string | null): Promise<NewPluginLook> => ipcRenderer.invoke(IPC_CHANNELS.newPluginLook, name, parent),
   createPlugin: (name: string, parent: string | null): Promise<NewPluginResult> => ipcRenderer.invoke(IPC_CHANNELS.newPluginCreate, name, parent),
   stopNewPlugin: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.newPluginStop),

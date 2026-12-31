@@ -11,6 +11,7 @@ describe('the last steps of Drey', () => {
       mcpHttp: { stop: step('mcp server') },
       mcpClients: { dispose: step('mcp clients') },
       plantuml: { dispose: step('plantuml') },
+      offeredPlugins: { plugins: { close: step('plugin list') } },
       vaultWatcher: { stop: step('watcher') },
       pluginHost: { runWillQuitHooks: step('quit hooks'), deactivateAll: () => (steps.push('plugins'), new Promise<void>((resolve) => (pluginsOver = resolve))) },
       dreyService: { close: () => (steps.push('service left alone'), new Promise<void>((resolve) => (changeStored = resolve))) },
@@ -18,7 +19,7 @@ describe('the last steps of Drey', () => {
       updateService: { finishQuit: step('installer') },
     } as unknown as LastParts['services'];
     const over = lastSteps({ services, endRunningClis: step('clis'), shortcuts: { unregisterAll: step('shortcuts') }, splash: { close: step('splash') } });
-    const before = ['clis', 'shortcuts', 'splash', 'mcp server', 'mcp clients', 'plantuml', 'watcher', 'quit hooks', 'new plugin', 'service left alone', 'plugins'];
+    const before = ['clis', 'shortcuts', 'splash', 'mcp server', 'mcp clients', 'plantuml', 'plugin list', 'watcher', 'quit hooks', 'new plugin', 'service left alone', 'plugins'];
     await Promise.resolve();
     expect(steps).toEqual(before);
     pluginsOver();
