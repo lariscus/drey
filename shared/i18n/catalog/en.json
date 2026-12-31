@@ -197,7 +197,7 @@
   "settings.tabs.open_documents_desc": "A pinned tab or one with unsaved changes is never replaced.",
   "settings.tabs.open_current": "The current tab",
   "settings.tabs.open_new": "A new tab",
-  "settings.plantuml.title": "Diagrams",
+  "settings.plantuml.title": "Maps and PlantUML",
   "settings.maps.always": "Always show maps",
   "settings.maps.always_desc": "Maps in notes load when the note opens, and openstreetmap.org sees which area they show. In chats and private notes you still press Show map.",
   "settings.plantuml.jar": "PlantUML jar",

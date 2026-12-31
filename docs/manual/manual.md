@@ -1712,7 +1712,7 @@ be installed.
 A code block with the language `plantuml` and files ending in `.puml` or
 `.plantuml` are drawn by PlantUML on your own computer. For that you need Java
 and the file `plantuml.jar`. Drey looks in the usual places; otherwise enter the
-paths in Settings → *Appearance* → *Diagrams*. Diagrams cannot load files or web
+paths in Settings → *Appearance* → *Maps and PlantUML*. Diagrams cannot load files or web
 addresses.
 
 ### Map {#map}
@@ -1737,7 +1737,7 @@ places you talk about; with the web switched on she looks the positions up.
 - A click on a place opens it in Google Maps.
 - The map comes from OpenStreetMap, which sees the area you look at. That is why
   it waits for your click. **Always show maps**, also in Settings → *Appearance* →
-  *Diagrams*, loads the maps of your notes without it. In chats and in private
+  *Maps and PlantUML*, loads the maps of your notes without it. In chats and in private
   notes you still click.
 - *Export as PDF* prints the map as it stands, or the list if it is not shown.
 
