@@ -618,6 +618,7 @@ function normalizeEditor(raw: unknown): EditorConfig {
     textSize: normalizeEditorTextSize(source['textSize']),
     openDocuments: source['openDocuments'] === 'new-tab' ? 'new-tab' : 'replace',
     plantuml: normalizePlantUml(source['plantuml']),
+    alwaysShowMaps: source['alwaysShowMaps'] === true,
   };
 }
 

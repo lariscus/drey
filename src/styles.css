@@ -333,6 +333,18 @@
   --warning-mark: var(--warning);
   --danger: #e88f89;
   --info: #b69ae9;
+
+  /* ---- The groups of a map (ADR-0229): one set for every mode, for they lie on the light pictures of OpenStreetMap.
+     Each carries its number in `--map-ink` at 4.5:1. ---- */
+  --map-ink: #ffffff;
+  --map-group-1: #1f6fb2;
+  --map-group-2: #b0500c;
+  --map-group-3: #2a7a45;
+  --map-group-4: #8250c4;
+  --map-group-5: #bb372a;
+  --map-group-6: #0f7680;
+  --map-group-7: #b0327a;
+  --map-group-8: #6b6359;
   --on-role: #121315; /* a check or label on a filled role colour */
 
   /* ---- Misc ---- */

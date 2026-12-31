@@ -109,6 +109,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     textSize: DEFAULT_EDITOR_TEXT_SIZE,
     openDocuments: 'replace',
     plantuml: { jarPath: '', javaPath: '' },
+    alwaysShowMaps: false,
   },
   appearance: { ...DEFAULT_APPEARANCE },
   mcp: { ...DEFAULT_MCP_CONFIG },

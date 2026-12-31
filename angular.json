@@ -50,6 +50,7 @@
               "src/app/settings/settings-ui.css",
               "src/app/transcript/transcript.css",
               "src/app/transcript/transcript-chat.css",
+              "libs/markdown-surface/src/place-map/place-map.css",
               "libs/cards/src/question-card.css",
               "libs/cards/src/decision-card.css",
               "libs/cards/src/plan-card.css",

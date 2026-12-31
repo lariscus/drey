@@ -7,7 +7,9 @@
  * A host that needs more inline syntax (wikilinks) passes `inline`.
  */
 import type { HighlightedSpan } from '../../../shared/plugin-api/renderer';
+import { createPlaceMap, type PlaceMapHost } from '@markdown-surface/place-map/place-map';
 import type { I18n } from '../../../shared/i18n';
+import { MAP_FENCE } from '../../../shared/place-map';
 import { parseReplyInline, splitRow } from '../../../shared/markdown/reply-inline';
 import { spanColorClass, splitBracketedSpans } from '../../../shared/markdown/color-span';
 import { visibleText } from '../../../shared/visible-text';
@@ -26,6 +28,8 @@ export interface TranscriptMarkdownDeps {
   readonly inline?: (text: string) => Node[];
   /** req-582: draws a ```mermaid fence (the editor's renderer); absent: the fence stays code. */
   readonly diagram?: (source: string, near: HTMLElement) => Promise<DiagramRender>;
+  /** ADR-0229: what the ```map fence of an answer asks of the app; absent: the fence stays code. */
+  readonly placeMap?: (source: string) => PlaceMapHost;
 }
 
 const FENCE = /^\s*```\s*([\w+#.-]*)\s*$/;
@@ -133,6 +137,20 @@ function codeBlock(deps: TranscriptMarkdownDeps, source: string, lang: string): 
   return block;
 }
 
+/** A fence that is drawn, where the host can draw it. */
+function drawnFence(deps: TranscriptMarkdownDeps, code: string, lang: string): HTMLElement | null {
+  const kind = lang.toLowerCase();
+  if (kind === 'mermaid' && deps.diagram !== undefined) {
+    return diagramBlock({ t: deps.t, ...(deps.icon !== undefined ? { icon: deps.icon } : {}), render: deps.diagram }, code, () => codeBlock(deps, code, lang));
+  }
+  if (kind === MAP_FENCE && deps.placeMap !== undefined) {
+    const block = el('div', 'tx-map');
+    block.append(createPlaceMap(code, deps.placeMap(code)));
+    return block;
+  }
+  return null;
+}
+
 function tableNode(deps: TranscriptMarkdownDeps, rows: readonly string[][]): HTMLElement {
   const wrap = el('div', 'tx-table');
   const table = el('table');
@@ -222,12 +240,7 @@ export function renderTranscriptMarkdown(deps: TranscriptMarkdownDeps, text: str
       n = last + 1;
       const code = taken.map((l) => l.replace(indent, '')).join('\n');
       const lang = fence[1] ?? '';
-      const render = deps.diagram;
-      block(
-        lang.toLowerCase() === 'mermaid' && render !== undefined
-          ? diagramBlock({ t: deps.t, ...(deps.icon !== undefined ? { icon: deps.icon } : {}), render }, code, () => codeBlock(deps, code, lang))
-          : codeBlock(deps, code, lang),
-      );
+      block(drawnFence(deps, code, lang) ?? codeBlock(deps, code, lang));
       continue;
     }
     const heading = HEADING.exec(line);

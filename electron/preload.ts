@@ -272,6 +272,8 @@ const dreyApi: DreyApi = {
     ipcRenderer.invoke(IPC_CHANNELS.vaultPickSavePath, suggestedName, vaultId),
   exportNotePdf: (request: PdfExportRequest): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.exportNotePdf, request),
+  isOpenToModels: (relativePath: string, vaultId: string): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.isOpenToModels, relativePath, vaultId),
   buildDailyNoteContent: (date: string): Promise<string> =>
     ipcRenderer.invoke(IPC_CHANNELS.dailyBuildContent, date),
   saveNote: (request: NoteSaveRequest): Promise<NoteSaveResult> =>

@@ -25,6 +25,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     e('textSize', i18n.t('settings.editor.text_size'), i18n.t('settings.appearance.text_size_desc')),
     e('readableLine', i18n.t('settings.editor.readable_line'), i18n.t('settings.appearance.readable_line_desc')),
     e('openDocuments', i18n.t('settings.tabs.open_documents'), 'Tabs, replace the current tab, new tab, preview'),
+    e('maps.always', i18n.t('settings.maps.always'), 'Map, places, OpenStreetMap'),
     e('plantuml.jar', i18n.t('settings.plantuml.jar'), 'PlantUML, diagrams, plantuml.jar'),
     e('plantuml.java', i18n.t('settings.plantuml.java'), 'PlantUML, Java, JAVA_HOME'),
   ],

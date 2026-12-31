@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
+  PdfExportRequest,
   RenameLinksPreview,
   RenameLinksRequest,
   RenameLinksResult,
@@ -464,11 +465,11 @@ export class VaultService {
    * unlike the other ops this resolves to the saved absolute path (`null`
    * on cancel) and touches no tree state -- nothing to reload afterwards.
    */
-  async exportPdf(relativePath: string, vaultId: string, content?: string): Promise<string | null> {
+  async exportPdf(relativePath: string, vaultId: string, content?: string, maps: PdfExportRequest['maps'] = []): Promise<string | null> {
     if (typeof window === 'undefined' || !window.dreyApi?.exportNotePdf) {
       throw new Error('Exporting needs the desktop app.');
     }
-    return window.dreyApi.exportNotePdf({ path: relativePath, vaultId, ...(content === undefined ? {} : { content }) });
+    return window.dreyApi.exportNotePdf({ path: relativePath, vaultId, ...(content === undefined ? {} : { content }), ...(maps.length === 0 ? {} : { maps }) });
   }
 
   /**

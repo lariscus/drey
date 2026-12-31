@@ -30,7 +30,7 @@ export interface LivePreviewOptions {
 export function livePreview(config: LivePreviewConfig, opts: LivePreviewOptions = {}): Extension {
   return [
     editorFocus(),
-    livePreviewConceal(opts),
+    livePreviewConceal({ ...opts, drawsMaps: config.placeMap !== undefined }),
     documentRhythm,
     livePreviewBlocks(config, opts),
     // The row-insertion Enter is an editing affordance; the read-only view

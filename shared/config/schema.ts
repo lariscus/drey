@@ -354,6 +354,8 @@ export interface EditorConfig {
    * "find it": `PLANTUML_JAR` and the usual install folders for the jar, `JAVA_HOME` and `PATH` for Java.
    */
   plantuml: PlantUmlConfig;
+  /** The maps of notes load without a press (Settings -> Appearance -> Diagrams); never in a chat or a private note (ADR-0229). */
+  alwaysShowMaps: boolean;
 }
 
 /** The two programs PlantUML is rendered with (req-654c); `''` = look for it. */

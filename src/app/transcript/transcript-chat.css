@@ -816,6 +816,10 @@ app-dock .tx-chat .tx-codeblock {
 
 /* req-582 (board stage2-pia-panel B): a diagram in an answer -- a block on the chrome surface,
    radius 8, the editor's `</>` in its corner; *View source* shows the Mermaid text as a code block. */
+.tx-map {
+  margin: 0 0 var(--space-2);
+}
+
 .tx-diagram {
   position: relative;
   margin: 0 0 10px;

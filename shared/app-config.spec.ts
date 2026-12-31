@@ -383,6 +383,7 @@ describe('normalizeAppConfig', () => {
       textSize: 16,
       openDocuments: 'replace',
       plantuml: { jarPath: '', javaPath: '' },
+      alwaysShowMaps: false,
     });
     // req-675: the review model's flag is gone; an old config's key is dropped on read.
     expect(normalizeAppConfig({ editor: { trackChanges: true } }).editor).not.toHaveProperty('trackChanges');

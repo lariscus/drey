@@ -28,6 +28,7 @@ import { splitFrontmatter } from './frontmatter';
 import { parseImageEmbed } from './image-embed';
 import { applyExtendedMarkdown } from './markdown/markdown-it-extended';
 import { hasMathSyntax } from './markdown/math';
+import { MAP_FENCE, paperMap, type ShownMap } from './place-map';
 
 export interface PdfHtmlOptions {
   /** The full note text; a frontmatter fence is stripped here. */
@@ -56,6 +57,8 @@ export interface PdfHtmlOptions {
    * `.drey-math` source text.
    */
   katexRuntime?: { script: string; css: string };
+  /** The maps that are shown, as they stand; a `map` fence without one prints as the list of its places. */
+  maps?: readonly ShownMap[];
 }
 
 /** Task-list glyphs (GFM checkboxes don't exist in print CSS). */
@@ -342,6 +345,12 @@ export function buildNotePdfHtml(options: PdfHtmlOptions): string {
     return self.renderToken(tokens, idx, options);
   };
 
+  const fence = md.renderer.rules['fence']!;
+  md.renderer.rules['fence'] = (tokens, idx, ...rest) => {
+    const { info, content } = tokens[idx];
+    return info.trim().split(/\s+/)[0].toLowerCase() === MAP_FENCE ? paperMap(content, options.maps ?? [], (text) => md.utils.escapeHtml(text)) : fence(tokens, idx, ...rest);
+  };
+
   let html = stripActiveHtml(md.render(replaceTaskMarkers(body)));
 
   if (resolveImageSrc) {
@@ -514,6 +523,21 @@ const PAPER_CSS = `
     max-width: 100%;
     height: auto;
   }
+  .map-block { margin: 1em 0; break-inside: avoid; }
+  .map-paper { position: relative; overflow: hidden; margin-bottom: 0.8em; background: #f2f4f6; }
+  .map-paper img { position: absolute; width: 256px; height: 256px; max-width: none; }
+  .map-paper .pdf-embed-note { display: none; } /* a part of the map that did not load: the places stand there all the same */
+  .map-paper .map-number { position: absolute; transform: translate(-50%, -50%); outline: 2px solid #ffffff; }
+  .map-credit { position: absolute; right: 0; bottom: 0; padding: 0 4px; background: #ffffff; color: #1f2328; font-size: 8.5pt; }
+  .map-group { margin-bottom: 0.5em; }
+  .map-wrong { color: #57606a; }
+  .map-number {
+    display: inline-block; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px;
+    color: #ffffff; font-size: 9pt; font-weight: 600; line-height: 20px; text-align: center;
+  }
+  /* The colours of the groups, as src/styles.css has them. */
+  .map-colour-1 { background: #1f6fb2; } .map-colour-2 { background: #b0500c; } .map-colour-3 { background: #2a7a45; } .map-colour-4 { background: #8250c4; }
+  .map-colour-5 { background: #bb372a; } .map-colour-6 { background: #0f7680; } .map-colour-7 { background: #b0327a; } .map-colour-8 { background: #6b6359; }
   .pdf-embed-note {
     display: block;
     margin: 1em 0;

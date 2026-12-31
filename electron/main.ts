@@ -44,6 +44,7 @@ import { developmentStandIns } from './development-stand-ins';
 import { traceGitProcesses, traceIpcHandlers } from './perf-trace';
 import { brokenMoves } from './staged-moves';
 import { startupMark } from './startup-timing';
+import { identifyToTiles } from './map-tiles';
 import { installSystemFetch } from './system-fetch';
 import { unreadWorkspaceList, unreadableFiles } from './unreadable-files';
 import { PluginDialogs } from './plugin-host';
@@ -295,6 +296,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
 
   app.whenReady().then(async () => {
     pagePermissions.guard(session.defaultSession);
+    identifyToTiles(session.defaultSession, app.getVersion());
     installSystemFetch();
     startupMark('Electron app ready');
     // D-161: the debug-only work tracer (`DREY_PERF_TRACE=1`); no-ops otherwise.
@@ -508,6 +510,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       modelSources,
       turnProfiles: built.turnProfiles,
       spellcheck: built.spellcheck,
+      judgeNote: built.judgeNote,
       plantuml: built.plantuml,
       budgets: built.budgets,
       dreyService: built.dreyService,

@@ -78,6 +78,7 @@ export function createTranscript(deps: TranscriptDeps, options: TranscriptOption
     icon: deps.icon,
     ...(options.inline !== undefined ? { inline: options.inline } : {}),
     ...(deps.diagram !== undefined ? { diagram: deps.diagram } : {}),
+    ...(deps.placeMap !== undefined ? { placeMap: deps.placeMap } : {}),
   };
   const markdown = (text: string): HTMLElement => renderTranscriptMarkdown(markdownDeps, text);
 

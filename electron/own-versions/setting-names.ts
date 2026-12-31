@@ -19,6 +19,7 @@ const NAMES: Readonly<Record<string, MessageKey>> = {
   'editor.textSize': 'settings.editor.text_size',
   'editor.openDocuments': 'settings.tabs.open_documents',
   'editor.plantuml': 'settings.plantuml.status',
+  'editor.alwaysShowMaps': 'settings.maps.always',
   'appearance.zoom': 'own_versions.setting.zoom',
   'appearance.accent': 'settings.appearance.accent',
   'appearance.theme': 'settings.appearance.theme',

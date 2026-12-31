@@ -310,6 +310,13 @@ export const livePreviewTheme = EditorView.theme(
       color: 'var(--text-faint)',
     },
 
+    // The places of a ```map fence (`place-map.css` draws them): padding and
+    // no margin, for the same reason as Mermaid's box.
+    '.lp-map': {
+      position: 'relative',
+      padding: '4px 2px 4px 6px',
+    },
+
     // An embedded PDF rendered by the built-in (PDFium) viewer.
     // Inline replace decoration like `.lp-image`, full column wide; the
     // height is a variable so it stays themable without code.
@@ -452,7 +459,7 @@ export const livePreviewTheme = EditorView.theme(
       opacity: '0',
       transition: 'opacity 0.12s ease',
     },
-    '.lp-table:hover .lp-tools, .lp-html:hover .lp-tools, .lp-mermaid:hover .lp-tools, .lp-image:hover .lp-tools, .lp-pdf:hover .lp-tools':
+    '.lp-table:hover .lp-tools, .lp-html:hover .lp-tools, .lp-mermaid:hover .lp-tools, .lp-map:hover .lp-tools, .lp-image:hover .lp-tools, .lp-pdf:hover .lp-tools':
       {
         opacity: '1',
       },

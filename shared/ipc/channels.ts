@@ -122,6 +122,7 @@ export const IPC_CHANNELS = {
   dailyBuildContent: 'daily:build-content',
   noteSave: 'note:save',
   exportNotePdf: 'export:note-pdf',
+  isOpenToModels: 'note:is-open-to-models',
   // Tag vocabulary + prefix styles over the section-search provider (the
   // tags plugin registers it; ADR-0017/ADR-0044). `search:vocabulary` is a
   // request the base renderer makes; it degrades to an empty payload when

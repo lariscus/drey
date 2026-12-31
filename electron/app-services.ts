@@ -17,7 +17,7 @@ import { AgentPlugins, AgreedStore, folderJudge, packageOfPlace } from './agent-
 import { SkillStore, createSkills, type SkillShelf } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
-import type { McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
+import type { JudgeNote, McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
 import { LlmDebugLog, LlmRouter, LlmTaskRegistry, buildClients } from './llm';
 import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, VaultTools, askForCaller, createVaultMcpServer, mcpCaller } from './mcp';
 import { noteMcpKeyUse } from './mcp-keys';
@@ -146,6 +146,8 @@ export interface AppServices {
   readonly spellcheck: SpellcheckService;
   /** PlantUML through the installed jar (req-654c). */
   readonly plantuml: PlantUmlRenderer;
+  /** The read point's verdict on one note, for the window. */
+  readonly judgeNote: JudgeNote;
   readonly sessionBackups: SessionBackupStore;
   readonly updateService: UpdateService;
   /** The owner's own versions (ADR-0165); null where Drey cannot install one. */
@@ -756,6 +758,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     pluginProjects,
     spellcheck,
     plantuml,
+    judgeNote: (path, opts) => judgeRead({ vaultManager, readPoint }, path, opts),
     sessionBackups,
     updateService,
     ownVersions,

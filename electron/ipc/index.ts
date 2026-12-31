@@ -40,7 +40,7 @@ import { registerConfigHandlers } from './config-handlers';
 import { ExitBridge } from './exit-bridge';
 import { registerExitHandlers } from './exit-handlers';
 import { registerExternalHandlers } from './external-handlers';
-import { registerExportHandlers } from './export-handlers';
+import { type JudgeNote, registerExportHandlers } from './export-handlers';
 import { registerLlmHandlers } from './llm-handlers';
 import { registerProfileHandlers } from './profile-handlers';
 import { registerMcpHandlers } from './mcp-handlers';
@@ -70,6 +70,7 @@ import type { WorkspaceManager } from '../workspace';
 import type { ExternalVaultChanges } from '../vault-change-announcer';
 import { UpdateService } from '../updater/update-service';
 
+export type { JudgeNote } from './export-handlers';
 export { McpWriteBridge } from './mcp-write-bridge';
 export { ToolApprovalBridge } from './tool-approval-bridge';
 export { OpenDocsBridge } from './open-docs-bridge';
@@ -105,6 +106,8 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   /** The profile a turn runs with. */
   turnProfiles: TurnProfiles;
   spellcheck: SpellcheckService;
+  /** The read point's verdict on a note. */
+  judgeNote: JudgeNote;
   /** PlantUML through the installed jar (req-654c). */
   plantuml: PlantUmlRenderer;
   /** The month budget per API key (req-871). */
@@ -145,7 +148,7 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
 
 export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerAppHandlers(deps.getMainWindow, deps.restart);
-  registerExportHandlers(deps.getMainWindow, deps.vaultManager);
+  registerExportHandlers(deps.getMainWindow, deps.vaultManager, deps.judgeNote);
   registerSessionHandlers(deps);
   registerVaultHandlers(deps);
   registerExitHandlers(deps);

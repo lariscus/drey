@@ -1,5 +1,6 @@
 import type { HighlightedSpan, TranscriptEntry } from '../../../shared/plugin-api/renderer';
 import type { I18n } from '../../../shared/i18n';
+import type { PlaceMapHost } from '@markdown-surface/place-map/place-map';
 import type { DiagramRender } from './transcript-diagram';
 
 /** What the transcript needs of the host. */
@@ -15,6 +16,8 @@ export interface TranscriptDeps {
   readonly activeVaultId?: () => string | null;
   /** req-582: draws a ```mermaid fence of an answer — the editor's renderer; absent: the fence stays code. */
   readonly diagram?: (source: string, near: HTMLElement) => Promise<DiagramRender>;
+  /** ADR-0229: what the ```map fence of an answer asks of the app; absent: the fence stays code. */
+  readonly placeMap?: (source: string) => PlaceMapHost;
 }
 
 /** `document.createElement` with a class and text in one call. */
