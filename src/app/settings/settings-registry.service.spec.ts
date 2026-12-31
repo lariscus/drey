@@ -9,7 +9,7 @@ class FakePageHost {}
 const mount = () => () => undefined;
 
 describe('SettingsCategoryRegistry order (req-33, req-491)', () => {
-  it('lists the look, the model and Pia, the other Core pages alphabetically, then Panels and plugins, then About; Drey Service once a plugin gives it work', async () => {
+  it('lists the look, the model and Pia, the other Core pages alphabetically, then All plugins, then About; Drey Service once a plugin gives it work', async () => {
     let status = SERVICE_STOPPED;
     TestBed.configureTestingModule({ providers: [{ provide: ServiceClient, useValue: { status: () => Promise.resolve(status) } }] });
     const registry = TestBed.inject(SettingsCategoryRegistry);
@@ -28,54 +28,22 @@ describe('SettingsCategoryRegistry order (req-33, req-491)', () => {
       ['MCP server', 'core'],
       ['Spelling', 'core'],
       ['Workspace', 'core'],
-      ['Panels and plugins', 'plugins'],
+      ['All plugins', 'plugins'],
       ['About', 'end'],
     ]);
   });
 
-  it('sorts plugin pages by label into the Plugins group, after Panels and plugins', () => {
+  it('sorts plugin pages by label into the Plugins group, after All plugins', () => {
     const registry = TestBed.inject(SettingsCategoryRegistry);
     registry.registerPluginPage({ id: 'zeta', label: 'Zeta plugin', hint: '', mount }, FakePageHost);
     registry.registerPluginPage({ id: 'alpha', label: 'Alpha plugin', hint: '', mount }, FakePageHost);
     const tail = registry.categories().slice(-4).map((c) => [c.label, c.group]);
     expect(tail).toEqual([
-      ['Panels and plugins', 'plugins'],
+      ['All plugins', 'plugins'],
       ['Alpha plugin', 'plugins'],
       ['Zeta plugin', 'plugins'],
       ['About', 'end'],
     ]);
-  });
-});
-
-describe('SettingsCategoryRegistry small plugins (SDK 1.87 placement)', () => {
-  it("draws a 'plugins' page as a section of Panels and plugins, not as a page", () => {
-    const registry = TestBed.inject(SettingsCategoryRegistry);
-    registry.registerPluginPage(
-      {
-        id: 'git',
-        label: 'Git',
-        hint: 'Git executable',
-        placement: 'plugins',
-        entries: [{ key: 'gitPath', label: 'Git executable' }],
-        mount,
-      },
-      FakePageHost,
-    );
-    expect(registry.categoryFor('git')).toBeUndefined();
-    expect(registry.pluginCards().map((c) => c.contrib.id)).toEqual(['git']);
-    const widgets = registry.categoryFor('widgets');
-    expect(widgets?.sections?.map((s) => s.id)).toContain('git');
-    expect(widgets?.entries).toContainEqual(expect.objectContaining({ key: 'gitPath', section: 'git' }));
-    expect(registry.resolve('git')).toEqual({ category: 'widgets', section: 'git' });
-    expect(registry.inputsFor('git')).toBeUndefined();
-  });
-
-  it('drops the section again when the plugin goes', () => {
-    const registry = TestBed.inject(SettingsCategoryRegistry);
-    const off = registry.registerPluginPage({ id: 'tasks', label: 'Tasks', hint: '', placement: 'plugins', mount }, FakePageHost);
-    off();
-    expect(registry.pluginCards()).toEqual([]);
-    expect(registry.resolve('tasks')).toBeUndefined();
   });
 });
 

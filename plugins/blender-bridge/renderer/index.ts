@@ -5,12 +5,11 @@ import { registerBlenderPanel } from './blender-panel';
 import { makeBridge } from './dom';
 import { registerFilesMenu } from './files-menu';
 import { makeTranslate } from './i18n';
-import { registerPropsPanel } from './props-panel';
 import { registerSettingsPage } from './settings-page';
 import { BridgeState } from './state';
 
 /**
- * The Blender plugin (req-638): two panels, the approval before Python
+ * The Blender plugin (req-638): its panel, the approval before Python
  * runs, the Files rows and Settings → Blender. Pia works in it from every
  * chat, through the main side (`main/blender-ability.ts`). Every call goes through the plugin's main
  * side; this side is plain DOM.
@@ -28,7 +27,6 @@ const plugin: PluginRendererModule = {
       () => state.dispose(),
       panel.unregister,
       panel.dispose,
-      registerPropsPanel(api, t, state),
       registerFilesMenu(api, t, bridge),
       registerSettingsPage(api, t, bridge, state),
       registerApprovals(api, t, bridge),

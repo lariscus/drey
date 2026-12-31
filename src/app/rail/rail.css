@@ -1,6 +1,6 @@
 /* The left rail: 44 px of chrome, a 1 px line on its inner edge (the frame's hairline),
    32 px buttons with the one quiet fill for hover and active; in two groups (req-741):
-   the actions at the top, the workspaces below them (rail-workspaces.css), the view switchers above
+   the plus and the actions at the top, the workspaces below them (rail-workspaces.css), the view switchers above
    the foot on the content surface. */
 :host {
   position: relative;

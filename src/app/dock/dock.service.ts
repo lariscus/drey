@@ -26,15 +26,16 @@ import {
   type SideWidths,
 } from './dock-fit';
 import { planSideWidths } from './dock-fold';
-import { WidgetId, type WidgetDescriptor } from './widget-registry';
+import { WidgetId } from './widget-registry';
 import { WidgetRegistryService } from './widget-registry.service';
 import { migrateWidgetAliases } from './widget-aliases';
 import { UnloadedPanels, insertInOrder } from './unloaded-panels';
 import { panelIdOfKey, panelTabKey } from '../../../shared/panel-tab-key';
 import { FRAME_REVISION, reframeWorkingLayouts } from './frame-migration';
 import { FrameViews } from './frame-views';
-import { NOTES_LAYOUT, notesPlacement } from './notes-layout';
-import { BASE_SIZES, FRAME_LAYOUT, frameLists, onTheFrame, presetDescription, type RegionLists } from './preset-description';
+import { layAside, storedTucked } from './tucked-panels';
+import { notesPlacement } from './notes-layout';
+import { BASE_SIZES, FRAME_LAYOUT, frameLists, presetDescription, type RegionLists } from './preset-description';
 
 /**
  * A dockable widget id. Kept as an alias for continuity -- the registry
@@ -85,6 +86,11 @@ export interface DockState {
    * state compares equal to it.
    */
   collapsed: Record<WidgetId, boolean>;
+  /**
+   * The owner's choice for this view: `true` = the panel waits behind the strip's `⋯`, `false` = it has an icon. A
+   * panel it does not name follows the view: the ones the view names have an icon ({@link DockService.tucked}).
+   */
+  tucked: Record<WidgetId, boolean>;
   leftW: number;
   rightW: number;
   /** Height of the bottom dock band. */
@@ -105,8 +111,8 @@ function clampBottomHeight(px: number): number {
 /** A dock layout as a plain value: what a view's "Save view" keeps (ADR-0089, D-6). */
 export type DockLayout = DockState;
 
-function layoutOf({ dock, flexes, open, collapsed, leftW, rightW, bottomH, foldedSides }: DockState): DockLayout {
-  return { dock, flexes, open, collapsed, leftW, rightW, bottomH, foldedSides };
+function layoutOf({ dock, flexes, open, collapsed, tucked, leftW, rightW, bottomH, foldedSides }: DockState): DockLayout {
+  return { dock, flexes, open, collapsed, tucked, leftW, rightW, bottomH, foldedSides };
 }
 
 /** `collapsed` without `id`: revealing a panel always shows its body. */
@@ -354,36 +360,25 @@ export class DockService {
     // (ADR-0042).
     effect(() => this.layoutGesture.set('dock', this.resizing() || this.dragActive()));
 
-    // Settings -> Widgets: fold the "disabled" set into the layout whenever
-    // it changes (persisted config, so this fires on Save and on load).
-    //
-    // Both effects write `state` (via `patch`, whose `persist` also reads
-    // it), so each body runs untracked: only the inputs named here may
-    // re-trigger it. Tracking `state` made the two effects re-fire each
-    // other forever (see `absorbRegistry`).
-    effect(() => {
-      const disabled = this.settings.widgetsDisabled();
-      untracked(() => this.reconcileEnabled(disabled));
-    });
-
     // The registry is runtime (ADR-0044): a plugin widget could register
     // after this service was first injected. Whatever the construction
     // order, converge: every registered widget gets a dock slot and
-    // default flex/open values.
+    // default flex/open values. The body writes `state` (via `patch`, whose
+    // `persist` also reads it), so it runs untracked: only the inputs named
+    // here may re-trigger it.
     effect(() => {
-      const widgets = this.registry.widgets();
-      const disabled = this.settings.widgetsDisabled();
-      untracked(() => this.absorbRegistry(widgets, disabled));
+      this.registry.widgets();
+      this.settings.widgetsDisabled();
+      untracked(() => this.absorbRegistry());
     });
   }
 
   /**
    * Adds dock-list slots + default flex/open for widgets the state doesn't
-   * know yet. A widget disabled in Settings gets its defaults but no slot --
-   * `reconcileEnabled` strips those, so placing one here would undo it and
-   * the two would fight indefinitely.
+   * know yet.
    */
-  private absorbRegistry(widgets: readonly WidgetDescriptor[], disabled: ReadonlySet<string>): void {
+  private absorbRegistry(): void {
+    const widgets = this.registry.widgets();
     this.migrateStoredAliases();
     const registered = new Set<WidgetId>(widgets.map((w) => w.id));
     if (DOCK_SIDES.some((side) => this.state().dock[side].some((id) => !registered.has(id)))) {
@@ -400,6 +395,7 @@ export class DockService {
       const flexes = { ...s.flexes };
       const open = { ...s.open };
       const collapsed = { ...s.collapsed };
+      const tucked = { ...s.tucked };
       // The stored layout may name a replaced panel's old ids (SDK 1.54 `aliases`).
       const stored =
         this.storedActive === null
@@ -430,9 +426,10 @@ export class DockService {
           if (kept?.collapsed?.[w.id] === true || notes?.collapsed === true) {
             collapsed[w.id] = true;
           }
+          Object.assign(tucked, kept === null ? {} : storedTucked(kept, [w.id]));
           changed = true;
         }
-        if (!placed && !disabled.has(w.id) && this.admits(this._activeView(), w.id)) {
+        if (!placed && this.admits(this._activeView(), w.id)) {
           // On a fresh install the Notes layout says where (req-425); in a stored layout of one of the frame's
           // views the frame does (D-171).
           const side = notes?.side ?? dockOnFrame(w.id, this.frame()) ?? w.defaultDock;
@@ -444,16 +441,17 @@ export class DockService {
         }
       }
       this.unloaded.placed(registered);
-      return changed
-        ? { ...s, dock, flexes, open, collapsed, ...(folds ? { foldedSides: [...s.foldedSides, 'bottom'] } : {}) }
-        : s;
+      return layAside(
+        changed ? { ...s, dock, flexes, open, collapsed, tucked, ...(folds ? { foldedSides: [...s.foldedSides, 'bottom'] } : {}) } : s,
+        this.settings.widgetsDisabled(),
+      );
     });
   }
 
   /**
    * True while a view of the frame is showing and its bottom dock is empty and not folded: a panel that takes its
-   * place there folds it. A view of the frame has no bottom band (D-185) -- a panel of a plugin switched on later,
-   * or one enabled again, waits there until the owner opens the dock; in a view of his own it arrives as it always
+   * place there folds it. A view of the frame has no bottom band (D-185) -- a panel of a plugin switched on later
+   * waits there until the owner opens the dock; in a view of his own it arrives as it always
    * did. Read before the panel is placed; whether it then went to that dock is the caller's to see, for the stored
    * layout may keep it in a side dock. `withArrival` is the rule for a layout read from the store.
    */
@@ -511,7 +509,8 @@ export class DockService {
     insertInOrder(lists[side], id, stored[side]);
   }
 
-  readonly leftIds = computed(() => this.state().dock.left);  readonly rightIds = computed(() => this.state().dock.right);
+  readonly leftIds = computed(() => this.state().dock.left);
+  readonly rightIds = computed(() => this.state().dock.right);
   readonly bottomIds = computed(() => this.state().dock.bottom);
   readonly hasLeft = computed(() => this.state().dock.left.length > 0);
   readonly hasRight = computed(() => this.state().dock.right.length > 0);
@@ -600,6 +599,49 @@ export class DockService {
   shown(id: WidgetId): boolean {
     const side = this.sideOf(id);
     return side !== null && !this.closed(id) && !this.sideFolded(side);
+  }
+
+  /**
+   * True for a panel this view gives no icon of its own: the owner's choice, else every panel of a side dock the
+   * view does not name. A view whose strips hold exactly its panels, and the bottom dock, tuck none by themselves.
+   */
+  tucked(id: WidgetId): boolean {
+    return this.state().tucked[id] ?? this.tuckedByView(id);
+  }
+
+  private tuckedByView(id: WidgetId): boolean {
+    const view = this._activeView();
+    const own = this.confines.get(view) ?? this.frameViews.own(view);
+    return this.sideOf(id) !== 'bottom' && !own.has(id);
+  }
+
+  /** True while a panel waits behind its strip's `⋯`: tucked, and neither open in its dock nor standing as a tab. */
+  behindMore(id: WidgetId): boolean {
+    return !this.state().open[id] && !this.onBand(id) && this.tucked(id);
+  }
+
+  /** The strip menu's *Move behind ⋯*: the panel gives up its icon in this view, and one that is open closes. A tab stays. */
+  tuck(id: WidgetId): void {
+    this.setTucked(id, true);
+    if (this.shown(id)) {
+      this.toggle(id);
+    } else if (!this.onBand(id)) {
+      this.patch((s) => ({ ...s, open: { ...s.open, [id]: false } }));
+    }
+  }
+
+  /** *Keep icon in this view*. */
+  keepIcon(id: WidgetId): void {
+    this.setTucked(id, false);
+  }
+
+  /** Keeps the choice; one that is what the view does by itself is none, so the view does not read modified. */
+  private setTucked(id: WidgetId, tucked: boolean): void {
+    const isChoice = tucked !== this.tuckedByView(id) || this.settings.widgetsDisabled().has(id);
+    this.patch((s) => {
+      const { [id]: _before, ...others } = s.tucked;
+      return { ...s, tucked: isChoice ? { ...others, [id]: tucked } : others };
+    });
   }
 
   /**
@@ -1059,6 +1101,7 @@ export class DockService {
       flexes,
       open,
       collapsed: {},
+      tucked: {},
       leftW: BASE_SIZES.leftW,
       rightW: BASE_SIZES.rightW,
       bottomH: BASE_SIZES.bottomH,
@@ -1100,21 +1143,9 @@ export class DockService {
     return current.length;
   }
 
-  /** The frame's lists when `view` is one of the frame's views; undefined for any other view. */
+  /** The strips of `view` when it is one of the frame's views; undefined for any other view. */
   private frameOf(view: string): RegionLists | undefined {
-    return this.frameViews.has(view) ? this.withOwnPanels(NOTES_LAYOUT) : undefined;
-  }
-
-  /**
-   * The frame's lists with the panels its views open themselves (`FrameViews.opens`) at the end of each one's own
-   * dock, in the registry's order: the plugin's panel belongs to the strip, so it stands before every panel nobody
-   * named and before one the owner moved over from the other strip.
-   */
-  private withOwnPanels(frame: RegionLists): RegionLists {
-    const named = new Set([...(frame.left ?? []), ...(frame.right ?? []), ...(frame.bottom ?? [])]);
-    const own = this.registry.widgets().filter((w) => this.frameViews.opens(w.id) && !named.has(w.id));
-    const listOf = (side: DockSide): readonly string[] => [...(frame[side] ?? []), ...own.filter((w) => w.defaultDock === side).map((w) => w.id)];
-    return { left: listOf('left'), right: listOf('right'), bottom: listOf('bottom') };
+    return this.frameViews.has(view) ? this.frameViews.lists(view) : undefined;
   }
 
   /**
@@ -1124,7 +1155,8 @@ export class DockService {
    * registry's rule stands.
    */
   private frame(): RegionLists | undefined {
-    return this.storedActive === null || this.frameViews.has(this._activeView()) ? this.withOwnPanels(NOTES_LAYOUT) : undefined;
+    const view = this._activeView();
+    return this.storedActive === null || this.frameViews.has(view) ? this.frameViews.lists(view) : undefined;
   }
 
   /** The frame's list of `side` while a panel is placed into a layout of the frame's views; see {@link frame}. */
@@ -1170,11 +1202,7 @@ export class DockService {
     delete this.slots[to];
     this.storedActive = null;
     this.unloaded.take(next, this.registry.allWidgetIds());
-    this.state.set(this.confined(to, this.merge(this.defaultState(), next, this.frameOf(to))));
-    this._activeView.set(to);
-    this.forgetWindow();
-    this.persist();
-    this.reconcileEnabled(this.settings.widgetsDisabled());
+    this.show(to, this.merge(this.defaultState(), next, this.frameOf(to)));
   }
 
   /** The active view's dock layout as a plain value (what "Save view" keeps). */
@@ -1186,18 +1214,27 @@ export class DockService {
   applyLayout(layout: DockLayout): void {
     this.storedActive = null;
     this.unloaded.take(layout, this.registry.allWidgetIds());
-    this.state.set(this.confined(this._activeView(), this.merge(this.defaultState(), layout, this.frameOf(this._activeView()))));
-    this.forgetWindow();
-    this.persist();
-    this.reconcileEnabled(this.settings.widgetsDisabled());
+    this.show(this._activeView(), this.merge(this.defaultState(), layout, this.frameOf(this._activeView())));
   }
 
-  /** "Save current layout as a view": `id` starts as a copy of the active dock layout. */
+  /** `view` is the active one from now on, with this layout. */
+  private show(view: string, state: DockState): void {
+    this.state.set(layAside(this.confined(view, state), this.settings.widgetsDisabled()));
+    this._activeView.set(view);
+    this.forgetWindow();
+    this.persist();
+  }
+
+  /** "Save current layout as a view": `id` starts as a copy of the active dock layout, with the icons its strips have here. */
   copyActiveTo(id: string): void {
     const s = this.layout();
     this.slots = {
       ...this.slots,
-      [id]: { ...s, dock: { left: [...s.dock.left], right: [...s.dock.right], bottom: [...s.dock.bottom] } },
+      [id]: {
+        ...s,
+        dock: { left: [...s.dock.left], right: [...s.dock.right], bottom: [...s.dock.bottom] },
+        tucked: Object.fromEntries(DOCK_SIDES.flatMap((side) => s.dock[side].map((panel) => [panel, this.tucked(panel)]))),
+      },
     };
     this.persist();
   }
@@ -1225,8 +1262,8 @@ export class DockService {
 
   /**
    * A plugin view's strips hold exactly the panels it names (req-745): `panels`
-   * are the only ones the docks of `view` may hold -- laid out, switched to, reverted, reset, or when a panel
-   * is re-homed (a plugin switched on later, a panel enabled again in Settings). `null` lifts the confine.
+   * are the only ones the docks of `view` may hold -- laid out, switched to, reverted, reset, or when a plugin
+   * is switched on later. `null` lifts the confine.
    */
   confineView(view: string, panels: readonly string[] | null): void {
     const next = new Map(this.confines);
@@ -1240,7 +1277,7 @@ export class DockService {
       return;
     }
     if (panels === null) {
-      this.reconcileEnabled(this.settings.widgetsDisabled());
+      this.absorbRegistry();
     } else {
       this.patch((s) => this.confined(view, s));
     }
@@ -1265,9 +1302,9 @@ export class DockService {
 
   /** The dock state a description lays out, on top of the base (`layOut`, `resetTo`, the frame's own default). */
   private describedState(description: ViewLayoutDescription): DockState {
-    // A description declared on the frame is ordered by the frame: its panels in the frame's order, every other
+    // A description on the frame is ordered by its strips: their panels in that order, every other
     // panel after them, whatever order the plugins registered in (req-456, req-740, D-171). Another is not. On the
-    // frame `open` may also name a panel the frame does not: the view's own.
+    // frame `open` may also name a panel the strips do not: the view's own.
     const lists: Record<DockSide, string[]> = {
       left: [...(description.left?.panels ?? [])],
       right: [...(description.right?.panels ?? [])],
@@ -1277,9 +1314,8 @@ export class DockService {
     const shown = description.open === undefined ? named : new Set<string>(description.open);
     const open: Record<string, boolean> = {};
     for (const widgetId of this.registry.allWidgetIds()) {
-      open[widgetId] = shown.has(widgetId) && (named.has(widgetId) || onTheFrame(description));
+      open[widgetId] = shown.has(widgetId) && (named.has(widgetId) || description.frame === true);
     }
-    const frame = frameLists(description);
     const state = this.merge(this.registryDefaults(), {
       dock: lists,
       open,
@@ -1288,7 +1324,7 @@ export class DockService {
       ...(description.bottom !== undefined ? { bottomH: clampBottomHeight(description.bottom.size) } : {}),
       ...(description.left !== undefined ? { leftW: description.left.size } : {}),
       ...(description.right !== undefined ? { rightW: description.right.size } : {}),
-    }, frame === undefined ? undefined : this.withOwnPanels(frame));
+    }, frameLists(description));
     // A layout that names the folded docks is taken at its word: no other folds because a panel arrives in it (`withArrival`).
     return description.folded === undefined ? state : { ...state, foldedSides: [...description.folded] };
   }
@@ -1309,7 +1345,7 @@ export class DockService {
    * View -> "Reset layout": the ACTIVE view's dock back to its default
    * (req-297, ADR-0089) -- a preset view's own layout, given
    * as `preset`, re-seeded; the base defaults otherwise (Notes, user
-   * views). A panel disabled in Settings stays out.
+   * views), the owner's choices in the strips with it. A panel he once switched off stays behind the `⋯`.
    */
   reset(preset?: ViewPresetLayout): void {
     this.resetTo(preset === undefined ? FRAME_LAYOUT : presetDescription(preset));
@@ -1319,44 +1355,7 @@ export class DockService {
   resetTo(description: ViewLayoutDescription): void {
     this.storedActive = null;
     this.unloaded.take(null, []);
-    this.state.set(this.confined(this._activeView(), this.describedState(description)));
-    this.forgetWindow();
-    this.persist();
-    this.reconcileEnabled(this.settings.widgetsDisabled());
-  }
-
-  /**
-   * Settings -> Widgets: drop every disabled widget from the docks, and
-   * re-home any widget that has been re-enabled and is now nowhere. Driven by an effect on `SettingsService.widgetsDisabled`
-   * (persisted config -> fires on Save / on load); exposed for tests.
-   */
-  reconcileEnabled(disabled: ReadonlySet<string>): void {
-    const s = this.state();
-    const lists: Record<DockSide, WidgetId[]> = {
-      left: s.dock.left.filter((id) => !disabled.has(id)),
-      right: s.dock.right.filter((id) => !disabled.has(id)),
-      bottom: s.dock.bottom.filter((id) => !disabled.has(id)),
-    };
-    const placed = new Set<WidgetId>([...lists.left, ...lists.right, ...lists.bottom]);
-    let folds = false;
-    for (const w of this.registry.widgets()) {
-      if (!disabled.has(w.id) && !placed.has(w.id) && this.admits(this._activeView(), w.id)) {
-        // A fresh install: a panel the Notes layout names goes where it puts it (req-425); a stored layout of
-        // one of the frame's views: where the frame names it (D-171).
-        const side = (this.storedActive === null ? notesPlacement(w.id)?.side : dockOnFrame(w.id, this.frame())) ?? w.defaultDock;
-        const arrival = this.emptyBand(lists.bottom, s.foldedSides) && !this.returnsToBand(w.id, s.open[w.id] !== undefined);
-        this.place(lists, w.id, side, this.frameList(side));
-        folds ||= arrival && lists.bottom.length === 1;
-      }
-    }
-    const same =
-      sameList(lists.left, s.dock.left) &&
-      sameList(lists.right, s.dock.right) &&
-      sameList(lists.bottom, s.dock.bottom);
-    if (!same || folds) {
-      // A panel that arrived in the empty bottom dock of a view of the frame folds it (D-185).
-      this.patch((cur) => (folds ? { ...cur, dock: lists, foldedSides: [...cur.foldedSides, 'bottom'] } : { ...cur, dock: lists }));
-    }
+    this.show(this._activeView(), this.describedState(description));
   }
 
   /**
@@ -1695,11 +1694,14 @@ export class DockService {
         bottom: s.dock.bottom.filter((x) => x !== id),
       };
       lists[dock].splice(from, 0, id);
+      // The icon of a closed panel stays an icon where he drops it.
+      const tucked = !s.open[id] && dock !== 'bottom' && !this.tucked(id) ? { ...s.tucked, [id]: false } : s.tucked;
       // A panel dropped into a full bottom row takes the place of the open one farthest to the right (req-744).
       return this.withRoomFor(
         {
           ...s,
           dock: lists,
+          tucked,
           // A drop into a folded dock (shown for the drag) keeps it open.
           foldedSides: s.foldedSides.filter((x) => x !== dock),
         },
@@ -1917,6 +1919,7 @@ export class DockService {
           .filter((id) => saved.collapsed?.[id] === true)
           .map((id) => [id, true]),
       ) as Record<WidgetId, boolean>,
+      tucked: storedTucked(saved, this.registry.allWidgetIds()),
       leftW: Math.max(SIDE_MIN_PX, num(saved.leftW, base.leftW)),
       rightW: Math.max(SIDE_MIN_PX, num(saved.rightW, base.rightW)),
       bottomH: Math.max(BOTTOM_MIN_PX, num(saved.bottomH, base.bottomH)),

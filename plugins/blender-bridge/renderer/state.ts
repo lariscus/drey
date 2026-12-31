@@ -1,8 +1,8 @@
 // i18n: catalog
 /**
- * What both panels share: the connection's
+ * What the panel and the settings page share: the connection's
  * status, the newest picture and the scene's properties, fed by the plugin's
- * events and by the panels' own refreshes.
+ * events and by the panel's own refreshes.
  */
 import type { PictureView, PropsView, StatusView } from '../shared/ipc';
 import type { Bridge } from './dom';

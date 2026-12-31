@@ -53,6 +53,7 @@ export type IconName =
   | 'globe'
   | 'square'
   | 'square-mouse-pointer'
+  | 'square-pen'
   | 'save'
   | 'pin'
   | 'calendar-check'
@@ -359,6 +360,10 @@ const ICONS: Record<IconName, readonly IconShape[]> = {
       d: 'M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z',
     },
     { kind: 'path', d: 'M21 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6' },
+  ],
+  'square-pen': [
+    { kind: 'path', d: 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7' },
+    { kind: 'path', d: 'M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z' },
   ],
   pencil: [{ kind: 'path', d: 'M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z' }],
   // Lucide "eye" -- the editor's View (read-only) mode (req-373).

@@ -14,18 +14,20 @@ import { Icon } from '../icons/icon';
 import { I18nPipe } from '../i18n';
 import { KeybindingService } from '../keybindings';
 import { EditorService } from '../services/editor.service';
+import { MenuKeysDirective } from '../services/menu-keys.directive';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { SettingsTabService } from '../settings/settings-tab.service';
 import { MenuService } from '../titlebar';
 import { ViewService } from '../views';
 import { WorkspaceService } from '../workspace';
-import { columnHeight, fitRail, switcherBlockHeight } from './rail-layout';
+import { RAIL_ITEM_PITCH, columnHeight, fitRail, switcherBlockHeight } from './rail-layout';
 import { RailWorkspaces } from './rail-workspaces';
 import { tilesIn, workspaceListHeight } from './rail-workspaces-layout';
 import { RailService, type RailEntry } from './rail.service';
 
 /** Which popup is open, and where (fixed coordinates). */
 type RailPopup =
+  | { readonly kind: 'new'; readonly x: number; readonly y: number }
   | { readonly kind: 'overflow'; readonly x: number; readonly y: number }
   | { readonly kind: 'help'; readonly x: number; readonly bottom: number }
   | { readonly kind: 'context'; readonly key: string; readonly x: number; readonly y: number };
@@ -37,7 +39,8 @@ export interface RailButtonContext {
 
 /**
  * The left rail (req-493): 44 px on the window's left edge below the
- * title bar, in groups (req-741). At the top
+ * title bar, in groups (req-741). First the plus: its menu holds the note and what the plugins make new
+ * (`RailItemSpec.creates`). Below it
  * the actions -- the items plugins register with `ui.registerRailItem` that run
  * a command or open a tab -- in the owner's order, below them every workspace
  * (`RailWorkspaces`, ADR-0149). Above the foot the
@@ -51,7 +54,7 @@ export interface RailButtonContext {
 @Component({
   selector: 'app-rail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, I18nPipe, NgTemplateOutlet, OverlayGuardDirective, RailWorkspaces],
+  imports: [Icon, I18nPipe, MenuKeysDirective, NgTemplateOutlet, OverlayGuardDirective, RailWorkspaces],
   templateUrl: './rail.html',
   styleUrl: './rail.css',
 })
@@ -71,16 +74,23 @@ export class Rail {
 
   protected readonly popup = signal<RailPopup | null>(null);
 
+  /** The rows of the plus after the note. */
+  protected readonly creators = this.rail.creators;
+  protected readonly creatorWaits = computed(() => this.creators().some((entry) => this.hasBadge(entry)));
+
+  /** The height below the plus. */
+  private readonly room = computed(() => this.height() - RAIL_ITEM_PITCH);
+
   private readonly fit = computed(() => {
     const { actions, switchers } = this.rail.groups();
     // The list of workspaces shrinks first, down to one tile; only then an action folds.
-    const room = this.height() - workspaceListHeight(Math.min(1, this.workspaces().length));
+    const room = this.room() - workspaceListHeight(Math.min(1, this.workspaces().length));
     return fitRail(actions.visible.length, switchers.visible.length, room, actions.hidden.length + switchers.hidden.length);
   });
   /** How many workspaces have a tile in view; the others are scrolled to. */
   protected readonly shownWorkspaces = computed(() => {
     const { actions, switchers, overflow } = this.fit();
-    return tilesIn(this.workspaces().length, this.height() - columnHeight(actions + (overflow ? 1 : 0)) - switcherBlockHeight(switchers));
+    return tilesIn(this.workspaces().length, this.room() - columnHeight(actions + (overflow ? 1 : 0)) - switcherBlockHeight(switchers));
   });
   protected readonly shownActions = computed(() => this.rail.groups().actions.visible.slice(0, this.fit().actions));
   protected readonly shownSwitchers = computed(() => this.rail.groups().switchers.visible.slice(0, this.fit().switchers));
@@ -165,9 +175,14 @@ export class Rail {
     }
   }
 
-  protected openOverflow(event: MouseEvent): void {
+  protected newNote(): void {
+    this.popup.set(null);
+    this.keys.run('note.new');
+  }
+
+  protected openBeside(kind: 'new' | 'overflow', event: MouseEvent): void {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    this.popup.set({ kind: 'overflow', x: rect.right + 4, y: rect.top });
+    this.popup.set({ kind, x: rect.right + 4, y: rect.top });
   }
 
   protected openHelp(event: MouseEvent): void {

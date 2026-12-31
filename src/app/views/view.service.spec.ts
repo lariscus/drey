@@ -409,6 +409,16 @@ describe('ViewService saved layouts (D-6: a view saves only by "Save view")', ()
     expect(JSON.stringify(savedStore())).toBe(before);
   });
 
+  it('a panel that has no icon in the view does not mark it modified when it is laid behind the ⋯; one that had an icon does', () => {
+    dock.tuck('stub');
+    expect(views.modified()).toBe(false);
+    dock.tuck('files');
+    expect(views.modified()).toBe(true);
+    dock.keepIcon('files');
+    dock.toggle('files');
+    expect(views.modified()).toBe(false);
+  });
+
   it('a width of a column marks the view modified, and *Revert view* takes it back', async () => {
     panes.setShares(2, [0.7, 0.3]);
     expect(views.modified()).toBe(true);

@@ -28,6 +28,7 @@ describe('DockStrip', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({ imports: [DockStrip] }).compileComponents();
     dock = (registerStub(), TestBed.inject(DockService));
+    dock.keepIcon('stub');
     fixture = TestBed.createComponent(DockStrip);
     fixture.componentRef.setInput('side', 'left');
     fixture.detectChanges();
@@ -80,6 +81,7 @@ describe('DockStrip', () => {
       mount: () => () => undefined,
     });
     TestBed.tick();
+    dock.keepIcon('spec');
     fixture.detectChanges();
     const button = buttons().find((b) => b.dataset['widget'] === 'spec')!;
     expect(button.textContent?.trim()).toBe('S');
@@ -100,6 +102,7 @@ describe('DockStrip', () => {
       mount: () => () => undefined,
     });
     TestBed.tick();
+    dock.keepIcon('news');
     fixture.detectChanges();
     const find = (): HTMLButtonElement => buttons().find((b) => b.dataset['widget'] === 'news')!;
     expect(find().querySelector('.strip-led')).not.toBeNull();
@@ -116,6 +119,79 @@ describe('DockStrip', () => {
     fixture.detectChanges();
     expect(find().querySelector('.strip-led')).toBeNull();
     expect(find().getAttribute('aria-label')).toBe('Show News panel');
+  });
+
+  describe('the ⋯ after the icons', () => {
+    let news = false;
+
+    beforeEach(() => {
+      news = false;
+      TestBed.inject(WidgetRegistryService).registerPluginWidget({
+        id: 'news',
+        title: 'News panel',
+        icon: 'sparkles',
+        defaultDock: 'left',
+        defaultOpen: false,
+        defaultFlex: 100,
+        attention: () => news,
+        mount: () => () => undefined,
+      });
+      TestBed.tick();
+      fixture.detectChanges();
+    });
+
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const more = (): HTMLButtonElement | null => host().querySelector('.icon-btn.more');
+    const icons = (): (string | undefined)[] => [...host().querySelectorAll<HTMLElement>('app-scroll-strip [data-widget]')].map((b) => b.dataset['widget']);
+    const rows = (): HTMLButtonElement[] => [...host().querySelectorAll<HTMLButtonElement>('.ctx-menu button')];
+    const click = (el: HTMLElement | null): void => {
+      el!.click();
+      fixture.detectChanges();
+    };
+    const rightClick = (el: HTMLElement): void => {
+      el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    it('lists the panels without an icon and shows one, whose icon stays until it is closed', () => {
+      expect(icons()).toEqual(['calendar', 'files', 'stub']);
+      click(more());
+      expect(rows().map((row) => row.textContent?.trim())).toEqual(['News panel']);
+      expect(document.activeElement).toBe(rows()[0]);
+      click(rows()[0]);
+      expect([rows().length, dock.closed('news'), icons(), more()]).toEqual([0, false, ['calendar', 'files', 'stub', 'news'], null]);
+      dock.toggle('news');
+      fixture.detectChanges();
+      expect([icons(), more() === null]).toEqual([['calendar', 'files', 'stub'], false]);
+    });
+
+    it('carries the dot of a panel behind it that has news, and names that panel in the menu', () => {
+      expect(more()?.querySelector('.strip-led')).toBeNull();
+      news = true;
+      TestBed.inject(WidgetRegistryService).bumpStatusTick();
+      fixture.detectChanges();
+      expect(more()?.querySelector('.strip-led')).not.toBeNull();
+      expect(more()?.title).toBe('More panels · has news');
+      click(more());
+      expect(rows()[0].textContent?.trim()).toBe('News panel · has news');
+    });
+
+    it('the menu of an icon lays its panel behind, the menu of a row brings the icon back, and Escape leaves both', () => {
+      rightClick(buttons()[0]);
+      expect(rows().map((row) => row.textContent)).toEqual(['Move behind ⋯ in this view']);
+      rows()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(rows()).toEqual([]);
+      rightClick(buttons()[0]);
+      click(rows()[0]);
+      expect([icons(), dock.closed('calendar')]).toEqual([['files', 'stub'], true]);
+
+      click(more());
+      rightClick(rows()[0]);
+      expect(rows().map((row) => row.textContent)).toEqual(['Keep icon in this view']);
+      click(rows()[0]);
+      expect([icons(), dock.closed('calendar')]).toEqual([['calendar', 'files', 'stub'], true]);
+    });
   });
 
   it('keeps the row on one line however many icons it holds (E12-18)', () => {

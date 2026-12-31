@@ -101,7 +101,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     s('updates', 'updates.status', i18n.t('settings.updates.check_now'), 'Update status, download, install, go back, last version that worked'),
   ],
   shortcuts: [e('shortcuts', 'Keyboard shortcuts', 'Commands, chords and quick capture')],
-  widgets: [e('widgets', 'Panels and plugins', 'Toggle panels and plugins')],
+  widgets: [e('widgets', i18n.t('settings.widgets.title'), i18n.t('settings.widgets.hint'))],
   spellcheck: [
     e('spelling', i18n.t('settings.spellcheck.enabled'), 'Spelling, red wavy underline, correct a word'),
     e('spelling.language', i18n.t('settings.spellcheck.language'), 'Dictionaries and language'),

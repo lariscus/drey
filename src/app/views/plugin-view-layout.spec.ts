@@ -4,7 +4,6 @@ import type { LogEntry } from '../../../shared/ipc-api';
 import { DockService, WidgetRegistryService } from '../dock';
 import { PaneService } from '../panes';
 import { LogService } from '../services/log.service';
-import { SettingsService } from '../services/settings.service';
 import { LayoutResolver } from './layout-resolver';
 import type { FileOpener, LayoutSource } from './view-layout';
 
@@ -73,14 +72,6 @@ describe("a plugin view's layout (req-745): exact strips, and the three forms of
     expect(allIds()).toEqual(['files']);
     resolver.show('notes', null);
     expect(allIds()).toContain('late');
-  });
-
-  it('a panel enabled again in Settings comes back to the other views, not into the plugin view', () => {
-    const settings = TestBed.inject(SettingsService);
-    resolver.show('acme.review', viewSource({ left: { size: 320, panels: ['files'] } }));
-    vi.spyOn(settings, 'widgetsDisabled').mockReturnValue(new Set(['calendar']));
-    dock.reconcileEnabled(new Set());
-    expect(allIds()).toEqual(['files']);
   });
 
   it('confines a view the dock already holds -- the one left open at the last start -- and lets every panel back in on release', () => {

@@ -67,11 +67,11 @@ export class UnloadedPanels {
         insertInOrder(dock[side], id, order);
       }
     }
-    return { ...layout, dock, flexes: this.kept('flexes', layout), open: this.kept('open', layout), collapsed: this.kept('collapsed', layout) };
+    return { ...layout, dock, flexes: this.kept('flexes', layout), open: this.kept('open', layout), collapsed: this.kept('collapsed', layout), tucked: this.kept('tucked', layout) };
   }
 
   /** One of the records of `layout`, with the entries of the panels that are not there. */
-  private kept<K extends 'flexes' | 'open' | 'collapsed'>(name: K, layout: DockLayout): DockLayout[K] {
+  private kept<K extends 'flexes' | 'open' | 'collapsed' | 'tucked'>(name: K, layout: DockLayout): DockLayout[K] {
     const mine = Object.entries(this.layout[name] ?? {}).filter(([id]) => this.ids.has(id));
     return { ...Object.fromEntries(mine), ...layout[name] } as DockLayout[K];
   }

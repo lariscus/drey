@@ -9,7 +9,7 @@ import { SettingsAppearance } from './appearance/settings-appearance';
 import { ServiceClient } from './service/service-client';
 import { SettingsBackgroundService } from './service/settings-background-service';
 import { SettingsDaily } from './daily/settings-daily';
-import { SettingsDockWidgets } from './dock-widgets/settings-dock-widgets';
+import { SettingsPlugins } from './all-plugins/settings-plugins';
 import { SettingsAssistant } from './settings-assistant';
 import { SettingsLlmPage } from './llm/settings-llm-page';
 import { SettingsMcp } from './mcp/settings-mcp';
@@ -30,7 +30,7 @@ import type { SettingsSearchEntry, SettingsSearchSource } from './settings-model
  * here, plugin pages appended through `api.ui.registerSettingsPage`.
  *
  * Order (req-33, req-491): the Core group has the look, the model and Pia first, the rest alphabetically; the Plugins
- * group is Panels and plugins, then the plugin pages
+ * group is All plugins, then the plugin pages
  * sorted by label; "About" stays last — so the list stays
  * predictable no matter what registers when.
  *
@@ -49,7 +49,6 @@ export class SettingsCategoryRegistry {
   private readonly pia = inject(PiaPresence);
   private readonly about = aboutCategory(this.i18n);
   private readonly pluginPages = signal<readonly SettingsCategory[]>([]);
-  private readonly cards = signal<readonly PluginSettingsCard[]>([]);
   private readonly pageContribs = new Map<string, PluginSettingsPageContrib>();
   private readonly workspaceCardList = signal<readonly WorkspaceSettingsCardContrib[]>([]);
   private readonly serviceClient = inject(ServiceClient);
@@ -59,13 +58,7 @@ export class SettingsCategoryRegistry {
   /** The plugins' cards on Settings → Workspace (SDK 1.100, req-600), in registration order. */
   readonly workspaceCards: Signal<readonly WorkspaceSettingsCardContrib[]> = this.workspaceCardList.asReadonly();
 
-  /** The small plugins' sections of Settings → Panels and plugins (SDK 1.87 `placement: 'plugins'`), by label. */
-  readonly pluginCards: Signal<readonly PluginSettingsCard[]> = computed(() =>
-    [...this.cards()].sort((a, b) => a.contrib.label.localeCompare(b.contrib.label)),
-  );
-
   readonly categories: Signal<readonly SettingsCategory[]> = computed(() => {
-    const cards = this.pluginCards();
     const workspaceCards = this.workspaceCardList();
     const core = this.core
       .filter((c) => c.group === 'core' && (c.id !== SERVICE_ID || this.serviceShown()))
@@ -74,7 +67,7 @@ export class SettingsCategoryRegistry {
     const plugins = [...this.pluginPages()].sort((a, b) => a.label.localeCompare(b.label));
     return [
       ...core,
-      ...(widgets === undefined ? [] : [withCards(widgets, cards)]),
+      ...(widgets === undefined ? [] : [widgets]),
       ...plugins,
       this.about,
     ];
@@ -110,7 +103,7 @@ export class SettingsCategoryRegistry {
   /**
    * Where an id opens (req-491): a page of its own, or the page and section a
    * merged page now lives on -- `tools` on Pia, `updates` on
-   * About, a small plugin's page on Panels and plugins. Deep links and
+   * About. Deep links and
    * `settings.open` keep working with the old ids.
    */
   resolve(id: string): { readonly category: string; readonly section: string | null } | undefined {
@@ -120,9 +113,6 @@ export class SettingsCategoryRegistry {
     const moved = MOVED_PAGES[id];
     if (moved !== undefined) {
       return moved;
-    }
-    if (this.cards().some((card) => card.contrib.id === id)) {
-      return { category: WIDGETS_ID, section: id };
     }
     return this.categories().flatMap(({ id: category, sections }) => (sections ?? []).map((section) => ({ category, section: section.id }))).find(({ category, section }) => this.partId(category, section) === id);
   }
@@ -144,7 +134,7 @@ export class SettingsCategoryRegistry {
    */
   inputsFor(id: string): Record<string, unknown> | undefined {
     const contrib = this.pageContribs.get(id);
-    return contrib === undefined || contrib.placement === 'plugins' ? undefined : { contrib };
+    return contrib === undefined ? undefined : { contrib };
   }
 
   /** A plugin's card on Settings → Workspace (SDK 1.100, req-600); the id must be free. */
@@ -162,13 +152,6 @@ export class SettingsCategoryRegistry {
       return refuseTaken(warnInLog, 'settings page', page.id); // i18n-ignore: a log line's noun
     }
     this.pageContribs.set(page.id, page);
-    if (page.placement === 'plugins') {
-      this.cards.update((list) => [...list, { contrib: page, component }]);
-      return () => {
-        this.pageContribs.delete(page.id);
-        this.cards.update((list) => list.filter((card) => card.contrib.id !== page.id));
-      };
-    }
     this.pluginPages.update((list) => [
       ...list,
       {
@@ -187,13 +170,6 @@ export class SettingsCategoryRegistry {
       this.pluginPages.update((list) => list.filter((c) => c.id !== page.id));
     };
   }
-}
-
-/** A small plugin's settings, drawn as a section of Panels and plugins. */
-export interface PluginSettingsCard {
-  readonly contrib: PluginSettingsPageContrib;
-  /** The host component (`PluginSettingsHost`), handed in by the registrar. */
-  readonly component: Type<unknown>;
 }
 
 /** Settings, Pia: switched off, its page has no parts, and the search finds her switch (ADR-0219). */
@@ -236,29 +212,7 @@ const MOVED_PAGES: Readonly<Record<string, { readonly category: string; readonly
   templates: { category: 'vault', section: 'notes' },
 };
 
-/** Panels and plugins with the small plugins' sections and settings appended. */
-function withCards(widgets: SettingsCategory, cards: readonly PluginSettingsCard[]): SettingsCategory {
-  if (cards.length === 0) {
-    return widgets;
-  }
-  const entries: SettingsSearchEntry[] = [...(widgets.entries ?? CORE_ENTRIES[WIDGETS_ID] ?? [])];
-  for (const { contrib } of cards) {
-    entries.push({ key: contrib.id, label: contrib.label, description: contrib.hint, section: contrib.id });
-    for (const entry of contrib.entries ?? []) {
-      entries.push({ key: entry.key, label: entry.label, description: entry.description, section: contrib.id });
-    }
-  }
-  return {
-    ...widgets,
-    sections: [
-      ...(widgets.sections ?? []),
-      ...cards.map(({ contrib }) => ({ id: contrib.id, label: contrib.label })),
-    ],
-    entries,
-  };
-}
-
-/** Core categories: Appearance, the model and Pia first, then in alphabetical label order (req-33); Panels and plugins heads the Plugins group (req-491). */
+/** Core categories: Appearance, the model and Pia first, then in alphabetical label order (req-33); All plugins heads the Plugins group (req-491). */
 function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav, folders: PluginFolders, memory: MemorySettings, profiles: PiaProfiles): readonly SettingsCategory[] {
   return [
     {
@@ -358,12 +312,8 @@ function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav, f
       id: WIDGETS_ID,
       label: i18n.t('settings.widgets.title'),
       hint: i18n.t('settings.widgets.hint'),
-      component: SettingsDockWidgets,
+      component: SettingsPlugins,
       group: 'plugins',
-      sections: [
-        { id: 'panels', label: i18n.t('settings.widgets.section.panels') },
-        { id: 'plugins', label: i18n.t('settings.widgets.section.plugins') },
-      ],
     },
   ];
 }

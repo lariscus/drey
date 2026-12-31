@@ -5,7 +5,6 @@ Part of the [plugin guide](../AUTHORING.md). The types are in [`shared/plugin-ap
 | Your setting | Where it goes |
 |---|---|
 | A page of settings | [A page](#a-page) |
-| One or two settings | the same call with [`placement: 'plugins'`](#one-or-two-settings) |
 | Kept per workspace | [A card on the Workspace page](#a-card-on-the-workspace-page) |
 | A prompt the user can replace | [A row under *Default prompts*](#default-prompts) |
 
@@ -30,7 +29,7 @@ api.ui.registerSettingsPage({
 });
 ```
 
-The page stands in the *Plugins* group of Settings, after *Panels and plugins* and sorted by `label`. The host draws the title (`label`) and the `description`; do not repeat them.
+The page stands in the *Plugins* group of Settings, after *All plugins* and sorted by `label`. The host draws the title (`label`) and the `description`; do not repeat them.
 
 **A page saves at once.** There is no *Save* and no *Discard*, and the footer already says so. A text or number field reports a change when it is left or on Enter, not for each key. Keep values with `api.settings`.
 
@@ -44,10 +43,6 @@ The page stands in the *Plugins* group of Settings, after *Panels and plugins* a
 **Width.** Every page has the same width, set by the host. Do not set your own `max-width`.
 
 **Finding it.** The search field of Settings looks through name, hint and description of the page. List your settings in `entries` so that they are found one by one: a hit opens the page and scrolls to the row with the same `key`. A long page also names `sections`; give each card the matching `section`, and the list of pages shows them as entries. If you build an element without the builder, mark it with `data-setting-key` or `data-settings-section` yourself.
-
-## One or two settings
-
-`placement: 'plugins'` gives you no page. Your `mount` fills a section of *Panels and plugins* under your `label`, so build one card **without** a title. `entries` still work; `description` and `sections` are not shown.
 
 ## A card on the Workspace page
 

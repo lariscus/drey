@@ -130,26 +130,14 @@ export class SettingsService {
   readonly dailyDir = computed<string>(() => this._config()?.daily.dir ?? DEFAULT_DAILY_CONFIG.dir);
 
   /**
-   * Ids of the dock widgets switched off in Settings -> Panels and plugins.
-   * **Persisted config, never the draft** -- a toggle reaches the dock and
-   * the View menu once it is saved, a moment after the click. `DockService`
-   * and `MenuService` read this.
+   * Ids of the dock panels the owner once switched off. Nothing writes the list; `DockService` lays these panels
+   * behind the `⋯` of their strip.
    */
   readonly widgetsDisabled = computed<ReadonlySet<string>>(
     () => new Set(this._config()?.widgets.disabled ?? []),
   );
 
-  /** Whether a dock widget id is currently enabled (persisted config). */
-  widgetEnabled(id: string): boolean {
-    return !this.widgetsDisabled().has(id);
-  }
-
-  /** The Settings -> Widgets draft's disabled ids (drives the checkboxes). */
-  readonly widgetsDisabledDraft = computed<ReadonlySet<string>>(
-    () => new Set(this._draft()?.widgets.disabled ?? []),
-  );
-
-  /** The Settings -> Panels and plugins draft's disabled plugin ids (drives the checkboxes). */
+  /** The Settings -> All plugins draft's disabled plugin ids (drives the checkboxes). */
   readonly pluginsDisabledDraft = computed<ReadonlySet<string>>(
     () => new Set(this._draft()?.plugins.disabled ?? []),
   );
@@ -544,21 +532,8 @@ export class SettingsService {
     });
   }
 
-  /** Settings -> Widgets: toggle a dock widget on / off. */
-  setWidgetEnabled(id: string, enabled: boolean): void {
-    this.mutate((config) => {
-      const set = new Set(config.widgets.disabled);
-      if (enabled) {
-        set.delete(id);
-      } else {
-        set.add(id);
-      }
-      config.widgets = { disabled: [...set] };
-    });
-  }
-
   /**
-   * Settings -> Panels and plugins: enable / disable a plugin. Takes effect on the next app start -- discovery runs
+   * Settings -> All plugins: enable / disable a plugin. Takes effect on the next app start -- discovery runs
    * before either side activates, so a restart is the honest v1 cut.
    */
   /**

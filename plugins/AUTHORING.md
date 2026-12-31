@@ -75,7 +75,7 @@ plugins/<id>/
 - `build`, `{ "commit": "bdc71a31e", "date": "2026-12-23T08:52:38.000Z" }`, is for the script that builds your package. Settings shows the commit beside the version of an installed plugin, so two builds of one version can be told apart.
 - `textAreas` names the areas of text keys you own beside your id, see [Texts](#texts).
 - A plugin is trusted code: it runs inside Drey with all rights of the user, and nothing in the manifest restricts it.
-- `"defaultEnabled": false` is for a plugin that should run only when the user asks for it, because it runs programs, for example. It is then listed in Settings → Panels and plugins with its switch off and is not loaded.
+- `"defaultEnabled": false` is for a plugin that should run only when the user asks for it, because it runs programs, for example. It is then listed in Settings → All plugins with its switch off and is not loaded.
 
 ## SDK version
 

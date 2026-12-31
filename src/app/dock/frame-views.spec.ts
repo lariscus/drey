@@ -1,4 +1,5 @@
 import { FrameViews } from './frame-views';
+import { FRAME_LAYOUT, presetDescription } from './preset-description';
 
 /** A store in memory; `full` refuses every write. */
 function storage(initial: Record<string, string> = {}, full = false): Pick<Storage, 'getItem' | 'setItem'> & { readonly files: Map<string, string> } {
@@ -21,7 +22,7 @@ describe('the views that stand on the frame', () => {
     const views = new FrameViews(store);
     expect([views.has('notes'), views.has('acme.review')]).toEqual([true, false]);
 
-    views.declare('acme.review', true);
+    views.declare('acme.review', FRAME_LAYOUT);
 
     expect(views.has('acme.review')).toBe(true);
     expect(new FrameViews(store).has('acme.review')).toBe(true);
@@ -30,7 +31,7 @@ describe('the views that stand on the frame', () => {
   it('a view that is declared off the frame again leaves it, at the next start too', () => {
     const store = storage({ 'drey.views.framed': '["acme.review"]' });
     const views = new FrameViews(store);
-    views.declare('acme.review', false);
+    views.declare('acme.review', {});
     expect(views.has('acme.review')).toBe(false);
     expect(new FrameViews(store).has('acme.review')).toBe(false);
   });
@@ -40,20 +41,21 @@ describe('the views that stand on the frame', () => {
     expect([views.has('tickets.work'), views.has('tickets.crew'), views.has('acme.review')]).toEqual([true, true, false]);
   });
 
-  it('knows the panels its views open, as each says it now, and forgets them with the view', () => {
+  it('knows the panels each view names, in a strip or as open; a view that says nothing has those of Notes', () => {
     const views = new FrameViews(storage());
-    views.declare('acme.review', true, ['review', 'assistant']);
-    views.declare('acme.apart', false, ['apart']);
-    expect([views.opens('review'), views.opens('assistant'), views.opens('apart')]).toEqual([true, true, false]);
+    views.declare('acme.review', presetDescription({ frame: true, left: ['review', 'files'], open: ['review', 'log'] }));
+    expect([...views.own('acme.review')].sort()).toEqual(['assistant', 'backlinks', 'files', 'find', 'log', 'outline', 'review', 'tasks']);
+    expect(views.lists('acme.review')?.left).toEqual(['review', 'files', 'calendar', 'git']);
 
-    views.declare('acme.review', false, ['review']);
-    expect(views.opens('review')).toBe(false);
+    views.declare('acme.review', { left: { size: 300, panels: ['review'] } });
+    expect([...views.own('acme.review')]).toEqual(['review']);
+    expect(views.own('view-mine')).toEqual(views.own('notes'));
   });
 
   it('a damaged store and one that takes no write leave the views of this session as they are declared', () => {
     for (const store of [storage({ 'drey.views.framed': '{' }), storage({ 'drey.views.framed': '{"a":1}' }), storage({}, true)]) {
       const views = new FrameViews(store);
-      views.declare('acme.review', true);
+      views.declare('acme.review', FRAME_LAYOUT);
       expect([views.has('notes'), views.has('acme.review')]).toEqual([true, true]);
     }
   });

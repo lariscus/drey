@@ -73,4 +73,4 @@ node scripts/build-plugins.mjs
 Compress-Archive -Path dist-electron\plugins\model-viewer\* -DestinationPath model-viewer.zip
 ```
 
-Install it with *Settings → Panels and plugins → Install from file…*.
+Install it with *Settings → All plugins → Install from file…*.

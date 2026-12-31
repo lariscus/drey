@@ -1,26 +1,6 @@
 <!-- i18n: catalog -->
 <app-settings-pane [title]="'settings.widgets.title' | t" [description]="'settings.widgets.description' | t">
-  <app-set-card [title]="'settings.widgets.section.panels' | t" section="panels">
-    @for (row of rows(); track row.id) {
-      <app-set-row
-        [for]="'widget-' + row.id"
-        [label]="row.title"
-        [description]="row.capabilities ? ('settings.widgets.uses' | t: { capabilities: row.capabilities }) : ''"
-      >
-        <input
-          [id]="'widget-' + row.id"
-          type="checkbox"
-          role="switch"
-          class="sc-switch"
-          [checked]="row.enabled"
-          [disabled]="!row.removable"
-          (change)="onToggle(row.id, $any($event.target).checked)"
-        />
-      </app-set-row>
-    }
-  </app-set-card>
-
-  <app-set-card [title]="'settings.widgets.section.plugins' | t" section="plugins">
+ <app-set-card [title]="'settings.widgets.section.plugins' | t" section="plugins">
     <button
       sc-head
       type="button"
@@ -92,10 +72,4 @@
       <div class="sc-block">{{ 'settings.widgets.no_plugins' | t }}</div>
     }
   </app-set-card>
-
-  @for (card of pluginCards(); track card.contrib.id) {
-    <ng-container
-      *ngComponentOutlet="card.component; inputs: { contrib: card.contrib, mode: 'section' }"
-    />
-  }
 </app-settings-pane>

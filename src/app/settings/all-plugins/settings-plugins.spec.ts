@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { PluginListing } from '../../../../shared/ipc-api';
 import { PluginCatalogService } from '../../services/plugin-catalog.service';
-import { SettingsDockWidgets } from './settings-dock-widgets';
+import { SettingsPlugins } from './settings-plugins';
 
 const listing = (id: string, more: Partial<PluginListing> = {}): PluginListing => ({
   id,
@@ -14,10 +14,10 @@ const listing = (id: string, more: Partial<PluginListing> = {}): PluginListing =
   ...more,
 });
 
-describe('Settings, Panels and plugins: what a row says about its plugin', () => {
+describe('Settings, All plugins: what a row says about its plugin', () => {
   const row = (plugin: PluginListing): HTMLElement => {
     TestBed.inject(PluginCatalogService).plugins.set([plugin]);
-    const fixture = TestBed.createComponent(SettingsDockWidgets);
+    const fixture = TestBed.createComponent(SettingsPlugins);
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`#plugin-${plugin.id}`)!.closest<HTMLElement>('app-set-row')!;
   };

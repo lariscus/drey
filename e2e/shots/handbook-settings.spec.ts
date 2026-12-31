@@ -97,7 +97,7 @@ test('handbook: appearance, shortcuts, panels, workspace and the access card', a
   // The quick-capture keys may be taken by a Drey that runs beside these pictures; that line is this machine's.
   await settings(page).getByText('could not claim it').evaluateAll((lines) => lines.forEach((line) => line.remove()));
   await screen(page, 'settings-keyboard-shortcuts');
-  await category(page, 'Panels and plugins');
+  await category(page, 'All plugins');
   await screen(page, 'settings-panels-plugins');
   await category(page, 'Workspace');
   await screen(page, 'settings-vault');

@@ -6,7 +6,7 @@ import { test, expect, type Page } from './fixtures/drey';
  * req-491: Settings as cards
  * (Anthrazit, the default theme). Measures what the board fixes -- the nav groups, the card,
  * the row, the faint line, the switch -- and writes screenshots of the Vault page and of
- * Panels and plugins to `test-results/fidelity/` for the side-by-side with the board.
+ * All plugins to `test-results/fidelity/` for the side-by-side with the board.
  */
 const OUT = path.resolve(__dirname, '..', 'test-results', 'fidelity');
 
@@ -43,16 +43,17 @@ test('req-491: Settings pages are cards of rows, the nav splits Core and Plugins
   await page.keyboard.press('Control+b');
   await page.keyboard.press('Control+Alt+b');
 
-  // Nav: the search on top, then Core, then Plugins headed by Panels and plugins; About last.
+  // Nav: the search on top, then Core, then Plugins headed by All plugins; About last.
   const nav = page.locator('app-settings nav.categories');
   await expect(nav.locator(':scope > :first-child')).toHaveClass(/searchbar/);
   await expect(nav.locator('.group-head')).toHaveText(['Core', 'Plugins', '']);
   const order = await nav.locator('.category .label, .group-head').allTextContents();
   const plugins = order.indexOf('Plugins');
   expect(order.indexOf('Workspace')).toBeLessThan(plugins);
-  expect(order[plugins + 1]).toBe('Panels and plugins');
+  expect(order[plugins + 1]).toBe('All plugins');
+  expect(order).toEqual(expect.arrayContaining(['Architecture', 'Diagrams', 'Git', 'Tasks']));
   expect(order.at(-1)).toBe('About');
-  for (const gone of ['LLM', 'Assistant tools', 'Updates', 'Git', 'Tasks', 'Diagrams']) {
+  for (const gone of ['LLM', 'Assistant tools', 'Updates']) {
     expect(order).not.toContain(gone);
   }
   expect(await style(page, 'app-settings nav.categories', ['background-color'])).toEqual({
@@ -96,14 +97,13 @@ test('req-491: Settings pages are cards of rows, the nav splits Core and Plugins
   await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(OUT, 'settings-cards.vault.png') });
 
-  // Panels and plugins carries the small plugins' sections.
-  await openPage(page, 'Panels and plugins');
+  // All plugins is one list.
+  await openPage(page, 'All plugins');
   await page.mouse.move(0, 0);
-  const heads = await page.locator('app-settings app-settings-dock-widgets .sc-head > span').allTextContents();
-  expect(heads.map((h) => h.trim())).toEqual(expect.arrayContaining(['Panels', 'Plugins', 'Diagrams', 'Git', 'Tasks']));
+  const heads = await page.locator('app-settings app-settings-plugins .sc-head > span').allTextContents();
+  expect(heads.map((h) => h.trim())).toEqual(['Plugins']);
   await page.screenshot({ path: path.join(OUT, 'settings-cards.plugins.png') });
-  await page.locator('app-settings .section-entry', { hasText: 'Diagrams' }).click();
-  await page.waitForTimeout(400);
+  await openPage(page, 'Diagrams');
   await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(OUT, 'settings-cards.small-plugins.png') });
 

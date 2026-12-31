@@ -140,21 +140,28 @@ function withoutForeignTabs(raw: string, own: ReadonlySet<string>): string {
  * sit in which pane. Which tab is active or focused is not layout.
  */
 function fingerprint(layout: SavedLayout): string {
-  const { root, panes, dock, shares, areas } = layout.panes ?? { panes: {} };
+  const { root, panes, dock: dockPane, shares, areas } = layout.panes ?? { panes: {} };
   // A baseline saved before panels could fold has no `collapsed`: same as none folded.
-  const { collapsed, flexes, open, foldedSides, ...dockRest } = layout.dock;
+  const { dock: lists, collapsed, flexes, open, tucked, foldedSides, ...dockRest } = layout.dock;
+  // A closed panel laid behind the strip's ⋯ is not in sight, and one in no dock is not there: neither is layout.
+  const docked = [...lists.left, ...lists.right, ...lists.bottom];
+  const seen = new Set(docked.filter((id) => tucked?.[id] !== true || open[id]));
+  const inSight = (ids: readonly string[]): string[] => ids.filter((id) => seen.has(id));
+  const ofSeen = <T>(record: Readonly<Record<string, T>> | undefined): [string, T][] => sortedEntries(record).filter(([id]) => seen.has(id));
   return JSON.stringify({
-    dock: dockRest,
+    ...dockRest,
+    lists: [inSight(lists.left), inSight(lists.right), inSight(lists.bottom)],
     // Records and the folded sides by content, not by the order their keys
     // were added in -- a reset builds them in default order, a running app
     // in plugin-registration order (req-297).
-    flexes: sortedEntries(flexes),
-    open: sortedEntries(open),
+    flexes: ofSeen(flexes),
+    open: ofSeen(open),
+    tucked: ofSeen(tucked),
     foldedSides: [...(foldedSides ?? [])].sort(),
-    collapsed: Object.keys(collapsed ?? {}).sort(),
+    collapsed: inSight(Object.keys(collapsed ?? {})).sort(),
     root,
     tabs: Object.fromEntries(Object.entries(panes).map(([id, pane]) => [id, pane.tabs])),
-    docked: dock ?? null,
+    docked: dockPane ?? null,
     // With areas the widths of the row's columns are those of the area used last, which is not layout.
     ...(areas === undefined ? { shares: readColumnShares(shares) } : { areas: areas.map(areaPrint) }),
   });

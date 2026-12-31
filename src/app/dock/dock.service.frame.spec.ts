@@ -196,37 +196,6 @@ describe('one frame for the three default views (req-740, D-171)', () => {
     expect(dock.leftIds()).toEqual(left);
     dock.switchView('notes');
     expect(dock.leftIds()).toEqual(left);
-
-    // Switched off in Settings and on again: back at the same place.
-    dock.reconcileEnabled(new Set(['late']));
-    expect(dock.leftIds()).toEqual(left.filter((id) => id !== 'late'));
-    dock.reconcileEnabled(new Set());
-    expect(dock.leftIds()).toEqual(left);
-  });
-
-  it("a panel that a view on the frame opens itself comes before the panels of the strip nobody named, the Assistant moved there by hand too", () => {
-    const notes = { dock: { left: ['calendar', 'assistant', 'files', 'git'], right: ['find', 'outline', 'backlinks'], bottom: [] }, open: { files: true }, leftW: 333, rightW: 444 };
-    localStorage.setItem('drey.dock', JSON.stringify({ active: 'notes', frame: FRAME_REVISION, views: { notes } }));
-    TestBed.configureTestingModule({});
-    const registry = TestBed.inject(WidgetRegistryService);
-    const dock = TestBed.inject(DockService);
-    for (const panel of ON_THE_FRAME.slice(0, 6)) {
-      register(registry, panel);
-      TestBed.tick();
-    }
-
-    // The plugin is switched on: its views say what they open, then its panels register, and another plugin's.
-    dock.frameViews.declare('acme.work', true, ['orders', 'assistant']);
-    dock.frameViews.declare('acme.people', true, ['people', 'assistant']);
-    for (const panel of [['templates', 'left', 40], ['orders', 'left', 70], ['people', 'left', 75]] as const) {
-      register(registry, panel);
-      TestBed.tick();
-    }
-
-    expect(dock.leftIds()).toEqual(['calendar', 'orders', 'people', 'assistant', 'files', 'git', 'templates']);
-    // A layout built at once has the same order.
-    dock.reset();
-    expect(dock.leftIds()).toEqual(['calendar', 'files', 'git', 'orders', 'people', 'templates']);
   });
 
   it("in the stored layout of a frame view, read at a start, a panel that registers after the read takes the frame's rule", () => {

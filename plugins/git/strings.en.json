@@ -85,7 +85,7 @@
   "git.history.empty": "No commits yet",
   "git.empty.no_changes": "No changes.",
   "git.empty.no_vault": "No folder is open.",
-  "git.empty.no_git": "git was not found. Install Git or set its path in Settings → Panels and plugins → Git.",
+  "git.empty.no_git": "git was not found. Install Git or set its path in Settings → Git.",
   "git.empty.not_repo": "This folder is not a Git repository.",
   "git.empty.unreadable": "Git cannot read this folder: {reason}",
   "git.found": "Found by scanning {vault}, read-only",

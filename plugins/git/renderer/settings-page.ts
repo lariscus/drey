@@ -2,13 +2,12 @@ import type { DreyPluginApi, PluginSettingsPageContrib } from '../../../shared/p
 import type { VaultGitState } from '../shared/status.js';
 import type { RepoSession } from './repo-session.js';
 
-/** Settings → Panels and plugins → Git: the path of the git executable. */
+/** Settings → Git: the path of the git executable. */
 export function createGitSettingsPage(api: DreyPluginApi, session: RepoSession): PluginSettingsPageContrib {
   return {
     id: 'git',
     label: api.i18n.t('git.settings.label'),
     hint: api.i18n.t('git.settings.hint'),
-    placement: 'plugins',
     entries: [
       {
         key: 'git.executable',

@@ -37,24 +37,15 @@ import { LogService } from '../services/log.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     style: 'display: block',
-    '[attr.data-settings-section]': "mode() === 'section' ? contrib().id : null",
   },
   template: `
-    @if (mode() === 'section') {
-      <h3 class="sc-head"><span>{{ contrib().label }}</span></h3>
-    } @else {
-      <header class="pane-head">
-        <h2>{{ contrib().label }}</h2>
-        @if (contrib().description; as description) {
-          <p class="pane-description">{{ description }}</p>
-        }
-      </header>
-    }
-    <div
-      #body
-      class="plugin-settings-body"
-      [class.pane]="mode() === 'page'"
-    ></div>
+    <header class="pane-head">
+      <h2>{{ contrib().label }}</h2>
+      @if (contrib().description; as description) {
+        <p class="pane-description">{{ description }}</p>
+      }
+    </header>
+    <div #body class="plugin-settings-body pane"></div>
   `,
 })
 export class PluginSettingsHost {
@@ -62,13 +53,6 @@ export class PluginSettingsHost {
 
   /** The plugin's page contribution. */
   readonly contrib = input.required<PluginSettingsPageContrib>();
-  /**
-   * `page`: the page frame (title, description, the column). `section`: a small
-   * plugin's part of Settings → Panels and plugins (SDK 1.87 `placement: 'plugins'`)
-   * -- the plugin's name as the section head, then what `mount` builds.
-   */
-  readonly mode = input<'page' | 'section'>('page');
-
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
 
   constructor() {

@@ -46,7 +46,8 @@ export async function arrangeDocks(page: Page, arrangement: DockArrangement): Pr
       views: Record<string, Record<string, unknown>>;
     };
     const view = saved.views[saved.active];
-    const all = [...ids.values()];
+    // The panels behind a strip's `⋯` are laid out too.
+    const all = [...new Set([...ids.values(), ...Object.values(view['dock'] as Record<string, string[]>).flat()])];
     const rest = all.filter((id) => !left.includes(id) && !right.includes(id));
     const flexes: Record<string, number> = Object.fromEntries(all.map((id) => [id, 1]));
     for (const [name, flex] of Object.entries(a.flexes)) {

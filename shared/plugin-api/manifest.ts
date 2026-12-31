@@ -78,7 +78,7 @@ export interface PluginManifest {
   readonly build?: PluginBuild;
   /**
    * SDK 1.102 (req-601c): `false` keeps a plugin off until the owner switches
-   * it on in Settings → Panels and plugins (its id then sits in
+   * it on in Settings → All plugins (its id then sits in
    * `plugins.enabled`). Absent or `true`: on unless `plugins.disabled` names it.
    */
   readonly defaultEnabled?: boolean;

@@ -1,5 +1,5 @@
 /**
- * Builds a plugin and packs it into the `.zip` that Drey installs (Settings, Panels and plugins, Install…).
+ * Builds a plugin and packs it into the `.zip` that Drey installs (Settings, All plugins, Install…).
  *
  *   node node_modules/@drey/plugin-tools/package-plugin.mjs <plugin folder>      writes dist/<id>-<version>.zip
  */
@@ -28,5 +28,5 @@ const mb = (bytes) => Math.ceil(bytes / 1024 / 1024);
 
 await runAsProgram(import.meta.url, async ([plugin = '.']) => {
   const file = await packagePlugin({ plugin });
-  return `packed ${file}\nInstall it in Drey: Settings, Panels and plugins, Install…, choose this file, restart.`;
+  return `packed ${file}\nInstall it in Drey: Settings, All plugins, Install…, choose this file, restart.`;
 });

@@ -6,7 +6,7 @@ import type { PluginInService, PluginInstallResult, PluginListing, PluginUninsta
  * What the app knows about its plugins as a list: every discovered plugin
  * with its status, and installing / removing local packages.
  *
- * Kept apart from `PluginHostService` so that Settings → Panels and plugins
+ * Kept apart from `PluginHostService` so that Settings → All plugins
  * can show and manage the list without importing the host that loads the
  * plugins — the host imports the settings registry, and the other
  * direction would close a cycle. `PluginHostService` writes `plugins`
@@ -14,7 +14,7 @@ import type { PluginInService, PluginInstallResult, PluginListing, PluginUninsta
  */
 @Injectable({ providedIn: 'root' })
 export class PluginCatalogService {
-  /** Every discovered plugin with its status; Settings → Panels and plugins reads this. */
+  /** Every discovered plugin with its status; Settings → All plugins reads this. */
   readonly plugins = signal<readonly PluginListing[]>([]);
 
   /**

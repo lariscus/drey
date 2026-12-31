@@ -4,7 +4,7 @@ import { test, expect, type Page } from './fixtures/drey';
 import { viewSwitcher } from './fixtures/view-switcher';
 
 /**
- * req-606: switching a plugin off in Settings → Panels and plugins. The plugin's
+ * req-606: switching a plugin off in Settings → All plugins. The plugin's
  * UI leaves at once -- rail items, panels, settings pages, commands, status items --
  * the row says the rest takes effect after a restart, and a start with the plugin
  * off shows none of it either. Exercised with the sample plugin.
@@ -47,7 +47,7 @@ test.describe('switching a plugin off (req-606)', () => {
     // No plugin here brings a part of Drey Service, so Settings has no page for it.
     await expect(page.locator('.category', { hasText: 'Drey Service' })).toHaveCount(0);
     await expect(page.locator('.category', { hasText: 'Sample plugin' })).toHaveCount(1);
-    await page.locator('.category', { hasText: 'Panels and plugins' }).click();
+    await page.locator('.category', { hasText: 'All plugins' }).click();
     await expect(page.locator('[data-plugin-restart-hint]')).toHaveCount(0);
 
     await page.locator('#plugin-sample').click();
@@ -79,7 +79,7 @@ test.describe('a start with the plugin off (req-606)', () => {
     await openSettings(page);
     await expect(page.locator('.category', { hasText: 'Drey Service' })).toHaveCount(0);
     await expect(page.locator('.category', { hasText: 'Sample plugin' })).toHaveCount(0);
-    await page.locator('.category', { hasText: 'Panels and plugins' }).click();
+    await page.locator('.category', { hasText: 'All plugins' }).click();
     await expect(page.locator('#plugin-sample')).not.toBeChecked();
     await expect(page.locator('[data-plugin-pending]')).toHaveCount(0);
     await expect(page.locator('[data-plugin-restart-hint]')).toHaveCount(0);

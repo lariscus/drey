@@ -83,7 +83,8 @@ For every form:
 
 - `setBadge` on the handle puts a dot on the view's tab.
 - Put your plugin id in front of the view's id. A taken id is refused with a log line, and the handle does nothing.
-- `frame: true` in a `preset` puts the view on the frame of *Notes*: the same panels in the same strips at the same widths, so nothing moves when the user switches. Say only what is open (`open`, your own panels too); your panels stand after those of the frame, by their `order`. With `folded` left out, a panel in the bottom dock waits there folded; `folded: []` opens the view with that dock standing.
+- **A view's strips hold the icons of the panels it names.** Every other panel waits behind the `⋯` of its dock's strip, whose dot shows the `attention` of a panel behind it. The user changes that per view with a right-click.
+- `frame: true` in a `preset` puts the view on the frame of *Notes*: the same widths, and on a side where you name no `left` or `right` the same strip. Name your own strip to put your panel first (SDK 1.287): `left: ['note-tools', 'files']`. `open` says what is open. With `folded` left out, a panel in the bottom dock waits there folded; `folded: []` opens the view with that dock standing.
 - The layout is used when the view is shown for the first time and on *Reset layout*. It never overrides the user's arrangement.
 - `ui.switchView`, `ui.activeViewId` and `ui.onActiveViewChange` work with any view.
 - `homeView` on a tab kind names a view that opening such a tab switches to first. `stayInView: true` on `addDoc` opens it where the user is. While a session is restored, `homeView` is ignored.
@@ -96,7 +97,7 @@ A view with `mount(el, size)` (`sample.space` in the sample) is mounted the firs
 
 ## Rail item
 
-`ui.registerRailItem` (`RailItemSpec`) puts an icon on the left rail that opens a tab, switches to a view or runs a command. An item that opens a view stands in the lower group and is pressed while the view is open; the others are actions at the top. The user reorders and hides items, and what does not fit moves into the `⋯` menu, actions first. The handle's `setBadge` draws the orange dot. The title bar takes no plugin buttons.
+`ui.registerRailItem` (`RailItemSpec`) puts an icon on the left rail that opens a tab, switches to a view or runs a command. An item that makes something new says `creates: true` (SDK 1.287) and is a row in the menu of the `+` at the top; its label names only the thing (*Diagram*). An item that opens a view stands in the lower group and is pressed while the view is open; the others are actions below the `+`. The user reorders and hides items, and what does not fit moves into the `⋯` menu, actions first. The handle's `setBadge` draws the orange dot. The title bar takes no plugin buttons.
 
 ### A mark on a workspace
 

@@ -19,8 +19,8 @@ describe('Rail', () => {
     Array.from(root().querySelectorAll<HTMLButtonElement>('.ctx-menu [data-rail-item]')).map((b) => b.getAttribute('data-rail-item'));
   /** `k` buttons of the column at the top, gaps included. */
   const column = (k: number): number => k * RAIL_ITEM_PITCH - 4;
-  /** A rail whose top leaves `room` px above `n` switchers: the group's padding and its 8 px to the foot included. */
-  const withRoom = (room: number, n: number): number => room + switcherBlockHeight(n);
+  /** A rail whose top leaves `room` px between the plus and `n` switchers: the group's padding and its 8 px to the foot included. */
+  const withRoom = (room: number, n: number): number => RAIL_ITEM_PITCH + room + switcherBlockHeight(n);
   /** A drag event as the rail's handlers read it (a plain Event carries no data transfer). */
   const drag = (type: string): Event => {
     const event = new Event(type, { bubbles: true, cancelable: true });
@@ -75,6 +75,42 @@ describe('Rail', () => {
     fixture.detectChanges();
     buttonsIn('.items')[0].click();
     expect(run).toHaveBeenCalledWith('drawio.new');
+  });
+
+  it('the plus holds the note and what the plugins make new, which has no button of its own', () => {
+    const run = vi.spyOn(keys, 'run').mockImplementation(() => undefined);
+    command('sample', 'check', 'Check', 10);
+    const tab = rail.register('browser', { id: 'new', icon: 'globe', label: 'Browser tab', order: 40, creates: true, opens: { kind: 'command', commandId: 'browser.new' } });
+    rail.register('drawio', { id: 'new', icon: 'shapes', label: 'Diagram', order: 30, creates: true, opens: { kind: 'command', commandId: 'drawio.new' } });
+    rail.hide('drawio:new');
+    tab.setBadge(true);
+    fixture.detectChanges();
+    expect(labels('.items')).toEqual(['Check']);
+    const plus = root().querySelector<HTMLButtonElement>('[data-rail-new]')!;
+    expect(plus.querySelector('.dot')).not.toBeNull();
+
+    const rows = (): HTMLButtonElement[] => [...root().querySelectorAll<HTMLButtonElement>('.ctx-menu button')];
+    const pick = (row: number): void => {
+      plus.click();
+      fixture.detectChanges();
+      rows()[row].click();
+      fixture.detectChanges();
+    };
+    plus.click();
+    fixture.detectChanges();
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(['Note', 'Diagram', 'Browser tab']);
+    rows()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(rows()).toEqual([]);
+    pick(0);
+    pick(1);
+    expect(run.mock.calls).toEqual([['note.new'], ['drawio.new']]);
+
+    // The plugin switched off takes its row along.
+    tab.dispose();
+    plus.click();
+    fixture.detectChanges();
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(['Note', 'Diagram']);
   });
 
   it('puts an item that opens a view in the group above the foot, whatever its order, and switches to the view on click', () => {
@@ -207,7 +243,7 @@ describe('Rail', () => {
     fixture.detectChanges();
     expect(menuItems()).toEqual(['drawio:new', 'drawio:board']);
     // Nothing else fits: ⋯ alone, both switchers in its menu.
-    size(31);
+    size(RAIL_ITEM_PITCH + 31);
     expect(root().querySelector('.views')).toBeNull();
     expect(labels('.items')).toEqual([]);
     expect(root().querySelector('.items .rb.more')).not.toBeNull();

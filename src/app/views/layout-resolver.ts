@@ -5,6 +5,7 @@ import { LogService } from '../services/log.service';
 import { DocumentArea } from './document-area';
 import { SavedLayouts, type SavedLayout } from './saved-layouts';
 import { ViewLayoutValidator } from './view-layout.validator';
+import type { ViewPresetLayout } from '../../../shared/plugin-api/renderer';
 import type { FileOpener, LayoutSource, TabOpener, ViewLayoutDescription } from './view-layout';
 
 /** A source as the resolver read it: the description a view is laid out from, what opens its tabs, and why it was refused. */
@@ -58,9 +59,9 @@ export class LayoutResolver {
     return this.dock.activeViewId();
   }
 
-  /** What a preset says of itself when it is registered: whether it stands on the frame (`ViewPresetLayout.frame`), and the panels it opens. */
-  declareOnFrame(view: string, onFrame: boolean, opens: readonly string[] = []): void {
-    this.dock.frameViews.declare(view, onFrame, opens);
+  /** What a preset says of itself when it is registered: whether it stands on the frame (`ViewPresetLayout.frame`), and which panels are its own. */
+  declare(view: string, layout: ViewPresetLayout): void {
+    this.dock.frameViews.declare(view, presetDescription(layout));
   }
 
   /**
