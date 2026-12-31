@@ -54,7 +54,7 @@ function modelWriteClosed(deps: Pick<PluginHostDeps, 'vaultManager' | 'documentR
 /** `ctx.vault`: file IO in the vaults, with the plugin's id as the history origin. */
 export function buildVaultContext(
   pluginId: string,
-  deps: Pick<PluginHostDeps, 'vaultManager' | 'vaultAnnouncer' | 'confirmWrite' | 'managedVaults' | 'registerVaultAt' | 'documentRoutes' | 'peekOpenDoc' | 'applyOpenDoc' | 'unsavedOpenDocs' | 'newWorkspacesIn' | 'prepareNewWorkspaces' | 'noteHistoryPlace' | 'ensureDailyNote' | 'dailyNotePlace' | 'moveNote' | 'noteFiling' | 'readPoint'>,
+  deps: Pick<PluginHostDeps, 'vaultManager' | 'vaultAnnouncer' | 'confirmWrite' | 'managedVaults' | 'registerVaultAt' | 'documentRoutes' | 'peekOpenDoc' | 'applyOpenDoc' | 'unsavedOpenDocs' | 'newWorkspacesIn' | 'prepareNewWorkspaces' | 'noteHistoryPlace' | 'ensureDailyNote' | 'dailyNotePlace' | 'moveNote' | 'noteFiling' | 'readPoint' | 'judgeChat'>,
   manifestName: string,
   onChanged: (cb: (event: VaultChangeEvent) => void) => Unsubscribe,
   sweeper: NoteSweeper = new NoteSweeper(deps.vaultManager),

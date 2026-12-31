@@ -233,7 +233,7 @@ export class ToolScope {
    * `shown`: what is read reaches the model (a search that only matches passes false; its hits are disclosed one by one).
    */
   async readRefusal(vaultId: string, path: string, shown = true): Promise<string | null> {
-    const refusal = vaultId === NO_VAULT ? null : (this.nameRefusal(vaultId, path) ?? (await this.placeRefusal(vaultId, path)));
+    const refusal = vaultId === NO_VAULT ? null : ((await this.nameRefusal(vaultId, path)) ?? (await this.placeRefusal(vaultId, path)));
     if (refusal === null && shown) {
       await this.noteRead(vaultId, path);
     }
@@ -241,10 +241,9 @@ export class ToolScope {
   }
 
   /** The refusal of a read by the path as it is named. */
-  private nameRefusal(vaultId: string, path: string): string | null {
+  private async nameRefusal(vaultId: string, path: string): Promise<string | null> {
     const denied = this.options.denyList === true ? (deniedText(path, this.looks)?.message ?? null) : null;
-    const record = this.isClosedRecord(path, vaultId) ? CONVERSATION_RECORD_REFUSAL : null;
-    return this.neverReadRefusal(path, vaultId) ?? denied ?? record ?? this.gateRefusal(vaultId, path);
+    return this.neverReadRefusal(path, vaultId) ?? denied ?? (await this.recordRefusal(vaultId, path)) ?? this.gateRefusal(vaultId, path);
   }
 
   /** The refusal of a read by where the path really lies, every link followed. */
@@ -264,8 +263,31 @@ export class ToolScope {
       return null;
     }
     const denied = this.options.denyList === true ? (resolvedTextRefusal(path, real, this.looks)?.message ?? null) : null;
-    const record = this.isClosedRecord(real, vaultId) ? CONVERSATION_RECORD_REFUSAL : null;
-    return this.neverReadRefusal(real, vaultId) ?? denied ?? record ?? this.refusalFor(vaultId, real);
+    return this.neverReadRefusal(real, vaultId) ?? denied ?? (await this.recordRefusal(vaultId, real)) ?? this.refusalFor(vaultId, real);
+  }
+
+  /** The refusal of a conversation's record: as a whole, or by the judgement of the one chat where the call may look into chats. */
+  private async recordRefusal(vaultId: string, path: string): Promise<string | null> {
+    return this.options.access?.readsPrivate !== true && (await this.isPrivateRecord(vaultId, path)) ? CONVERSATION_RECORD_REFUSAL : null;
+  }
+
+  /** Whether `path` is a record that counts as *Private*: a chat that read some, and any other while a rule is *Private*, unless its chat is judged `open`. */
+  private async isPrivateRecord(vaultId: string, path: string): Promise<boolean> {
+    if (!isConversationRecord(cleanPath(path), this.chatsDirOf(vaultId))) {
+      return false;
+    }
+    const state = this.isChat(vaultId, path) ? await this.options.chats!(vaultId, cleanPath(path)) : 'unknown';
+    return state === 'private' || (state !== 'open' && hasPrivateRule(this.options.access));
+  }
+
+  /** Whether `path` is a chat this call may look into, once it is judged. */
+  isChat(vaultId: string, path: string): boolean {
+    return this.options.chats !== undefined && vaultId === this.activeId && isChatNotePath(cleanPath(path), this.chatsDirOf(vaultId));
+  }
+
+  /** The vault whose chats this call may look into; null: none. */
+  get chatsVault(): ScopedVault | null {
+    return this.options.chats === undefined ? null : (this.inScope.find(({ id }) => id === this.activeId) ?? null);
   }
 
   /**
@@ -294,15 +316,22 @@ export class ToolScope {
    */
   async noteRead(vaultId: string, path: string): Promise<void> {
     await this.noteForeign(vaultId, path);
-    if (this.privateLetThrough || vaultId === NO_VAULT || !hasPrivateRule(this.options.access)) {
+    if (this.privateLetThrough || vaultId === NO_VAULT) {
       return;
     }
-    if (this.isPrivatePlace(vaultId, path)) {
+    if (await this.isPrivateRecord(vaultId, path)) {
+      this.privateLetThrough = true;
+      return;
+    }
+    if (!hasPrivateRule(this.options.access)) {
+      return;
+    }
+    if (fromPrivate(this.options.access, vaultId, path)) {
       this.privateLetThrough = true;
       return;
     }
     const real = await this.realOf(vaultId, path);
-    this.privateLetThrough = real === undefined || this.isPrivatePlace(vaultId, real ?? path);
+    this.privateLetThrough = real === undefined || fromPrivate(this.options.access, vaultId, real ?? path) || (await this.isPrivateRecord(vaultId, real ?? path));
   }
 
   /**

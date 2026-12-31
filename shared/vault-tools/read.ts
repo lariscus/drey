@@ -4,6 +4,7 @@
  * A file that is open in the editor is read as its tab shows it, unsaved
  * changes included. A PDF is read by its pages (`read-pdf.ts`).
  */
+import { spokenChat } from '../conversation';
 import { isReadAsText } from '../external-document';
 import { splitSections } from '../heading-sections';
 import { isLinkedFileRefusal } from '../../packages/workspace/src/deny/linked-file';
@@ -112,7 +113,8 @@ export async function vaultRead(
       `Error: there is no file "${path}" in ${target.name}. Check the path with vault_list — paths are vault-relative and include the folder.`,
     );
   }
-  const content = current.text;
+  // Of a chat what was said, not what its tools read (ADR-0226).
+  const content = scope.isChat(target.id, path) ? spokenChat(current.text).lines.join('\n') : current.text;
   const lines = content.split('\n');
   // A file ends with a line break: the empty piece after it is not a line.
   const total = lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;

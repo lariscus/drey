@@ -34,7 +34,7 @@ describe('what a tool entry holds of files', () => {
     const written = [...new Set(texts.flatMap((text) => toolsIn(text, constants)))].sort();
     expect(written.filter((name) => !FINDERS.has(name))).toEqual([]);
     // The search still finds them: one of each kind.
-    expect(written).toEqual(expect.arrayContaining(['vault_read', 'vault_propose', 'errand_write', 'repo_grep', 'tasks_list', 'template_list', 'guide_read', 'web_fetch', 'web_needs_you', 'web_tabs_list', 'web_tab_read', 'question', 'propose_view', 'skill_draft', 'build']));
+    expect(written).toEqual(expect.arrayContaining(['vault_read', 'vault_propose', 'errand_write', 'repo_grep', 'tasks_list', 'guide_read', 'web_fetch', 'web_needs_you', 'web_tabs_list', 'web_tab_read', 'question', 'propose_view', 'skill_draft']));
   });
 
   it('may be fetched again only where the tool reads: a new one that says `again` is named here', () => {
@@ -42,7 +42,7 @@ describe('what a tool entry holds of files', () => {
     const texts = ROOTS.flatMap((dir) => sources(`${root}/${dir}`)).map((file) => readFileSync(file, 'utf-8'));
     const named = texts.flatMap((text) => [...text.matchAll(/\bname: ([\w.']+),(?:(?!\bname: )[\s\S]){0,3000}?\bagain: (?:true|'later'),/g)].map(([, name]) => name!));
     // Nothing of the web: such a call leaves the computer again, and may ask him again.
-    expect(named.sort()).toEqual(["'template_list'", "'template_read'", 'GIT_LOG', 'GUIDE_READ_TOOL', 'REPO_GREP', 'REPO_LIST', 'REPO_READ', 'SKILL_READ_TOOL', 'TASKS_LIST_TOOL_NAME', 'TOOL.propsGet', 'TOOL.sceneInfo']);
+    expect(named.sort()).toEqual(['GIT_LOG', 'GUIDE_READ_TOOL', 'REPO_GREP', 'REPO_LIST', 'REPO_READ', 'SKILL_READ_TOOL', 'TASKS_LIST_TOOL_NAME', 'TOOL.propsGet', 'TOOL.sceneInfo']);
     const later = texts.flatMap((text) => [...text.matchAll(/\bname: ([\w.']+),(?:(?!\bname: )[\s\S]){0,3000}?\bagain: 'later',/g)].map(([, name]) => name!));
     expect(later.sort()).toEqual(['GUIDE_READ_TOOL', 'SKILL_READ_TOOL']);
   });

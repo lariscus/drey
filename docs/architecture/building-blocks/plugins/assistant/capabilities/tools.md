@@ -270,6 +270,12 @@ The rounds are limited: 50, unless you set another number in Settings. After the
 
 How the text before is kept, and how suggestions are stored and accepted, is described in [Comments and suggested changes](../../../../capabilities/comments/suggested-changes.md).
 
+### Looking into earlier chats
+
+You ask: "What did we say about the ferry?" The model calls `vault_search` with `chats: true`, gets the chat, its title, who said it and when, and reads the passage with `vault_read`. The beginning of the present chat, which no longer fits into the window, is found the same way. An ordinary search leaves chats out, so that old answers do not stand beside your notes.
+
+Each chat is [judged by itself](../../../../capabilities/private-folders/judging-a-read.md#the-idea). The answer names the number of chats a model without your trust may not see, whatever the words were. A chat that had read text from others makes this one count as such too.
+
 ### After it has read something private
 
 What the model has read, it can write somewhere else. So a bound chat gets less, starting with the very next call of the same turn:
@@ -321,6 +327,8 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 - [One set of tools and one loop](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
 - [Groups of tools and the Web button](../../../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)
 - [One place decides who may read](../../../../../09_architecture_decisions/0141-one-read-point.md)
+- `⚠ proposed` [Each earlier chat is judged by itself](../../../../../09_architecture_decisions/0226-pia-looks-into-earlier-chats-and-each-is-judged-by-itself.md)
+- `⚠ proposed` [A change that can be taken back is not asked after text from others](../../../../../09_architecture_decisions/0225-after-text-from-others-a-change-with-a-way-back-is-not-asked.md)
 - [A page is worked with only after a yes to what would be sent](../../../../../09_architecture_decisions/0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md)
 - [Your own web tabs are read without a question, except the sites on your list](../../../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)
 - [A page that needs a browser is read in a tab](../../../../../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md)

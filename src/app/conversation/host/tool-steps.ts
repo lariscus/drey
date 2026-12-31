@@ -153,6 +153,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   __offered_picture: 'conversation.step.summary.offered_picture',
   vault_list: 'conversation.step.summary.vault_list',
   __sought: 'conversation.step.summary.looked_for',
+  __chats: 'conversation.step.summary.chats_searched',
   vault_edit: 'conversation.step.summary.vault_edit',
   errand_write: 'conversation.step.summary.vault_edit',
   vault_propose: 'conversation.step.summary.suggested',
@@ -221,10 +222,13 @@ function webPicture(rawArgs: unknown): string {
   }
 }
 
-/** The name a call counts under in the summary: a suggesting edit counts as a suggestion, a list by a file's name as looking for it. */
+/** The name a call counts under in the summary: a suggesting edit counts as a suggestion, a list by a file's name as looking for it, a search of the chats for itself. */
 export function stepKind(name: string, result: string | undefined, rawArgs?: unknown): string {
   if (name === 'vault_list' && soughtName(rawArgs) !== null) {
     return '__sought';
+  }
+  if (name === 'vault_search' && inChats(rawArgs)) {
+    return '__chats';
   }
   // It is in the note once he pressed Insert, and not when he cancelled.
   if (name === 'vault_insert_picture' && (result === undefined || /^Error:/.test(result))) {
@@ -280,6 +284,15 @@ function soughtName(rawArgs: unknown): string | null {
     return last === '' || last.startsWith('.') ? null : last;
   } catch {
     return null;
+  }
+}
+
+/** Whether a search went through the owner's chats instead of his notes. */
+function inChats(rawArgs: unknown): boolean {
+  try {
+    return argsOf(rawArgs)['chats'] === true;
+  } catch {
+    return false;
   }
 }
 

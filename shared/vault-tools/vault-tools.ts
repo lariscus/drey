@@ -36,6 +36,7 @@ import {
   READ_TOOLS,
   TASKS_LIST,
   UNTAGGED_READ_TOOLS,
+  forChats,
   forPdf,
   VAULT_EDIT,
   VAULT_READ,
@@ -146,6 +147,7 @@ export class VaultTools {
     ]
       .filter((tool) => this.allows(tool.name, options))
       .map((tool) => this.told(tool))
+      .map((tool) => (scope.chatsVault === null ? tool : forChats(tool)))
       .map((tool) => withDayNotes(tool, this.deps.dayNotes, scope));
   }
 

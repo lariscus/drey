@@ -10,6 +10,7 @@
  * continues), to namespace what plugins can register, and to give every
  * plugin a lifecycle (activate/deactivate + will-quit).
  */
+import type { JudgeChat } from '../conversation';
 import type { PrepareWorkspace } from '../../shared/plugin-api/workspace-types';
 import type { NoteHistoryPlace } from '../../packages/workspace/src/note-history/note-history-store';
 import { pathToFileURL } from 'node:url';
@@ -249,6 +250,8 @@ export interface PluginHostDeps {
   readonly conversationTitles: ConversationTitles;
   /** req-878 (ADR-0133): the base's responder registry behind `ctx.conversations.registerResponder`; absent in specs. */
   readonly conversationTurns?: Pick<ConversationTurns, 'register' | 'privacy' | 'runRemote' | 'cancel' | 'stopOf'>;
+  /** Whether one of the owner's chats read something *Private* (ADR-0226); absent: every record counts as a whole. */
+  readonly judgeChat?: JudgeChat;
   /** ADR-0149: the project a running turn belongs to, behind `ctx.conversations.turnProject`; absent in specs. */
   /** The settings with the profile of the running turn over them; absent in specs. */
   readonly turnProfiles?: Pick<TurnProfiles, 'get' | 'as' | 'within' | 'mayUse' | 'lost'>;

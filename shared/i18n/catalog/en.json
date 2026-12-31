@@ -1949,6 +1949,7 @@
   "conversation.step.verb.proposed": "Proposed",
   "conversation.step.summary.vault_read": "{count, plural, one {Read # file} other {Read # files}}",
   "conversation.step.summary.vault_search": "{count, plural, one {Searched the workspace} other {Searched the workspace # times}}",
+  "conversation.step.summary.chats_searched": "{count, plural, one {Searched earlier chats} other {Searched earlier chats # times}}",
   "conversation.step.summary.vault_list": "{count, plural, one {Listed the workspace} other {Listed the workspace # times}}",
   "conversation.step.summary.vault_edit": "{count, plural, one {Edited # file} other {Edited # files}}",
   "conversation.step.summary.file_report": "{count, plural, one {Prepared a report} other {Prepared # reports}}",

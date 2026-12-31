@@ -13,6 +13,7 @@ export * from './types';
 export * from './frontmatter';
 export * from './lines';
 export * from './parse';
+export * from './spoken';
 export * from './write';
 export * from './stored';
 export * from './paths';
