@@ -12,7 +12,7 @@ This page opens the block *Blender* of [Drey](../../../README.md#5-building-bloc
 
 - the connection to Blender through the add-on *MCP for Blender*, which the owner installs in Blender,
 - deciding what may be sent to Blender and when the owner is asked,
-- the panels *Blender* and *Properties*, a settings page, and three rows in the Files panel: *Run in Blender* (`.py`), *Import into Blender* (model files), *Open in Blender* (`.blend`),
+- the panel *Blender*, a settings page, and three rows in the Files panel: *Run in Blender* (`.py`), *Import into Blender* (model files), *Open in Blender* (`.blend`),
 - what Pia can do in Blender, as an ability of hers,
 - reading the project file `.drey/blender.md` and writing a first version of it.
 
@@ -50,9 +50,9 @@ The **project file** tells Drey and the model about a project. Its head names th
 
 *Code and renders go through `ToolRunner`, also those the owner starts.*
 
-### `registerBlenderPanel` and its neighbours: panels, settings, file rows
+### `registerBlenderPanel` and its neighbours: panel, settings, file rows
 
-The panel *Blender* (`registerBlenderPanel`) shows the newest picture, can refresh it every few seconds (`LiveImage`) and starts a render. Its speech bubble opens the chat of the open scene. The panel *Properties* (`registerPropsPanel`) shows the switches of the scene, those of the project file first. `registerFilesMenu` adds the rows to the Files menu. The settings page (`registerSettingsPage`) sets address and program and can write a first project file, never over an existing one. The window holds no truth of its own about Blender; it asks the main process.
+The panel *Blender* (`registerBlenderPanel`) shows the newest picture, can refresh it every few seconds (`LiveImage`) and starts a render. Its speech bubble opens the chat of the open scene. Below the picture (`drawProps`) stand the properties of the scene, those of the project file first. `registerFilesMenu` adds the rows to the Files menu. The settings page (`registerSettingsPage`) sets address and program and can write a first project file, never over an existing one. The window holds no truth of its own about Blender; it asks the main process.
 
 ### `registerApprovals`: what the owner is asked
 

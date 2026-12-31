@@ -1,7 +1,7 @@
 // i18n: catalog
 /**
- * The Blender panel (board "the Blender and Properties panels"): the scene,
- * the viewport picture with its time, Proof render; Refresh image, Live image
+ * The Blender panel: the scene, the viewport picture with its time, Proof render,
+ * then the properties (`props-section.ts`); Refresh, Live image
  * and Settings in the header.
  */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
@@ -10,6 +10,7 @@ import { el, iconButton, messageOf, textButton, type Bridge } from './dom';
 import type { Translate } from './i18n';
 import { LiveImage } from './live-image';
 import { pictureLine } from './picture-line';
+import { drawProps } from './props-section';
 import type { BridgeState } from './state';
 
 const PANEL_ICON = 'monitor';
@@ -17,10 +18,11 @@ const PANEL_ICON = 'monitor';
 export function registerBlenderPanel(api: DreyPluginApi, t: Translate, bridge: Bridge, state: BridgeState): { unregister: () => void; dispose: () => void } {
   const live = new LiveImage(api, () => state.look());
   const fail = (error: unknown): void => void api.ui.toast({ text: t('blender_bridge.toast.failed', { message: messageOf(error) }), kind: 'error' });
-  const refresh = (): void => void state.look().catch(fail);
+  const refresh = (): void => void Promise.all([state.look(), state.refreshProps()]).catch(fail);
 
   const unregister = api.ui.registerWidget({
     id: 'blender',
+    aliases: ['blender-props'],
     title: t('blender_bridge.panel.title'),
     icon: PANEL_ICON,
     defaultDock: 'right',
@@ -60,6 +62,10 @@ export function registerBlenderPanel(api: DreyPluginApi, t: Translate, bridge: B
 
 function mountBody(api: DreyPluginApi, t: Translate, state: BridgeState, live: LiveImage, body: HTMLElement, fail: (e: unknown) => void): () => void {
   body.classList.add('bb-panel');
+  // The properties by themselves: a new picture leaves a field he types in alone.
+  const view = el('div', 'bb-view');
+  const properties = el('div', 'bb-props');
+  body.append(view, properties);
   let rendering = false;
 
   const retry = (): void => void state.refreshStatus().then(load).catch(() => undefined);
@@ -75,17 +81,17 @@ function mountBody(api: DreyPluginApi, t: Translate, state: BridgeState, live: L
   };
 
   const draw = (): void => {
-    body.replaceChildren();
+    view.replaceChildren();
     api.ui.refreshStatus();
     const problem = connectionProblem(api, t, state.status, retry);
     if (problem !== null) {
-      body.append(problem);
+      view.append(problem);
       return;
     }
     if (state.status === null) {
       return;
     }
-    body.append(scenePicker(), pictureView());
+    view.append(scenePicker(), ...pictureView());
   };
 
   const scenePicker = (): HTMLElement => {
@@ -104,17 +110,17 @@ function mountBody(api: DreyPluginApi, t: Translate, state: BridgeState, live: L
     return select;
   };
 
-  const pictureView = (): HTMLElement => {
-    const wrap = el('div', 'bb-view');
+  const pictureView = (): HTMLElement[] => {
+    const parts: HTMLElement[] = [];
     const picture = state.picture;
     if (picture !== null) {
       const img = el('img', 'bb-picture');
       img.src = picture.src;
       img.alt = '';
-      wrap.append(img, el('div', 'bb-caption', pictureLine(api, t, picture)));
+      parts.push(img, el('div', 'bb-caption', pictureLine(api, t, picture)));
     }
     if (state.status?.state === 'connected' && !state.status.sharesFiles) {
-      wrap.append(el('div', 'bb-caption', t('blender_bridge.error.elsewhere', { address: state.status.address })));
+      parts.push(el('div', 'bb-caption', t('blender_bridge.error.elsewhere', { address: state.status.address })));
     }
     const proof = textButton(api, rendering ? t('blender_bridge.panel.rendering') : t('blender_bridge.panel.proof'), ['btn'], 'camera', () => {
       rendering = true;
@@ -128,12 +134,16 @@ function mountBody(api: DreyPluginApi, t: Translate, state: BridgeState, live: L
         });
     });
     proof.disabled = rendering || !sharesFiles();
-    wrap.append(proof);
-    return wrap;
+    return [...parts, proof];
   };
 
-  const offs = [state.onStatus(draw), state.onPicture(() => !rendering && draw()), state.onProps(draw)];
-  draw();
+  const drawProperties = (): void => drawProps(api, t, state, properties);
+  const drawAll = (): void => {
+    draw();
+    drawProperties();
+  };
+  const offs = [state.onStatus(drawAll), state.onPicture(() => !rendering && draw()), state.onProps(drawAll)];
+  drawAll();
   live.setMounted(true);
   void state
     .refreshStatus()

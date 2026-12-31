@@ -1,6 +1,6 @@
 # Blender (`blender-bridge`)
 
-A Drey plugin that connects to a **running Blender** and lets you and Pia work in it. Off by default: switch it on under *Settings → Panels and plugins*.
+A Drey plugin that connects to a **running Blender** and lets you and Pia work in it. Off by default: switch it on under *Settings → All plugins*.
 
 ## Connection: the add-on *MCP for Blender*
 
@@ -13,7 +13,7 @@ The plugin talks to the add-on **MCP for Blender 2.0** (Siddharth Ahuja, `blende
 - **Commands used:** `get_addon_info`, `get_scene_info`, `get_viewport_screenshot`, `execute_code`. Nothing else is ever called.
   - Never the telemetry commands: telemetry is never enabled, and `set_telemetry_consent` is never called.
   - Never the add-on's paid or remote integrations (Poly Haven, Sketchfab, Hyper3D, Hunyuan3D, Tripo, Meshy, World Labs).
-  - The add-on's own scene settings (`blendermcp_*`, including the switches of those integrations) are filtered out of the Properties panel and refused by `blender_set_prop`.
+  - The add-on's own scene settings (`blendermcp_*`, including the switches of those integrations) are filtered out of the panel's properties and refused by `blender_set_prop`.
 - **The risk:** the add-on has **no token**. While it listens, **any program on this computer can run Python in Blender** through port 9876. Drey cannot change that. Settings → Blender says it in one line; switch the add-on's server off when you do not need it.
 - **Host and port** come from Settings → Blender, or per project from the project file (`host:`, `port:`), so several Blenders can run side by side. Pictures, renders and imports go through files, so they need a Blender on this computer; for one elsewhere the panel says so.
 - The plugin speaks to its own `BlenderConnector` interface (`main/connector.ts`). An own add-on with a token can become a second connector without changes elsewhere.
@@ -22,9 +22,9 @@ The plugin talks to the add-on **MCP for Blender 2.0** (Siddharth Ahuja, `blende
 
 - **Blender panel** (right dock):
   - connection status, active scene, the viewport picture and its time;
-  - *Refresh image*, *Live image* (every 5, 10 or 30 s while the panel is open; off by default);
+  - *Refresh* the picture and the properties, *Live image* (every 5, 10 or 30 s while the panel is open; off by default);
   - *Proof render*: a real render of the project's proof camera into `proof/` in the vault.
-- **Properties panel**: the scene's bool, int, float and enum properties, both the registered ones (what an N-panel's switches use) and the scene's own custom properties.
+- **Properties**, below the picture: the scene's bool, int, float and enum properties, both the registered ones (what an N-panel's switches use) and the scene's own custom properties.
   - With a project file, its `props` come first with their labels and choices; the rest are listed under *Other*.
   - A change is written to Blender at once.
 - **Blender in every chat with Pia**: the tools below are an ability of hers (`ctx.abilities`, ADR-0228), beside the web and the notes. The panel's speech bubble opens the chat of the open scene.
@@ -79,7 +79,7 @@ Without the file everything works with defaults. *Settings → Blender → Creat
 
 ```
 main/       connector.ts (the TCP client), blender-service.ts, tool-runner.ts, blender-ability.ts, bridge.ts, render-landing.ts, window-questions.ts, project-context.ts, this-computer.ts, image-store.ts, blender-program.ts
-renderer/   the two panels, the approval dialog, the Files items, Settings → Blender
+renderer/   the panel, the approval dialog, the Files items, Settings → Blender
 shared/     protocol, the Python programs, tools, approvals, the project file, settings, props view, the guide, the scene as a thing, the IPC contract
 strings.en.json  the plugin's catalog keys (copy for zip installs, held equal to the catalog by tests/i18n.spec.ts)
 ```
@@ -111,4 +111,4 @@ node plugins/blender-bridge/tools/pack.mjs <out-folder>
 Compress-Archive -Path <out-folder>\* -DestinationPath blender-bridge.zip
 ```
 
-Install it with *Settings → Panels and plugins → Install from file…*, restart, then switch it on in the same list.
+Install it with *Settings → All plugins → Install from file…*, restart, then switch it on in the same list.

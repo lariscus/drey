@@ -1,5 +1,5 @@
 /**
- * What the Properties panel lists (req-638, board open point 3): every
+ * What the Blender panel lists as properties (req-638, board open point 3): every
  * simple property the scene reports, the ones the project file's `props`
  * names first, in its order, with its labels, descriptions and choices; the
  * rest under *Other* with their raw names. Pure.

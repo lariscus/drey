@@ -1,6 +1,6 @@
 // i18n: catalog
 /**
- * The two ways the connection can fail, drawn the same in both panels:
+ * The two ways the connection can fail:
  * one plain sentence with Retry (`ui.state`), then a quiet detail line
  * (board "when Blender is not there, an old add-on").
  */
