@@ -198,10 +198,6 @@ export class PluginAnswer {
     // Before anything else: it happened, whether somebody still waits for it or not.
     answered(answer);
     signal.throwIfAborted();
-    if ((this.order.options.finalTools ?? []).includes(call.name) && !answerText(answer).startsWith('Error:')) {
-      this.settle.done({ final: answerText(answer) });
-      throw cancelledError();
-    }
     this.mayGoOn();
     return answer;
   }

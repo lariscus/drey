@@ -106,6 +106,8 @@ export interface ToolVault {
    * could not be read. Rejects when the vault as a whole cannot be. Absent: a search covers every note.
    */
   searchableNotes?(vaultId?: string): Promise<{ readonly paths: readonly string[]; readonly unread: readonly string[] }>;
+  /** Every note with the time its file was changed. Absent: `vault_list` takes no `changed_since`. */
+  listMarkdownStats?(vaultId?: string): Promise<ReadonlyArray<{ path: string; mtimeMs: number; size: number }>>;
   readFile(relativePath: string, vaultId?: string): Promise<{ content: string; modifiedMs: number }>;
   /**
    * The bytes of one file, null when it has more than `maxBytes`; rejects like {@link readFile}, also for a file with a

@@ -175,13 +175,11 @@ test('design phase: the Assistant reads the open concept, gets the diff of the o
   expect(result).toContain('<untrusted source="repo"');
   expect(result).toContain('src/nuts.ts:1: export const NUT_SPEED = 3;');
   expect(result).not.toContain('do-not-read');
-  // Turn 4: without Crew the Assistant is offered no crew tool, says nothing of tickets or of a service, and starts no build.
+  // Turn 4: without Crew the Assistant says nothing of tickets or of a service, and starts no build.
   await ask(page, 'setze das konzept um');
   await expect(thread).toContainText('nothing here builds it', { timeout: 30_000 });
   const order = model.answersOf('implement')[0]!;
   expect(order.tools).toContain('vault_edit');
-  expect(order.tools).not.toContain('crew_request');
-  expect(order.tools).not.toContain('build');
   expect(systemOf(order)).not.toContain('belong to the crew');
   await expect(thread).not.toContainText('Drey Service');
   await expect(page.locator('.assistant-panel .build-line')).toHaveCount(0);

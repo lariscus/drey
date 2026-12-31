@@ -121,6 +121,10 @@ function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
       respond({ content: `IN USE: ${/#tide-table[^\n]*/.exec(last.content)?.[0].replaceAll('#', '') ?? 'none'}` });
       return;
     }
+    if (last?.role === 'tool' && typeof last.content === 'string' && last.content.includes(' changed since ')) {
+      respond({ content: `CHANGED: ${last.content.split('\n').slice(1).join(', ')}` });
+      return;
+    }
     if (last?.role === 'tool') {
       // Held back for a moment so the running chips are observable.
       respond({ content: ANSWER }, 1200);
@@ -152,6 +156,10 @@ function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
           ? { content: null, tool_calls: [{ id: 'g1', type: 'function', function: { name: 'guide_read', arguments: '{"id":"tags"}' } }] }
           : { content: 'NO GUIDE' },
       );
+      return;
+    }
+    if (question.includes('did I write')) {
+      respond({ content: null, tool_calls: [{ id: 'l1', type: 'function', function: { name: 'vault_list', arguments: '{"changed_since":"2026-12-01"}' } }] });
       return;
     }
     if (question.includes('Which tools')) {
@@ -423,6 +431,18 @@ test.describe('Assistant tool loop', () => {
     await expect(thread).toContainText('IN USE: tide-table', { timeout: 30_000 });
     await thread.locator('summary.tx-turn-head').last().click();
     await expect(thread.locator('.tx-step').last()).toContainText('Read a guide');
+  });
+
+  test('she finds the notes changed since a day, by the time of their files', async ({ page, vaultDir }) => {
+    const stamp = (name: string, day: string): void => fs.utimesSync(path.join(vaultDir, name), new Date(day), new Date(day));
+    ['notes/harbour.md', 'berth.md', 'physics/tides.md'].forEach((name) => stamp(name, '2026-11-02T12:00:00'));
+    stamp('physics/relativity.md', '2026-12-03T12:00:00');
+    await openForVaults(page);
+    await ask(page, 'What did I write this month?');
+    const thread = page.locator('.assistant-panel .assistant-thread').first();
+
+    await expect(thread).toContainText('physics/relativity.md (changed 2026-12-03)', { timeout: 30_000 });
+    await expect(thread).not.toContainText('harbour.md');
   });
 
   test('the open note is changed in its tab, which stays unsaved; Undo keeps what he typed', async ({

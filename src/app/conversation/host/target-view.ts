@@ -10,7 +10,7 @@
 import type { ConversationMessage, TranscriptEntry } from '../../../../shared/plugin-api/renderer';
 import type { ConversationPanelApi } from '../panel-api';
 import { createDecisionCard } from './decision-card';
-import { createHandOverCards, handOverRow } from './hand-over-card';
+import { handOverEntry } from './hand-over-card';
 import { linkNodes, refreshLinks } from './rich-text';
 import { createRenderedCards } from './rendered-card';
 import { messageEntries, type ThreadCards } from './target-message';
@@ -47,8 +47,6 @@ export function createTargetThread(api: ConversationPanelApi, targets: TargetCon
   const transcript = api.ui.createTranscript({ inline: (text) => linkNodes(api, text), look: 'chat' });
   node.appendChild(transcript.element);
   const decision = createDecisionCard(api, visibility.tray);
-  /** req-686: a build line is drawn as the proposal card of the order it started. */
-  const handOverCards = createHandOverCards(api);
   const cards: ThreadCards = { rendered: createRenderedCards(api, targets, () => render()) };
   // req-942: a renderer that registers late, or goes with its plugin, changes how its cards are drawn.
   const stopRenderers = api.conversations.onCardRenderers(() => render());
@@ -89,7 +87,7 @@ export function createTargetThread(api: ConversationPanelApi, targets: TargetCon
     for (const message of thread.messages) {
       if (message.handOver !== undefined) {
         flush();
-        out.push(handOverCards.entry(`card:${message.id}`, message.handOver.ref, message.handOver.note, () => handOverRow(api, message.text, message.handOver!.ref)));
+        out.push(handOverEntry(api, message, message.handOver.ref));
         continue;
       }
       if (message.line !== undefined) {

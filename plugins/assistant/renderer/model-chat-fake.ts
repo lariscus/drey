@@ -31,8 +31,6 @@ export interface ModelChatSetup {
   readonly askFails?: boolean;
   /** No web search is set up any more when he presses. */
   readonly noSearch?: boolean;
-  /** No plugin draws hand-over cards: the build line stands as its row (review of req-943). */
-  readonly noHandOverCards?: boolean;
   /** The question started this errand of a note, whose text the editor now holds. */
   readonly errand?: ErrandStarted;
   readonly openText?: string;
@@ -58,13 +56,8 @@ function chatController(api: DreyPluginApi, state: AssistantState, onRestarted: 
 /** Specs' stand-in (req-943): the Assistant's own chat drawn by the base's target view with the plugin's card renderers. */
 export function modelChatWorld(setup: ModelChatSetup) {
   const fake = fakeTranscriptApi();
-  const proposal = document.createElement('div');
   /** What the chat asked of the host and of its state, in order. */
-  const calls = { handOver: [] as unknown[][], open: [] as unknown[][], insert: [] as string[], ask: [] as unknown[][], restartFrom: [] as string[], webOn: 0, dismiss: 0, restarted: [] as string[], openHandOver: [] as string[], toast: [] as string[] };
-  const handOverCard = (...args: unknown[]): { element: HTMLElement; dispose(): void } | null => {
-    calls.handOver.push(args);
-    return setup.noHandOverCards === true ? null : { element: proposal, dispose: () => undefined };
-  };
+  const calls = { open: [] as unknown[][], insert: [] as string[], ask: [] as unknown[][], restartFrom: [] as string[], webOn: 0, dismiss: 0, restarted: [] as string[], openHandOver: [] as string[], toast: [] as string[] };
   const open = (...args: unknown[]): Promise<void> => {
     calls.open.push(args);
     return Promise.resolve();
@@ -78,7 +71,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     ui: { ...(fake.api as unknown as DreyPluginApi).ui, toast: ({ text }: { text: string }) => void calls.toast.push(text) },
     i18n,
     llm: { enabled: () => true },
-    editor: { handOverCard, openHandOver: (ref: string) => void calls.openHandOver.push(ref) },
+    editor: { openHandOver: (ref: string) => void calls.openHandOver.push(ref) },
     links: { onChange: () => () => undefined, parseInline: (text: string) => [{ kind: 'text', text }], open: () => Promise.resolve() },
     backend: { invoke: async (channel: string, text: string) => (channel === 'chat:noteText' ? (setup.noteText === undefined ? text : setup.noteText) : undefined), on: () => () => undefined },
     documents: { onChange: () => () => undefined, active: () => (setup.openNote ?? null) === null ? null : { path: setup.openNote }, open, insertAtCursor, list: () => [], get: () => ({ buffer: setup.openText ?? '' }) },
@@ -131,7 +124,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
   const entries = (): readonly TranscriptEntry[] => fake.entries();
   /** An entry by its key, without the chat's prefix (`m:chats/a.md#t0.text` is `0.text`). */
   const entry = (short: string): TranscriptEntry | undefined => entries().find((one) => shortKey(one.key) === short);
-  return { api, chat, entries, entry, calls, proposal };
+  return { api, chat, entries, entry, calls };
 }
 
 /** A key without the chat's prefix: `m:chats/a.md#t1.a.text` → `1.a.text`, `card:chats/a.md#t0.build` → `card:0.build`. */

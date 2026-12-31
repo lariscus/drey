@@ -73,7 +73,7 @@ function fixture(messages: readonly ConversationMessage[], extra: Partial<Conver
       }),
       createQuestionCard: () => ({ element: document.createElement('div'), update: () => undefined }),
     },
-    editor: { handOverCard: () => null },
+    editor: {},
     conversations: {
       cardRenderer: () => null,
       onCardRenderers: (listener: () => void) => {

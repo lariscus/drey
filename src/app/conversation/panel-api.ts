@@ -17,7 +17,6 @@ import type {
   ConversationRef,
   ConversationTarget,
   DreyPluginApi,
-  HandOverCard,
   MentionItem,
   ModelChoice,
   SlashSection,
@@ -68,10 +67,8 @@ export interface PanelConversations {
 
 /** The panel's calls beside `api.editor`. */
 export interface PanelEditor {
-  /** Opens what a hand-over's outcome names (`ref`); nothing when no provider can. */
+  /** Opens the work a build line names; nothing when no plugin can. */
   openHandOver(ref: string): void;
-  /** The card of what a hand-over's `ref` started (the proposal card); null when no provider draws one. */
-  handOverCard(ref: string, note?: string): HandOverCard | null;
 }
 
 /** The plugin interface as the base's conversation panel has it. */

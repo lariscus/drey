@@ -989,6 +989,9 @@ of a task, and your [tags](#manage-tags) with the letters you chose. So you can
 ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
 and what you attach, and sees nothing else.
 
+Ask *What did I write last week?*, and she looks for the notes changed since that day. She goes by
+the time of the files, which a sync or a git checkout can set anew.
+
 She also reads **PDFs**, **Word** and **Excel** files and looks at **pictures** and scans:
 [what she reads in them](#assistant-files). She can [make Word and Excel files](#make-office) too.
 

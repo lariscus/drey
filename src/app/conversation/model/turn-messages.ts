@@ -151,10 +151,10 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
   };
 }
 
-/** req-684: the build a turn started — the order's card where the tickets plugin draws one. */
+/** req-684: the build a turn started: a row that opens its ticket. */
 function buildMessage(t: Translate, { id, turn }: ModelTurn, build: ChatBuildMeta): ConversationMessage {
   const words = build.note === undefined ? t('conversation.turn.build_order') : t('conversation.turn.build_note', { note: build.note });
-  return { id: `${id}.build`, role: 'agent', text: `${words} · ${build.ticket}`, handOver: { ref: build.ticket, ...(build.note !== undefined ? { note: build.note } : {}) }, ...stampOf(turn) };
+  return { id: `${id}.build`, role: 'agent', text: `${words} · ${build.ticket}`, handOver: { ref: build.ticket }, ...stampOf(turn) };
 }
 
 /** What nobody asked for: each report's row with its sentence under it. A note changed by hand may not tell them apart: then the rows come first. */

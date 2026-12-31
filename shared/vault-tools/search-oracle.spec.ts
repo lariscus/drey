@@ -8,8 +8,8 @@ import { VaultTools } from './vault-tools';
 const WORKSPACE: AccessWorkspace = { active: true, pia: { default: 'open', folders: { 'main/private': 'local' } }, sources: [{ name: 'Notes', kind: 'main', vaultId: 'notes' }] };
 const FILES = ['open/a.md', 'private/salary.md', 'open/j/bonus.md'];
 
-/** `open/j` leads into `private/`. The tag index answers with `hits`. */
-function ask(hits: readonly string[], name: string, args: Record<string, unknown>, unread: readonly string[] = []): Promise<string> {
+/** `open/j` leads into `private/`. The tag index answers with `hits`; `today` were changed now, the others long ago. */
+function ask(hits: readonly string[], name: string, args: Record<string, unknown>, unread: readonly string[] = [], today: readonly string[] = []): Promise<string> {
   const real = (path: string): string => (path.startsWith('open/j') ? path.replace('open/j', 'private/j') : path);
   const vault = {
     listVaults: () => [{ id: 'notes', name: 'Notes', path: '/n', exists: true, active: true } as VaultStatus, { id: 'stale', name: 'Elsewhere', path: '/e', exists: false, active: false } as VaultStatus],
@@ -20,6 +20,7 @@ function ask(hits: readonly string[], name: string, args: Record<string, unknown
     ],
     searchableNotes: async () => ({ paths: FILES, unread }),
     listMarkdownFiles: async () => FILES,
+    listMarkdownStats: async () => FILES.map((path) => ({ path, mtimeMs: today.includes(path) ? Date.now() : 0, size: 1 })),
     readFile: async () => ({ content: '', modifiedMs: 1 }),
     realPath: async (path: string) => real(path),
     realPaths: async (paths: readonly string[]) => paths.map(real),
@@ -43,6 +44,14 @@ describe('a vault search says nothing about what is closed', () => {
     expect(await ask([], 'vault_list', {}, ['private/shut'])).toBe(await ask([], 'vault_list', {}));
     expect(await ask([], 'vault_search', { query: 'x' }, ['open/shut'])).toContain('1 folder or note could not be read');
     expect(quiet).not.toContain('Elsewhere');
+  });
+
+  it('by day: a change of only a closed file, or of one behind a link into a closed folder, reads like none', async () => {
+    const [none, closed, linked, open] = await Promise.all([[], ['private/salary.md'], ['open/j/bonus.md'], ['open/a.md']].map((today) => ask([], 'vault_list', { changed_since: '2026-01-01' }, [], today)));
+    expect(none).toContain('private/');
+    expect(closed).toBe(none);
+    expect(linked).toBe(none);
+    expect(open).toMatch(/open\/a\.md \(changed \d{4}-\d\d-\d\d\)/);
   });
 
   it('by name: a pattern that fits only a closed file, or one behind a link into a closed folder, reads like one that fits none', async () => {

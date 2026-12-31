@@ -45,6 +45,7 @@ import { AssistantPromptLayers } from './assistant-prompt-layers';
 import { promptSources } from './prompt-sources';
 import { ensureLayerFile } from './ensure-layer-file';
 import { Opener, OpenRelay } from './open-tool';
+import { viewsGuide } from './views-guide.js';
 import { ViewRelay } from './view-tool';
 import { WindowCalls } from './window-calls';
 import { TurnManifestStore } from '../../../shared/node/turn-manifest-store';
@@ -257,6 +258,7 @@ const plugin: MainPluginModule = {
       handleReports((channel, run) => ctx.ipc.handle(channel, run), reports);
     }
 
+    ctx.guides.register(viewsGuide);
     // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
     const pictureCalls = new WindowCalls<boolean>('picture', false);
     // ADR-0223: an answer to her questions given in a window beside the chat goes out through a window's own turn.
@@ -552,7 +554,7 @@ const plugin: MainPluginModule = {
     // the base's (`conversation:chats:*`).
 
     // req-686 (board P1): Build pressed on the bar puts its line into the chat open in the panel — or a new chat
-    // when none is — so the proposal card appears there, as if "build it" had been said. A turn of Pia's with no
+    // when none is; a click on it opens the ticket. A turn of Pia's with no
     // words and the build in its meta; never part of a model's history (an empty answer is skipped by the replay).
     ctx.ipc.handle('chat:appendBuild', async (payload) => {
       const { path, ticket, note } = shape(payload) as { path?: unknown; ticket?: unknown; note?: unknown };

@@ -100,6 +100,8 @@ function makeHarness(overrides?: {
   reply?: (options: { onVaultChange?: (change: NoteChange) => void; onToolCall?: (name: string, argsJson: string) => Promise<string> }) => LlmChatResult | Promise<LlmChatResult>;
   /** Plays the host's check of a proposed view (req-746). */
   proposeView?: (proposal: ViewProposal) => Promise<ViewProposalVerdict>;
+  /** Plays `ctx.guides.list`. */
+  guides?: ChatEnginePorts['guides'];
   config?: AppConfig;
   caps?: LlmCapabilities;
   /** Plays the host's merged tool set (`ctx.llm.toolSpecs`). */
@@ -133,6 +135,7 @@ function makeHarness(overrides?: {
       };
     },
     ...(overrides?.proposeView !== undefined ? { proposeView: overrides.proposeView } : {}),
+    ...(overrides?.guides !== undefined ? { guides: overrides.guides } : {}),
     ...(overrides?.toolSpecs !== undefined ? { toolSpecs: overrides.toolSpecs } : {}),
     ...(overrides?.openCommentCount !== undefined ? { openCommentCount: overrides.openCommentCount } : {}),
     ...(overrides?.promptLayers !== undefined ? { promptLayers: overrides.promptLayers } : {}),
@@ -545,7 +548,7 @@ describe('ChatEngine -- propose_view (req-746)', () => {
     expect(two).toBe(one);
   });
 
-  it('rides a composer turn that carries the facts, its lists filled from them, and the prompt names it', async () => {
+  it('rides a composer turn that carries the facts, its lists filled from them', async () => {
     const h = makeHarness({ proposeView: async () => ACCEPTED });
     await h.engine.ask(askRequest({ question: 'give me a view', views: FACTS }));
     const spec = (h.calls[0].options as Tools).tools?.find((tool) => tool.name === 'propose_view');
@@ -554,7 +557,18 @@ describe('ChatEngine -- propose_view (req-746)', () => {
     expect(spec?.description).toContain('at most 3 columns');
     expect(spec?.description).toContain('Document kinds: diff.');
     expect(JSON.stringify(spec?.parameters)).toContain('"enum":["files","assistant"]');
-    expect(String(h.calls[0].messages[0]?.content)).toContain('- propose_view: when the owner asks for a view');
+  });
+
+  it('waits for its guide, and is there from the start once an earlier answer read it', async () => {
+    const reads: LlmChatResult['toolTrace'] = [
+      { role: 'assistant', content: null, tool_calls: [{ id: 'g', type: 'function', function: { name: 'guide_read', arguments: '{"id":"views"}' } }] },
+      { role: 'tool', tool_call_id: 'g', content: '# Views' },
+    ];
+    const h = makeHarness({ proposeView: async () => ACCEPTED, guides: () => [{ id: 'views', when: 'x' }], reply: async () => ({ text: 'ok', toolTrace: reads }) });
+    const first = await h.engine.ask(askRequest({ question: 'give me a view', views: FACTS }));
+    await h.engine.ask(askRequest({ question: 'another', views: FACTS, chatPath: first.chatPath }));
+    const named = h.calls.map(({ options }) => [(options as Tools).tools ?? [], (options as { guidedTools?: Record<string, ToolSpec[]> }).guidedTools?.['views'] ?? []].map((specs) => specs.some(({ name }) => name === 'propose_view')));
+    expect(named).toEqual([[false, true], [true, false]]);
   });
 
   it('is not attached without the facts, without the port, or on a reply in a thread', async () => {

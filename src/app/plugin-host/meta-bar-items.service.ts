@@ -1,5 +1,5 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import type { MetaBarAction, MetaBarItem } from '../../../shared/plugin-api/renderer';
+import type { MetaBarItem } from '../../../shared/plugin-api/renderer';
 import { OpenDocsStore } from '../services/open-docs.store';
 import { PerDocPluginStore } from './per-doc-plugin-store';
 
@@ -33,20 +33,5 @@ export class MetaBarItemsService {
   itemsFor(vaultId: string | null, path: string): readonly MetaBarItem[] {
     this.store.revision();
     return vaultId === null ? [] : this.store.entriesFor(vaultId, path).map((entry) => entry.value);
-  }
-
-  /**
-   * SDK 1.112 (req-677): the document's one primary action as its bar draws it (*Release for
-   * implementation*), whichever plugin set it; null when the bar shows none. `run` is the bar
-   * button's own callback — a caller does exactly what the button does, by no other path.
-   */
-  primaryAction(vaultId: string | null, path: string): MetaBarAction | null {
-    for (const item of this.itemsFor(vaultId, path)) {
-      const button = item.button;
-      if (button !== undefined && button.primary === true && button.disabledKey === undefined) {
-        return { labelKey: button.labelKey, ...(item.params !== undefined ? { params: item.params } : {}), run: () => button.run() };
-      }
-    }
-    return null;
   }
 }

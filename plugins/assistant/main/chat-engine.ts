@@ -55,6 +55,7 @@ import { isHisOwn, type Opener } from './open-tool.js';
 import { reportEntries, reportsText } from '../shared/own-answer.js';
 import type { OrderedBy } from './own-answers.js';
 import { OPEN_TOOL_NAME } from '../shared/open.js';
+import { VIEWS_GUIDE } from './views-guide.js';
 import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
 import { MemoryDesk } from './memory-desk.js';
 import { MEMORY_SPECS, MEMORY_TOOLS, memoryLayer } from './memory-tools.js';
@@ -166,8 +167,6 @@ export type ChatFn = (
     askForPicture?: AskForPicture;
     /** req-611: the read-only repository tools over the open workspace's repositories (SDK 1.111). */
     repoTools?: boolean;
-    /** req-677: tools whose answer ends the call as its text (SDK 1.112). */
-    finalTools?: readonly string[];
     /** req-883: the registered tool groups the call takes (SDK 1.163). */
     toolGroups?: readonly string[] | 'all';
     /** ADR-0175: the call may read the guides (SDK 1.243). */
@@ -185,6 +184,8 @@ export type ChatFn = (
     maxOutputTokens?: number;
     /** The plugin's own tool specs (ADR-0049), merged into the call's tool set. */
     tools?: readonly ToolSpec[];
+    /** The tools that come once the model read a guide, by its id (SDK 1.292). */
+    guidedTools?: Readonly<Record<string, readonly ToolSpec[]>>;
     /**
      * Runs one plugin tool call; resolved text is the tool result. The
      * signal is the ask's cancellation (SDK 1.36): a tool that waits on
@@ -271,7 +272,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   filing?(): Pick<NoteFilingApi, 'check'> | undefined;
   /**
    * req-746: the host's check of a view Pia proposes (`api.ui.viewProposals.check`, through the renderer).
-   * Absent = `propose_view` is never attached; present, it rides a composer turn whose request carries the facts.
+   * Absent = `propose_view` is never attached; present, a composer turn whose request carries the facts gets it with the
+   * guide `views`.
    */
   proposeView?(proposal: ViewProposal, signal?: AbortSignal): Promise<ViewProposalVerdict>;
   /** ADR-0224: opens what he asks to see. Absent: nothing is. */
@@ -911,6 +913,8 @@ export class ChatEngine {
     const seenFiles = new SeenFiles();
     let viewProposed: ChatViewMeta | undefined;
     const viewSpec = viewPort !== undefined && request.views !== undefined ? proposeViewSpec(request.views) : null;
+    // It comes with its guide, unless the guide was read in an earlier answer or the profile that answers has none.
+    const viewLater = viewSpec !== null && abilities?.guidesRead.includes(VIEWS_GUIDE) !== true && this.ports.guides?.().some(({ id }) => id === VIEWS_GUIDE) === true;
     if (viewSpec !== null) {
       seenInConversation(seenFiles, view.turns, request);
     }
@@ -957,7 +961,6 @@ export class ChatEngine {
               ? { vault: { write: back === undefined ? groups.vault.write : ('off' as const), ...(offered?.some((tool) => tool.name === VAULT_LOOK_TOOL) === true ? { look: true as const } : {}) } }
               : {}),
             ...(tasksTool !== null ? { tasks: true } : {}),
-            ...(viewSpec !== null ? { views: true } : {}),
             ...(questionTool !== null ? { question: true } : {}),
             ...(reports !== null ? { report: true } : {}),
             ...(webMissing() ? { needsWeb: true } : {}),
@@ -1092,6 +1095,7 @@ export class ChatEngine {
       ...(withTools && !noNotes ? { toolGroups: 'all' as const } : {}),
       // ADR-0175: a comment may ask for a tag or a task too; a review pass changes neither.
       ...(withTools && action !== 'review' ? { guides: true as const } : {}),
+      ...(withTools && viewLater && viewSpec !== null ? { guidedTools: { [VIEWS_GUIDE]: [viewSpec] } } : {}),
       ...(withTools && abilities !== null ? { abilities } : {}),
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
@@ -1101,7 +1105,7 @@ export class ChatEngine {
                 tools: [
                   ...ownTools([
                     ...(tasksTool !== null ? [tasksTool.spec] : []),
-                    ...(viewSpec !== null ? [viewSpec] : []),
+                    ...(viewSpec !== null && !viewLater ? [viewSpec] : []),
                     ...(opensIn !== null ? [opensIn.opener.spec()] : []),
                     ...(questionTool !== null ? [QUESTION_SPEC] : []),
                     ...(reports !== null ? [FILE_REPORT_SPEC] : []),

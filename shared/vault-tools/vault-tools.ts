@@ -42,6 +42,7 @@ import {
   forOffice,
   forPdf,
   VAULT_EDIT,
+  VAULT_LIST,
   VAULT_READ,
   VAULT_WRITE,
   WRITE_TOOLS,
@@ -54,6 +55,7 @@ import { vaultDrawing, vaultDrawingChange, vaultDrawingCreate } from './drawings
 import { drawingFormat } from '../drawing/drawing-file';
 import type { CommentCall } from './comments';
 import { VAULT_CALENDAR_FILE, vaultCalendarFile } from './calendar-file';
+import { forChanged } from './changed-since';
 import { atDayNote, withDayNotes } from './day-notes';
 import { vaultList } from './list';
 import { vaultRead } from './read';
@@ -163,7 +165,8 @@ export class VaultTools {
 
   /** A tool with what it does besides on this host. */
   private told(tool: McpToolDef): McpToolDef {
-    const pdf = pdfPort(this.deps) === null ? tool : forPdf(tool);
+    const dated = tool === VAULT_LIST && this.deps.vault.listMarkdownStats !== undefined ? forChanged(tool) : tool;
+    const pdf = pdfPort(this.deps) === null ? dated : forPdf(dated);
     const read = officePort(this.deps) === null ? pdf : forOffice(pdf);
     return this.deps.documents === undefined ? read : forDocuments(read);
   }

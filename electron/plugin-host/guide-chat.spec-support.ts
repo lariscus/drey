@@ -13,6 +13,7 @@ import { extractInlineTags } from '../../shared/tag-grammar';
 import { vaultAccessOf, type AccessWorkspace } from '../../shared/vault-tools';
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
 import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
+export { viewsGuide } from '../../plugins/assistant/main/views-guide';
 import tags from '../../plugins/tags/main/index';
 import tasks from '../../plugins/tasks/main/index';
 import { callTools, type ToolDeps } from './call-tools';
@@ -88,6 +89,8 @@ function pluginContext(guides: GuideRegistry, id: string, config: Map<string, un
 export interface Asked {
   readonly prompt: string;
   readonly offered: readonly string[];
+  /** What it is offered by now. */
+  readonly merged: () => readonly string[];
   /** Runs a tool as the model would, inside this turn. */
   readonly call: (name: string, args: Record<string, unknown>) => Promise<string>;
 }
@@ -125,6 +128,7 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
     tasksTool: () => null,
+    proposeView: async ({ label, layout }) => ({ ok: true, label, layout, plan: { columns: [] } }),
     guides: () => guides.list(),
     toolSpecs: (options) => toolsFor(options).merged,
   };
@@ -137,6 +141,7 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
       const text = await script({
         prompt: String(messages[0]?.content),
         offered: merged.map((spec: ToolSpec) => spec.name),
+        merged: () => merged.map((spec: ToolSpec) => spec.name),
         call: (name, args) => (run === null ? Promise.reject(new Error('no tools')) : run(name, JSON.stringify(args)).then(answerText)),
       });
       return { text };

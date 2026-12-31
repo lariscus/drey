@@ -765,12 +765,7 @@ export class PluginApiFactory {
             this.metaBarMenus.set(pluginId, vaultId, path, menu);
           }
         },
-        registerHandOver: (provider, extras) => track(this.handOver.register(pluginId, provider, extras)),
-        handOverAction: (vaultId, path) => this.handOver.answer(vaultId, path),
-        handOverOrder: (text) => this.handOver.order(text),
-        takesOrders: () => this.handOver.takesOrders(),
-        workAnswer: () => this.handOver.workAnswer(),
-        workPlugin: () => this.handOver.workPlugin(),
+        registerHandOver: (_provider, extras) => track(this.handOver.register(extras)),
       },
       search: {
         // Routed through the host's reserved methods so the surface reads

@@ -130,10 +130,14 @@ function listed(lines: readonly string[], vault: AnsweredCall['vault']): readonl
   return [...new Map(found.map((path) => [folderKey(path), path])).values()].map((path) => ({ path, of: 'name', ...vault }));
 }
 
-const list: Finder = ({ args, answer, vault }) => {
-  if (EMPTY.test(answer)) {
+/** The day a listing with `changed_since` puts behind a name; a cut one may end in it. */
+const CHANGED = / \(changed [\d-]*\)?$/;
+
+const list: Finder = ({ args, answer: said, vault }) => {
+  if (EMPTY.test(said)) {
     return [];
   }
+  const answer = said.split('\n').map((line) => line.replace(CHANGED, '')).join('\n');
   const heads = args['headings'] === true ? headLines(answer).map((path) => ({ path, ...vault })) : [];
   return [...heads, ...listed(answer.split('\n'), vault)];
 };

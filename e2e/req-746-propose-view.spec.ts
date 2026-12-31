@@ -5,7 +5,7 @@ import { viewSwitcher } from './fixtures/view-switcher';
 import { workerPort } from './fixtures/worker-port';
 
 /**
- * req-746 in the running app: the Assistant proposes a view with
+ * req-746 in the running app: the Assistant reads the guide of the views and proposes one with
  * `propose_view`. The scripted model plays her: a proposal that names a panel that does not exist comes back as
  * one sentence she relays and no card; one with a side dock under its least comes back clamped, on a card;
  * *Keep as view* makes it a view in the title bar's tabs and opens it; *Discard* on a second card makes
@@ -16,9 +16,11 @@ const PORT = workerPort(41976);
 const lastIsUser = (request: ModelRequest): boolean => request.messages.at(-1)?.role === 'user';
 
 const model = new ScriptedModel([
+  // The tool comes once she has read its guide, and is there from then on.
+  { name: 'guide', when: { offers: 'guide_read', user: /broken view/i, test: (request) => lastIsUser(request) && !request.tools.includes('propose_view') }, reply: { toolCalls: [{ name: 'guide_read', args: { id: 'views' } }] } },
   {
     name: 'broken',
-    when: { offers: 'propose_view', user: /broken view/i, test: lastIsUser },
+    when: { offers: 'propose_view', user: /broken view/i, afterTool: 'guide_read' },
     reply: { toolCalls: [{ name: 'propose_view', args: { label: 'Broken', layout: { left: { size: 320, panels: ['gallery'] } } } }] },
   },
   {
@@ -72,6 +74,7 @@ test('req-746: the Assistant proposes a view on a card; a refusal is one sentenc
   await expect(thread.locator('.view-card')).toHaveCount(0);
   const offered = model.answersOf('broken').at(-1);
   expect(offered?.tools).toContain('propose_view');
+  expect(model.answersOf('guide')).toHaveLength(1);
 
   // A side dock under its least: clamped, and the card shows the clamped number.
   await ask('A review view please');

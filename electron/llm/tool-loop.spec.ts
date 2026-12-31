@@ -334,24 +334,3 @@ describe('toChatToolCall', () => {
     );
   });
 });
-
-describe('runToolLoop — final tools (req-677)', () => {
-  const CREW: ToolSpec = { name: 'crew_request', description: 'crew', parameters: { type: 'object', properties: { request: { type: 'string' } } } };
-
-  it("ends the turn on a final tool's answer: its text is the result, the model gets no further round", async () => {
-    const { request, modes } = scripted(calls(call('c1', 'crew_request', '{"request":"implement the concept"}')), says('Then I keep an eye on the plan.'));
-    const deltas: string[] = [];
-    const result = await runToolLoop(USER, { tools: [CREW], finalTools: ['crew_request'], onToolCall: async () => 'Use the button below.', onDelta: (d) => deltas.push(d) }, request);
-    expect(result.text).toBe('Use the button below.');
-    expect(modes).toHaveLength(1);
-    expect(deltas).toEqual(['Use the button below.']);
-    expect(result.toolTrace?.at(-1)).toMatchObject({ role: 'tool', content: 'Use the button below.' });
-  });
-
-  it('lets a failed final call go back to the model as usual', async () => {
-    const { request, modes } = scripted(calls(call('c1', 'crew_request', '{}')), says('Sorry.'));
-    const result = await runToolLoop(USER, { tools: [CREW], finalTools: ['crew_request'], onToolCall: async () => 'Error: no.' }, request);
-    expect(result.text).toBe('Sorry.');
-    expect(modes).toHaveLength(2);
-  });
-});

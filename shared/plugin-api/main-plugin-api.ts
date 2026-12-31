@@ -638,12 +638,6 @@ export interface MainChatOptions {
    */
   readonly repoTools?: boolean;
   /**
-   * Tools whose answer ends this ONE call (SDK 1.112, req-677): when one of them answers without
-   * `Error:`, its result is the call's text, word for word, and the model gets no further round. For
-   * a tool whose answer is a fixed sentence the owner reads as it stands (the Assistant's `crew_request`).
-   */
-  readonly finalTools?: readonly string[];
-  /**
    * The plugin's OWN tool specs for this ONE call (ADR-0049): the model may
    * call them before its final answer, and `onToolCall` runs each one.
    * Merged with the vault tool set when `vaultTools` is also set — on a
@@ -651,6 +645,12 @@ export interface MainChatOptions {
    * `tools: false` capability (the CLI providers).
    */
   readonly tools?: readonly ToolSpec[];
+  /**
+   * SDK 1.292: tools of the plugin's own that come once the model read a guide in this call, by the guide's id. For what is
+   * seldom asked for and long to describe. `onToolCall` runs them. A guide read in an earlier turn is the caller's to
+   * know: it then puts them into `tools`.
+   */
+  readonly guidedTools?: Readonly<Record<string, readonly ToolSpec[]>>;
   /**
    * Runs one plugin tool call; the resolved text goes back to the model as
    * the tool result. The arguments were checked against the tool's

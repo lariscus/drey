@@ -39,7 +39,7 @@ export class PanelWiringService {
       api: {
         ...api,
         conversations: { ...api.conversations, ...this.conversations(track) },
-        editor: { ...api.editor, openHandOver: (ref) => this.handOver.open(ref), handOverCard: (ref, note) => this.handOver.card(ref, note) },
+        editor: { ...api.editor, openHandOver: (ref) => this.handOver.open(ref) },
       },
       dispose: () => {
         for (const off of [...held]) {

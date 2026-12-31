@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ app: { isPackaged: false } }));
 
-import { chatWithGuides, type Asked } from './guide-chat.spec-support';
+import { chatWithGuides, viewsGuide, type Asked } from './guide-chat.spec-support';
 
 /** What a model learns of Drey in a question to the Assistant (ADR-0175), from the engine down to the guides. */
 const readTags = ({ call }: Asked): Promise<string> => call('guide_read', { id: 'tags' });
@@ -105,6 +105,32 @@ describe('a guide that fails', () => {
     drey.guides.register('sample', { id: 'slow', when: 'never', text: ({ signal }) => new Promise(() => signal.addEventListener('abort', () => (ended = true))) });
     expect(await drey.ask(({ call }) => call('guide_read', { id: 'slow' }))).toMatch(/^Error: the guide "slow" could not be read in time\./);
     expect(ended).toBe(true);
+  });
+});
+
+describe('the tool that proposes a view', () => {
+  const views = { panels: [{ id: 'files', title: 'Files' }], kinds: [], side: { min: 180 }, bottom: { min: 100, panelMin: 260 }, columns: 6 };
+
+  it('comes with its guide, and stays in that chat', async () => {
+    const drey = await chatWithGuides();
+    drey.guides.register('assistant', viewsGuide);
+    const first = await drey.ask(async ({ call, offered, merged }) => {
+      const early = await call('propose_view', {});
+      await call('guide_read', { id: 'tags' });
+      const before = merged();
+      await call('guide_read', { id: 'views' });
+      await call('guide_read', { id: 'views' });
+      return { early, offered, before, after: merged().filter((name) => name === 'propose_view'), answer: await call('propose_view', { label: 'Week', layout: {} }) };
+    }, { views });
+    expect(first.early).toMatch(/^Error: there is no tool "propose_view"/);
+    expect([...first.offered, ...first.before]).not.toContain('propose_view');
+    expect(first.after).toEqual(['propose_view']);
+    expect(first.answer).toContain('The card shows the view "Week"');
+  });
+
+  it('is there from the start where the profile that answers has no such guide', async () => {
+    const drey = await chatWithGuides();
+    expect((await drey.ask(async (asked) => asked, { views })).offered).toContain('propose_view');
   });
 });
 

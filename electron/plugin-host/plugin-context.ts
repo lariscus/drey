@@ -319,7 +319,6 @@ export function buildLlmContext(
                 onCleared: tools.cleared,
                 maxToolRounds: tools.maxToolRounds,
                 ...loopRoom(activeLlm((deps.turnProfiles ?? appConfig).get().llm), options),
-                ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),
                 ...(options?.onToolEvent !== undefined ? { onToolEvent: options.onToolEvent } : {}),
               }),
           ...(options?.maxOutputTokens !== undefined
