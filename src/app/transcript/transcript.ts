@@ -97,8 +97,11 @@ export function createTranscript(deps: TranscriptDeps, options: TranscriptOption
   let liveSince = new Map<string, number>();
 
   const atBottom = (): boolean => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= FOLLOW_SLACK;
+  /** Where the view stood last. Only a way up leaves the end: the log may grow before the browser tells of a scroll to it. */
+  let stood = 0;
   const toBottom = (): void => {
     scroller.scrollTop = scroller.scrollHeight;
+    stood = scroller.scrollTop;
   };
   /** Set while a click's glide runs, so the button does not come back half way down. */
   let seeking = false;
@@ -112,7 +115,9 @@ export function createTranscript(deps: TranscriptDeps, options: TranscriptOption
     }
   };
   scroller.addEventListener('scroll', () => {
-    following = atBottom();
+    const at = scroller.scrollTop;
+    following = atBottom() || (following && !seeking && at >= stood);
+    stood = at;
     if (following) {
       seeking = false;
     }

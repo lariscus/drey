@@ -761,6 +761,16 @@ describe('req-531: Jump to latest', () => {
     expect(more()).toBe(300);
   });
 
+  it('follows on when the log grew before the browser told of its own scroll', () => {
+    const { view, scroller, jump, grow } = mounted();
+    view.update([reply('a', 'First')]);
+    grow(300); // a row reads its title
+    scroller.dispatchEvent(new Event('scroll')); // of the scroll to the old end
+    expect(jump.hidden).toBe(true);
+    view.update([reply('a', 'First'), reply('b', 'Second')]);
+    expect(scroller.scrollTop).toBe(1300);
+  });
+
   it('does not move a scrolled-up view when output arrives', () => {
     const { view, scroller, scrollTo, grow } = mounted();
     view.update([reply('a')]);
