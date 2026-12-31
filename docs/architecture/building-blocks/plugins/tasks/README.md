@@ -57,7 +57,7 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 
 These editor extensions work on the line in the open text. With the first, `Ctrl+Enter` and a row in the Selection menu tick a checkbox or make a line a task, and add or remove the completion date in the same undo step. The second offers dates and priorities when you type `due` or `prio` on a task line. The third shows the marks: as badges in Live Preview and in the reading view, and coloured where the text shows as written. A click on either opens the picker of the list. Nothing is saved by them.
 
-What is due depends on today. So when the day changes (`onDayChange`), the marks are drawn again. The list goes by the new day the next time it is drawn.
+What is due depends on today. So when the day changes (`onDayChange`), the marks are drawn again, and the list is drawn again too.
 
 ### `startReminders`: the daily digest
 

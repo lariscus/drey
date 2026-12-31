@@ -146,7 +146,10 @@ function setDone(line: string, done: boolean): string {
   if (box !== null) {
     return dateDone(`${box[1]}${done ? 'x' : ' '}${box[3]}`, done);
   }
-  const bare = dateDone(line.replace(DONE_TAG, '$1').replace(LAST_BLANKS, ''), done);
+  const untagged = line.replace(DONE_TAG, '$1');
+  // Where `#task/done` was all that made the line a task, `#task` takes its place.
+  const kept = isTaskLine(untagged) ? untagged : line.replace(DONE_TAG, '$1#task');
+  const bare = dateDone(kept.replace(LAST_BLANKS, ''), done);
   return done ? `${bare} #task/done` : bare;
 }
 

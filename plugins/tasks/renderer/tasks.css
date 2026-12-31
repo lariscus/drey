@@ -60,11 +60,6 @@
   cursor: pointer;
 }
 
-.find-task.done .find-task-title {
-  color: var(--text-4);
-  text-decoration: line-through;
-}
-
 .find-task-meta {
   display: flex;
   align-items: center;
@@ -114,6 +109,12 @@
 .find-badge:active:not(:disabled) {
   background: var(--press-bg);
   color: var(--text-primary);
+}
+
+/* Below the hover and press rules, which weigh the same: a done title stays grey under the pointer. */
+.find-task.done .find-task-title {
+  color: var(--text-4);
+  text-decoration: line-through;
 }
 
 .find-badge.overdue {

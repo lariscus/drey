@@ -10,7 +10,7 @@ import { fencedLineFlags } from '../../../shared/markdown/fences.js';
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { marksOf, markText, type Mark, type MarkChange, type PlacedMark } from '../shared/task-line.js';
 import { el } from './dom.js';
-import { anchorBelow, drawMark, markClass, openPicker } from './marks.js';
+import { anchorBelow, drawMark, markClass, markName, openPicker } from './marks.js';
 
 const quiet = new WeakMap<Text, readonly boolean[]>();
 
@@ -59,12 +59,12 @@ const moved = (mark: PlacedMark, by: number): PlacedMark => ({ ...mark, from: ma
 /** The class of the badges; it extends one of the host's, so it is made at the start. */
 function badgeClass(api: DreyPluginApi) {
   return class Badge extends api.editor.cm.view.WidgetType {
-    /** Beside the mark its colour, which another day changes. */
+    /** Beside the mark its colour and its text, which another day changes. */
     private readonly shows: string;
 
     constructor(private readonly mark: Mark) {
       super();
-      this.shows = `${markText(mark)} ${markClass(mark)}`;
+      this.shows = `${markText(mark)} ${markClass(mark)} ${markName(api, mark)}`;
     }
 
     override eq(other: Badge): boolean {

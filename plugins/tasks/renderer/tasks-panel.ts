@@ -1,5 +1,6 @@
 // i18n: catalog
 import type { DreyPluginApi, FindQuery, PanelMenuRow, PluginWidgetContrib } from '../../../shared/plugin-api/renderer';
+import { formatDate } from '../../../shared/timestamp.js';
 import type { TaskRecord } from '../shared/tasks.js';
 import { button, el } from './dom.js';
 import { dueState } from './marks.js';
@@ -170,7 +171,8 @@ export class TasksPanel {
       done.setAttribute('aria-pressed', String(!list.prefs.hideDone));
       const tasks = list.select(this.query);
       const gaps = this.gaps();
-      const shows = JSON.stringify([tasks, list.prefs, gaps, list.activeVaultId]);
+      // With the day: the groups and the marks go by it.
+      const shows = JSON.stringify([tasks, list.prefs, gaps, list.activeVaultId, formatDate(new Date())]);
       if (shows === drawn) {
         return;
       }

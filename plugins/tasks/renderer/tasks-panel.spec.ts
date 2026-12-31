@@ -159,11 +159,10 @@ describe('the list', () => {
     expect((document.activeElement as HTMLElement).dataset['findRow']).toBe('none');
   });
 
-  it('sorts by the day it is drawn on, and ends with the panel', async () => {
+  it('is grouped anew when the day changes, and ends with the panel', async () => {
     await start({ home: { 'a.md': '- [ ] a 📅 2026-10-11' } });
-    vi.setSystemTime(new Date(2026, 9, 11, 8));
-    drey.saved({ vaultId: 'home', path: 'a.md', content: '- [ ] b 📅 2026-10-11' });
-    await settle();
+    vi.setSystemTime(new Date(2026, 9, 11, 0, 1));
+    window.dispatchEvent(new Event('focus'));
     expect(heads()).toEqual(['open Today|1']);
     unmount();
     query('nothing');
@@ -278,7 +277,7 @@ describe('a list with gaps', () => {
     let open = (): void => undefined;
     localStorage.setItem('drey.tasks', '{}');
     await start(
-      { home: { 'a.md': '- [ ] a' } },
+      { home: { 'a.md': '- [ ] a 📅 2026-10-10', 'b.md': '- [ ] b 📅 2026-10-10' } },
       { before: (d) => void ((d.unread = { home: ['locked'] }), (d.gate = new Promise((resolve) => (open = resolve)))) },
     );
     expect(body.textContent).toBe('The index is still being built.');
@@ -286,14 +285,18 @@ describe('a list with gaps', () => {
     expect(body.textContent).toBe('No matching tasks');
     expect(body.querySelector<HTMLElement>('.find-foot')!.hidden).toBe(true);
     query('');
+    drey.saved({ vaultId: 'home', path: 'a.md', content: '- [ ] a 📅 2026-10-10' });
+    await settle();
+    expect(titles()).toEqual(['a']);
+    expect(drey.notified).toEqual([]);
     open();
     await settle();
     await settle();
-    expect(titles()).toEqual(['a']);
+    expect(titles()).toEqual(['a', 'b']);
     expect(body.querySelector('.find-foot')!.textContent).toBe('Could not be read: Home/locked.');
     query('nothing');
     expect(body.textContent).toBe('Could not be read: Home/locked.');
-    expect(drey.notified).toEqual([]);
+    expect(drey.notified.map((digest) => digest.body)).toEqual(['2 tasks due today']);
   });
 
   it('names what is missing only for the vaults in its scope', async () => {

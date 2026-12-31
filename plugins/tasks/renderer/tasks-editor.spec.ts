@@ -104,6 +104,11 @@ describe('the marks of a task in Live Preview', () => {
     window.dispatchEvent(new Event('focus'));
     expect(badges(editor).at(-1)!.textContent).toBe('Today');
     expect(chips(source)).toEqual(['cm-task-due today: 📅 2026-10-11']);
+    const later = drey.editor('- [ ] a 📅 2027-01-20');
+    expect(badges(later)[0]!.textContent).toBe('Jan 20, 2027');
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+    window.dispatchEvent(new Event('focus'));
+    expect(badges(later)[0]!.textContent).toBe('Jan 20');
   });
 });
 
@@ -299,7 +304,7 @@ describe('Ctrl+Enter', () => {
   it('dates a box that a click of the editor ticked, and no other change', () => {
     const editor = drey.editor('- [ ] a\n- [ ] b');
     editor.dispatch({ changes: { from: 3, to: 4, insert: 'x' }, userEvent: 'input.toggleTask.click' });
-    editor.dispatch({ changes: { from: text(editor).length - 3, to: text(editor).length - 2, insert: 'x' }, userEvent: 'input.type' });
-    expect(text(editor)).toBe('- [x] a ✅ 2026-10-10\n- [ x b');
+    editor.dispatch({ changes: { from: text(editor).length - 4, to: text(editor).length - 3, insert: 'x' }, userEvent: 'input.type' });
+    expect(text(editor)).toBe('- [x] a ✅ 2026-10-10\n- [x] b');
   });
 });

@@ -145,6 +145,9 @@ describe('a change of a task', () => {
     ['water #task done: 2026-10-01', done, 'water #task done: 2026-10-01'],
     ['water #task ✅ 2026-10-10 #task/done', open, 'water #task'],
     ['water #task done: 2026-10-01', open, 'water #task'],
+    // Without `#task` beside it the line would be no task any more.
+    ['water #task/done', open, 'water #task'],
+    ['- #task/done water ✅ 2026-10-10', open, '- #task water'],
     ['- [ ] a', due('2026-11-02'), '- [ ] a 📅 2026-11-02'],
     ['\t- [ ] a 📅 2026-10-09 #b  ', due('2026-11-02'), '\t- [ ] a #b 📅 2026-11-02'],
     ['  - [ ] mid 📅 2026-10-09 tail', due(null), '  - [ ] mid tail'],

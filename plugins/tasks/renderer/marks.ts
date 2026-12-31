@@ -29,15 +29,18 @@ function shortDue(due: string, locale: string): string {
   }).format(new Date(year, month - 1, day));
 }
 
-/** Draws a mark into a badge: its icon, a short text, and what a click does. */
+/** The short text of a mark; for a date it depends on today. */
+export function markName(api: DreyPluginApi, mark: Mark): string {
+  if (mark.kind === 'priority') {
+    return priorityName(api, mark.priority);
+  }
+  return dueState(mark.due) === 'today' ? api.i18n.t('tasks.panel.due.today') : shortDue(mark.due, api.i18n.locale);
+}
+
+/** Draws a mark into a badge: its icon, its text, and what a click does. */
 export function drawMark<E extends HTMLElement>(api: DreyPluginApi, badge: E, mark: Mark): E {
-  const { t, locale } = api.i18n;
-  const name =
-    mark.kind === 'due'
-      ? dueState(mark.due) === 'today'
-        ? t('tasks.panel.due.today')
-        : shortDue(mark.due, locale)
-      : priorityName(api, mark.priority);
+  const { t } = api.i18n;
+  const name = markName(api, mark);
   badge.title =
     mark.kind === 'due'
       ? t('tasks.panel.task.change_due', { due: mark.due })
