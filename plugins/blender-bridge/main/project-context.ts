@@ -5,6 +5,7 @@
  * when it names them, else from Settings (several Blenders, one per
  * project). Paths are always resolved inside the vault.
  */
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { MainPluginContext } from '../../../shared/plugin-api';
@@ -27,6 +28,13 @@ export interface ReadVerdict {
   readonly private: boolean;
   /** The folder with text from others it lies in, as the owner reads its name (ADR-0152). */
   readonly foreign?: string;
+}
+
+/** The same on the scene open in Blender. `files`: what its file is in the folders Drey knows; one place, or more where they lie in each other. */
+export interface SceneVerdict {
+  readonly closed: boolean;
+  readonly private: boolean;
+  readonly files: readonly Pick<VaultFile, 'vaultId' | 'path'>[];
 }
 
 /** The project as one turn's connection may read it: the defaults when the file is closed to it. */
@@ -107,6 +115,23 @@ export class ProjectContext {
     );
   }
 
+  /**
+   * The verdict on the scene open in Blender, by where its file lies: what a model hears and sees of the scene is that
+   * file's. One that lies in no folder of Drey's, or was never saved, is open.
+   */
+  async judgeScene(blend: string, mayReadPrivate: boolean): Promise<SceneVerdict> {
+    const vaults = blend === '' ? [] : await this.ctx.vault.listAllVaults().catch(() => null);
+    if (vaults === null) {
+      return { closed: true, private: false, files: [] };
+    }
+    const files = vaults.flatMap(({ id, path: root }) => {
+      const at = path.relative(root, blend);
+      return at === '' || at.startsWith('..') || path.isAbsolute(at) ? [] : [{ vaultId: id, path: at.split(path.sep).join('/') }];
+    });
+    const verdicts = await Promise.all(files.map((file) => this.judge(file, mayReadPrivate)));
+    return { closed: verdicts.some(({ closed }) => closed !== null), private: verdicts.some((verdict) => verdict.private), files };
+  }
+
   /** The project file for a turn on such a connection. */
   async projectFor(mayReadPrivate: boolean): Promise<TurnProject> {
     const { vaultId, project, present } = this.projectCache;
@@ -127,7 +152,13 @@ export class ProjectContext {
     const p = (n: number): string => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
     const dir = project.proof.out.replace(/\\/g, '/').replace(/\/+$/, '');
-    return this.resolve(`${dir === '' ? '' : `${dir}/`}${prefix}-${stamp}.png`);
+    // Two renders of one second, such as variants to choose from: the second does not take the place of the first.
+    for (let at = 1; ; at += 1) {
+      const file = this.resolve(`${dir === '' ? '' : `${dir}/`}${prefix}-${stamp}${at === 1 ? '' : `-${at}`}.png`);
+      if (file === null || !existsSync(file.absolute)) {
+        return file;
+      }
+    }
   }
 
   /** The Blender program: the project's, else Settings', else the newest under Program Files. */

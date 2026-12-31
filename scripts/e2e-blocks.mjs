@@ -45,6 +45,7 @@ export const E2E_BLOCKS = {
   'caret-scroll-restore.spec.ts': ['base'],
   'chat-links-clock.spec.ts': ['plugin:assistant', 'base'],
   'company-proxy.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
+  'blender-in-chat.spec.ts': ['plugin:assistant', 'plugin:blender-bridge', 'base'],
   'chat-question-card.spec.ts': ['plugin:assistant', 'base'],
   'code-palette.spec.ts': ['base'],
   'column-pager.spec.ts': ['base', 'plugin:drawio'],

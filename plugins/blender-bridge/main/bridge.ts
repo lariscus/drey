@@ -1,8 +1,7 @@
 /**
  * The plugin's main side behind its IPC (req-638): status, pictures,
- * properties, renders, files, the project file, and the two questions it
- * puts to the renderer — an approval and a ticket hand-over — as pending
- * answers by id.
+ * properties, renders, files, the project file, and the approval it asks
+ * the renderer for, as a pending answer by id.
  */
 import path from 'node:path';
 import type { ApprovalAnswer } from '../shared/approvals';
@@ -12,10 +11,11 @@ import type { PictureView, ProjectView, PropsView, StatusView } from '../shared/
 import { PROJECT_FILE_PATH, projectFileFrom } from '../shared/project-file';
 import { propRows } from '../shared/props-view';
 import { MIN_PROTOCOL, isAddonProperty } from '../shared/protocol';
+import { sceneId, sceneNameOf } from '../shared/scene-thing';
 import { TOOL } from '../shared/tools';
 import { BlenderService, type BlenderStatus, type UnusableStatus } from './blender-service';
 import { findBlender, openInBlender } from './blender-program';
-import { ImageStore, pngPicture, type BlenderPicture } from './image-store';
+import { ImageStore, pngPicture } from './image-store';
 import type { ProjectContext, VaultFile } from './project-context';
 import { ToolRunner, type ApprovalQuestion, type ToolCaller } from './tool-runner';
 import { WindowQuestions } from './window-questions';
@@ -34,25 +34,15 @@ export interface BridgePorts {
   watchWindow(gone: () => void): (() => void) | null;
   /** Whether the connection Settings hold now may read *Private*: files the owner sends from the Files menu are judged for it. */
   readsPrivate(): boolean;
-  /** The owner sent a file from a *Private* folder into Blender: the Blender conversation is bound. */
-  readPrivate(): void;
   /** A catalog string (`ctx.i18n`). */
   text(key: StringKey, params?: Readonly<Record<string, string | number>>): string;
 }
 
 type StringKey = keyof typeof strings;
 
-function viewOf(picture: BlenderPicture, unsent: boolean): PictureView {
-  return { src: `data:${picture.mediaType};base64,${picture.base64}`, source: picture.source, at: picture.at, path: picture.path, unsent };
-}
-
-/** The newest picture as the window gets it, with the one that waits for Pia where that is another; null for none. */
-export function pictureView({ current, unsent }: ImageStore): PictureView | null {
-  if (current === null) {
-    return null;
-  }
-  const view = viewOf(current, unsent === current);
-  return unsent === null || unsent === current ? view : { ...view, waiting: viewOf(unsent, true) };
+/** The newest picture as the window gets it; null for none. */
+export function pictureView({ current }: ImageStore): PictureView | null {
+  return current === null ? null : { src: `data:image/png;base64,${Buffer.from(current.bytes).toString('base64')}`, source: current.source, at: current.at, path: current.path };
 }
 
 /** Why nothing is sent to this Blender, in the words of the panel. */
@@ -97,7 +87,6 @@ export class BlenderBridge {
     });
     this.runner = new ToolRunner(this.blender, project, this.images, this.approvals, {
       ask: (question, signal) => this.ask(question, signal),
-      makeTicket: async (ticket, signal) => (await this.questions.ask<boolean>('ticket', ticket, [true, false], signal)) === true,
       confirmCall: (call) => ports.confirmCall(call),
       announce: (vaultId, file) => ports.announce(vaultId, [file]),
       privateAsks: (file) => ports.privateAsks(file),
@@ -117,14 +106,14 @@ export class BlenderBridge {
   }
 
   async look(maxSize = 1024): Promise<PictureView> {
-    const isPrivate = await this.blender.holdsPrivate();
-    this.images.show(pngPicture(await this.blender.look(maxSize), 'viewport', null, isPrivate));
+    this.images.show(pngPicture(await this.blender.look(maxSize), 'viewport', null));
     return pictureView(this.images)!;
   }
 
-  dropPicture(base64: string, mediaType: string): PictureView {
-    this.images.put({ base64, mediaType, source: 'dropped', at: new Date().toISOString(), path: null, private: false });
-    return pictureView(this.images)!;
+  /** The scene that is open, for the chat about it. */
+  async openScene(): Promise<string> {
+    await this.project.refresh();
+    return sceneId(sceneNameOf(await this.blender.sceneInfo()));
   }
 
   async props(scene: string | null): Promise<PropsView> {
@@ -194,7 +183,7 @@ export class BlenderBridge {
     return this.projectView();
   }
 
-  /** The renderer's answer to an approval or a ticket hand-over. */
+  /** The renderer's answer to an approval. */
   answer(id: string, value: unknown): true {
     this.questions.answer(id, value);
     return true;
@@ -207,9 +196,9 @@ export class BlenderBridge {
     return file;
   }
 
-  /** The owner in a panel or the Files menu. */
+  /** The owner in a panel or the Files menu. What is *Private* marks the Blender it goes into, and by that the chats that look there. */
   private owner(): ToolCaller {
-    return { bound: false, mayReadPrivate: this.ports.readsPrivate(), project: this.project.project, readPrivate: () => this.ports.readPrivate(), current: () => true };
+    return { bound: false, mayReadPrivate: this.ports.readsPrivate(), project: this.project.project, readPrivate: () => undefined, current: () => true };
   }
 
   private async ask({ kind, path: file, code, privateRead, foreign, blender }: ApprovalQuestion, signal?: AbortSignal): Promise<ApprovalAnswer> {

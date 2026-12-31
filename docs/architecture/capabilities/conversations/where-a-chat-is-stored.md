@@ -85,10 +85,6 @@ Two things about a chat are not for your vault. They lie in `assistant/` in the 
 
 Both go with the chat when you delete it, or the folder it lies in, in Drey, or when the watcher or git reports the deletion. They move along when you rename or move the chat in Drey, alone or with its folder (`ChatSideFiles`). A rename by another program reaches Drey as a deletion at most, so they do not follow it.
 
-## Blender
-
-There is one thread (`PiaThread`), and it is in memory. It ends with Drey or with *New thread*. Only what each model call was made of and what it used is kept, without the texts, in `blender-bridge/` in the user data folder. **Target:** it is saved as a chat note. **Today:** it is not.
-
 ## Rules for changes
 
 | Rule | Why | Held by |

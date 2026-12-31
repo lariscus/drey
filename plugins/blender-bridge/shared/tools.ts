@@ -1,5 +1,5 @@
 /**
- * The one Blender tool set (req-638, brief §5): the chat's turns offer it, the
+ * The one Blender tool set (req-638, brief §5): Pia's ability offers it (`main/blender-ability.ts`), the
  * panels call the same operations. Descriptions are English prompt text
  * (AGENTS.md, Language Convention) and say how to call each tool well.
  */
@@ -15,7 +15,6 @@ export const TOOL = {
   runScript: 'blender_run_script',
   import: 'blender_import',
   execute: 'blender_execute',
-  makeTicket: 'blender_make_ticket',
 } as const;
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec['parameters'] => ({ type: 'object', properties, ...(required.length > 0 ? { required } : {}) });
@@ -23,18 +22,17 @@ const obj = (properties: Record<string, unknown>, required: string[] = []): Tool
 export const BLENDER_TOOLS: readonly ToolSpec[] = [
   {
     name: TOOL.sceneInfo,
-    description: 'The open Blender file: its scenes (objects, camera, render engine), the active scene, its cameras and the selected objects. Call it first when you do not know the scene.',
-    again: true,
+    description: 'The open Blender file: its scenes (objects, camera, render engine), the active scene, its cameras and the selected objects, with the rules and notes of his project. Call it first.',
     parameters: obj({}),
   },
   {
     name: TOOL.look,
-    description: 'A picture of the 3D viewport as the owner sees it (a fast preview, not a render). The picture is attached to the next message, so you see it after this tool returns. Use it after every change you want to check.',
+    description: 'A picture of the 3D viewport as the owner sees it (a fast preview, not a render). Use it after every change you want to check.',
     parameters: obj({ max_size: { type: 'integer', description: 'Longest side in pixels, 256 to 2048 (default 1024). Smaller keeps long conversations cheap.' } }),
   },
   {
     name: TOOL.renderProof,
-    description: "A real render from the project's proof camera (or the scene camera), saved as PNG into the project's proof folder and attached to the next message. Slow (seconds to minutes); use it to check lighting and materials, which the viewport does not show truly.",
+    description: "A real render from the project's proof camera (or the scene camera), saved as PNG into the project's proof folder and shown to you. Slow (seconds to minutes); use it to check lighting and materials, which the viewport does not show truly.",
     parameters: obj({
       camera: { type: 'string', description: 'Camera object name; default the project file\'s proof camera, else the scene camera.' },
       scene: { type: 'string', description: 'Scene name; default the active scene.' },
@@ -43,13 +41,12 @@ export const BLENDER_TOOLS: readonly ToolSpec[] = [
   },
   {
     name: TOOL.renderUserView,
-    description: 'A real render from exactly where the owner looks in the 3D viewport (a temporary camera from the view, removed afterwards), attached to the next message.',
+    description: 'A real render from exactly where the owner looks in the 3D viewport (a temporary camera from the view, removed afterwards), saved beside the proof renders and shown to you.',
     parameters: obj({ width: { type: 'integer', description: 'Width in pixels (default 1280); the height follows the viewport.' } }),
   },
   {
     name: TOOL.propsGet,
     description: "The scene's switches: properties of type bool, int, float and enum, with their current values, labels and enum choices (the project file adds labels).",
-    again: true,
     parameters: obj({ scene: { type: 'string', description: 'Scene name; default the active scene.' } }),
   },
   {
@@ -72,15 +69,7 @@ export const BLENDER_TOOLS: readonly ToolSpec[] = [
     description: 'Runs any Python in Blender. The owner sees the code and is asked every time. Use it for diagnosis and one-off reads; print what you want to read back. Prefer blender_set_prop and blender_run_script for changes.',
     parameters: obj({ code: { type: 'string' } }, ['code']),
   },
-  {
-    name: TOOL.makeTicket,
-    description: "Hands a larger piece of Blender work to a worker: creates a ticket with your title, plan and deliverables, the newest picture attached. Workers render headless; say which script and camera they should use.",
-    parameters: obj({ title: { type: 'string' }, plan: { type: 'string' }, deliverables: { type: 'string' } }, ['title', 'plan']),
-  },
 ];
-
-/** The tools of a turn: handing work over as a ticket only where Crew is there to take it. */
-export const blenderTools = (takesTickets: boolean): readonly ToolSpec[] => (takesTickets ? BLENDER_TOOLS : BLENDER_TOOLS.filter((tool) => tool.name !== TOOL.makeTicket));
 
 /** `"1280x720"` → width and height; null for anything else. */
 export function parseResolution(text: unknown): { width: number; height: number } | null {

@@ -1,12 +1,11 @@
 /**
- * Runs one Blender tool call of Pia's turn (req-638): arguments checked,
- * the owner asked where the policy says so, a picture kept for the next
- * message, and always a text answer — a failure starts with `Error:` and
+ * Runs one Blender tool call (req-638): arguments checked,
+ * the owner asked where the policy says so, a picture handed to the
+ * caller and the panel, and always a text answer: a failure starts with `Error:` and
  * says how to do better (SDK 1.23).
  */
 import { createHash } from 'node:crypto';
 import { isAbortError } from '../../../shared/abort';
-import { HAND_OVER_BOUND } from '../../../shared/vault-tools';
 import { ApprovalPolicy, scriptSubject } from '../shared/approvals';
 import { isAddonProperty } from '../shared/protocol';
 import { TOOL, coerceValue, parseResolution } from '../shared/tools';
@@ -20,8 +19,8 @@ export type { ApprovalQuestion, ToolCaller, ToolRunnerPorts } from './tool-runne
 /** What the model reads when the owner declined saving a render of a bound conversation. */
 export const RENDER_DECLINED = 'Error: the owner declined saving the render: this conversation read a private folder, and the render would land outside it. Nothing was rendered.';
 
-/** What a call of an ended conversation answers. */
-export const CONVERSATION_ENDED = 'Error: this conversation has ended.';
+/** What a call answers whose answer was stopped. */
+export const CONVERSATION_ENDED = 'Error: this answer was stopped.';
 
 const s = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 const n = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
@@ -70,29 +69,21 @@ export class ToolRunner {
         return this.importFile(String(args['path'] ?? ''), s(args['collection']), caller);
       case TOOL.execute:
         return this.execute(String(args['code'] ?? ''), caller);
-      case TOOL.makeTicket:
-        return this.makeTicket(args, caller);
       default:
         return Promise.resolve(`Error: unknown tool ${name}.`);
     }
   }
 
   private async look(maxSize: number, caller: ToolCaller): Promise<string> {
-    const isPrivate = await this.showsPrivate(caller);
-    const picture = pngPicture(await this.blender.look(maxSize), 'viewport', null, isPrivate);
-    return this.keep(picture, caller, 'The viewport picture is attached to the next message.');
-  }
-
-  /** Whether a picture taken now may show something of a *Private* folder; asked before it is taken. */
-  private async showsPrivate(caller: ToolCaller): Promise<boolean> {
-    return caller.bound || (await this.blender.holdsPrivate());
+    return this.keep(pngPicture(await this.blender.look(maxSize), 'viewport', null), caller, 'The viewport as it is now.');
   }
 
   private keep(picture: BlenderPicture, caller: ToolCaller, answer: string): string {
     if (!caller.current()) {
       return CONVERSATION_ENDED;
     }
-    this.images.put(picture);
+    this.images.show(picture);
+    caller.shown?.(picture);
     return answer;
   }
 
@@ -114,11 +105,10 @@ export class ToolRunner {
       return refused;
     }
     const proof = caller.project.proof;
-    const isPrivate = await this.showsPrivate(caller);
     const res = parseResolution(args['res']) ?? { width: proof.width, height: proof.height };
     const bytes = await this.blender.render({ scene: s(args['scene']) ?? caller.project.scene, camera: s(args['camera']) ?? proof.camera, width: res.width, height: res.height, out: target.absolute }, false);
     this.ports.announce(target.vaultId, target.path);
-    return this.keep(pngPicture(bytes, 'render', target.path, isPrivate), caller, `Rendered to ${target.path}; the picture is attached to the next message.`);
+    return this.keep(pngPicture(bytes, 'render', target.path), caller, `Rendered to ${target.path}.`);
   }
 
   private async renderUserView(width: number, caller: ToolCaller): Promise<string> {
@@ -130,10 +120,9 @@ export class ToolRunner {
     if (refused !== null) {
       return refused;
     }
-    const isPrivate = await this.showsPrivate(caller);
     const bytes = await this.blender.render({ scene: caller.project.scene, camera: null, width: Math.max(256, Math.min(4096, Math.round(width))), height: 0, out: target.absolute }, true);
     this.ports.announce(target.vaultId, target.path);
-    return this.keep(pngPicture(bytes, 'user-view', target.path, isPrivate), caller, `Rendered the owner's view to ${target.path}; the picture is attached to the next message.`);
+    return this.keep(pngPicture(bytes, 'user-view', target.path), caller, `Rendered the owner's view to ${target.path}.`);
   }
 
   private async setProp(args: Args, caller: ToolCaller): Promise<string> {
@@ -244,27 +233,5 @@ export class ToolRunner {
     }
     const output = await this.blender.runApproved({ instance, source: code, file: null, private: caller.bound });
     return output.trim() === '' ? 'The code ran and printed nothing.' : output;
-  }
-
-  private async makeTicket(args: Args, caller: ToolCaller): Promise<string> {
-    const title = s(args['title']);
-    const plan = s(args['plan']);
-    if (title === null || plan === null) {
-      return 'Error: title and plan are required.';
-    }
-    // The crew may not read private folders, and a picture shows them as well as a text.
-    if (caller.bound || this.images.current?.private === true) {
-      return HAND_OVER_BOUND;
-    }
-    const deliverables = s(args['deliverables']);
-    const description = deliverables === null ? plan : `${plan}\n\n### Deliverables\n\n${deliverables}`;
-    const picture = this.images.current?.base64 ?? null;
-    const refused = await this.refusedCall(TOOL.makeTicket, { title, description, picture: picture === null ? 'none' : 'the picture in the Blender panel' }, caller);
-    if (refused !== null) {
-      return refused;
-    }
-    const ok = await this.ports.makeTicket({ title, description, imageBase64: picture }, caller.signal);
-    // The hand-over is one way: Crew creates the ticket after this and tells the owner itself.
-    return ok ? `The ticket "${title}" was handed to the Crew plugin, which shows the owner the new ticket or why it could not be made.` : 'Error: the Crew plugin is not available, so no ticket was made.';
   }
 }

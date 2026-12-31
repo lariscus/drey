@@ -37,7 +37,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `web_tab_use` | uses one of them after your release on a card: opens its pages, and fills in and presses, on a foreign site after a card for each form ([ADR-0193](../../../../../09_architecture_decisions/0193-the-assistant-uses-a-tab-of-the-owners-only-after-his-release.md)) | with `web_tabs_list` |
 | `web_picture` | lists the pictures of a page that `web_fetch` opened in this chat, or fetches one and looks at it | with `web_fetch`, in the chat panel |
 | `vault_insert_picture` | offers such a picture for a note as a [card](../../../../capabilities/pictures-and-pdf.md#a-picture-of-a-web-page), and waits for your press | in the chat panel with the **Web** button on, while Settings allow writing |
-| `question` | puts a question to you as a card with answers to tick | in the chat panel |
+| `question` | puts a question to you as a card with answers to tick, which may each carry a picture | in the chat panel |
 | `errand_write` | puts the result of an [errand](../../../../capabilities/errands.md) in place of its marker, once | only in the turn of an errand you started |
 | `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
@@ -98,7 +98,7 @@ flowchart TB
 Each of them has a file of its own that describes the tool for the model and forms the text of the result.
 
 - **Tasks.** `runTasksListTool` asks the task list of the Tasks plugin. The list a call brought stands under the answer, complete.
-- **Question card.** `AskedQuestions` holds the questions of a turn. The check that every question to the owner passes (`askFaultsOf`) names what is missing, and the question goes back to Pia at most twice. After that the card stands with its gaps named. The window draws it with `createQuestionCards`, and your answer goes along with your next message. A plugin can show the questions that wait and hand your answer back (`WaitingQuestions`, [ADR-0223](../../../../../09_architecture_decisions/0223-a-question-of-pias-can-be-answered-beside-its-chat.md)).
+- **Question card.** `AskedQuestions` holds the questions of a turn. The check that every question to the owner passes (`askFaultsOf`) names what is missing, and the question goes back to Pia at most twice. After that the card stands with its gaps named. An answer can carry a picture: a file of the workspace, or one the model was shown in this chat. `question-pictures.ts` finds it and the read point judges it for the model, before the card stands. The window draws it with `createQuestionCards`, and your answer goes along with your next message. A plugin can show the questions that wait and hand your answer back (`WaitingQuestions`, [ADR-0223](../../../../../09_architecture_decisions/0223-a-question-of-pias-can-be-answered-beside-its-chat.md)).
 - **Proposed view.** Only the window can check it. `ViewRelay` sends the call there and brings the outcome back. It waits through `WindowCalls`, so that Stop, or a window that starts anew, ends the wait. A proposed view may contain only files that the model has seen in this conversation; `ChatEngine` keeps them in `SeenFiles`.
 
 ### Reports
@@ -177,6 +177,10 @@ flowchart LR
 3. **At the click everything is asked again.** If the plugin would show another card by now, that one is shown and nothing runs. If the chat read something private since, a call that leaves the computer does not run.
 4. **A call runs once.** The note says that it runs before it does. After Stop, or if Drey ended meanwhile, the card says that it may have been done, and it never runs again. No text of an answer can stand in the note as a card: `withoutOwnMarks` keeps words that look like a record of Drey's from being read as one.
 5. **What a call read marks the chat** before the model gets the answer, by the files the plugin names. A later model gets the answer only if it may read those files.
+
+**A tool can ask you inside the answer instead** (`asksItself`), so that she can look at the result and go on. Then the plugin shows its own question while the tool waits, as [Blender](../../blender-bridge/capabilities/conversation.md) does before code runs. There is no card in this case, except for a deletion and for a message from a page outside Drey.
+
+**An answer can bring a picture.** `ability-pictures.ts` draws it anew, the model sees it in the next step, and you see it under the step. If the text is held back from the model, so is the picture ([ADR-0228](../../../../../09_architecture_decisions/0228-a-plugin-brings-pictures-into-the-chat-and-asks-inside-the-answer.md)).
 
 **A chat can belong to a thing of an ability**, for example to one bed of the garden. When a tab of the plugin shows a thing, `ThingMarks` puts its title above the message field, and only what stands there goes along. The plugin is asked about a file open as text too: where it names a thing, the page goes along as that and not as a note. The engine asks the plugin for each message what the model should know of it (`thingsBlock`), marks the chat by the files named, and keeps nothing of the text. The chat note names the thing in `about`. `ThingChats` looks in which of these chats something waits for you and tells the core, which hands each plugin its own list (`AbilityWaiting`).
 
@@ -312,7 +316,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 
 **Something a model should know of a plugin** is a [guide](#guides) of that plugin, not a sentence in `system-prompt.ts`. What a single tool does belongs in the description of the tool.
 
-**A new ability to work with notes** belongs into the core's `VaultTools`, not here. Blender and programs outside use the same set, and the access checks are already there.
+**A new ability to work with notes** belongs into the core's `VaultTools`, not here. Programs outside use the same set, and the access checks are already there.
 
 **A new tool of the Assistant**, for example one that reads the weather for the winter mode:
 1. Describe it in a file of its own, like `question-tool.ts`, and carry it out in `onToolCall` in `ChatEngine`.

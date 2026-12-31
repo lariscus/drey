@@ -8,7 +8,6 @@ import { parseHead } from './project-head';
 import { propRows } from './props-view';
 import { RESULT_MARK, propSetProgram, propsGetProgram, readResult } from './python';
 import { normalizeBridgeSettings } from './settings';
-import { toolSummary } from './thread';
 import { coerceValue, parseResolution } from './tools';
 
 const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
@@ -127,8 +126,6 @@ describe('tools, approvals, settings and rows', () => {
     expect(coerceValue('float', 'x')).toMatchObject({ ok: false });
     expect(coerceValue('enum', 'round', ['corner'])).toMatchObject({ ok: false });
     expect(parseResolution('1280 x 720')).toEqual({ width: 1280, height: 720 });
-    expect(toolSummary('blender_set_prop', '{"name":"daylight_on","value":"false"}')).toBe('daylight_on = false');
-    expect(toolSummary('blender_execute', '{"code":"a\\nb"}')).toBe('2 lines');
   });
 
   it('asks for execute every time until Always allow, for a script once, both per connection', () => {

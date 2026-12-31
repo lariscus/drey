@@ -1,6 +1,7 @@
 /** What `ToolRunner` takes from the conversation or the panel that calls it, and what it asks of the plugin. */
 import type { ApprovalAnswer, ApprovalKind } from '../shared/approvals';
 import type { ProjectFile } from '../shared/project-file';
+import type { BlenderPicture } from './image-store';
 import type { VaultFile } from './project-context';
 
 /** The arguments of one call. */
@@ -21,9 +22,9 @@ export interface ApprovalQuestion {
   readonly blender: string;
 }
 
-/** Who a call runs for: a turn of the Blender conversation, or the owner in a panel or the Files menu. */
+/** Who a call runs for: an answer of Pia's in a chat, or the owner in a panel or the Files menu. */
 export interface ToolCaller {
-  /** The conversation read *Private* (ADR-0141 rule 3): code is asked every time, a render outside *Private* too. */
+  /** The conversation read *Private*, or the open scene holds some (ADR-0141 rule 3): code is asked every time, a render outside *Private* too. */
   readonly bound: boolean;
   /** Whether the connection may read *Private*; every file the call runs or imports is judged for it. */
   readonly mayReadPrivate: boolean;
@@ -35,7 +36,9 @@ export interface ToolCaller {
   readonly foreign?: readonly string[];
   /** A script of a folder with text from others ran, and the model reads what it printed. */
   readForeign?(sources: readonly string[]): void;
-  /** False once the conversation the call belongs to has ended: nothing more runs for it, and its picture is not kept. */
+  /** The picture the call made. */
+  shown?(picture: BlenderPicture): void;
+  /** False once the answer the call belongs to was stopped: nothing more runs for it, and its picture is not kept. */
   current(): boolean;
   /** Ends when the turn is stopped, and every question of the call with it; absent: the owner's own click. */
   readonly signal?: AbortSignal;
@@ -46,8 +49,6 @@ export interface ToolRunnerPorts {
   ask(question: ApprovalQuestion, signal?: AbortSignal): Promise<ApprovalAnswer>;
   /** Asks the owner for a call after text from others (ADR-0152); null: he agreed, else the refusal the model reads. */
   confirmCall(call: { readonly tool: string; readonly args: Args; readonly foreign: readonly string[]; readonly signal?: AbortSignal }): Promise<string | null>;
-  /** Hands a ticket to the Tickets plugin through the renderer; resolves false when it is not there. */
-  makeTicket(ticket: { readonly title: string; readonly description: string; readonly imageBase64: string | null }, signal?: AbortSignal): Promise<boolean>;
   /** A vault file was written behind the app's back (a render). */
   announce(vaultId: string, path: string): void;
   /** ADR-0141 rule 3: whether a render saved at `file` by a conversation that read *Private* is asked (`renderAsks`). */

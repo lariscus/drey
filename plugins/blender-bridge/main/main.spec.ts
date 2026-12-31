@@ -1,15 +1,9 @@
 import { createServer, type Server, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ChatMessage, LlmChatResult } from '../../../shared/llm';
 import { RESULT_MARK } from '../shared/python';
-import { BLENDER_TOOLS, TOOL } from '../shared/tools';
-import { SEED_IDENTITY } from '../../../packages/companion/src';
 import { BlenderService, type BlenderWords } from './blender-service';
 import { ConnectorError, McpForBlenderConnector } from './connector';
-import { ImageStore } from './image-store';
-import { PiaTurnHost, type TurnPorts } from './pia-turn';
 import { isThisComputer } from './this-computer';
-import { DEFAULT_PROJECT } from '../shared/project-file';
 
 const WORDS: BlenderWords = {
   unusable: (status) => `${status.state} ${status.state === 'offline' ? status.reason : status.compatibility.kind}`,
@@ -149,83 +143,5 @@ describe('McpForBlenderConnector and BlenderService against a fake add-on', () =
       server.listen(0, '127.0.0.1', () => resolve((server!.address() as { port: number }).port));
     });
     await expect(new McpForBlenderConnector('127.0.0.1', port).call('get_addon_info', {}, 200)).rejects.toMatchObject({ kind: 'timeout' });
-  });
-});
-
-describe('PiaTurnHost: the outer loop for pictures', () => {
-  function ports(overrides: Partial<TurnPorts>, calls: { messages: readonly ChatMessage[]; options: Record<string, unknown> }[], images: ImageStore): TurnPorts {
-    return {
-      chat: async (messages, options) => {
-        calls.push({ messages, options });
-        if (calls.length === 1) {
-          const onToolCall = options['onToolCall'] as (n: string, a: string) => Promise<string>;
-          await onToolCall('blender_look', '{"max_size":512}');
-          return { text: 'Looking.', toolTrace: [] } as LlmChatResult;
-        }
-        return { text: 'The room is dark now.' } as LlmChatResult;
-      },
-      cancel: () => undefined,
-      scenePrivate: async () => false,
-      capabilities: () => ({ tools: true, streaming: true, sessions: false, modelListing: false, imageAttachments: true }),
-      companion: () => null,
-      project: async () => ({ project: DEFAULT_PROJECT, closed: false, private: false }),
-      vaultId: () => 'v1',
-      readsPrivate: () => false,
-      contextWindow: () => Promise.resolve(32_000),
-      runBlenderTool: (name) => {
-        images.put({ base64: 'AAAA', mediaType: 'image/png', source: 'viewport', at: new Date().toISOString(), path: null, private: false });
-        return Promise.resolve(`${name} done; the picture is attached to the next message.`);
-      },
-      changed: () => undefined,
-      text: (key) => (key === 'name' ? 'Pia' : key),
-      connection: () => ({ provider: 'anthropic', model: 'm', local: false }),
-      offered: () => [],
-      keep: async () => undefined,
-      ...overrides,
-    };
-  }
-
-  it('sends the picture a tool made with one more call, and offers the Blender tools', async () => {
-    const images = new ImageStore();
-    const calls: { messages: readonly ChatMessage[]; options: Record<string, unknown> }[] = [];
-    const host = new PiaTurnHost(ports({}, calls, images), images);
-    const state = await host.send('Turn the daylight off and show me.');
-    expect(calls).toHaveLength(2);
-    const offered = (at: number): string[] => (calls[at]!.options['tools'] as { name: string }[]).map((t) => t.name);
-    expect(offered(0)).toEqual(BLENDER_TOOLS.map((t) => t.name).filter((name) => name !== TOOL.makeTicket));
-    // Drey's own assistant answers here too, and it is told of no crew.
-    expect(calls[0].messages[0]!.content).toContain(SEED_IDENTITY);
-    expect(calls[0].messages[0]!.content).not.toMatch(/crew|ticket/i);
-    await host.send('Hand it over.', undefined, true);
-    expect(offered(2)).toContain(TOOL.makeTicket);
-    calls.length = 2;
-    expect(calls[0].options['attachments']).toBeUndefined();
-    expect(calls[1].options['attachments']).toEqual([{ kind: 'image', mediaType: 'image/png', base64: 'AAAA' }]);
-    expect(calls[1].messages.at(-1)?.content).toContain('picture from your last tool call is attached');
-    expect(calls[1].messages.some((m) => m.content === 'Turn the daylight off and show me.')).toBe(true);
-    expect(images.unsent).toBeNull();
-    expect(state.entries.map((e) => e.tool?.name ?? e.text)).toEqual(['Turn the daylight off and show me.', 'blender_look', 'Looking.', 'The room is dark now.']);
-    expect(state.notice).toBeNull();
-  });
-
-  it('says so when the provider cannot read pictures, and refuses without tools', async () => {
-    const images = new ImageStore();
-    const calls: { messages: readonly ChatMessage[]; options: Record<string, unknown> }[] = [];
-    const blind = new PiaTurnHost(ports({ capabilities: () => ({ tools: true, streaming: true, sessions: false, modelListing: false, imageAttachments: false }) }, calls, images), images);
-    expect((await blind.send('look')).notice).toBe('noImages');
-    expect(calls).toHaveLength(1);
-    const toolless = new PiaTurnHost(ports({ capabilities: () => ({ tools: false, streaming: true, sessions: false, modelListing: false, imageAttachments: true }) }, [], images), images);
-    expect((await toolless.send('look')).notice).toBe('noTools');
-  });
-
-  it('puts a dropped screenshot on the owner message', async () => {
-    const images = new ImageStore();
-    images.put({ base64: 'BBBB', mediaType: 'image/png', source: 'dropped', at: new Date().toISOString(), path: null, private: false });
-    const calls: { messages: readonly ChatMessage[]; options: Record<string, unknown> }[] = [];
-    const host = new PiaTurnHost(ports({ chat: async (messages, options) => (calls.push({ messages, options }), { text: 'I see it.' } as LlmChatResult) }, calls, images), images);
-    await host.send('What is wrong here?');
-    expect(calls).toHaveLength(1);
-    expect(calls[0].options['attachments']).toEqual([{ kind: 'image', mediaType: 'image/png', base64: 'BBBB' }]);
-    expect(calls[0].messages.at(-1)?.content).toMatch(/^\[The owner attached a screenshot/);
   });
 });

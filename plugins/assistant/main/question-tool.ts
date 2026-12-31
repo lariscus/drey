@@ -6,7 +6,9 @@
  */
 import type { ToolSpec } from '../../../shared/llm';
 import { ASK_LIMITS, askFaultsOf, repairText, type AskFault } from '../../../shared/cards';
+import type { OptionPicture } from '../../../shared/pictures';
 import { cardLine, draftOfQuestion, QUESTIONS_MAX, type ChatQuestionMeta } from '../shared/chat-question.js';
+import type { FindPicture } from './question-pictures';
 
 export const QUESTION_TOOL_NAME = 'question';
 
@@ -33,6 +35,7 @@ export const QUESTION_SPEC: ToolSpec = {
           properties: {
             label: { type: 'string', description: 'The answer, short.' },
             reason: { type: 'string', description: 'Why he would pick it.' },
+            picture: { type: 'string', description: 'A picture of this answer, shown on the card beside those of the others: when he chooses by looks, such as between drafts or photos. The path of a picture file, or the whole [picture ...] line of a picture you were shown in this chat.' },
           },
           required: ['label', 'reason'],
         },
@@ -51,8 +54,8 @@ const lineOf = (value: unknown): string => (typeof value === 'string' ? cardLine
 const textOf = (value: unknown): string => (typeof value === 'string' ? value.replaceAll('-->', '->').trim() : '');
 const part = <K extends string>(key: K, text: string): Partial<Record<K, string>> => (text === '' ? {} : ({ [key]: text } as Record<K, string>));
 
-/** What she wrote, as the chat keeps it; a string is the `Error: …` she reads (ADR-0071). */
-function questionOf(argsJson: string): ChatQuestionMeta | string {
+/** What she wrote, as the chat keeps it, and what she named as each answer's picture; a string is the `Error: …` she reads (ADR-0071). */
+function questionOf(argsJson: string): { readonly question: ChatQuestionMeta; readonly pictures: readonly string[] } | string {
   let args: unknown;
   try {
     args = JSON.parse(argsJson === '' ? '{}' : argsJson);
@@ -66,15 +69,16 @@ function questionOf(argsJson: string): ChatQuestionMeta | string {
     return 'Error: `question` is missing or empty. No card was shown.';
   }
   const options = (Array.isArray(given['options']) ? given['options'] : [])
-    .map((option: unknown) => (isFields(option) ? { label: lineOf(option['label']), reason: lineOf(option['reason']) } : { label: lineOf(option), reason: '' }))
+    .map((option: unknown) => (isFields(option) ? { label: lineOf(option['label']), reason: lineOf(option['reason']), picture: lineOf(option['picture']) } : { label: lineOf(option), reason: '', picture: '' }))
     .filter(({ label }) => label !== '');
   const at = given['recommended'];
-  return {
+  const question: ChatQuestionMeta = {
     q,
     options: options.map(({ label }) => label),
     ...(typeof at === 'number' && Number.isInteger(at) && at >= 0 && at < options.length ? { recommended: at } : {}),
     form: { ...part('title', title === q ? '' : title), ...part('about', textOf(given['about'])), ...part('ifNothing', textOf(given['if_nothing'])), reasons: options.map(({ reason }) => reason) },
   };
+  return { question, pictures: options.map(({ picture }) => picture) };
 }
 
 const faultsOf = (question: ChatQuestionMeta): AskFault[] => askFaultsOf(draftOfQuestion(question));
@@ -89,9 +93,12 @@ function isAgain(before: ChatQuestionMeta, next: ChatQuestionMeta): boolean {
 export class AskedQuestions {
   private readonly rows: { question: ChatQuestionMeta; returns: number; back: boolean }[] = [];
 
+  constructor(private readonly find: FindPicture) {}
+
   /** One call; what comes back is the tool's answer to her. */
-  ask(argsJson: string): string {
-    const question = questionOf(argsJson);
+  async ask(argsJson: string): Promise<string> {
+    const asked = questionOf(argsJson);
+    const question = typeof asked === 'string' ? asked : await this.pictured(asked);
     if (typeof question === 'string') {
       return question;
     }
@@ -111,6 +118,22 @@ export class AskedQuestions {
       return `Error: the question has gaps, and no card was shown.\n${faults.map((fault) => `- ${repairText(fault)}`).join('\n')}\nCall \`question\` again with the whole question.`;
     }
     return 'The question is on a card under your answer, and his answer comes with his next message. Ask your other open questions the same way, one call each, then end the turn.';
+  }
+
+  /** The question with the picture of each answer; one that cannot be shown goes back, for she can leave it out. */
+  private async pictured({ question, pictures: named }: { readonly question: ChatQuestionMeta; readonly pictures: readonly string[] }): Promise<ChatQuestionMeta | string> {
+    if (named.every((text) => text === '')) {
+      return question;
+    }
+    const pictures: (OptionPicture | null)[] = [];
+    for (const [at, text] of named.entries()) {
+      const found = text === '' ? null : await this.find(text);
+      if (typeof found === 'string') {
+        return `Error: the picture of "${question.options[at]!}" cannot be shown: ${found}. No card was shown. Call \`question\` again with another picture or without one.`;
+      }
+      pictures.push(found);
+    }
+    return { ...question, form: { ...question.form!, pictures } };
   }
 
   /** What the turn's meta holds. One she did not complete is asked too: the owner sees it with its gaps. */

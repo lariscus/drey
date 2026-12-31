@@ -57,8 +57,6 @@ Messages in memory exist for the 24 chats used last, until Drey ends. After a re
 
 What is no longer sent can still be found: the Assistant can [search the chat](../../building-blocks/plugins/assistant/capabilities/tools.md#looking-into-earlier-chats), and your other chats, when you refer to something.
 
-Blender keeps its thread in memory, with the tool calls, and shortens it in the same way as described next.
-
 ## When it gets too long
 
 ```mermaid

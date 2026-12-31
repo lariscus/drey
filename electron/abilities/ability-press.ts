@@ -43,7 +43,7 @@ async function pressed(ports: PressPorts, one: OwnedTool, { ask, mayReadPrivate,
   if (nature.outside !== null && bound) {
     return refused('private');
   }
-  const facts: CallFacts = { id: ask.id, from: 'click', foreign: ask.foreign, workspaceId: ask.workspaceId, vaultIds, mayReadPrivate, ...(away === true ? { away } : {}) };
+  const facts: CallFacts = { id: ask.id, from: 'click', foreign: ask.foreign, workspaceId: ask.workspaceId, vaultIds, mayReadPrivate, ...(bound ? { private: true as const } : {}), ...(away === true ? { away } : {}) };
   let ran = false;
   try {
     const now = await cardOf(ports, one, args, { facts, stop, nature });

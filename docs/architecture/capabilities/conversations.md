@@ -14,10 +14,8 @@ flowchart LR
     Y["You type"] --> P["Conversation panel<br/>chats, drafts, queue"]
     P --> G["The core checks<br/>which files may go along"]
     G --> A["Pia,<br/>the Assistant"]
-    G --> B["Blender"]
     P --> W["Agent of a<br/>running ticket"]
     A --> N[("Note in<br/>your vault")]
-    B --> M[("Memory<br/>only")]
     W --> R[("Record<br/>of the run")]
     classDef you fill:#ffe2b8,stroke:#b86e00,color:#222
     class Y you
@@ -29,16 +27,16 @@ One question with its answer is called a **turn**. Whoever answers it is a **par
 
 ## Whom you talk to
 
-| | Pia, the Assistant | Agent of a ticket | Blender |
-|---|---|---|---|
-| What it is for | your notes and your project: search, explain, change, review, propose tickets | the work it is doing now | the scene in the 3D program |
-| Where the answer is made | Drey's main process | the run of the agent | Drey's main process |
-| Stored as | a note for each chat | the record of the run | not stored |
-| What it remembers | the whole chat, as far as it fits | the session of the run | the present thread, as far as it fits |
-| **Stop** in the panel | yes, also from the phone | no, the run has buttons of its own | no. *New thread* ends the running answer |
-| From the phone or Mission Control, Crew's page for the browser | yes | through Crew's own views | no |
+| | Pia, the Assistant | Agent of a ticket |
+|---|---|---|
+| What it is for | your notes and your project: search, explain, change, review, propose tickets, and what plugins add, such as work in Blender | the work it is doing now |
+| Where the answer is made | Drey's main process | the run of the agent |
+| Stored as | a note for each chat | the record of the run |
+| What it remembers | the whole chat, as far as it fits | the session of the run |
+| **Stop** in the panel | yes, also from the phone | no, the run has buttons of its own |
+| From the phone or Mission Control, Crew's page for the browser | yes | through Crew's own views |
 
-**Target:** every partner is a responder. **Today:** only the Assistant is one. Blender is a conversation target. Other plugins can bring partners of their own.
+**Target:** every partner is a responder. **Today:** only the Assistant is one. Other plugins can bring partners of their own; most need none, because an ability gives Pia what they can do ([ADR-0204](../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)).
 
 ## The parts
 
@@ -49,7 +47,7 @@ One question with its answer is called a **turn**. Whoever answers it is a **par
 | **Remembering** | What does the model get of the earlier conversation, and what happens when it gets too long? | [What the model remembers](conversations/what-the-model-remembers.md) |
 | **Drafts** | You have typed something and not sent it. Where is it? | [Drafts](conversations/drafts.md) |
 
-What a partner does with a question is told on its own pages: [the Assistant](../building-blocks/plugins/assistant/capabilities/a-turn.md), [Blender](../building-blocks/plugins/blender-bridge/capabilities/conversation.md). An agent at work is told by Crew.
+What a partner does with a question is told on its own pages: [the Assistant](../building-blocks/plugins/assistant/capabilities/a-turn.md). An agent at work is told by Crew.
 
 ## Which model answers
 
@@ -59,7 +57,7 @@ An agent keeps what its run was started with.
 
 If you change the connection while the Assistant is preparing an answer, the turn ends with an error. What goes along was judged for the old connection, and Drey does not send it to another.
 
-Not every connection can do everything. One without tools gets instructions that name none, and Blender does not start at all with it. A model that sees no pictures gets none, and the chat says which were left out; Drey finds that out by [four digits](pictures-and-pdf.md#a-model-looks-at-a-picture). [Providers](../building-blocks/plugins/assistant/capabilities/providers.md) has the details.
+Not every connection can do everything. One without tools gets instructions that name none, and what needs a tool is not possible there. A model that sees no pictures gets none, and the chat says which were left out; Drey finds that out by [four digits](pictures-and-pdf.md#a-model-looks-at-a-picture). [Providers](../building-blocks/plugins/assistant/capabilities/providers.md) has the details.
 
 ## A ticket's chat
 
@@ -77,7 +75,6 @@ The phone and Mission Control show the same chats with Pia. Drey Service passes 
 | What a turn of the Assistant was made of, and your note as the model last saw it | `assistant/` in the user data folder | Drey's, not synced |
 | Drafts | the storage of the window | Drey's |
 | Messages as they were sent, for the last 24 chats of the Assistant | memory | Drey's |
-| The thread with Blender | memory | Drey's |
 
 ## What survives what
 
@@ -87,7 +84,6 @@ On Windows and Linux, closing the main window ends Drey. Drey Service can go on.
 |---|---|---|
 | Chats with Pia | kept | kept |
 | A running answer of Pia | lost. Your question stays in the note without an answer | not affected |
-| The thread with Blender | lost | not affected |
 | Drafts | kept, with [some exceptions](conversations/drafts.md#what-is-not-kept) | kept |
 | A message in the queue, files attached to a message not sent yet | lost | not affected |
 

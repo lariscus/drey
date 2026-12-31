@@ -27,6 +27,8 @@ import type { DecisionCardHandle } from '../../../shared/plugin-api/renderer';
 export interface DecisionCardDeps {
   readonly t: I18n['t'];
   readonly icon: (name: string, size?: number) => Element;
+  /** Shows a picture large; absent: the host has no place for it. */
+  readonly enlarge?: (src: string) => void;
 }
 
 let nextId = 0;
@@ -161,7 +163,9 @@ class DecisionCard implements DecisionCardHandle {
       parts.push(el('h2', 'dc-question', view.question));
     }
     if (this.rows.length > 0) {
-      const group = el('div', 'dc-options', ...this.rows);
+      const pictures = drawn(view).map(({ option }) => option.picture);
+      const group = el('div', 'dc-options', ...this.rows.map((row, at) => (pictures.some(has) ? this.choice(row, pictures[at], drawn(view)[at]!.option.label) : row)));
+      group.classList.toggle('has-pictures', pictures.some(has));
       group.setAttribute('role', 'radiogroup');
       group.setAttribute('aria-label', view.question ?? view.title);
       parts.push(group);
@@ -239,6 +243,26 @@ class DecisionCard implements DecisionCardHandle {
       row.append(chip);
     });
     return row;
+  }
+
+  /** An answer under its picture. The picture is a button of its own, so looking at it large picks nothing. */
+  private choice(row: HTMLElement, src: string | undefined, label: string): HTMLElement {
+    const choice = el('div', 'dc-choice', row);
+    choice.setAttribute('role', 'presentation');
+    if (has(src)) {
+      const image = el('img', '');
+      image.alt = label;
+      image.src = src;
+      const button = el('button', 'dc-picture', image);
+      button.type = 'button';
+      button.title = this.deps.t('cards.decision.picture', { name: label });
+      button.setAttribute('aria-label', button.title);
+      button.disabled = this.deps.enlarge === undefined;
+      button.addEventListener('click', () => this.deps.enlarge?.(src));
+      image.addEventListener('error', () => button.replaceWith(el('p', 'dc-picture is-gone', this.deps.t('cards.decision.picture_gone'))));
+      choice.prepend(button);
+    }
+    return choice;
   }
 
   private optionRow(option: DecisionCardOption, index: number, place: number): HTMLElement {

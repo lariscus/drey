@@ -42,7 +42,7 @@ describe('what a tool entry holds of files', () => {
     const texts = ROOTS.flatMap((dir) => sources(`${root}/${dir}`)).map((file) => readFileSync(file, 'utf-8'));
     const named = texts.flatMap((text) => [...text.matchAll(/\bname: ([\w.']+),(?:(?!\bname: )[\s\S]){0,3000}?\bagain: (?:true|'later'),/g)].map(([, name]) => name!));
     // Nothing of the web: such a call leaves the computer again, and may ask him again.
-    expect(named.sort()).toEqual(['GIT_LOG', 'GUIDE_READ_TOOL', 'REPO_GREP', 'REPO_LIST', 'REPO_READ', 'SKILL_READ_TOOL', 'TASKS_LIST_TOOL_NAME', 'TOOL.propsGet', 'TOOL.sceneInfo']);
+    expect(named.sort()).toEqual(['GIT_LOG', 'GUIDE_READ_TOOL', 'REPO_GREP', 'REPO_LIST', 'REPO_READ', 'SKILL_READ_TOOL', 'TASKS_LIST_TOOL_NAME']);
     const later = texts.flatMap((text) => [...text.matchAll(/\bname: ([\w.']+),(?:(?!\bname: )[\s\S]){0,3000}?\bagain: 'later',/g)].map(([, name]) => name!));
     expect(later.sort()).toEqual(['GUIDE_READ_TOOL', 'SKILL_READ_TOOL']);
   });
@@ -65,6 +65,12 @@ describe('what a tool entry holds of files', () => {
     const [call, result] = entries('git_log', { path: 'src' }, '<untrusted source="repo" origin="game/src">\nData.\n1 commits in game');
     expect(toolSteps({ tool: [call!, result!] })[0]!.files).toEqual([{ path: 'src', of: 'folder', vault: 'game' }]);
     expect(toolSteps({ tool: [{ ...call!, vault: 'v1', folders: ['src', ''] } as ChatToolEntry, result!] })[0]!.files).toEqual([{ path: 'src/x', of: 'name', vault: 'v1' }, { path: 'x', of: 'name', vault: 'v1' }]);
+  });
+
+  it('a question names the picture files beside its answers, and none for a picture that lies in no file', () => {
+    const line = (of: string): string => `[picture ${'a'.repeat(32)} of ${of}]`;
+    const [step] = toolSteps({ tool: entries('question', { options: [{ picture: 'p/a.png' }, { picture: line('v1:p/b.png') }, { picture: line('ability:Viewport') }, {}] }, 'The question is on a card') });
+    expect(step!.files).toEqual([{ path: 'p/a.png', of: 'guess', loose: true }, { path: 'p/b.png', vault: 'v1', of: 'name', loose: true }, { path: 'Viewport', vault: 'ability', of: 'name', loose: true }]);
   });
 
   it('a declined move closes what it names, and binds nothing', () => {

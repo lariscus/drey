@@ -8,7 +8,7 @@ import { approvedCodeProgram, importProgram, instanceProgram } from './python-in
 import { readResult } from './python';
 
 const PYTHON = ['python3', 'python'].find((name) => spawnSync(name, ['-c', 'import sys; sys.exit(sys.version_info[0] != 3)']).status === 0);
-const STUB = "import sys, types\nbpy = types.ModuleType('bpy')\nbpy.app = types.SimpleNamespace(version_string='5.3.0')\nsys.modules['bpy'] = bpy\n";
+const STUB = "import sys, types\nbpy = types.ModuleType('bpy')\nbpy.app = types.SimpleNamespace(version_string='5.3.0')\nbpy.data = types.SimpleNamespace(filepath='C:/v/flat.blend')\nsys.modules['bpy'] = bpy\n";
 
 /** Runs programs one after another in one process, each with its own namespace as the add-on does. */
 function run(prelude: string, ...programs: string[]): unknown[] {
@@ -25,7 +25,7 @@ describe('the instance check', () => {
   it('answers the same id while the process lives, another one in the next', () => {
     const [first, again] = run('', instanceProgram(), instanceProgram()) as { id: string; version: string }[];
     expect(again).toEqual(first);
-    expect(first).toMatchObject({ version: '5.3.0' });
+    expect(first).toMatchObject({ version: '5.3.0', file: 'C:/v/flat.blend' });
     expect(first!.id).toMatch(/^[0-9a-f]{32}$/);
     expect((run('', instanceProgram())[0] as { id: string }).id).not.toBe(first!.id);
   });

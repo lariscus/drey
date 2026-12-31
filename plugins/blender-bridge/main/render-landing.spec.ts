@@ -34,11 +34,10 @@ describe('renderAsks — ADR-0141 rule 3 for a render', () => {
 function rig(asks: boolean, allow: boolean) {
   const rendered: string[] = [];
   const confirmed: string[] = [];
-  const blender = { holdsPrivate: async () => false, render: async (args: { out: string }) => (rendered.push(args.out), Buffer.from([1])) } as unknown as BlenderService;
+  const blender = { render: async (args: { out: string }) => (rendered.push(args.out), Buffer.from([1])) } as unknown as BlenderService;
   const project = { project: DEFAULT_PROJECT, proofTarget: (prefix: string) => file(`proofs/${prefix}-1.png`) } as unknown as ProjectContext;
   const runner = new ToolRunner(blender, project, new ImageStore(), new ApprovalPolicy(), {
     ask: async () => 'deny',
-    makeTicket: async () => false,
     announce: () => undefined,
     privateAsks: async () => asks,
     confirmCall: async () => null,

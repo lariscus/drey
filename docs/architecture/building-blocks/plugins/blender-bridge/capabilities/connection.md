@@ -78,7 +78,7 @@ sequenceDiagram
 
 ### Step by step
 
-1. **The address** is read anew before each refresh of the panel and each turn: from the project file, otherwise from the settings, otherwise `localhost:9876`. If you work on two projects with two Blenders, each project file names its own port.
+1. **The address** is read anew before each refresh of the panel and each call: from the project file, otherwise from the settings, otherwise `localhost:9876`. If you work on two projects with two Blenders, each project file names its own port.
 2. **The add-on is asked who it is.** It answers with its protocol number and the commands it knows.
 
    | Answer | What follows |
@@ -97,7 +97,7 @@ sequenceDiagram
 
 ## When one side ends in the middle
 
-**Blender ends, or its server is stopped.** The request that is running fails, and so does each later one, with "Couldn't connect to Blender at ...". A turn of the conversation goes on: the model reads the error and can tell you. The next time the panel asks for the state, or you send a message, Drey shows *offline* and forgets everything you had allowed. What the code had done in the scene is gone with Blender, unless it saved. What it did to files stays.
+**Blender ends, or its server is stopped.** The request that is running fails, and so does each later one, with "Couldn't connect to Blender at ...". An answer goes on: the model reads the error and can tell you. The next time the panel asks for the state, Drey shows *offline* and forgets everything you had allowed. What the code had done in the scene is gone with Blender, unless it saved. What it did to files stays.
 
 **Blender is started again.** Drey finds it by itself with the next request or the *Retry* in the panel. It is a new one: you are asked again before code runs, even if nobody had noticed the restart ([how](running-code.md#a-yes-belongs-to-one-running-blender)).
 
@@ -105,9 +105,9 @@ sequenceDiagram
 
 **You start a long render in Blender yourself.** Blender does not answer for that time. If Drey asks for its state meanwhile, for example because you open the panel, it waits 15 seconds, shows *offline*, and forgets what you had allowed. Nothing is lost by this but a few clicks.
 
-**Drey ends.** The connection breaks, and nobody reads the answer. The plugin sends nothing like "stop" first. The conversation, the newest picture and what you had allowed were only in memory. In Blender remain the scene as it is, the random number, and the mark for private content, so that a new Drey still knows about it.
+**Drey ends.** The connection breaks, and nobody reads the answer. The plugin sends nothing like "stop" first. The newest picture and what you had allowed were only in memory; the chat is in its note. In Blender remain the scene as it is, the random number, and the mark for private content, so that a new Drey still knows about it.
 
-**Only the window ends or reloads.** Main process and turn go on. A question that was open on the screen counts as a no ([why](running-code.md#who-can-answer)).
+**Only the window ends or reloads.** Main process and answer go on. A question that was open on the screen counts as a no ([why](running-code.md#who-can-answer)).
 
 ## What is written where
 

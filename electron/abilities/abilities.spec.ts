@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AbilityEffect, AbilityOutside } from '../../shared/plugin-api';
 import { OWN_TABS_SOURCE } from '../../shared/vault-tools';
-import { abilityHost, recorded, tool } from './ability-double.spec-support';
+import { abilityHost, HASH, lookOf, recorded, tool } from './ability-double.spec-support';
 
 const GUIDE = { id: 'demo-guide', when: 'you use the demo', text: () => 'How.' };
 
@@ -32,6 +32,22 @@ describe('a tool of an ability in a chat', () => {
     const { call, asks } = chat(stands);
     const answer = await call('demo_do', { what: 'x' });
     expect({ ran: one.got.length, cards: asks.length, refused: answer.text.startsWith('Error:') }).toEqual({ ran: expected === 'runs' ? 1 : 0, cards: expected === 'card' ? 1 : 0, refused: expected === 'refused' });
+  });
+
+  it.each([
+    ['changes', {}, {}, 'runs'],
+    ['changes', { asks: true }, {}, 'card'],
+    ['deletes', {}, {}, 'card'],
+    ['changes', {}, { away: true }, 'card'],
+  ] as const)('that %s and asks itself, with %o, in a chat %o: %s', async (does, more, stands, expected) => {
+    const { register, chat } = abilityHost();
+    const one = recorded('demo_do', { does, asksItself: true, ...more });
+    register({ tools: [one.tool] });
+    const { call, asks } = chat({ ...stands, isPrivate: true });
+    await call('demo_do');
+    expect([one.got.length, asks.length]).toEqual(expected === 'runs' ? [1, 0] : [0, 1]);
+    // It has to know what the chat read, for no *Always allow* holds there.
+    expect(one.got.every(({ call: got }) => got.private === true)).toBe(true);
   });
 
   it('counts a word or a function Drey cannot read as the strictest', async () => {
@@ -108,6 +124,35 @@ describe('what a plugin answers', () => {
     expect((await answering({ text: 'x', files, title: 'Read the salaries' }, { mayReadPrivate: false })).done).toMatchObject({ title: 'Title of demo_do' });
     expect((await answering({ text: 'x', files: [], title: ' ' })).done).toMatchObject({ title: 'Title of demo_do' });
     expect((await answering({ text: 'mine', files: [], private: true }, { mayReadPrivate: false })).text).not.toContain('mine');
+  });
+
+  describe('with a picture', () => {
+    const picture = { bytes: new Uint8Array([1, 2]), name: 'Viewport' };
+    const seen = async (more: object, stands: object) => {
+      const { register, chat } = abilityHost();
+      register({ tools: [tool('demo_do', { run: async () => ({ text: 'here', files: [], picture: { ...picture, ...more } }) })] });
+      const one = chat(stands);
+      return { ...(await one.call('demo_do')), done: one.done[0] };
+    };
+
+    it('shows it to a model that sees, and keeps where it lies for the row', async () => {
+      const room = lookOf('sees');
+      expect(await seen({}, { look: room })).toMatchObject({ text: expect.stringMatching(new RegExp(`^here\\n[^]*\\[picture ${HASH} of ability:Viewport\\]$`)) as string, pictures: [{ kind: 'image', base64: 'AQI=' }], done: { picture: { vaultId: 'ability', path: 'Viewport', hash: HASH } } });
+      expect(room.room.take(4)).toBe(3);
+      expect((await seen({ file: { vaultId: 'v1', path: 'proof/a.png' } }, { look: lookOf('sees') })).done).toMatchObject({ files: [{ vaultId: 'v1', path: 'proof/a.png' }], picture: { vaultId: 'v1', path: 'proof/a.png' } });
+    });
+
+    it('says to another model that it saw none', async () => {
+      const blind = await seen({}, { look: lookOf('blind') });
+      expect(blind).toMatchObject({ text: 'here\nNot shown to you: Mock 1 cannot see pictures.' });
+      expect(blind.pictures ?? blind.done?.picture).toBeUndefined();
+    });
+
+    it('is held back with its text where its file is closed', async () => {
+      const held = await seen({ file: { vaultId: 'v1', path: 'private/a.png' } }, { look: lookOf('sees'), mayReadPrivate: false });
+      expect(held.text).toBe('Error: that folder is closed.');
+      expect(held.pictures ?? held.done?.picture).toBeUndefined();
+    });
   });
 
   it('is judged by the paths in it where the plugin threw', async () => {

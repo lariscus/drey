@@ -160,6 +160,7 @@
  * 1.282 (ADR-0224): Pia opens what the owner asks to see. `PluginAbility.opens` (`AbilityOpener`): what of a plugin she can open by name. `PluginAbilities.openers` and `openNamed` are for the plugin that holds the conversation. `api.ui.places`: the panels, views and settings pages there are, and opening one.
  * 1.283 (ADR-0223): `ctx.chats.waiting` lists the questions of Pia's that wait for the owner in his chats, in the form of every question to him, and `answer` sends what he answers them into the chat, once, as a turn of a window where he pressed there.
  * 1.284 (ADR-0227): `AbilityThings.outcome`: what came of a thing the owner ordered in a chat. Once all he ordered with one message have one, Pia answers him by herself. `PluginAbilities.outcome` and `ctx.conversations.runOwn` are for the plugin that holds the conversation.
+ * 1.285 (ADR-0228): a picture in an ability's answer that the model sees (`AbilityAnswer.picture`), `AbilityTool.asksItself` for a tool that asks the owner inside the answer, `AbilityCall.private`, and `DecisionCardOption.picture`: the answers of a question side by side with their pictures.
  * 1.286: `MainAppSettings.tools.templates` is gone, for a model changes a template like any note; removed under a minor as in 1.203, as only the Assistant read it.
  */
 export const PLUGIN_API_VERSION = { major: 1, minor: 286 } as const;

@@ -364,7 +364,7 @@ function abilityCalls(deps: ToolDeps, options: ChatOptions, reader: CallReader, 
   const { bound, foreign, taken, guides, vault } = call;
   const turn = deps.turnProfiles?.get();
   const web = (): boolean => options.externalTools === true && deps.turnProfiles?.lost('web', '') == null;
-  return abilities.forChat({ ...(turn === undefined ? {} : { profile: turn.profiles.default }), ...(options.away === true ? { away: true as const } : {}), conversation: options.abilities, bound, foreign, taken, guides, web, vaultIds: guideVaults(options, vault), workspaceId: turnProject?.workspaceId() ?? null, mayReadPrivate: reader.readsPrivate });
+  return abilities.forChat({ ...(vault.look === undefined ? {} : { look: vault.look }), ...(turn === undefined ? {} : { profile: turn.profiles.default }), ...(options.away === true ? { away: true as const } : {}), conversation: options.abilities, bound, foreign, taken, guides, web, vaultIds: guideVaults(options, vault), workspaceId: turnProject?.workspaceId() ?? null, mayReadPrivate: reader.readsPrivate });
 }
 
 /** The merge (the names of Drey's own tools are reserved; then the plugin's tools, the repositories, the groups, the external tools, the abilities). */

@@ -121,6 +121,80 @@
   gap: var(--space-2);
 }
 
+/* Answers with pictures: side by side, as many as fit. */
+.dc-options.has-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+}
+
+.dc-choice {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--card-fill);
+  box-shadow: 0 0 0 1px var(--divider-faint);
+}
+
+.dc-choice:has(> .dc-option.on) {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+.dc-choice > .dc-option {
+  flex: 1;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.dc-choice > .dc-option:hover,
+.dc-choice > .dc-option.on {
+  background: var(--fill);
+}
+
+.dc-choice > .dc-option:active {
+  background: var(--press-bg);
+}
+
+.dc-picture {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--fill);
+  cursor: zoom-in;
+}
+
+.dc-picture:disabled {
+  cursor: default;
+}
+
+.dc-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.dc-picture:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dc-picture.is-gone {
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  color: var(--text-4);
+  font-size: var(--fs-small);
+  text-align: center;
+  cursor: default;
+}
+
 .dc-option {
   display: flex;
   align-items: flex-start;

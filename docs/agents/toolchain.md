@@ -55,7 +55,7 @@ A hook, permission or command nobody can account for stops the merge: ask the ow
 - **When:** a change to a whole screen or a flow across parts runs it scoped; a contained change to one component, deletions of unreached code, specs, docs or scripts run none. The whole suite runs only for a release: green once on the release head, then release.
 - **Projects:** `flow` (`e2e/flow/`, at most two files at once), `parallel`, `serial` (`SERIAL_SPECS`: clipboard, global shortcut or OS focus). Four workers; fix a load race in the spec, do not lower the workers. One Playwright run at a time on the machine (the queue).
 - A mock server listens on `workerPort(base)` or port 0, never a fixed port.
-- **No Drey Service:** Drey starts one only for a plugin that brings a part, and none in this repository does. `blender-bridge`, `model-viewer` and `ocr` are off in e2e (`scripts/optional-plugins.json`); remove one from the list when adding its spec.
+- **No Drey Service:** Drey starts one only for a plugin that brings a part, and none in this repository does. `model-viewer` and `ocr` are off in e2e (`scripts/optional-plugins.json`); remove one from the list when adding its spec.
 - After `page.reload()` call `waitForStartup(page)`. Screenshots go to `test-results/`, never into the tree.
 - **Pictures:** `npm run shots` builds and writes the handbook's pictures into `docs/manual/img/` and the website's (1800 px wide) into `DREY_SITE_SHOTS` (default `test-results/site/`), from `e2e/shots/`, outside the suite and its block table. Its example vault lies in `C:/Vaults` (`DREY_SHOTS_ROOT`) while it runs, so that no picture shows a path of the machine.
 - Leftover services and shells are swept by a preflight; a held `test-results/` entry stops the run and names the folder.

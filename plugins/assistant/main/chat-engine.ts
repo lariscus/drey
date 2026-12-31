@@ -60,6 +60,7 @@ import { MEMORY_SPECS, MEMORY_TOOLS, memoryLayer } from './memory-tools.js';
 import { memoryOfTurn, withoutOwnMemory, type MemoryPort } from './memory-turn.js';
 import { FILE_REPORT_SPEC, FILE_REPORT_TOOL, REPORT_READY, ReportDesk } from './report-tool.js';
 import { NEEDS_WEB_RESULT, NEEDS_WEB_SPEC, NEEDS_WEB_TOOL_NAME } from './needs-web-tool.js';
+import { questionPictures } from './question-pictures';
 import { AskedQuestions, QUESTION_SPEC, QUESTION_TOOL_NAME } from './question-tool.js';
 import { questionsBlock } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
@@ -917,7 +918,8 @@ export class ChatEngine {
     const opensIn = canCall && action === 'ask' && !away && abilities !== null && this.ports.opener !== undefined && request.window !== undefined && isHisOwn(request) ? { windowId: request.window, opener: this.ports.opener } : null;
     // req-810: Pia asks on a card — in every chat on a note, on a composer turn only (a reply in a thread asks nothing).
     const questionTool = canCall && action === 'ask' ? QUESTION_SPEC : null;
-    const questions = new AskedQuestions();
+    const inFront = (vault: { readonly id: string }): number => (vault.id === activeVaultId ? 0 : 1);
+    const questions = new AskedQuestions(questionPictures({ judge, mayReadPrivate: local, vaults: vaultOn ? vaults.filter(({ id }) => targets.includes(id)).sort((a, b) => inFront(a) - inFront(b)) : [], onPrivate: notePrivate }));
     // A report is asked about on a card whatever the rule for new notes says; where the Assistant may not write, it stays in the chat.
     const filing = action === 'ask' && vaultOn && groups.vault.write !== 'off' ? this.ports.filing?.() : undefined;
     const inReach = vaults.filter((vault) => targets.includes(vault.id));
@@ -1128,7 +1130,7 @@ export class ChatEngine {
                   }
                   if (questionTool !== null && name === QUESTION_TOOL_NAME) {
                     // req-810: the call returns at once; the turn keeps the question for the card under its answer, and sends one with gaps back.
-                    return Promise.resolve(questions.ask(argsJson));
+                    return questions.ask(argsJson);
                   }
                   if (name === SKILL_READ_TOOL && skills.lines.length > 0) {
                     return skills.read(argsJson);

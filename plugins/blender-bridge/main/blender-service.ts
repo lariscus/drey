@@ -64,7 +64,15 @@ export interface BlenderWords {
 export interface BlenderInstance {
   readonly id: string;
   readonly version: string;
+  /** The absolute path of the file open in it; '' for one never saved. */
+  readonly file: string;
   readonly private: boolean;
+}
+
+/** What the plugin reads of the open file. */
+export interface SceneInfo {
+  readonly file: string;
+  readonly active: string;
 }
 
 export class BlenderService {
@@ -129,7 +137,7 @@ export class BlenderService {
     return result as T;
   }
 
-  sceneInfo(): Promise<unknown> {
+  sceneInfo(): Promise<SceneInfo> {
     return this.program(py.sceneInfoProgram());
   }
 
@@ -183,12 +191,7 @@ export class BlenderService {
     if (typeof instance.id !== 'string' || instance.id === '') {
       throw new BlenderError('Blender did not say which Blender it is, so nothing was run.');
     }
-    return { id: instance.id, version: String(instance.version ?? ''), private: instance.private !== false };
-  }
-
-  /** Whether something of a *Private* folder went into the running Blender; its pictures and answers may show it. */
-  async holdsPrivate(): Promise<boolean> {
-    return (await this.instance()).private;
+    return { id: instance.id, version: String(instance.version ?? ''), file: String(instance.file ?? ''), private: instance.private !== false };
   }
 
   /** Runs code the owner approved for one running Blender; resolves with what it printed. */

@@ -89,7 +89,7 @@ sequenceDiagram
 4. **A suggestion is not asked.** It waits beside the note until you accept it, and its reason names the source. The name of a private folder is left out there, for the reason lies in a file beside the note.
 5. **Nobody to ask means no.** Without a window the change is refused, with a reason that the model can pass on.
 
-**Work for others is asked like a change.** An order to Crew, from the Assistant or from the Blender panel, and a property changed in Blender wait for your answer too. The dialog shows the whole text that would be handed on. The plugin asks with `ctx.llm.confirmCall`.
+**Work for others is asked like a change.** An order to Crew and a property changed in Blender wait for your answer too. The dialog shows the whole text that would be handed on. The plugin asks with `ctx.llm.confirmCall`.
 
 **What the dialog shows is what is there.** Characters that turn the reading direction or have no shape are written out, such as `\u202e`, in names, paths and texts.
 

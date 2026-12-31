@@ -5,7 +5,6 @@
  */
 import type { ApprovalAnswer, ApprovalKind } from './approvals';
 import type { PropRow } from './props-view';
-import type { ThreadState } from './thread';
 
 /** The panel's head and Settings' outcome line. */
 export type StatusView =
@@ -16,13 +15,9 @@ export type StatusView =
 export interface PictureView {
   /** `data:image/png;base64,…`, ready for an `<img>`. */
   readonly src: string;
-  readonly source: 'viewport' | 'render' | 'user-view' | 'dropped';
+  readonly source: 'viewport' | 'render' | 'user-view';
   readonly at: string;
   readonly path: string | null;
-  /** Pia has not seen it yet: it goes with the next turn. */
-  readonly unsent: boolean;
-  /** The picture that goes with the next turn, where the panel has taken a newer one since. */
-  readonly waiting?: PictureView;
 }
 
 export interface PropsView {
@@ -54,30 +49,18 @@ export interface ApprovalRequest {
   readonly foreign?: readonly string[];
 }
 
-export interface TicketRequest {
-  readonly id: string;
-  readonly title: string;
-  readonly description: string;
-  readonly imageBase64: string | null;
-}
-
 /** `api.backend.invoke(method, payload)` → result. */
 export interface BridgeMethods {
   status: { payload: void; result: StatusView };
   look: { payload: { maxSize?: number }; result: PictureView };
   picture: { payload: void; result: PictureView | null };
-  clearPicture: { payload: void; result: true };
-  dropPicture: { payload: { base64: string; mediaType: string }; result: PictureView };
   props: { payload: { scene?: string | null }; result: PropsView };
   setProp: { payload: { name: string; value: boolean | number | string; scene?: string | null }; result: PropsView };
   setScene: { payload: { scene: string }; result: PropsView };
   proofRender: { payload: void; result: PictureView };
-  thread: { payload: void; result: ThreadState };
-  /** `tickets`: Crew is switched on and takes one, so the turn may offer to hand work over. */
-  send: { payload: { text: string; thread?: string; tickets?: boolean }; result: ThreadState };
-  newThread: { payload: void; result: ThreadState };
+  /** Shows the chat of the open scene in the window that asks; false: no assistant is switched on. */
+  talk: { payload: void; result: boolean };
   approvalAnswer: { payload: { id: string; answer: ApprovalAnswer }; result: true };
-  ticketDone: { payload: { id: string; ok: boolean }; result: true };
   runFile: { payload: { vaultId: string | null; path: string }; result: string };
   importFile: { payload: { vaultId: string | null; path: string }; result: string };
   openBlend: { payload: { vaultId: string | null; path: string }; result: true };
@@ -94,9 +77,9 @@ export interface BridgeMethods {
 export interface BridgeEvents {
   status: StatusView;
   picture: PictureView | null;
-  thread: ThreadState;
+  /** The owner pressed the row of a scene in a chat. */
+  showPanel: null;
   approval: ApprovalRequest;
   /** The turn that asked was stopped: its question goes. */
   withdrawn: { id: string };
-  ticket: TicketRequest;
 }

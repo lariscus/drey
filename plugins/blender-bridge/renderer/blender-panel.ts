@@ -6,15 +6,15 @@
  */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { connectionProblem, statusText } from './connection-view';
-import { el, iconButton, messageOf, textButton } from './dom';
+import { el, iconButton, messageOf, textButton, type Bridge } from './dom';
 import type { Translate } from './i18n';
 import { LiveImage } from './live-image';
 import { pictureLine } from './picture-line';
 import type { BridgeState } from './state';
 
-export const PANEL_ICON = 'monitor';
+const PANEL_ICON = 'monitor';
 
-export function registerBlenderPanel(api: DreyPluginApi, t: Translate, state: BridgeState): { unregister: () => void; dispose: () => void } {
+export function registerBlenderPanel(api: DreyPluginApi, t: Translate, bridge: Bridge, state: BridgeState): { unregister: () => void; dispose: () => void } {
   const live = new LiveImage(api, () => state.look());
   const fail = (error: unknown): void => void api.ui.toast({ text: t('blender_bridge.toast.failed', { message: messageOf(error) }), kind: 'error' });
   const refresh = (): void => void state.look().catch(fail);
@@ -32,18 +32,15 @@ export function registerBlenderPanel(api: DreyPluginApi, t: Translate, state: Br
       const liveButton = iconButton(api, 'play', t('blender_bridge.panel.live'), () => live.toggle());
       const syncLive = (): void => liveButton.setAttribute('aria-pressed', String(live.on));
       syncLive();
-      // The Assistant has no target switcher (req-585): the owner's click selects the Blender conversation.
-      const talk = (): void => {
-        api.conversations.select('blender-bridge.blender');
-        api.ui.revealWidget('assistant');
-      };
+      const talk = (): void => void bridge.call('talk').catch(fail);
       const talkButton = iconButton(api, 'message-circle', t('blender_bridge.panel.talk'), talk);
       const syncTalk = (): void => {
-        talkButton.disabled = !api.conversations.piaOn();
-        talkButton.title = talkButton.disabled ? t('blender_bridge.panel.talk_off') : t('blender_bridge.panel.talk');
+        const piaOn = api.conversations.piaOn();
+        talkButton.disabled = !piaOn || !state.connected;
+        talkButton.title = t(!piaOn ? 'blender_bridge.panel.talk_off' : state.connected ? 'blender_bridge.panel.talk' : 'blender_bridge.offline.text');
       };
       syncTalk();
-      const offPia = api.conversations.onPiaChange(syncTalk);
+      const offTalk = [api.conversations.onPiaChange(syncTalk), state.onStatus(syncTalk)];
       host.append(
         talkButton,
         iconButton(api, 'refresh-cw', t('blender_bridge.panel.refresh'), refresh),
@@ -52,7 +49,7 @@ export function registerBlenderPanel(api: DreyPluginApi, t: Translate, state: Br
       );
       const offLive = live.onChange(syncLive);
       return () => {
-        offPia();
+        offTalk.forEach((off) => off());
         offLive();
       };
     },

@@ -79,7 +79,22 @@ export interface AbilityText {
   readonly foreign?: readonly string[];
 }
 
+/** SDK 1.285: a picture for the model. Drey draws it anew, so nothing but what is seen goes out. */
+export interface AbilityPicture {
+  /** A PNG, JPEG, WebP or GIF. */
+  readonly bytes: Uint8Array;
+  /** What the owner and the model read as its name: `Viewport`. */
+  readonly name: string;
+  /** The file it lies in. Without one the owner sees it in the chat only until Drey quits. */
+  readonly file?: Pick<AbilityFile, 'vaultId' | 'path'>;
+}
+
 export interface AbilityAnswer extends AbilityText {
+  /**
+   * SDK 1.285 (ADR-0228): the model sees it with this answer, and the owner under its step. It is judged with the text. A model
+   * without sight, and a call that no model waits for, get a sentence in its place, which Drey adds to `text`.
+   */
+  readonly picture?: AbilityPicture;
   /** The call failed; `text` says how to correct it. */
   readonly isError?: true;
   /** Things of the ability ({@link AbilityThings}) shown under the answer, each a row with its title and its state now. */
@@ -121,6 +136,8 @@ export interface AbilityCall extends AbilityRequest {
   readonly from: 'chat' | 'click' | 'program';
   /** The sources of text from others the chat had read. Keep them with what you store or hand on. */
   readonly foreign: readonly string[];
+  /** SDK 1.285: the chat had read something private. What the model wrote may hold words of it. */
+  readonly private?: true;
 }
 
 /**
@@ -154,6 +171,13 @@ export interface AbilityTool {
   readonly outside?: AbilityOutside | ((args: AbilityArgs) => AbilityOutside | null);
   /** The owner is asked before every call, also where Drey would not ask. */
   readonly asks?: true;
+  /**
+   * SDK 1.285 (ADR-0228): `run` itself asks the owner, inside the answer, before it changes anything he has not allowed, and
+   * the model goes on with what came of it. A call that `changes` then gets no card. Only for work the model has to see the result
+   * of before it can go on. It counts for nothing where the tool deletes, `asks`, or the message comes from outside
+   * Drey, where nobody sits before a question: then the card stands as ever.
+   */
+  readonly asksItself?: true;
   /** There before the guide is read: for the few tools a request cannot wait for. Without a guide all are. */
   readonly first?: true;
   /** Also on Drey's MCP server. */

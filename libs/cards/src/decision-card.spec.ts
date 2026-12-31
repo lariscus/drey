@@ -64,4 +64,19 @@ describe('the card of a waiting question', () => {
     write('Yes');
     expect(card.answer()).toEqual({ picks: [], own: 'Yes' });
   });
+
+  it('puts answers with pictures side by side: a click on one shows it large and picks nothing, one that is gone says so', () => {
+    const enlarge = vi.fn();
+    const pictured = { ...VIEW, options: [{ ...VIEW.options![0]!, picture: 'drey-asset://v/asset/a.png' }, { ...VIEW.options![1]!, picture: 'drey-asset://v/asset/b.png' }, { label: 'Neither' }] };
+    const card = createDecisionCard(pictured, { t: i18n.t.bind(i18n), icon, enlarge });
+    const choices = [...card.element.querySelectorAll('.dc-options.has-pictures > .dc-choice')];
+    expect(choices.map((choice) => choice.querySelector('img')?.alt)).toEqual(['Measured', 'Told', undefined]);
+    choices[0]!.querySelector<HTMLElement>('.dc-picture')!.click();
+    expect(enlarge).toHaveBeenCalledWith('drey-asset://v/asset/b.png');
+    expect(card.answer()).toBeNull();
+    choices[1]!.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(choices[1]!.textContent).toContain('This picture is no longer there.');
+    choices[1]!.querySelector<HTMLElement>('.dc-option')!.click();
+    expect(card.answer()).toEqual({ picks: [0] });
+  });
 });

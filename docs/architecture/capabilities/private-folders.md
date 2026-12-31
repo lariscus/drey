@@ -71,7 +71,7 @@ The read point consists of pure rules and a small object in the main process tha
 |---|---|---|
 | Assistant | its connection with the model chosen there | [its tools](../building-blocks/plugins/assistant/capabilities/tools.md) |
 | Assistant through Claude Code | the same, for what Drey sends. The program itself starts without tools, tool servers or settings, in an empty folder | [providers](../building-blocks/plugins/assistant/capabilities/providers.md#claude-code) |
-| Text recognition, Blender | the Assistant's connection | [OCR](../building-blocks/plugins/ocr/README.md#what-private-means-here), [Blender](../building-blocks/plugins/blender-bridge/capabilities/conversation.md#private-folders) |
+| Text recognition, files sent to Blender by hand | the Assistant's connection | [OCR](../building-blocks/plugins/ocr/README.md#what-private-means-here), [Blender](../building-blocks/plugins/blender-bridge/capabilities/conversation.md#private-folders) |
 | Programs on the MCP server | never trusted | [judging a read](private-folders/judging-a-read.md) |
 | Crew's agents | never trusted, all workspaces added up | Crew's own document |
 | Other plugins | their note tools are judged. Text that a plugin puts into a prompt itself is judged only if the plugin asks | [plugins](../building-blocks/plugins/README.md) |

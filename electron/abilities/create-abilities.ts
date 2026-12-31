@@ -15,16 +15,18 @@ export interface AbilityWiring {
   readonly vaultTools: Pick<VaultTools, 'askOutside'>;
   readonly approve: (request: Omit<ToolApprovalRequest, 'id'>, signal: AbortSignal) => Promise<boolean>;
   readonly judge: AbilitiesPorts['judge'];
+  readonly pictures: NonNullable<AbilitiesPorts['pictures']>;
   readonly mayUse: (pluginId: string) => boolean;
   readonly reserved: ReadonlySet<string>;
   readonly log: (message: string) => void;
 }
 
-export function createAbilities({ config, guides, mcp, project, vaultTools, approve, judge, mayUse, reserved, log }: AbilityWiring): Abilities {
+export function createAbilities({ config, guides, mcp, project, vaultTools, approve, judge, pictures, mayUse, reserved, log }: AbilityWiring): Abilities {
   return new Abilities({
     reserved,
     mcp,
     judge,
+    pictures,
     mayUse,
     log,
     vaults: () => project.listVaults(),
