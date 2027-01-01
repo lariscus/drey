@@ -55,7 +55,7 @@ export function serviceQuitGuard(deps: ServiceQuitDeps): () => Promise<boolean> 
       detail: deps.t('service_quit.detail'),
       buttons: [deps.t('service_quit.keep'), deps.t('service_quit.stop'), deps.t('service_quit.cancel')],
       cancel: CANCEL,
-      preferred: KEEP,
+      preferred: STOP,
     });
     if (answer === KEEP) {
       await keep(work.count);

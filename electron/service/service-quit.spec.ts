@@ -39,14 +39,14 @@ describe('Drey Service when Drey quits', () => {
     }
   });
 
-  it('asks about what runs and what is about to start; Yes is preferred, Cancel the way out', async () => {
+  it('asks about what runs and what is about to start; No is preferred, Cancel the way out', async () => {
     const { guard, ask } = rig({ outlives: async () => true, work: async () => ({ count: 5, words: ['2 syncs run.'], other: 3, waiting: { count: 1, words: [], other: 1 }, sure: true }) });
     await guard();
     expect(ask.mock.calls[0]![0]).toMatchObject({
       message: '2 syncs run. service_quit.message{"count":3} service_quit.waiting{"count":1}',
       buttons: ['service_quit.keep', 'service_quit.stop', 'service_quit.cancel'],
       cancel: 2,
-      preferred: 0,
+      preferred: 1,
     });
   });
 
