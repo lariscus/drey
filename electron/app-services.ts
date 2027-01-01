@@ -24,7 +24,7 @@ import { LlmDebugLog, LlmRouter, LlmTaskRegistry, buildClients } from './llm';
 import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, VaultTools, askForCaller, createVaultMcpServer, mcpCaller } from './mcp';
 import { noteMcpKeyUse } from './mcp-keys';
 import type { ClosedToTools } from '../shared/vault-tools';
-import { isLinked, judgeOutside } from './access/outside-path';
+import { isLinked, judgeOutside } from '../shared/node/outside-path';
 import { FileProcess } from './file-program/file-process';
 import { OfficeFiles } from './office-write/office-files';
 import { ReadPoint } from './access/read-point';

@@ -39,7 +39,7 @@ import { deniedPath, resolvedRefusal, resolvedTextRefusal } from '../../shared/r
 import { isDraftPath } from '../../shared/structural-folders';
 import { fromPrivate, nearestRealPlace } from '../../shared/vault-tools';
 import type { AdmitOptions, AttachmentGatePorts } from './attachment-gate-ports';
-import { closedFor, failure, fromPrivatePlace, imageRefusal, judgeIn, marked, recordClosed, type Judge, type Place } from './attachment-judge';
+import { closedFor, failure, fromPrivatePlace, imageRefusal, judgeIn, marked, recordClosed, type Judge, type Place } from '../../shared/node/attachment-judge';
 
 type Verdict = TurnAttachment | RefusedAttachment;
 

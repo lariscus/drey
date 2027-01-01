@@ -9,10 +9,10 @@ import * as path from 'node:path';
 import { hasOtherNames } from '../../packages/workspace/src/deny/linked-file';
 import { relativeInside } from '../../packages/workspace/src/pia-places';
 import { workspacesUnread } from '../../packages/workspace/src/registered';
-import type { AttachmentRefusal } from '../../shared/conversation';
-import { deniedPath } from '../../shared/read-deny';
-import { vaultAccessOf, type AccessWorkspace } from '../../shared/vault-tools';
-import { closedFor, failure, fromPrivatePlace, judgeIn, recordClosed } from '../conversation';
+import type { AttachmentRefusal } from '../conversation';
+import { deniedPath } from '../read-deny';
+import { vaultAccessOf, type AccessWorkspace } from '../vault-tools';
+import { closedFor, failure, fromPrivatePlace, judgeIn, recordClosed } from './attachment-judge';
 
 /** Every workspace of the device; `chats`, its chats folder. */
 export type OutsideWorkspace = AccessWorkspace & { readonly id?: string; readonly chats?: string };
