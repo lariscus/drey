@@ -49,6 +49,7 @@ import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
 import { pickPreviewStyle } from '../../../shared/text-diff';
 import { isOfficePath } from '../../../shared/office-files';
 import { describedBefore, isDescribedPath } from '../../../shared/described-file';
+import { DAY_ENTRY_SPEC, DAY_ENTRY_TOOL, DayEntryDesk, type DayEntryPort } from './day-entry-tool.js';
 import { ownToolRefusal, ownTools } from './own-tools.js';
 
 import { isHisOwn, type Opener } from './open-tool.js';
@@ -278,6 +279,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   proposeView?(proposal: ViewProposal, signal?: AbortSignal): Promise<ViewProposalVerdict>;
   /** ADR-0224: opens what he asks to see. Absent: nothing is. */
   readonly opener?: Pick<Opener, 'spec' | 'run'>;
+  /** ADR-0234: adds to today's daily note. Absent: nothing reaches it from the phone. */
+  readonly dayEntry?: DayEntryPort;
   /**
    * req-581: the companion the SDK's seam offers (SDK 1.96 `ctx.companion.layersProvider()`),
    * read when a turn starts; null, or absent, = none, and the turn runs on the seed identity.
@@ -886,6 +889,8 @@ export class ChatEngine {
     // ADR-0227: only his own hand gives an order, so what she starts by herself never makes her answer again.
     const order: OrderedBy | null = back === undefined && isHisOwn(request) ? { at: askedAt, ...(away ? { away: true as const } : {}) } : null;
     const abilities = action === 'ask' ? new AbilityTurn(guidesReadIn(view.turns), pointedAt(view.turns, attachments), (done) => this.ports.abilityRan?.(chatPath, done, order)) : null;
+    // ADR-0234: on a message he sent from his phone alone; at the desk she writes into the note itself.
+    const dayEntry = away && canCall && order !== null && abilities !== null && groups.vault.write !== 'off' && this.ports.dayEntry !== undefined ? new DayEntryDesk(this.ports.dayEntry, { messages: () => ownWords([...view.turns, userTurn]), foreign: foreign.sources, onDone: abilities.onDone, onAsk: abilities.onAsk }) : null;
     const attachedAt = noteFile === null ? null : { vaultId: noteFile.vaultId ?? '', path: noteFile.path };
     const noteChanges = (): readonly TurnChange[] => (attachedAt === null ? [] : changed.of(attachedAt.vaultId, attachedAt.path));
     // External tools (ADR-0063): web_search, web_fetch and the user's MCP
@@ -967,6 +972,7 @@ export class ChatEngine {
             ...(reports !== null ? { report: true } : {}),
             ...(webMissing() ? { needsWeb: true } : {}),
             ...(skillDraft !== null ? { skillDraft: true } : {}),
+            ...(dayEntry !== null ? { dayEntry: true } : {}),
             // req-698: a review pass reads its document and opens threads on it — nothing else of the vault set.
             ...(action === 'review' && noteFile !== null ? { review: true } : {}),
             ...(externalNamed(offered) ? { external: offered === undefined ? external : offeredExternal(offered) } : {}),
@@ -1103,7 +1109,7 @@ export class ChatEngine {
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || viewSpec !== null || opensIn !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
+        : tasksTool !== null || viewSpec !== null || opensIn !== null || questionTool !== null || reports !== null || memory !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || dayEntry !== null || companionTools.length > 0
             ? {
                 tools: [
                   ...ownTools([
@@ -1116,6 +1122,7 @@ export class ChatEngine {
                     ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
                     ...(skills.lines.length > 0 ? [skills.spec] : []),
                     ...(skillDraft !== null ? [skillDraft.spec] : []),
+                    ...(dayEntry !== null ? [DAY_ENTRY_SPEC] : []),
                   ], this.getConfig().tools.vault.write),
                   ...companionTools,
                 ],
@@ -1155,6 +1162,9 @@ export class ChatEngine {
                   }
                   if (memory !== null && MEMORY_TOOLS.has(name)) {
                     return memory.run(name, argsJson, signal);
+                  }
+                  if (dayEntry !== null && name === DAY_ENTRY_TOOL) {
+                    return dayEntry.run(argsJson, signal);
                   }
                   if (name === NEEDS_WEB_TOOL_NAME && webMissing()) {
                     needsWeb = true;
@@ -1350,7 +1360,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       // ADR-0227: what the agents found is kept with the reason, so *Continue* has it.
       const partial = action === 'ask' && !isAbort(err) ? (partialOf(err) ?? (back === undefined ? null : {})) : null;
       // What was kept meanwhile stays kept, so the row with its Undo has to stay too.
-      if (partial === null && !reported && (memory?.entries().length ?? 0) === 0) {
+      const noted = (await dayEntry?.wrote()) === true;
+      if (partial === null && !reported && !noted && (memory?.entries().length ?? 0) === 0) {
         await dropAsked();
         await writeManifest(new Date(), [], undefined);
         throw err;
@@ -1452,7 +1463,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // What the user reads — never a rejected fence's document text.
     const answerText = outcome.kind === 'edit' ? result.text : outcome.text;
 
-    const toolEntries = withoutTabTexts(callVaults.kept(abilities?.kept(toolEntriesFromTrace(result.toolTrace)) ?? toolEntriesFromTrace(result.toolTrace)));
+    const tracedEntries = withoutTabTexts(callVaults.kept(abilities?.kept(toolEntriesFromTrace(result.toolTrace)) ?? toolEntriesFromTrace(result.toolTrace)));
+    const toolEntries = dayEntry?.kept(tracedEntries) ?? tracedEntries;
 
     // 6 · The assistant turn: text, meta, and the tool trace as drey-tool
     // entries — this is what makes the NEXT turn able to replay the loop.

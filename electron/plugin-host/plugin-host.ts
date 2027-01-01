@@ -244,6 +244,8 @@ export interface PluginHostDeps {
   readonly ensureDailyNote?: (date: string) => Promise<{ readonly path: string; readonly vaultId: string; readonly created: boolean }>;
   /** Where that note is or would be made (`ctx.vault.dailyNotePlace`, SDK 1.223). */
   readonly dailyNotePlace?: (date: string) => { readonly path: string; readonly vaultId: string };
+  /** Adds an entry to today's note (`ctx.vault.addDayEntry`, SDK 1.296). */
+  readonly addDayEntry?: (text: string) => Promise<'written' | 'unsure'>;
   /** The month budget per API key (req-871); absent in specs. */
   readonly budgets?: BudgetService;
   /** req-877 (ADR-0133): the base's one chat-note store, handed to every plugin as `ctx.conversations.chatNotes`. */

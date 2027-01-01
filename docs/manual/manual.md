@@ -594,6 +594,10 @@ the list.
 
 You can change the keys in Settings → *Keyboard shortcuts*.
 
+**From the phone.** On a phone paired with Crew, tell Pia *Note: clear up the licence question, by Friday*. The entry
+stands at the end of today's note, as a task with its date if it is something to do. What is not in your own words, such
+as the opening hours from a web page, waits there for your click.
+
 **The entry block** is the form of such a section: a heading with the time, and
 the text under it. `/` → *Entry* inserts it anywhere. To change its shape, open it in Settings → *Daily notes* →
 *Entry block*; it may also use `{{tags}}` and `{{content}}`. With a

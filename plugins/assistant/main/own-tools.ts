@@ -1,5 +1,6 @@
 import type { ToolSpec } from '../../../shared/llm';
 import { FORGET_TOOL, MEMORY_SEARCH_TOOL, REMEMBER_TOOL } from './memory-tools.js';
+import { DAY_ENTRY_TOOL } from './day-entry-tool.js';
 import { NEEDS_WEB_TOOL_NAME } from './needs-web-tool.js';
 import { QUESTION_TOOL_NAME } from './question-tool.js';
 import { FILE_REPORT_TOOL } from './report-tool.js';
@@ -29,6 +30,7 @@ export const OWN_TOOL_GATES: Readonly<Record<string, ToolGate>> = {
   [REMEMBER_TOOL]: 'memory',
   [FORGET_TOOL]: 'memory',
   [NEEDS_WEB_TOOL_NAME]: 'reads',
+  [DAY_ENTRY_TOOL]: 'notes',
 };
 
 /** The right to notes as it is now. */
