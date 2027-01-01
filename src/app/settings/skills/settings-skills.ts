@@ -4,7 +4,7 @@ import type { MessageKey } from '../../../../shared/i18n';
 import type { SkillLeftOut, SkillView } from '../../../../shared/ipc/skills';
 import { I18nPipe, I18nService } from '../../i18n';
 import { Icon } from '../../icons/icon';
-import { pressDay, SkillListService, SkillRemover } from '../../skill-list';
+import { pressDay, skillKey, SkillListService, SkillRemover } from '../../skill-list';
 import { SettingsCard } from '../settings-card/settings-card';
 
 const LEFT: Readonly<Record<SkillLeftOut, MessageKey>> = {
@@ -43,7 +43,7 @@ export class SettingsSkills {
 
   protected readonly rows = computed(() =>
     this.list.skills().map((skill): SkillRow => ({
-      key: `${skill.vaultId}/${skill.path}`,
+      key: skillKey(skill),
       skill,
       switchable: skill.state !== 'draft' && skill.from === undefined,
       inUse: skill.state !== 'draft',

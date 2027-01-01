@@ -1,6 +1,13 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { PluginListing } from '../../../shared/ipc-api';
 import { SERVICE_STOPPED } from '../../../shared/service-settings';
+import { OfferedPluginsService } from '../services/offered-plugins.service';
+import { PiaPresence } from '../services/pia-presence.service';
+import { PluginCatalogService } from '../services/plugin-catalog.service';
+import { SkillListService } from '../skill-list';
 import { ServiceClient } from './service/service-client';
+import { searchSettings } from './settings-model';
 import { SettingsCategoryRegistry } from './settings-registry.service';
 
 /** Stands in for `PluginSettingsHost`, which the registrar hands in. */
@@ -86,5 +93,27 @@ describe('SettingsCategoryRegistry workspace cards (SDK 1.100, req-600)', () => 
     registry.registerWorkspaceCard({ id: 'x', label: 'X', mount });
     registry.registerWorkspaceCard({ id: 'x', label: 'Y', mount })();
     expect(registry.workspaceCards().map((card) => card.label)).toEqual(['X']);
+  });
+});
+
+describe('what the search finds beside settings', () => {
+  it('a plugin that is offered, one that is there, and a skill; no skill while Pia is off', () => {
+    const on = signal(true);
+    const offer = { id: 'pictures', name: 'Pictures', description: 'View pictures', version: '0.2.0', size: 1, installed: null, act: 'install', blocked: null, waits: false } as const;
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OfferedPluginsService, useValue: { view: signal({ plugins: [offer], run: null, failed: null }) } },
+        { provide: SkillListService, useValue: { read: () => true, skills: signal([{ vaultId: 'v1', path: 'prompts/minutes/SKILL.md', name: 'minutes', line: 'Who does what' }]) } },
+        { provide: PiaPresence, useValue: { on } },
+      ],
+    });
+    TestBed.inject(PluginCatalogService).plugins.set([{ id: 'git', name: 'Git', description: 'History', version: '1.0.0', builtin: true, status: 'active', manifest: { id: 'git' } } as unknown as PluginListing]);
+    const registry = TestBed.inject(SettingsCategoryRegistry);
+    const found = (query: string): unknown[] => searchSettings(registry.searchSources(), query).map(({ categoryId, entry }) => [categoryId, entry.label, entry.description]);
+    expect(found('pictures')).toEqual([['widgets', 'Pictures', 'Not installed · View pictures']]);
+    expect(found('history git')).toEqual([['widgets', 'Git', 'History']]);
+    expect(found('minutes')).toEqual([['assistant', 'minutes', 'Who does what']]);
+    on.set(false);
+    expect(found('minutes')).toEqual([]);
   });
 });

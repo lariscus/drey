@@ -78,6 +78,16 @@ test.describe('Settings', () => {
       await picture(page, 'page');
     });
 
+    await test.step('the search of Settings finds one that is not installed, and the hit leads to its row', async () => {
+      await page.locator('app-settings input.search').fill('pictures');
+      await expect(page.locator('app-settings .found')).toHaveText('1 found');
+      await expect(page.locator('app-settings .result')).toHaveText(/All plugins ›\s*Pictures\s*Not installed · View pictures and find duplicates/);
+      await picture(page, 'search');
+      await page.locator('app-settings .result').click();
+      await expect(row(page, 'Pictures')).toHaveClass(/setting-found/);
+      await expect(button(page, 'Pictures')).toBeInViewport();
+    });
+
     await test.step('Cancel ends the download and leaves nothing', async () => {
       list.bytesPerSecond = 400_000;
       await button(page, 'Pictures').click();

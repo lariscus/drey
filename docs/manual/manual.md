@@ -2164,8 +2164,9 @@ choose for each difference which one to keep.
 ## 18. Settings
 
 Open the settings with `Ctrl+,` or the gear at the foot of the rail. Every change
-applies at once; there is no Save button. The search field at the top finds a
-setting on any page. `Esc` closes the settings.
+applies at once; there is no Save button. The search field at the top finds
+settings, plugins and skills: a plugin of [*From Lariscus*](#settings-panels-plugins) also
+before it is installed. `Esc` closes the settings.
 
 | Page | What you set there |
 | --- | --- |

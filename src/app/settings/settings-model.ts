@@ -16,12 +16,14 @@ export interface SettingsSection {
 
 /** One searchable setting (or the page itself, when `key` is empty). */
 export interface SettingsSearchEntry {
-  /** Stable key of the setting; also matched by the search. */
+  /** Stable key of the setting; also matched by the search unless `keyUnsearched`. */
   readonly key: string;
   readonly label: string;
   readonly description?: string;
   /** The section of the page the setting sits in. */
   readonly section?: string;
+  /** The key only leads to the row: an id or a path, in which the search would find what the hit does not show. */
+  readonly keyUnsearched?: true;
 }
 
 /** A search hit: the entry plus where it lives. */
@@ -66,7 +68,7 @@ export function searchSettings(
     const entries = [own, ...(source.entries ?? [])];
     for (const entry of entries) {
       const words = entry === own ? (source.words ?? '') : '';
-      const haystack = foldText(`${entry.label} ${entry.description ?? ''} ${entry.key} ${words}`);
+      const haystack = foldText(`${entry.label} ${entry.description ?? ''} ${entry.keyUnsearched === true ? '' : entry.key} ${words}`);
       if (wanted.every((word) => haystack.includes(word))) {
         hits.push({
           categoryId: source.id,

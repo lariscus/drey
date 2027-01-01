@@ -35,7 +35,7 @@ test('counts show, search says what is missing and clears', async ({ page }, inf
   await page.locator('app-settings button[aria-label="Clear search"]').click();
 
   await page.locator('app-settings input[type="search"]').fill('zzzqq');
-  await expect(page.locator('app-settings .no-match')).toContainText('No setting matches "zzzqq"');
+  await expect(page.locator('app-settings .no-match')).toContainText('Nothing matches "zzzqq"');
   await page.locator('app-settings .no-match button').click();
   await expect(page.locator('app-settings .no-match')).toHaveCount(0);
 

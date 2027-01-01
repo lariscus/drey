@@ -316,6 +316,9 @@ export class Settings implements OnDestroy {
   }
 
   protected onSearch(event: Event): void {
+    if (!this.searching()) {
+      this.registry.lookForSkills();
+    }
     this.query.set((event.target as HTMLInputElement).value);
   }
 
