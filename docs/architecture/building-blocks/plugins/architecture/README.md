@@ -150,6 +150,7 @@ An earlier picture stands while a reading runs. A commit whose reading failed or
 | Show a step or a name the code does not have at its place, never leave it out. | A picture that hides what went wrong is believed. | `functions.spec.ts`, `function-view.spec.ts` |
 | Say what a change names and the picture does not show. | The same. | `overlay.spec.ts` |
 | Read no page a link leads out of the project to. | The folder of a project may come from somebody else. | `pages.spec.ts` |
+| Ask no fact which language it comes from. | The facts are the contract; a language is added in the [code reader](../../code-reader/README.md) alone. | *nothing* |
 | Say "not read" where nobody read. | "Nothing there" would be believed. | `looks.spec.ts` |
 | Write no file of the project. | It only shows. | *nothing* |
 
