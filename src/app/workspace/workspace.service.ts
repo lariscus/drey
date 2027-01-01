@@ -118,6 +118,9 @@ export class WorkspaceService {
     if (typeof window !== 'undefined' && typeof window.dreyApi?.onWorkspaceChanged === 'function') {
       window.dreyApi.onWorkspaceChanged((state) => this.take(state));
     }
+    if (typeof window !== 'undefined' && typeof window.dreyApi?.onOpenWorkspace === 'function') {
+      window.dreyApi.onOpenWorkspace((id) => void this.switchTo(id));
+    }
   }
 
   async refresh(): Promise<void> {

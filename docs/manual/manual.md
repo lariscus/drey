@@ -254,6 +254,10 @@ Settings. Besides the name you can give an icon, a few words *About* it (Pia get
 You can add folders later under Settings → Workspace → the workspace →
 *Folders*.
 
+Pia prepares one from a chat: *Create a workspace for the training, with this
+repository*. Her card shows name, folder and repository, **Create workspace**
+makes it, and a click on the row below opens it.
+
 **Read only** means that Drey changes nothing in the folder: not the editor, not
 Pia, not a connected program. Use it for an archive or for documents
 of somebody else.
@@ -807,8 +811,9 @@ text of a prompt goes into the field instead.
 
 **All your skills** are in Settings → Pia → *Skills*, together with your
 prompts. Switch *By itself* off, and a skill is used
-only with `/`. The list also says when one does not go along, for example because
-there are too many: about 2,400 characters fit in all.
+only with `/`. About 2,400 characters of such lines go along in all. Of the
+skills behind that Pia sees the name alone, and the list says so; a name that
+tells what the skill is for is then enough for her to take it.
 
 A skill is a file `templates/prompts/reports/SKILL.md` in the notes folder, or in
 the workspace's main folder. Drey reads both; of two with one name the workspace's
@@ -2248,6 +2253,11 @@ name and choose **Create plugin**. The line above the buttons says what is
 missing and how large it is: the build tools are downloaded once, about 270 MB.
 **Cancel** stops, and nothing of the project stays.
 
+You can also talk the plugin through with Pia first: *Build me a plugin that …*.
+Her card shows name, folder and what was agreed. **Create plugin** makes the
+project, and what was agreed becomes the *About* of its workspace, which every
+agent that builds there reads.
+
 The project lies in the workspace under its short name, in a Git repository with
 a first commit. The plugin loads and does nothing yet. Its `README.md` has the
 three commands for a [terminal](#16-terminal-and-web-browser) in that folder:
@@ -2384,7 +2394,8 @@ to the model you chose, as if you had typed it.
 - *My versions*, on Windows, is for versions of Drey that you build yourself. Drey offers
   those from the **Folder** you choose and asks GitHub nothing. Before each installation it
   keeps the running version and your settings. **Mark as working** makes the running version
-  the one that **Go back…** leads to. Going back returns the settings to what they were then
+  the one that **Go back…** leads to. While you talk about Drey or your plugin, Pia can offer a
+  waiting version on a card; **Install…** brings the usual question. Going back returns the settings to what they were then
   and says which ones you had changed; notes, tickets, chats and unsaved text stay. If a new
   version does not start, a box asks after three minutes whether to go back. The entry
   *Drey, last version that worked* in the Start menu asks the same at any time. If Drey

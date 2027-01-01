@@ -454,6 +454,11 @@ const dreyApi: DreyApi = {
     ipcRenderer.on(IPC_CHANNELS.workspaceChanged, wrapped);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.workspaceChanged, wrapped);
   },
+  onOpenWorkspace: (listener: (id: string) => void): (() => void) => {
+    const wrapped = (_event: IpcRendererEvent, id: string): void => listener(id);
+    ipcRenderer.on(IPC_CHANNELS.workspaceOpen, wrapped);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.workspaceOpen, wrapped);
+  },
   getMcpStatus: (): Promise<McpStatus> => ipcRenderer.invoke(IPC_CHANNELS.mcpStatus),
   changeMcpKey: (change: McpKeyChange): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.mcpKey, change),
   onMcpWriteRequest: (listener: (request: McpWriteRequest) => void): (() => void) => {

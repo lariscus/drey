@@ -45,6 +45,8 @@ export interface ProfilesConfig {
 export const FIRST_PROFILE = 'pia';
 
 export const pluginUse = (pluginId: string): string => pluginId;
+/** What Pia can start in Drey itself. No plugin can have this id, and no profile lists it: nothing of it happens without his click. */
+export const DREY_ABILITY = 'Drey';
 export const folderUse = (name: string): string => `folder:${name}`;
 
 /** What was in force before there were profiles, so nothing changes for whoever has only this one. */

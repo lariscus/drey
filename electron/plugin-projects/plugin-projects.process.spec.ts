@@ -104,11 +104,11 @@ describe('a new plugin', () => {
   it('is a repository with its packages in a workspace, and a file says what it is before the workspace is made', async () => {
     const told: NewPluginProgress[] = [];
     const all = projects();
-    expect(await all.create('Revisit', null, (progress) => told.push(progress))).toEqual({ status: 'made', workspaceId: 'revisit' });
+    expect(await all.create('Revisit', null, (progress) => told.push(progress), 'Shows old notes again.')).toEqual({ status: 'made', workspaceId: 'revisit' });
 
     const main = path.join(workspacesIn, 'Revisit');
     const project = path.join(main, 'revisit');
-    expect(created[0]!.request).toMatchObject({ name: 'Revisit', mainFolder: main, existingFolder: true, folders: [project] });
+    expect(created[0]!.request).toMatchObject({ name: 'Revisit', mainFolder: main, existingFolder: true, folders: [project], purpose: 'Shows old notes again.' });
     expect(created[0]!.made).toEqual({ byNewPlugin: true });
     expect(JSON.parse(created[0]!.about)).toEqual({ id: 'revisit', name: 'Revisit', folder: 'revisit', check: 'npm run check', launch: 'npm run try', package: 'npm run package', linkedFolders: ['node_modules', '.drey-kit', '.drey-docs'] });
     const git = (...args: string[]): string => execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();

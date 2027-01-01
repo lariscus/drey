@@ -41,7 +41,7 @@ describe('Settings, Assistant, Skills', () => {
 
   it('tells why one that is switched on does not go along', () => {
     const { versions } = draw([skill('Reports', { state: 'in-use', pressedAt: day, left: 'no-room' })]);
-    expect(versions[0]).toBe('In use since Dec 27 Not offered: too many skills. Switch one off or shorten its line.');
+    expect(versions[0]).toBe('In use since Dec 27 Offered by its name alone: too many skills. Shorten a line or switch one off.');
   });
 
   it('deletes a skill with its folder and a prompt file alone', () => {

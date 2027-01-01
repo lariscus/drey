@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { app, type BrowserWindow, powerMonitor, session, shell } from 'electron';
+import { app, type BrowserWindow, powerMonitor, session, shell, webContents } from 'electron';
 import * as path from 'node:path';
 import { CommentDocumentRegistry } from '../shared/comment-documents';
 import { companionSignature, sameAuthor } from '../shared/review';
@@ -13,7 +13,7 @@ import { attachedPdfLine, isPdfPath, PDF_MAX_BYTES, type PdfReader, type PdfRead
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
-import { folderUse } from '../shared/app-config';
+import { DREY_ABILITY, folderUse } from '../shared/app-config';
 import { AgentPlugins, AgreedStore, folderJudge, packageOfPlace } from './agent-plugins';
 import { SkillStore, createSkills, type SkillShelf } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
@@ -44,6 +44,7 @@ import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
 import { createOfferedPlugins, type OfferedAtStart } from './offered-plugins';
+import { dreyAbility } from './drey-ability';
 import { createPluginProjects, type PluginProjects } from './plugin-projects';
 import { AskedInstalls, DocumentRoutes, DREY_TOOL_NAMES, judgeRead, ManagedVaults, PluginConfigStore, PluginDialogs, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
 import { SessionBackupStore } from './session';
@@ -739,6 +740,19 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     pluginsStoppedBy: (sdk) => host.pluginsStoppedBy(sdk),
     own: ownVersions?.source ?? null,
   });
+  abilities.register(
+    DREY_ABILITY,
+    dreyAbility({
+      workspaces,
+      plugins: pluginProjects,
+      updates: updateService,
+      changed: async () => {
+        vaultAnnouncer.announceFullRefresh();
+        await vaultWatcher.syncFromConfig();
+      },
+      openWorkspace: (id, windowId) => webContents.fromId(windowId)?.send(IPC_CHANNELS.workspaceOpen, id),
+    }),
+  );
 
   return {
     appConfig,

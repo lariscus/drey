@@ -53,6 +53,12 @@ export class OwnVersionSource implements UpdaterHandle {
     return receipt === null ? null : { updateInfo: { version: labelOf(receipt), vendor: { service: this.nextService(receipt) } } };
   }
 
+  /** The newest version that could be installed now. What a running installation goes by stays as it is. */
+  async ready(): Promise<{ readonly label: string; readonly title: string; readonly left: boolean } | null> {
+    const { receipt } = await this.deps.versions.find();
+    return receipt === null ? null : { label: labelOf(receipt), title: receipt.title, left: (await this.deps.versions.state()).left.includes(receipt.name) };
+  }
+
   /** The stamp of the service that comes; null when a plugin comes too, for its part is another one then. */
   private nextService({ parts }: VersionReceipt): string | null {
     return parts.length === 1 ? (parts[0]!.service ?? null) : null;
