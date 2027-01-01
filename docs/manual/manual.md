@@ -143,7 +143,9 @@ Your notes work without any of these. Switch on what you want in Settings:
   [The architecture of a project](#architecture).
 
 The only thing Drey does on the network by itself is ask GitHub at the start
-whether a newer version exists. You can turn that off under Settings → *About*.
+whether a newer version exists. You can turn that off under Settings → *About*. If you
+added [skills from GitHub](#skills-from-github), it also asks there for a newer version when you open
+the settings of Pia.
 
 ---
 
@@ -825,7 +827,9 @@ text of a prompt goes into the field instead.
 prompts. Switch a skill off in the column *Pia*, and she uses it
 only with `/`. The column *Agents* names the profiles of Crew that have the
 skill; you give it to one in the profile. A skill that is off for Pia can be on
-for an agent. With Pia switched off, your skills stay here for the agents. About 2,400 characters of such lines go along in all. Of the
+for an agent. With Pia switched off, your skills stay here for the agents.
+
+About 2,400 characters of such lines go along in all. Of the
 skills behind that Pia sees the name alone, and the list says so; a name that
 tells what the skill is for is then enough for her to take it.
 
@@ -834,6 +838,26 @@ the workspace's main folder. Drey reads both; of two with one name the workspace
 is used. If you delete the file, the skill is out of use. One in a
 [private](#access) folder is shown only to models that may read private notes, and
 a chat that reads it becomes private. Agents never get it, whatever the profile says.
+
+#### Skills from GitHub {#skills-from-github}
+
+Press **Add from GitHub** above the list and type the address of a public repository, for example
+`github.com/acme/skills`. It can also name a folder in it, a branch or a version:
+`github.com/acme/skills/tree/v1.4/testing`. **Show skills** fetches all skills there, and Drey shows
+you each text with its folder and each file beside it. Read them: such a text tells Pia and your agents what to do. Nothing of it
+counts until you press **Agree and add**. What Drey leaves out, such as pictures, links and files over
+1 MB, stands at the end with the reason.
+
+The list then names the source and its version. When a newer one is out, it says so, and **Show changes**
+shows what is different. The version you agreed to stays in use until you agree to the new one, also when GitHub cannot be
+reached or the repository is gone. **Open** shows the text again, and **Remove** there takes away all
+skills of the source.
+
+#### Skills of a plugin
+
+A plugin can bring skills of its own; the list names the plugin. Its agents have them at once. Before Pia
+uses one, Drey shows you the text, and **Agree and switch on** gives it to her. A skill of more than 20,000 characters is too
+long for her, and its switch stays grey.
 
 A skill gives no permission: the web, what is asked first and which folders are
 open stay as you set them.
@@ -1465,12 +1489,12 @@ Some AI programs use plugins in the open Agent Plugins format: a folder with a `
 texts for the model (`skills/<name>/SKILL.md`) and servers that offer tools (`mcp.json`). Pia can use such a folder too. Under Settings → Pia → **Plugin folders**, press
 **Add folder…** and choose it.
 
-Drey first shows you all of it: each skill with its text, and for each server the program it
+Drey first shows you all of it: each skill with its text and the files beside it, and for each server the program it
 starts or the address it reaches. Nothing starts and no model reads any of it until you press
 **Agree and add**. What Drey does not use stands under *Not used*, with the reason. Programs in
 `hooks.json` are never started.
 
-- The skills work like [your own](#your-skills). They stand behind them in the `/` menu.
+- The skills work like [your own](#your-skills), for Pia and for agents. They stand behind them in the `/` menu.
 - The servers work only while the globe is on. Each call is asked until you set that server to
   *Allow*.
 - When the folder changes, the version you agreed to stays in use. **Show changes** shows what

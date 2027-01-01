@@ -64,7 +64,7 @@ None is broken without an ADR. Detail: `docs/agents/architecture.md`.
 - One CodeMirror surface; plugins use the host's CM instances (ADR-0044).
 - LLM behind a provider abstraction: local by default, others opt-in, no hardcoded model id, no timeout on
   generation, keys encrypted (ADR-0047).
-- Nothing leaves the machine unasked (automatic is only the update check, ADR-0074); web search, web fetch and MCP are opt-in and need the Web chip (ADR-0063).
+- Nothing leaves the machine unasked (automatic are only the update check, ADR-0074, and, once he added skills from GitHub, the question for a newer version when he opens his skills, ADR-0235); web search, web fetch and MCP are opt-in and need the Web chip (ADR-0063).
 - No embedding model, no vector index (ADR-0072). No file watcher by default (ADR-0018, ADR-0045).
 - Saves are guarded: a conflict is asked, never overwritten; every overwrite leaves a local version; a save
   never adds frontmatter (ADR-0060).

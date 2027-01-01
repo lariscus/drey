@@ -3,7 +3,7 @@ import type { SkillFolder } from '../../shared/skills';
 import type { VaultStatus } from '../../shared/ipc-api';
 import type { ModelSkills, SkillPlace } from '../../shared/plugin-api/skills';
 import { judgeRead, type JudgeReadDeps } from '../plugin-host';
-import { filesBeside } from './skill-folder';
+import { filesBeside } from '../../shared/node/skill-folder';
 import { skillReader, type SkillReaderDeps } from './skill-reader';
 import { SkillShelf, type SkillHome, type SkillShelfDeps } from './skill-shelf';
 

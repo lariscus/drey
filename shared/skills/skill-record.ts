@@ -9,10 +9,10 @@ export interface SkillFile {
   readonly text: string;
 }
 
-/** A file beside `SKILL.md` that does not go into use with it, and why: it is no text, too large, a second name of a file that lies elsewhere too, closed to every model, or not to be read now. */
+/** A file beside `SKILL.md` that does not go into use with it, and why: it is no text, too large, a second name of a file that lies elsewhere too, has a name with signs no view shows, closed to every model, or not to be read now. */
 export interface SkillFileLeft {
   readonly path: string;
-  readonly why: 'binary' | 'large' | 'linked' | 'closed' | 'unreadable';
+  readonly why: 'binary' | 'large' | 'linked' | 'hidden-signs' | 'closed' | 'unreadable';
 }
 
 /** What lies beside a `SKILL.md`. */
@@ -67,7 +67,8 @@ function isRecord(value: unknown): value is SkillRecord {
 
 function isVersion(value: unknown): value is SkillVersion {
   const version = value as Partial<SkillVersion> | null;
-  return typeof version === 'object' && version !== null && typeof version.text === 'string' && typeof version.pressedAt === 'number' && (version.foreign === undefined || Array.isArray(version.foreign)) && (version.files === undefined || (Array.isArray(version.files) && version.files.every(isFile)));
+  return typeof version === 'object' && version !== null && typeof version.text === 'string' && typeof version.pressedAt === 'number' && (version.foreign === undefined || Array.isArray(version.foreign)) && (version.files === undefined || (Array.isArray(version.files) && version.files.every(isSkillFile)));
 }
 
-const isFile = (value: unknown): value is SkillFile => typeof (value as SkillFile | null)?.path === 'string' && typeof (value as SkillFile).text === 'string';
+/** One file beside a skill, as a store on the disk has it. */
+export const isSkillFile = (value: unknown): value is SkillFile => typeof (value as SkillFile | null)?.path === 'string' && typeof (value as SkillFile).text === 'string';

@@ -10,6 +10,7 @@ interface E2eSpellcheckConfig {
 }
 
 interface DreyApiForE2E {
+  listSkills(): Promise<Array<{ name: string; body: string }>>;
   getAppInfo(): Promise<{
     appVersion: string;
     electronVersion: string;

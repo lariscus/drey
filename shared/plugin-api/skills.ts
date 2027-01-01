@@ -13,7 +13,7 @@ export interface SkillPlace {
 /** Why the line of a skill in use does not go along with a message: another one has its name, the list is full and only its name goes along, or its folder is closed to the connection. */
 export type SkillLeftOut = 'same-name' | 'no-room' | 'private' | 'closed';
 
-/** One file of a prompts folder, or one skill of a plugin folder he agreed to, as the list shows it. */
+/** One file of a prompts folder, or one skill of a package he agreed to, as the list shows it. */
 export interface SkillView extends SkillPlace {
   /** `skill`: a folder with `SKILL.md`. `prompt`: any other Markdown file of the prompts folder. */
   readonly kind: 'skill' | 'prompt';
@@ -36,7 +36,7 @@ export interface SkillView extends SkillPlace {
   readonly left?: SkillLeftOut;
   /** The skill's file has more text than a model can read of one: it can neither be tried nor be put into use. */
   readonly tooLong?: true;
-  /** SDK 1.268: the plugin whose folder it comes from (ADR-0204); absent: it is his own, a file of a vault. */
+  /** SDK 1.268: what it came with: a plugin folder he agreed to (ADR-0204), a source on GitHub, or a plugin that brings it, and then `draft` means that he did not agree to its text yet, and no model gets it. Absent: it is his own, a file of a vault. */
   readonly from?: string;
 }
 
@@ -67,12 +67,14 @@ export interface GivenSkill {
  */
 export type SkillWithheld = 'missing' | 'draft' | 'elsewhere' | 'private' | 'closed' | 'unknown';
 
-/** SDK 1.299 (ADR-0235): a skill of the owner's as he sees it where he gives it to an agent. */
+/** SDK 1.299 (ADR-0235): a skill as the owner sees it where he gives it to an agent. */
 export interface AgentSkillView {
   /** The name of its folder: what a plugin keeps to name the skill by. */
   readonly folder: string;
-  /** The project whose prompts folder it lies in, or the notes folder. */
-  readonly workspace: { readonly id: string; readonly name: string };
+  /** The project whose prompts folder it lies in, or the notes folder; absent: it is none of his own files. */
+  readonly workspace?: { readonly id: string; readonly name: string };
+  /** What it came with: a source on GitHub, a plugin folder he agreed to, or a plugin that brings it. */
+  readonly from?: string;
   /** Of the version in use, of the file while there is none; the folder's name while `withheld` is another reason than `draft`. */
   readonly name: string;
   /** What it is for; '' where the name is the folder's. */
@@ -83,18 +85,18 @@ export interface AgentSkillView {
 
 /** What an agent gets: the version in use with its files, or the reason why it gets nothing. */
 export type AgentSkill =
-  | { readonly given: true; readonly folder: string; readonly name: string; readonly line: string; readonly text: string; readonly files: readonly { readonly path: string; readonly text: string }[] }
+  | { readonly given: true; readonly folder: string; readonly name: string; readonly line: string; readonly text: string; readonly files: readonly { readonly path: string; readonly text: string }[]; /** Where it comes from, to compare alone: another one means that another skill has the name by now. */ readonly source: string }
   | { readonly given: false; readonly withheld: SkillWithheld; /** In words, where there is more to say. */ readonly detail?: string };
 
 /**
- * SDK 1.299 (ADR-0235): the owner's skills for an agent, in Drey (`ctx.skills`) and in Drey Service
+ * SDK 1.299 (ADR-0235): the skills for an agent, in Drey (`ctx.skills`) and in Drey Service
  * (`ServicePartContext.skills`) alike. An agent gets the version in use and never the file; *Private* is closed to it.
  * Each call looks at the copies and at the marks as they are now, so keep nothing.
  */
 export interface AgentSkills {
-  /** The skills of every project and of the notes folder. Rejects while the projects are not known. */
+  /** The skills of every project and of the notes folder, and those that are not his own files and have a name of their own. Rejects while the projects are not known. */
   forAgents(): Promise<readonly AgentSkillView[]>;
-  /** One skill by its folder's name, for an agent that works in `workspace` (null: in none): that project's own, else that of the notes folder. Never rejects. */
+  /** One skill by its folder's name, for an agent that works in `workspace` (null: in none): that project's own, else that of the notes folder; where he has none of this name in any project, one a running plugin brings, else one of a package he agreed to. Never rejects. */
   forAgent(folder: string, workspace: string | null): Promise<AgentSkill>;
 }
 

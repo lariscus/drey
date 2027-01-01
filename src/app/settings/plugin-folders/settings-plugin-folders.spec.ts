@@ -68,7 +68,7 @@ describe('Settings, Assistant, Plugin folders', () => {
   it('says why a folder cannot be used', async () => {
     const { press, text } = await draw([], { pick: { kind: 'refused', finding: { at: 'plugin.json', reason: 'missing' } } });
     await press('[data-action="add-folder"]');
-    expect(text()).toContain('This folder cannot be used. plugin.json: It is missing.');
+    expect(text()).toContain('This cannot be used. plugin.json: It is missing.');
   });
 
   it('keeps naming what is in use when the folder changed, and shows the change until he answers', async () => {

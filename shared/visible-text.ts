@@ -24,6 +24,9 @@ export const visibleText = (text: string): string => text.replace(/\r\n/g, '\n')
 /** A name, a path or a sentence: one line, so a line break is written out too. */
 export const visibleLine = (text: string): string => visibleText(text).replace(/\n/g, '\\n').replace(/\t/g, '\\t');
 
+/** Whether a name holds a sign that no view shows, or one that turns what stands around it. */
+export const hidesSigns = (name: string): boolean => visibleLine(name) !== name;
+
 /** The arguments of a call as JSON, a line break inside a text shown as one, so that a long order can be read. Quotes stay escaped: no text can pass for a second argument. */
 export const visibleArgs = (args: Readonly<Record<string, unknown>>): string =>
   visibleText(JSON.stringify(args, null, 2)).replace(/\\(.)/g, (pair, next: string) => (next === 'n' ? '\n    ' : pair));

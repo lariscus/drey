@@ -1,19 +1,25 @@
 // i18n: catalog
-import { Injectable, Injector, afterNextRender, inject, signal } from '@angular/core';
-import type { PackageFinding, PackageReason } from '../../../../shared/agent-plugins';
+import { Injectable, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import type { PackageContent, PackageFinding, PackageReason } from '../../../../shared/agent-plugins';
 import type { ToolApprovalMode } from '../../../../shared/app-config';
 import type { AgentPluginAgreed, AgentPluginLook, AgentPluginView } from '../../../../shared/ipc/agent-plugins';
 import type { MessageKey } from '../../../../shared/i18n';
 import { visibleLine } from '../../../../shared/visible-text';
 import { I18nService } from '../../i18n';
+import { SkillListService } from '../../skill-list';
 
 /** What stands in place of the Assistant's page. What he reads stays as it is until he answers. */
 export type FolderPage =
   | { readonly kind: 'add'; readonly look: AgentPluginLook }
   | { readonly kind: 'changes'; readonly agreed: AgentPluginAgreed; readonly look: AgentPluginLook }
-  | { readonly kind: 'skill'; readonly agreed: AgentPluginAgreed; readonly path: string };
+  /** One skill to read. `source`: the package on GitHub it is in force from, which can be taken away here. */
+  | { readonly kind: 'skill'; readonly content: PackageContent; readonly path: string; readonly source?: string };
 
 export const PLUGIN_FOLDERS_SECTION = 'plugin-folders';
+export const SKILLS_SECTION = 'skills';
+
+/** The list a page was opened from: a folder he connected has its own. */
+export const sectionOf = (page: FolderPage): string => ((page.kind === 'skill' ? page.content : page.look.content).origin === undefined ? PLUGIN_FOLDERS_SECTION : SKILLS_SECTION);
 
 const REASONS: Readonly<Record<PackageReason, MessageKey>> = {
   missing: 'settings.folders.reason.missing',
@@ -23,20 +29,33 @@ const REASONS: Readonly<Record<PackageReason, MessageKey>> = {
   transport: 'settings.folders.reason.transport',
   outside: 'settings.folders.reason.outside',
   'no-description': 'settings.folders.reason.no_description',
-  'too-long': 'settings.folders.reason.too_long',
   'hidden-signs': 'settings.folders.reason.hidden_signs',
   renamed: 'settings.folders.reason.renamed',
   'unknown-field': 'settings.folders.reason.unknown_field',
   'not-run': 'settings.folders.reason.not_run',
+  binary: 'settings.folders.reason.binary',
+  large: 'settings.folders.reason.large',
+  linked: 'settings.folders.reason.linked',
+  'bad-name': 'settings.folders.reason.bad_name',
+  'same-name': 'settings.folders.reason.same_name',
+  'too-many': 'settings.folders.reason.too_many',
+  address: 'settings.folders.reason.address',
+  'not-found': 'settings.folders.reason.not_found',
+  'no-skill': 'settings.folders.reason.no_skill',
+  busy: 'settings.folders.reason.busy',
+  unreachable: 'settings.folders.reason.unreachable',
 };
 
-/** The plugin folders he connected (ADR-0204), and which page of them Settings, Assistant shows. */
+/** The packages he agreed to (ADR-0204): plugin folders, sources on GitHub, skills of plugins for Pia; and which page of them Settings, Assistant shows. */
 @Injectable({ providedIn: 'root' })
 export class PluginFolders {
   private readonly i18n = inject(I18nService);
   private readonly injector = inject(Injector);
+  private readonly skills = inject(SkillListService);
 
   readonly views = signal<readonly AgentPluginView[]>([]);
+  /** The folders on his disk among them. */
+  readonly connected = computed(() => this.views().filter(({ agreed }) => agreed.origin === undefined));
   readonly read = signal(false);
   readonly page = signal<FolderPage | null>(null);
   /** Why the last press came to nothing. */
@@ -80,10 +99,12 @@ export class PluginFolders {
   }
 
   back(from: EventTarget | null): void {
+    const page = this.page();
+    const at = page === null ? PLUGIN_FOLDERS_SECTION : sectionOf(page);
     this.fault.set('');
     this.page.set(null);
     this.scroll(from, (detail) => {
-      const section = detail.querySelector(`[data-settings-section="${PLUGIN_FOLDERS_SECTION}"]`);
+      const section = detail.querySelector(`[data-settings-section="${at}"]`);
       return section === null ? 0 : section.getBoundingClientRect().top - detail.getBoundingClientRect().top + detail.scrollTop;
     });
   }
@@ -105,7 +126,8 @@ export class PluginFolders {
       const outcome = await window.dreyApi?.agreeToAgentPlugin?.(page.look.folder, page.look.seen);
       switch (outcome?.kind) {
         case 'done':
-          await this.load();
+          // Both lists, so that the page he comes back to has its height.
+          await Promise.all([this.load(), this.skills.load()]);
           return this.back(from);
         case 'changed':
           this.open({ ...page, look: outcome.look }, from);
@@ -128,6 +150,15 @@ export class PluginFolders {
 
   setApproval(name: string, server: string, approval: ToolApprovalMode): Promise<void> {
     return this.changing(() => window.dreyApi?.setAgentPluginApproval?.(name, server, approval));
+  }
+
+  /** Takes a source away from the page that shows it. */
+  async removeHere(name: string, from: EventTarget | null): Promise<void> {
+    await this.remove(name);
+    await this.skills.load();
+    if (this.fault() === '') {
+      this.back(from);
+    }
   }
 
   remove(name: string): Promise<void> {

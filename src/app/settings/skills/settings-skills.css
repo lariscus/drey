@@ -48,6 +48,14 @@
   overflow-wrap: anywhere;
 }
 
+/* A skill written for agents has a line as long as a page; its own page shows it whole. */
+.line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
 .switch {
   display: inline-flex;
 }
@@ -58,8 +66,31 @@
   text-align: right;
 }
 
-.acts > button {
+.acts > * {
   vertical-align: middle;
+}
+
+.heads {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.none {
+  visibility: hidden;
+}
+
+.address {
+  display: flex;
+  flex-direction: row;
+  gap: var(--space-2);
+}
+
+.address > input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
 }
 
 .outlined {

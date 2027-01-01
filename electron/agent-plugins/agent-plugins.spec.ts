@@ -1,62 +1,8 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import * as os from 'node:os';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { atomicWriteFile } from '../safe-file';
-import { SkillShelf, skillReader, SkillStore } from '../skills';
-import { AgentPlugins, type AgentPluginsDeps } from './agent-plugins';
-import { AgreedStore } from './agreed-store';
-import { packagedServerId, placeOfPackage } from './joins';
-
-const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })));
-
-const skillText = (name: string, line: string, body = 'One page.'): string => `---\ndescription: ${line}\n---\n\n# ${name}\n\n${body}\n`;
-const READER = { mayReadPrivate: false };
-const TIDES = 'skills/tides/SKILL.md';
-const AT = { vaultId: placeOfPackage('tide-table'), path: TIDES };
-
-/** The list once every folder is read. */
-async function settled(plugins: AgentPlugins) {
-  await plugins.list();
-  await plugins.idle();
-  const views = await plugins.list();
-  await plugins.idle();
-  return views;
-}
-
-/** The sample folder on the disk, and Drey over it. */
-function setUp(judge: AgentPluginsDeps['judge'] = async () => ({ closed: null, private: false }), own?: { readonly path: string; readonly text: string }) {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'drey-agent-plugins-'));
-  roots.push(root);
-  const folder = path.join(root, 'tide-table');
-  cpSync(path.join(__dirname, 'fixture'), folder, { recursive: true });
-  const seen = { changes: 0, news: 0, discarded: [] as string[] };
-  const make = () => new AgentPlugins({ store: new AgreedStore({ root: path.join(root, 'kept'), replace: atomicWriteFile }), judge, changed: async () => void (seen.changes += 1), news: () => void (seen.news += 1), discard: async (gone) => seen.discarded.push(gone), log: () => undefined, now: () => 5 });
-  const plugins = make();
-  const shelf = new SkillShelf({
-    homes: () => (own === undefined ? [] : [{ vaultId: 'work', dir: 'prompts' }]),
-    packaged: () => plugins.skills(),
-    beside: async () => ({ files: [], left: [] }),
-    vault: { listMarkdownFiles: async () => [own!.path], readFileIfPresent: async () => ({ content: own!.text }) },
-    judge: async (at, { vaultId, mayReadPrivate }) => (await plugins.judgeSkill({ vaultId, path: at }, { mayReadPrivate })) ?? { closed: null, private: false },
-    readsPrivate: () => false,
-    store: new SkillStore({ root: path.join(root, 'skills'), replace: atomicWriteFile }),
-    changed: () => undefined,
-    log: () => undefined,
-  });
-  const reader = skillReader({ shelf, packaged: () => plugins.skills(), home: () => null });
-  const write = (file: string, text: string): void => {
-    mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
-    writeFileSync(path.join(folder, file), text);
-  };
-  const look = async () => {
-    const read = await plugins.pick(folder);
-    return read.kind === 'look' ? read.look : Promise.reject(new Error(JSON.stringify(read)));
-  };
-  const connect = async () => plugins.agree(folder, (await look()).seen);
-  return { root, folder, plugins, reader, shelf, seen, write, look, connect, make };
-}
+import { describe, expect, it } from 'vitest';
+import { AT, READER, settled, setUp, skillText, TIDES } from './agent-plugins.spec-support';
+import { packagedServerId } from './joins';
 
 describe('a folder in the Agent Plugins form', () => {
   it('is shown whole, and nothing of it counts before he agrees', async () => {
@@ -71,6 +17,16 @@ describe('a folder in the Agent Plugins form', () => {
     expect(await connect()).toEqual({ kind: 'done' });
     expect(await reader.offered(READER)).toEqual(['- Tides: Questions about high and low water.']);
     expect(plugins.servers()).toMatchObject([{ id: packagedServerId('tide-table', 'tides'), name: 'Tide table: tides', enabled: true, approval: 'ask' }]);
+  });
+
+  it('leaves out and names a skill and a file whose name holds signs nobody sees', async () => {
+    const { look, write } = setUp();
+    write('skills/ask\u202e/SKILL.md', skillText('Ask', 'x'));
+    write('skills/tides/table\u200b.md', 'x');
+    const { content, findings } = await look();
+    expect(content.skills).toMatchObject([{ path: TIDES }]);
+    expect(JSON.stringify(content)).not.toContain('\u200b');
+    expect(findings).toEqual([{ at: 'skills/ask\u202e', reason: 'hidden-signs' }, { at: 'skills/tides/table\u200b.md', reason: 'hidden-signs' }]);
   });
 
   it('agrees only to a folder he picked, and only to what he saw', async () => {
@@ -212,9 +168,13 @@ describe('a folder in the Agent Plugins form', () => {
     const { root, plugins, connect, make } = setUp();
     await connect();
     const file = path.join(root, 'kept', 'agreed.json');
-    writeFileSync(file, '[{}]');
-    expect(await make().list()).toEqual([]);
-    await expect(plugins.setEnabled('tide-table', false)).rejects.toThrow('does not hold');
-    expect(readFileSync(file, 'utf8')).toBe('[{}]');
+    const [kept] = JSON.parse(readFileSync(file, 'utf8')) as { skills: object[] }[];
+    for (const broken of [{}, { ...kept, skills: [{}] }, { ...kept, skills: [{ ...kept!.skills[0], files: [{ path: 'a.md' }] }] }]) {
+      const text = JSON.stringify([broken]);
+      writeFileSync(file, text);
+      expect([await make().list(), await make().skills()]).toEqual([[], []]);
+      await expect(plugins.setEnabled('tide-table', false)).rejects.toThrow('does not hold');
+      expect(readFileSync(file, 'utf8')).toBe(text);
+    }
   });
 });
