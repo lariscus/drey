@@ -203,6 +203,7 @@ addLook({
     'shared/markdown/check-box.ts': "a task's checkbox with its check: a form control with a border of its own",
     'shared/plantuml-source.ts': "a search for a diagram's markup",
     'src/app/comments/diagram-sketch.html': "a diagram's sketch, what changed in colour (req-832)",
+    'src/app/conversation/host/context-ring.ts': 'the ring that shows how full the model\'s window was',
     'src/app/conversation/host/send-ring.ts': 'the ring around Send that closes while a pause runs',
     'src/app/status-bar/status-bar.html': 'the usage ring',
   },

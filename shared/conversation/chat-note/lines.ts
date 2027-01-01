@@ -33,7 +33,7 @@ export function parseView(raw: unknown): ChatViewMeta | undefined {
   };
 }
 
-const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'rounds'] as const;
+const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'rounds', 'contextWindow'] as const;
 
 /** The usage a meta comment holds; `undefined` when it holds none or a mangled one. */
 export function parseUsage(raw: unknown): ChatTurnUsage | undefined {
@@ -53,12 +53,14 @@ export function parseUsage(raw: unknown): ChatTurnUsage | undefined {
   const cacheReadTokens = number('cacheReadTokens');
   const cacheCreationTokens = number('cacheCreationTokens');
   const rounds = number('rounds');
+  const contextWindow = number('contextWindow');
   return {
     inputTokens: inputTokens ?? 0,
     outputTokens: outputTokens ?? 0,
     ...(cacheReadTokens !== undefined ? { cacheReadTokens } : {}),
     ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),
     ...(rounds !== undefined ? { rounds } : {}),
+    ...(contextWindow !== undefined ? { contextWindow } : {}),
   };
 }
 

@@ -46,7 +46,7 @@ function provider(over: Partial<CompanionLayersProvider> = {}): CompanionLayersP
   };
 }
 
-function harness(options: { assistantName?: () => string; companion?: CompanionLayersProvider | null; reply?: (call: Call, index: number) => LlmChatResult | Promise<LlmChatResult>; tools?: boolean } = {}) {
+function harness(options: { assistantName?: () => string; companion?: CompanionLayersProvider | null; reply?: (call: Call, index: number) => LlmChatResult | Promise<LlmChatResult>; tools?: boolean; sessions?: boolean } = {}) {
   const files = new Map<string, string>();
   const calls: Call[] = [];
   const manifests: TurnManifest[] = [];
@@ -68,7 +68,7 @@ function harness(options: { assistantName?: () => string; companion?: CompanionL
     ...normalizeAppConfig({ ...DEFAULT_APP_CONFIG, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, model: 'glm-5.3' } }),
     tools: { ...structuredClone(DEFAULT_APP_CONFIG.tools), vault: { write: 'confirm' } },
   };
-  const capabilities: LlmCapabilities = { tools: options.tools !== false, streaming: true, sessions: false, modelListing: true, imageAttachments: false };
+  const capabilities: LlmCapabilities = { tools: options.tools !== false, streaming: true, sessions: options.sessions === true, modelListing: true, imageAttachments: false };
   const ports: ChatEnginePorts = {
     readVaultText: async () => null,
     listVaults: async () => [{ id: 'v1', name: 'Notes', active: true }],
@@ -362,4 +362,16 @@ describe('her journal binds the conversation (ADR-0141)', () => {
     await h.engine.ask(ASK);
     expect(answerOf(h.files)?.meta.localOnly).toBeUndefined();
   });
+});
+
+it('keeps what an agent program read of its own conversation, and of which window', async () => {
+  const usage = { inputTokens: 4, cacheReadTokens: 50_000, cacheCreationTokens: 1_000, outputTokens: 30 };
+  const h = harness({ sessions: true, reply: () => ({ text: 'Antwort.', sessionRef: 's-1', usage, contextWindow: 200_000 }) });
+  const first = await h.engine.ask(ASK);
+  await h.engine.ask({ ...ASK, question: 'Und weiter?', chatPath: first.chatPath });
+  expect(h.manifests.map(({ program }) => program)).toEqual([
+    { tokens: 51_004, window: 200_000, turns: 0 },
+    { tokens: 51_004, window: 200_000, turns: 2 },
+  ]);
+  expect(h.files.get(first.chatPath)?.split('"cacheReadTokens":50000')).toHaveLength(3);
 });

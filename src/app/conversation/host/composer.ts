@@ -100,7 +100,7 @@ class HostComposer implements Composer {
     this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(this.sender.side()?.leads?.()) });
     this.sideWatch = new SideWatch(() => this.chips.render());
     this.model = mountModelButton(api, onScreen, () => this.talk.hold(), (profile) => this.answersAs(profile));
-    this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
+    this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, targets, strips: conversation.strips }, () => this.dictate());
     this.signs = new ListeningSigns(api, { box: this.frame.box, button: this.frame.dictation.button, spacer: this.frame.spacer, placeholder: this.placeholder, system: api.dictation.available, written: () => this.view?.requestMeasure({ read: () => undefined, write: () => this.size() }) });
     this.talk = conversation.talk ?? new ComposerTalk(targets);
     this.listening = this.listeningOf();
@@ -122,6 +122,7 @@ class HostComposer implements Composer {
     // Review of B1: a queue goes out only where it was typed — another conversation on screen gives it back.
     this.sender.follow();
     this.model.show();
+    this.frame.ring.show();
     this.sideWatch.follow(this.sender.side());
     const target = this.targets.active();
     this.invite();

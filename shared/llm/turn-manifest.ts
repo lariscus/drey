@@ -7,7 +7,7 @@
  * Stored as JSON lines; this file is the pure format, the writer is the host's.
  */
 import type { AssemblyManifest } from './context-assembler';
-import type { ChatMessage, LlmUsage } from './llm';
+import type { ChatMessage, LlmChatResult, LlmUsage } from './llm';
 import { turnCostOf } from './model-prices';
 
 /** The provider's count of one turn, summed over its rounds. */
@@ -17,6 +17,14 @@ export interface ManifestUsage {
   readonly cacheRead: number;
   readonly cacheWrite: number;
   readonly rounds: number;
+}
+
+/** What an agent program read for one answer, and the window of its model. */
+export interface ProgramContext {
+  readonly tokens: number;
+  readonly window: number;
+  /** The messages before this turn, which it still had in its session; 0 where it began anew. */
+  readonly turns: number;
 }
 
 export interface TurnManifest {
@@ -42,6 +50,8 @@ export interface TurnManifest {
   /** The model's context window the budget was taken from, in tokens. */
   readonly contextWindow: number;
   readonly assembly: AssemblyManifest;
+  /** An agent program answered, which keeps the conversation itself: what it counted, where `assembly` is only what was handed to it. */
+  readonly program?: ProgramContext;
   readonly tools: { readonly offered: readonly string[]; readonly called: readonly string[] };
   /** Null when the provider reported no usage. */
   readonly usage: ManifestUsage | null;
@@ -86,15 +96,19 @@ export interface ManifestView {
 export function manifestViewOf(manifest: TurnManifest): ManifestView {
   const kept = manifest.assembly.layers.filter((layer) => !layer.dropped);
   const sum = (group: 'identity' | 'standing' | 'turn'): number => kept.filter((layer) => layer.group === group).reduce((total, layer) => total + layer.tokens, 0);
+  const { program } = manifest;
+  // What the program read beyond what was handed over: the conversation in its session, or, in a new one, its own instructions.
+  const own = program === undefined ? 0 : Math.max(0, program.tokens - manifest.assembly.totalTokens);
+  const resumed = program !== undefined && program.turns > 0;
   return {
-    identityTokens: sum('identity'),
+    identityTokens: sum('identity') + (resumed ? 0 : own),
     standingTokens: sum('standing'),
-    conversationTokens: manifest.assembly.conversation.tokens,
-    conversationTurns: manifest.assembly.conversation.turns,
+    conversationTokens: manifest.assembly.conversation.tokens + (resumed ? own : 0),
+    conversationTurns: resumed ? program.turns : manifest.assembly.conversation.turns,
     droppedTurns: manifest.assembly.conversation.droppedTurns,
     turnTokens: sum('turn'),
-    totalTokens: manifest.assembly.totalTokens,
-    budgetTokens: manifest.assembly.budgetTokens,
+    totalTokens: program?.tokens ?? manifest.assembly.totalTokens,
+    budgetTokens: program?.window ?? manifest.assembly.budgetTokens,
     costUsd: manifest.costUsd,
     local: manifest.local === true,
     toolsOffered: manifest.tools.offered.length,
@@ -125,16 +139,24 @@ export function manifestFor(turn: Omit<TurnManifest, 'v' | 'at' | 'turnAt' | 'us
     local: turn.local,
     contextWindow: turn.contextWindow,
     assembly: turn.assembly,
+    ...(turn.program === undefined ? {} : { program: turn.program }),
     tools: { offered: [...turn.tools.offered], called: [...turn.tools.called] },
     usage,
     // D-210: a local model costs nothing to count; a hosted one is priced from the table, cache at its own rates.
-    costUsd: usage === null || turn.local ? null : turnCostOf(turn.model, usage),
+    // An agent program runs on an account of its own, whose price nobody here knows.
+    costUsd: usage === null || turn.local || turn.program !== undefined ? null : turnCostOf(turn.model, usage),
   };
 }
 
 /** The names of the tools a call ran, from what its tool loop left behind. */
 export function calledToolsOf(trace: readonly ChatMessage[] | undefined): string[] {
   return (trace ?? []).flatMap((message) => (message.role === 'assistant' ? (message.tool_calls ?? []).map((call) => call.function.name) : []));
+}
+
+/** What an agent program said it read, and the window it named; undefined for every other provider. */
+export function programContextOf({ usage, contextWindow }: Pick<LlmChatResult, 'usage' | 'contextWindow'>, turns: number): ProgramContext | undefined {
+  const tokens = (usage?.inputTokens ?? 0) + (usage?.cacheReadTokens ?? 0) + (usage?.cacheCreationTokens ?? 0);
+  return contextWindow === undefined || tokens === 0 ? undefined : { tokens, window: contextWindow, turns };
 }
 
 /** The provider's count as the manifest keeps it; null where it reported nothing. */

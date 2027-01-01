@@ -884,6 +884,11 @@ here** under a question of yours removes that question and everything after it
 from the chat and puts the question back into the field, so that you can change
 it.
 
+The small ring before the model's name shows how full the model's context window
+was at the last answer; a click shows what filled it. The ring changes its
+colour when older messages no longer fit and were left out. A new chat then
+gives you the whole window again.
+
 Above an answer, folded lines show what the model thought, if it reports that,
 and what it did: which notes it read, what it searched for. Open a line for the
 details.

@@ -36,6 +36,11 @@ test('old reads give way in what is sent, and nowhere else', async ({ page }, te
     await expect.poll(() => model.answersOf('answer').length, { timeout: 30_000 }).toBe(n);
     await expect(panel.locator('.assistant-thread').getByText('All berths are read.')).toHaveCount(n);
   }
+  const ring = panel.locator('.context-ring');
+  await expect(ring).toHaveAttribute('title', /^Context \d+%/);
+  await ring.click();
+  await expect(page.locator('body > .usage-record')).toContainText('of 16,384 tokens');
+  await page.keyboard.press('Escape');
   const last = model.answersOf('read').at(-1)!;
   expect(results(last)).toHaveLength(36);
   expect(results(last)[0]).toBe('[Left out to save room: what vault_read {"path":"berth-0.md"} answered. Call it again if you need it.]');

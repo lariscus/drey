@@ -8,6 +8,7 @@ import type { ComposerChipsHandle, ComposerLeadChip, ConversationPanelApi } from
 import { createComposerChips } from './composer-chips';
 import type { ResponderOnScreen } from './composer-model';
 import type { ComposerSender } from './composer-send';
+import { mountContextRing, type ContextRing } from './context-ring';
 import { el, icon, type IconName } from './dom';
 import type { ComposerView } from './composer-input';
 import { applySendButton } from './send-button';
@@ -30,10 +31,11 @@ export interface ComposerFrame {
   readonly send: HTMLButtonElement;
   /** The free room of the tool row, before the model's name. */
   readonly spacer: HTMLElement;
+  readonly ring: ContextRing;
   readonly dictation: Dictation;
 }
 
-export function composerFrame(api: ConversationPanelApi, parts: { readonly chips: ComposerChipsHandle; readonly model: HTMLElement; readonly strips?: HTMLElement | undefined }, press: () => void): ComposerFrame {
+export function composerFrame(api: ConversationPanelApi, parts: { readonly chips: ComposerChipsHandle; readonly model: HTMLElement; readonly targets: TargetController; readonly strips?: HTMLElement | undefined }, press: () => void): ComposerFrame {
   const host = el('div', 'composer-input');
   const send = el('button', 'send') as HTMLButtonElement;
   send.type = 'button';
@@ -49,14 +51,15 @@ export function composerFrame(api: ConversationPanelApi, parts: { readonly chips
   const spacer = el('span', 'meta-spacer');
   // Two groups: where they do not fit beside each other the second goes below, so that the model keeps its name.
   const [what, speak] = [el('div', 'meta-what'), el('div', 'meta-speak')];
-  what.append(plus, parts.chips.tools, spacer, parts.model);
+  const ring = mountContextRing(api, parts.targets);
+  what.append(plus, parts.chips.tools, spacer, ring.node, parts.model);
   speak.append(...(parts.strips === undefined ? [] : [parts.strips]), dictation.button, send);
   meta.append(what, speak);
   const box = el('div', 'composer-box');
   box.append(parts.chips.row, row, dictation.line, meta);
   const composer = el('footer', 'assistant-composer');
   composer.append(box);
-  return { composer, box, host, plus, send, spacer, dictation };
+  return { composer, box, host, plus, send, spacer, ring, dictation };
 }
 
 /** The microphone: Windows voice typing into the focused input (req-876), or a plugin's recognition. Hidden where there is neither. */
