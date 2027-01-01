@@ -6,9 +6,9 @@ import {
   TOOL_ROUNDS_MAX,
   TOOL_ROUNDS_MIN,
   ToolApprovalMode,
+  ToolsConfig,
   WEB_SEARCH_PROVIDERS,
   WebSearchProvider,
-  WebSearchProviderInfo,
   mcpServerSlug,
 } from '../../../../shared/app-config';
 import { searchKeyOf, withSearchKey } from '../../../../shared/config/provider-keys';
@@ -16,10 +16,10 @@ import { BlockedSitesState, McpClientServerStatus } from '../../../../shared/ipc
 import { visibleLine } from '../../../../shared/visible-text';
 import { I18nPipe, I18nService } from '../../i18n';
 import { SettingsService } from '../../services/settings.service';
-import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
+import { SettingsCard, type SettingsRowData } from '../settings-card/settings-card';
 
 /** `KEY=value` (or `Name: value`) lines as a map; malformed lines are dropped. */
-export function parsePairs(text: string, separator: '=' | ':'): Record<string, string> {
+function parsePairs(text: string, separator: '=' | ':'): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of text.split('\n')) {
     const cut = line.indexOf(separator);
@@ -31,7 +31,7 @@ export function parsePairs(text: string, separator: '=' | ':'): Record<string, s
   return out;
 }
 
-export function formatPairs(pairs: Record<string, string>, separator: '=' | ':'): string {
+function formatPairs(pairs: Record<string, string>, separator: '=' | ':'): string {
   return Object.entries(pairs)
     .map(([key, value]) => (separator === '=' ? `${key}=${value}` : `${key}: ${value}`))
     .join('\n');
@@ -49,7 +49,7 @@ export function formatPairs(pairs: Record<string, string>, separator: '=' | ':')
 @Component({
   selector: 'app-settings-tools',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, SettingsCard, SettingsRow],
+  imports: [I18nPipe, SettingsCard],
   // He comes back from the program he edited the list in.
   host: { style: 'display: contents', '(window:focus)': 'refreshBlocked()' }, // i18n-ignore: a style, not text
   templateUrl: './settings-tools.html',
@@ -58,6 +58,7 @@ export function formatPairs(pairs: Record<string, string>, separator: '=' | ':')
 export class SettingsTools {
   protected readonly settings = inject(SettingsService);
   private readonly i18n = inject(I18nService);
+  private readonly t = this.i18n.facade.t;
 
   protected readonly tools = computed(() => this.settings.draft()?.tools ?? null);
   protected readonly status = signal<McpClientServerStatus[]>([]);
@@ -68,6 +69,7 @@ export class SettingsTools {
   });
 
   protected readonly formatPairs = formatPairs;
+  protected readonly parsePairs = parsePairs;
 
   constructor() {
     void this.refreshBlocked();
@@ -104,77 +106,114 @@ export class SettingsTools {
     return saved === undefined || JSON.stringify(saved) !== JSON.stringify(server);
   }
 
-  protected readonly roundsMin = TOOL_ROUNDS_MIN;
-  protected readonly roundsMax = TOOL_ROUNDS_MAX;
-
-  protected setMaxRounds(raw: string): void {
-    const value = Math.round(Number(raw));
-    if (!Number.isFinite(value)) {
-      return;
-    }
-    this.settings.patchTools(
-      (t) => void (t.maxRounds = Math.min(TOOL_ROUNDS_MAX, Math.max(TOOL_ROUNDS_MIN, value))),
-    );
-  }
-
-  protected setTasksEnabled(on: boolean): void {
-    this.settings.patchTools((t) => void (t.tasks.enabled = on));
-  }
-
-  protected readonly searchProviders = WEB_SEARCH_PROVIDERS;
-
-  protected searchNeeds(provider: WebSearchProvider): WebSearchProviderInfo['needs'] {
-    return WEB_SEARCH_PROVIDERS.find((entry) => entry.id === provider)?.needs ?? 'nothing';
-  }
-
-  /** The selected search provider's key; `''` = it has none. */
-  protected readonly searchKey = computed<string>(() => {
-    const search = this.tools()?.webSearch;
-    return search === undefined ? '' : (searchKeyOf(search) ?? '');
+  protected readonly toolRows = computed<readonly SettingsRowData[]>(() => {
+    const tools = this.tools();
+    return tools === null ? [] : [
+      {
+        key: 'tools.rounds', id: 'tools-max-rounds', label: this.t('settings.tools.rounds'),
+        description: this.t('settings.tools.rounds_hint'),
+        number: { value: tools.maxRounds, min: TOOL_ROUNDS_MIN, max: TOOL_ROUNDS_MAX, onChange: (raw) => this.patch((t) => (t.maxRounds = Math.min(TOOL_ROUNDS_MAX, Math.max(TOOL_ROUNDS_MIN, Math.round(raw))))) },
+      },
+      {
+        key: 'tools.tasks', id: 'tools-tasks', label: this.t('settings.tools.tasks'),
+        description: this.t('settings.tools.tasks_hint'),
+        toggle: { value: tools.tasks.enabled, onChange: (on) => this.patch((t) => (t.tasks.enabled = on)) },
+      },
+    ];
   });
 
-  protected setWebSearchEnabled(on: boolean): void {
-    this.settings.patchTools((t) => void (t.webSearch.enabled = on));
+  protected readonly webRows = computed<readonly SettingsRowData[]>(() => {
+    const tools = this.tools();
+    return tools === null ? [] : [...this.searchRows(tools), ...this.fetchRows(tools)];
+  });
+
+  private searchRows({ webSearch }: ToolsConfig): readonly SettingsRowData[] {
+    const disabled = !webSearch.enabled;
+    const needs = WEB_SEARCH_PROVIDERS.find(({ id }) => id === webSearch.provider)?.needs;
+    const key = searchKeyOf(webSearch) ?? '';
+    const keyRow: SettingsRowData = {
+      id: 'tools-search-key', sub: true, label: this.t('settings.tools.api_key'),
+      lines: [key === '' ? { text: this.t('settings.tools.need_key'), status: 'error' } : { text: this.t('settings.tools.key_stored') }],
+      text: { value: key, type: 'password', disabled, onChange: (typed) => this.patch((t) => (t.webSearch.apiKeys = withSearchKey(t.webSearch, typed.trim()))) },
+    };
+    const addressRow: SettingsRowData = {
+      id: 'tools-search-url', sub: true, label: this.t('settings.tools.instance_address'),
+      lines: [webSearch.baseUrl === '' ? { text: this.t('settings.tools.need_address'), status: 'error' } : { text: this.t('settings.tools.searxng_hint') }],
+      text: { value: webSearch.baseUrl, mono: true, disabled, onChange: (url) => this.patch((t) => (t.webSearch.baseUrl = url.trim())) },
+    };
+    return [
+      {
+        key: 'tools.web-search', id: 'tools-web-search', label: this.t('settings.tools.web_search'),
+        description: this.t('settings.tools.web_search_hint'),
+        toggle: { value: webSearch.enabled, onChange: (on) => this.patch((t) => (t.webSearch.enabled = on)) },
+      },
+      {
+        id: 'tools-search-provider', sub: true, label: this.t('settings.tools.search_provider'),
+        description: webSearch.provider === 'duckduckgo' ? this.t('settings.tools.ddg_hint') : '',
+        select: {
+          value: webSearch.provider, disabled,
+          options: WEB_SEARCH_PROVIDERS.map(({ id, label }) => ({ value: id, label })),
+          onChange: (id) => this.patch((t) => (t.webSearch.provider = id as WebSearchProvider)),
+        },
+      },
+      ...(needs === 'key' ? [keyRow] : needs === 'url' ? [addressRow] : []),
+      this.approvalRow('webSearch', 'tools-search-approval', this.t('settings.tools.before_search')),
+    ];
   }
 
-  protected setWebSearchProvider(id: string): void {
-    const provider = WEB_SEARCH_PROVIDERS.find((entry) => entry.id === id);
-    if (provider === undefined) {
-      return;
-    }
-    this.settings.patchTools((t) => void (t.webSearch.provider = provider.id));
+  private fetchRows({ webFetch }: ToolsConfig): readonly SettingsRowData[] {
+    const blocked = this.blocked();
+    return [
+      {
+        key: 'tools.web-fetch', id: 'tools-web-fetch', label: this.t('settings.tools.web_fetch'),
+        description: this.t('settings.tools.web_fetch_hint'),
+        toggle: { value: webFetch.enabled, onChange: (on) => this.patch((t) => (t.webFetch.enabled = on)) },
+      },
+      this.approvalRow('webFetch', 'tools-web-approval', this.t('settings.tools.before_page')),
+      {
+        key: 'tools.search-forms', id: 'tools-search-forms', sub: true, label: this.t('settings.tools.search_forms'),
+        description: this.t('settings.tools.search_forms_hint'),
+        toggle: { value: webFetch.searchForms, disabled: !webFetch.enabled, onChange: (on) => this.patch((t) => (t.webFetch.searchForms = on)) },
+      },
+      {
+        key: 'tools.web-tabs', id: 'tools-web-tabs-clear', sub: true, label: this.t('settings.tools.web_tabs'),
+        description: this.tabsCleared() ?? this.t('settings.tools.web_tabs_hint'),
+        buttons: [{ id: 'tools-web-tabs-clear', label: this.t('settings.tools.web_tabs_clear'), onClick: () => void this.clearWebTabs() }],
+      },
+      {
+        key: 'tools.blocked-sites', id: 'tools-blocked-sites', label: this.t('settings.tools.blocked_sites'),
+        lines: blocked === null ? [] : [{ text: blocked.text, status: blocked.closed ? 'error' : undefined, role: 'status' }],
+        buttons: [{ id: 'tools-blocked-sites', label: this.t('settings.tools.blocked_sites_open'), onClick: () => void this.openBlockedSites() }],
+      },
+    ];
   }
 
-  protected setWebSearchKey(key: string): void {
-    this.settings.patchTools((t) => void (t.webSearch.apiKeys = withSearchKey(t.webSearch, key.trim())));
+  private approvalRow(group: 'webSearch' | 'webFetch', id: string, label: string): SettingsRowData {
+    const { approval, enabled } = this.tools()![group];
+    return {
+      id, sub: true, label,
+      select: {
+        value: approval, disabled: !enabled,
+        options: [{ value: 'ask', label: this.t('settings.tools.ask_every') }, { value: 'allow', label: this.t('settings.tools.allow') }],
+        onChange: (mode) => this.patch((t) => (t[group].approval = this.approvalMode(mode))),
+      },
+    };
   }
 
-  protected setWebSearchUrl(url: string): void {
-    this.settings.patchTools((t) => void (t.webSearch.baseUrl = url.trim()));
-  }
-
-  protected setWebSearchApproval(mode: string): void {
-    this.settings.patchTools((t) => void (t.webSearch.approval = this.approvalMode(mode)));
-  }
-
-  protected setWebFetchEnabled(on: boolean): void {
-    this.settings.patchTools((t) => void (t.webFetch.enabled = on));
-  }
-
-  protected setSearchForms(on: boolean): void {
-    this.settings.patchTools((t) => void (t.webFetch.searchForms = on));
+  private patch(change: (tools: ToolsConfig) => unknown): void {
+    this.settings.patchTools((tools) => void change(tools));
   }
 
   /** What the last press on *Clear* came to. */
-  protected readonly tabsCleared = signal<string | null>(null);
+  private readonly tabsCleared = signal<string | null>(null);
 
-  protected async clearWebTabs(): Promise<void> {
+  private async clearWebTabs(): Promise<void> {
     const done = await window.dreyApi?.clearWebTabs?.().catch(() => false);
     this.tabsCleared.set(this.i18n.t(done === true ? 'settings.tools.web_tabs_cleared' : 'settings.tools.web_tabs_off'));
   }
 
   /** What the list of blocked sites says now; `closed`: it cannot be used, so nothing is read. */
-  protected readonly blocked = signal<{ readonly text: string; readonly closed: boolean } | null>(null);
+  private readonly blocked = signal<{ readonly text: string; readonly closed: boolean } | null>(null);
 
   protected async refreshBlocked(): Promise<void> {
     const state = await window.dreyApi?.getBlockedSites?.().catch(() => null);
@@ -183,7 +222,7 @@ export class SettingsTools {
     }
   }
 
-  protected async openBlockedSites(): Promise<void> {
+  private async openBlockedSites(): Promise<void> {
     if ((await window.dreyApi?.openBlockedSites?.().catch(() => false)) === true) {
       await this.refreshBlocked();
     } else {
@@ -200,20 +239,16 @@ export class SettingsTools {
       : this.i18n.t(state.fault === 'gone' ? 'settings.tools.blocked_sites_gone' : 'settings.tools.blocked_sites_unreadable');
   }
 
-  protected setWebFetchApproval(mode: string): void {
-    this.settings.patchTools((t) => void (t.webFetch.approval = this.approvalMode(mode)));
-  }
-
   /** The tools of plugins he chose *Always allow* for (ADR-0204), under the names he read then. */
-  protected allowedAbilities(): readonly { readonly key: string; readonly tool: string; readonly plugin: string }[] {
-    return Object.entries(this.tools()?.abilities ?? {})
-      .map(([key, { tool, plugin }]) => ({ key, tool: visibleLine(tool), plugin: visibleLine(plugin) }))
-      .sort((a, b) => a.tool.localeCompare(b.tool));
-  }
-
-  protected askAgain(key: string): void {
-    this.settings.patchTools((t) => void delete t.abilities[key]);
-  }
+  protected readonly allowedRows = computed<readonly SettingsRowData[]>(() =>
+    Object.entries(this.tools()?.abilities ?? {})
+      .map(([key, { tool, plugin }]) => ({ key, label: visibleLine(tool), description: visibleLine(plugin) }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .map(({ key, label, description }, at) => ({
+        id: `tools-ability-${at}`, label, description,
+        buttons: [{ id: `tools-ability-${at}`, label: this.t('settings.tools.ability_ask'), onClick: () => this.patch((t) => delete t.abilities[key]) }],
+      })),
+  );
 
   protected addServer(): void {
     this.settings.patchTools((t) => {
@@ -235,13 +270,8 @@ export class SettingsTools {
     });
   }
 
-  protected patchServer(id: string, change: (server: McpClientServer) => void): void {
-    this.settings.patchTools((t) => {
-      const server = t.servers.find((s) => s.id === id);
-      if (server) {
-        change(server);
-      }
-    });
+  protected patchServer(id: string, change: Partial<McpClientServer>): void {
+    this.patch((t) => Object.assign(t.servers.find((s) => s.id === id) ?? {}, change));
   }
 
   /**
@@ -267,75 +297,20 @@ export class SettingsTools {
   }
 
   protected setKind(id: string, kind: string): void {
-    this.patchServer(id, (server) => {
-      if (kind === server.transport.kind) {
-        return;
-      }
-      server.transport =
-        kind === 'http'
-          ? { kind: 'http', url: '', headers: {} }
-          : { kind: 'stdio', command: '', args: [], env: {} };
-    });
+    this.patchServer(id, { transport: kind === 'http' ? { kind: 'http', url: '', headers: {} } : { kind: 'stdio', command: '', args: [], env: {} } });
   }
 
-  protected setCommand(id: string, command: string): void {
-    this.patchServer(id, (server) => {
-      if (server.transport.kind === 'stdio') {
-        server.transport.command = command.trim();
-      }
-    });
+  protected patchTransport({ id, transport }: McpClientServer, change: object): void {
+    this.patchServer(id, { transport: { ...transport, ...change } });
   }
 
-  protected setArgs(id: string, text: string): void {
-    this.patchServer(id, (server) => {
-      if (server.transport.kind === 'stdio') {
-        server.transport.args = text
-          .split('\n')
-          .map((line) => line.trim())
-          .filter((line) => line !== '');
-      }
-    });
-  }
-
-  protected setEnv(id: string, text: string): void {
-    this.patchServer(id, (server) => {
-      if (server.transport.kind === 'stdio') {
-        server.transport.env = parsePairs(text, '=');
-      }
-    });
-  }
-
-  protected setUrl(id: string, url: string): void {
-    this.patchServer(id, (server) => {
-      if (server.transport.kind === 'http') {
-        server.transport.url = url.trim();
-      }
-    });
-  }
-
-  protected setHeaders(id: string, text: string): void {
-    this.patchServer(id, (server) => {
-      if (server.transport.kind === 'http') {
-        server.transport.headers = parsePairs(text, ':');
-      }
-    });
-  }
-
-  protected setServerEnabled(id: string, on: boolean): void {
-    this.patchServer(id, (server) => void (server.enabled = on));
-  }
-
-  protected argsText(args: readonly string[]): string {
-    return args.join('\n');
+  protected argsOf(text: string): string[] {
+    return text.split('\n').map((line) => line.trim()).filter((line) => line !== '');
   }
 
   protected toolSummary(tools: readonly string[]): string {
     const count = this.i18n.t('settings.tools.server.tools', { n: tools.length });
     return tools.length === 0 ? count : `${count}: ${tools.join(', ')}`;
-  }
-
-  protected setServerApproval(id: string, mode: string): void {
-    this.patchServer(id, (server) => void (server.approval = this.approvalMode(mode)));
   }
 
   protected async reconnect(id: string): Promise<void> {
@@ -361,7 +336,7 @@ export class SettingsTools {
     return id;
   }
 
-  private approvalMode(mode: string): ToolApprovalMode {
+  protected approvalMode(mode: string): ToolApprovalMode {
     return mode === 'allow' ? 'allow' : 'ask';
   }
 }
