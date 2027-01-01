@@ -85,6 +85,14 @@ async function clickFrame(app: ElectronApplication): Promise<void> {
   }, { url: address(), place: at });
 }
 
+/** The engine drops input until a page that was just loaded has drawn itself: the click is sent again until it picks. */
+async function picks(page: Page, about: string, click: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    await click();
+    await expect(page.locator('.drey-browser-note-about')).toHaveText(about, { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 /** The window as it is on the screen, with the web page, which Playwright does not see. */
 async function shoot(app: ElectronApplication, name: string): Promise<void> {
   if (process.env['DREY_FIDELITY_SHOTS'] !== '1') {
@@ -130,8 +138,7 @@ test('an element of a web page is picked, described and handed to the Assistant'
 
   // A click on the page's button picks it, and the page hears nothing of the click.
   await point.click();
-  await mouse(electronApp, '#sign-in button', ['mouseMove', 'mouseDown', 'mouseUp']);
-  await expect(page.locator('.drey-browser-note-about')).toHaveText('button · Sign in');
+  await picks(page, 'button · Sign in', () => mouse(electronApp, '#sign-in button', ['mouseMove', 'mouseDown', 'mouseUp']));
   expect(await inPage(electronApp, 'document.title')).toBe('Harbour Coffee');
   await page.getByLabel('What should change?').press('Escape');
   await expect(page.locator('.drey-browser-note')).toHaveCount(0);
@@ -139,8 +146,7 @@ test('an element of a web page is picked, described and handed to the Assistant'
   // The frame of the other site is picked as a whole, wherever in it he clicks.
   await expect(point).toBeEnabled();
   await point.click();
-  await clickFrame(electronApp);
-  await expect(page.locator('.drey-browser-note-about')).toHaveText('iframe · Map');
+  await picks(page, 'iframe · Map', () => clickFrame(electronApp));
   await page.getByLabel('What should change?').press('Escape');
   await expect(page.locator('.drey-browser-note')).toHaveCount(0);
 
