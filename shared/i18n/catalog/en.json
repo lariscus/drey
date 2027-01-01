@@ -388,7 +388,7 @@
   "settings.skills.by_itself.of": "{pia} may take {name} by itself",
   "settings.skills.by_itself.failed": "The switch was not kept: {reason}",
   "settings.skills.left.same_name": "Not offered: another skill has this name.",
-  "settings.skills.left.no_room": "Not offered: too many skills. Switch one off or shorten its line.",
+  "settings.skills.left.no_room": "Offered by its name alone: too many skills. Shorten a line or switch one off.",
   "settings.skills.left.private": "Not offered: it is private, and the model you chose may not read it.",
   "settings.skills.left.closed": "Not offered: its folder is closed to {pia}.",
   "settings.skills.open": "Open",

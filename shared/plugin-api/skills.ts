@@ -10,7 +10,7 @@ export interface SkillPlace {
   readonly path: string;
 }
 
-/** Why a skill in use does not go along with a message: another one has its name, the list is full, or its folder is closed to the connection. */
+/** Why the line of a skill in use does not go along with a message: another one has its name, the list is full and only its name goes along, or its folder is closed to the connection. */
 export type SkillLeftOut = 'same-name' | 'no-room' | 'private' | 'closed';
 
 /** One file of a prompts folder, or one skill of a plugin folder he agreed to, as the list shows it. */
@@ -65,7 +65,8 @@ export interface PluginSkills {
   home(): { readonly vaultId: string; readonly dir: string } | null;
   /**
    * The skills in use that a model may take by itself, a line for each with its name and what it is used for: at most
-   * 200 characters a line and 2,400 in all. A skill whose folder is closed to the reader is not among them.
+   * 200 characters a line and 2,400 in all. Those there is no room for stand in one more line, by their names alone. A
+   * skill whose folder is closed to the reader is not among them.
    */
   offered(reader: SkillReader): Promise<readonly string[]>;
   /** The version in use of a skill {@link offered} names, by that name; null: there is none of it. */

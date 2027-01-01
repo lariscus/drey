@@ -807,8 +807,9 @@ text of a prompt goes into the field instead.
 
 **All your skills** are in Settings → Pia → *Skills*, together with your
 prompts. Switch *By itself* off, and a skill is used
-only with `/`. The list also says when one does not go along, for example because
-there are too many: about 2,400 characters fit in all.
+only with `/`. About 2,400 characters of such lines go along in all. Of the
+skills behind that Pia sees the name alone, and the list says so; a name that
+tells what the skill is for is then enough for her to take it.
 
 A skill is a file `templates/prompts/reports/SKILL.md` in the notes folder, or in
 the workspace's main folder. Drey reads both; of two with one name the workspace's

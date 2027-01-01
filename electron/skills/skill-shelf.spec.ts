@@ -150,16 +150,20 @@ describe('which skills go along with a message', () => {
     expect((await shelf.list()).map(({ vaultId, left }) => [vaultId, left])).toEqual([['work', undefined], ['notes', 'same-name']]);
   });
 
-  it('stays within the budget and tells the list what is left out; By itself off leaves it to his own call', async () => {
+  it('stays within the budget, gives the name alone of those behind it, which can be read, and tells the list; By itself off leaves it to his own call', async () => {
     const files = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`${DIR}/s${10 + i}/SKILL.md`, skillText(`S${10 + i}`, 'y'.repeat(400))]));
     const { shelf, reader } = skillsOver(Object.fromEntries(Object.entries(files).map(([at, text]) => [`work:${at}`, text])));
     for (const [path, text] of Object.entries(files)) {
       await shelf.press({ vaultId: 'work', path }, text);
     }
-    const lines = await reader.offered(anyone);
+    const offered = await reader.offered(anyone);
+    const lines = offered.slice(0, -1);
     expect(lines.every((line) => line.length === 200)).toBe(true);
     expect(lines.join('\n').length).toBeLessThanOrEqual(LINES_MAX);
-    expect((await shelf.list()).filter(({ left }) => left === 'no-room')).toHaveLength(14 - lines.length);
+    const behind = (await shelf.list()).filter(({ left }) => left === 'no-room').map(({ name }) => name);
+    expect(behind).toHaveLength(14 - lines.length);
+    expect(offered.at(-1)).toBe(`More of them, by name only: ${behind.join('; ')}`);
+    expect((await reader.read(behind[0]!, anyone))?.name).toBe(behind[0]);
 
     const at = { vaultId: 'work', path: `${DIR}/s10/SKILL.md` };
     await shelf.setByItself(at, false);
