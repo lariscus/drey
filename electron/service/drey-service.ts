@@ -48,6 +48,8 @@ export interface DreyServiceDeps {
   readonly packaged: boolean;
   /** The folder whose programs the installer of an update ends; null or absent where there is none. */
   readonly installedIn?: string | null;
+  /** An update of this Drey ends no program that runs from its files. */
+  readonly updateEndsNothing?: boolean;
   /** What a shipped service is copied from into its home; null or absent where it runs from Drey's build. */
   readonly runtime?: Omit<ServiceRuntimeDeps, 'home' | 'entry' | 'log' | 'leftOut'> | null;
   readonly log: Log;
@@ -101,7 +103,7 @@ export class DreyService {
       }, log });
     this.control = new ServiceControl({ home: this.home, work: () => this.parts.work(), stays: () => this.parts.stays(), hasParts: () => this.parts.all().length > 0, unconnected: () => this.parts.unconnected(), start: () => this.startAll(), nothing: deps.nothing, stopping: () => this.revival.rest() });
     this.leftOn = new LeftOnParts({ home: this.home, has: (id) => this.parts.all().some(({ part }) => part.id === id), counted: () => this.presence.held, inTurn: (step) => this.inTurn(step), closed: () => this.closed, log });
-    this.update = new UpdateHandover({ home: this.home, ownFolder: runtimeFoldersOf(this.home.folder).root, isSame: (service, next) => this.build.isUnchangedBy(service, next, this.parts.ofService()), installedIn: serviceOff(this.env) ? null : (deps.installedIn ?? null), inTurn: (step) => this.inTurn(step), start: () => this.startAll(), log });
+    this.update = new UpdateHandover({ home: this.home, ownFolder: runtimeFoldersOf(this.home.folder).root, isSame: (service, next) => this.build.isUnchangedBy(service, next, this.parts.ofService()), installedIn: serviceOff(this.env) ? null : (deps.installedIn ?? null), endsNothing: !serviceOff(this.env) && deps.updateEndsNothing === true, inTurn: (step) => this.inTurn(step), start: () => this.startAll(), log });
     const looks = new ServiceLooks(this.home, (service) => this.parts.answer(service));
     this.revival = new ServiceRevival({
       look: () => looks.look(),

@@ -106,8 +106,11 @@ service's home, and starts it from there.
     this Drey's service noted and that run a program from there, unless another Drey's service
     is there. While anything else runs from `runtime`, the folder stays. The rest of the home stays. An update does none of this.
 
-On Linux nothing ends the running service at an update. It runs from Drey's files there, as
-before, and so does the service of a checkout.
+On Linux nothing ends the running service at an update, so it needs no copy. It runs from
+Drey's files and keeps them: an AppImage stays mounted while a process it started runs, and
+a package puts each new file beside the old one. Drey announces every update to it, and the
+new Drey asks it to hand over when it is another one. The service of a checkout runs from
+its files too.
 
 ## Consequences
 
