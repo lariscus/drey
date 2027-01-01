@@ -181,6 +181,7 @@ describe('WorkspaceService.create', () => {
   });
 
   it('names the ids whose tabs and layout are still kept, so that a new workspace gets none of them', async () => {
+    localStorage.clear(); // what another spec of this worker kept is no workspace of this one
     localStorage.setItem('drey.session:removed', '{}');
     const createWorkspace = vi.fn(async () => ({ ok: true as const, id: 'removed-2' }));
     const ws = service({ ...fakeApi(null, false), createWorkspace } as ReturnType<typeof fakeApi>);
