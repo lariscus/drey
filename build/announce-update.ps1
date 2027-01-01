@@ -23,7 +23,10 @@ try {
     $servicePid = [int]$lock.pid
 
     # WMI, not Get-Process: the installer's 32-bit PowerShell cannot read the path of a 64-bit process otherwise.
-    $program = (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $servicePid").ExecutablePath
+    # One question for both processes: each can take seconds.
+    $seen = @{}
+    foreach ($one in Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $servicePid OR ProcessId = $PID") { $seen[[int]$one.ProcessId] = $one }
+    $program = $seen[$servicePid].ExecutablePath
     if (-not $program) { exit 0 }
 
     function Send-ToService([string]$Route, [string]$Body, [int]$Seconds) {
@@ -33,7 +36,7 @@ try {
 
     $own = (Join-Path $ServiceHome 'runtime').TrimEnd('\') + '\'
     if ($program.StartsWith($own, [StringComparison]::OrdinalIgnoreCase)) {
-        $installer = [int](Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $PID").ParentProcessId
+        $installer = [int]$seen[$PID].ParentProcessId
         Send-ToService '/update' "{`"installer`":$installer}" 5
         exit 0
     }
