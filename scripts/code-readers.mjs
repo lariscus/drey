@@ -25,7 +25,7 @@ function cacheDir(env) {
 
 /** The sources and the steps that build them, whatever line ends a checkout has. */
 function stateOfSources() {
-  const files = readdirSync(readerSources, { recursive: true }).map(String).filter((file) => /\.(go|mod|cs|csproj)$/.test(file)).sort();
+  const files = readdirSync(readerSources, { recursive: true }).map(String).filter((file) => /\.(go|mod|cs|csproj|json)$/.test(file) && !/(^|[\\/])(bin|obj)[\\/]/.test(file)).sort();
   const hash = createHash('sha256');
   for (const file of [...files.map((name) => path.join(readerSources, name)), path.join(repoRoot, 'scripts', 'build-code-readers.mjs')]) {
     hash.update(`${path.relative(repoRoot, file).replaceAll('\\', '/')}\n${readFileSync(file, 'utf8').replaceAll('\r\n', '\n')}\n`);

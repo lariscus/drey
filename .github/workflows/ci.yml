@@ -85,8 +85,9 @@ jobs:
 
       - name: Build the readers
         if: steps.built.outputs.cache-hit != 'true'
+        # The runner brings newer SDKs along: global.json in this folder takes the 10, for the workload as for the build.
         run: |
-          dotnet workload install wasm-tools
+          (cd packages/code-facts/readers/csharp && dotnet workload install wasm-tools)
           npm run build:code-readers
 
       - name: Hand them to the other jobs
