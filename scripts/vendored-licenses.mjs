@@ -19,7 +19,7 @@ const NO_TEXT = {
 
 /** @param {string} root the repository root */
 export function vendoredLicenses(root) {
-  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root), pdfjs(root), insidePlaywright(root), ...pdfDecoders(root)];
+  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root), go(root), dotnet(root), pdfjs(root), insidePlaywright(root), ...pdfDecoders(root)];
 }
 
 /**
@@ -178,6 +178,19 @@ function typescript(root) {
   const { version, license } = jsonOf(root, 'node_modules/typescript/package.json');
   const texts = ['LICENSE.txt', 'ThirdPartyNoticeText.txt'].map((file) => textOf(root, `node_modules/typescript/${file}`).trim());
   return entry('TypeScript (reads code for the architecture facts)', version, license, 'https://github.com/microsoft/TypeScript', 'Microsoft Corporation', `${texts.join('\n\n')}\n`);
+}
+
+/** The type checker and the runtime of Go inside its reader, and the declarations of its standard library (`scripts/build-code-readers.mjs`). */
+function go(root) {
+  const [, version] = /^go (\S+)$/m.exec(textOf(root, 'packages/code-facts/readers/go/go.mod'));
+  return entry('Go (reads Go code for the architecture facts)', version, 'BSD-3-Clause', 'https://github.com/golang/go', 'The Go Authors', textOf(root, 'scripts/licences/go.LICENSE.txt'));
+}
+
+/** Roslyn, the runtime of .NET and its reference assemblies, inside the reader of C#. */
+function dotnet(root) {
+  const [, version] = /CodeAnalysis\.CSharp" Version="\[(.+?)\]"/.exec(textOf(root, 'packages/code-facts/readers/csharp/csharp.csproj'));
+  const text = `${textOf(root, 'scripts/licences/dotnet.LICENSE.txt').trim()}\n\nThe notices of the software .NET itself carries ship beside it (dist-electron/code-facts/csharp/THIRD-PARTY-NOTICES.TXT).\n`;
+  return entry('.NET and its compiler Roslyn (read C# code for the architecture facts)', `Roslyn ${version}`, 'MIT', 'https://github.com/dotnet/roslyn', '.NET Foundation and Contributors', text);
 }
 
 /** The packages whose code playwright-core carries inside its own files; it names them beside those files. */

@@ -173,6 +173,8 @@ if (fs.existsSync(asarPath)) {
   const built = fs.readdirSync(path.join(repoRoot, 'dist-electron', 'code-facts'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
   const missing = built.map((entry) => path.relative(path.join(repoRoot, 'dist-electron', 'code-facts'), path.join(entry.parentPath, entry.name))).filter((file) => !fs.existsSync(path.join(reader, file)));
   check('unpacked: the reader of code and its TypeScript', built.length > 0 && missing.length === 0, missing.slice(0, 3).join(', '));
+  const foreign = ['go/go-facts.wasm', 'go/LICENSE.TXT', 'csharp/framework.zip', 'csharp/_framework/dotnet.js', 'csharp/LICENSE.TXT', 'csharp/THIRD-PARTY-NOTICES.TXT'].filter((file) => !fs.existsSync(path.join(reader, file)));
+  check('unpacked: the readers of Go and C#', foreign.length === 0, foreign.length === 0 ? '' : `${foreign.join(', ')}; npm run build:code-readers, then build again`);
 }
 
 // -- 1c. The programs that read a PDF and a Word or Excel file: each runs with nothing else of the package, and PDF.js is in its one, not beside it.

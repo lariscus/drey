@@ -17,7 +17,7 @@ import { Listeners } from './listeners';
 import { classesWithTemplate, MemberCalls } from './member-calls';
 import { MemberNames } from './member-names';
 import { StandIns } from './stand-ins';
-import { isAmbientFile, isProductFile } from './tree-files';
+import { isAmbientFile, isScriptFile } from './tree-files';
 import { TREE_ROOT, TreeHost } from './tree-host';
 import { UsageReader } from './usage-reader';
 
@@ -70,7 +70,7 @@ const linesIn = (source: ts.SourceFile): number => source.getLineStarts().length
 export function treeFacts(typescript: typeof ts, tree: SourceTree, library: LibraryFiles): TreeFacts {
   const started = performance.now();
   const paths = [...tree.texts.keys()];
-  const product = paths.filter(isProductFile).sort();
+  const product = paths.filter(isScriptFile).sort();
   const options = compilerOptions(typescript);
   const host = new TreeHost(typescript, tree, library, options);
   const roots = [...product, ...paths.filter(isAmbientFile)].map((path) => `${TREE_ROOT}/${path}`);
@@ -105,7 +105,7 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
     abilities: [...usage.abilities].sort(),
     packages: packageFacts(tree.texts),
     documents: documentFacts(tree.texts, tree.ids),
-    gaps: { imports: usage.lost, files: broken, names: [...declarations.failed].sort(), ...gaps },
+    gaps: { imports: usage.lost, files: broken, names: [...declarations.failed].sort(), notSought: {}, ...gaps },
     cost: { ms: Math.round(performance.now() - started), mb: Math.round(process.memoryUsage().rss / 1e6) },
   };
 }

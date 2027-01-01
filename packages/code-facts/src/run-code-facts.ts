@@ -12,6 +12,7 @@ import type ts from 'typescript';
 import { readBatch, splitHead } from './batch-reader';
 import { compareTrees, type GitChange } from './compare';
 import { KEPT_FACTS_DAMAGED, type TreeFacts } from './facts';
+import { withForeign } from './foreign-readers';
 import { LibraryFiles } from './library-files';
 import { proposeParts } from './propose-parts';
 import { treeFacts } from './tree-facts';
@@ -30,7 +31,7 @@ function typescriptOf(library: LibraryFiles): typeof ts {
   return createRequire(`${library.root}/code-facts.js`)(`${library.root}/lib/typescript.js`) as typeof ts;
 }
 
-function answer([job, first = '', second = '']: readonly string[]): string {
+async function answer([job, first = '', second = '', third = '']: readonly string[]): Promise<string> {
   switch (job) {
     case 'read': {
       const library = new LibraryFiles(first);
@@ -39,7 +40,7 @@ function answer([job, first = '', second = '']: readonly string[]): string {
       if (tree.texts.size !== Number(second)) {
         throw new Error(`git gave ${tree.texts.size} of ${second} files`);
       }
-      return JSON.stringify(treeFacts(typescriptOf(library), tree, library));
+      return JSON.stringify(await withForeign(treeFacts(typescriptOf(library), tree, library), third, tree));
     }
     case 'compare':
       return JSON.stringify(compareTrees(factsIn(first), factsIn(second), JSON.parse(input().toString('utf8')) as GitChange));
@@ -51,9 +52,10 @@ function answer([job, first = '', second = '']: readonly string[]): string {
 }
 
 /** Does one job: its answer goes to standard output, a failure in one line to standard error. */
-export function runCodeFacts(args: readonly string[]): void {
+export async function runCodeFacts(args: readonly string[]): Promise<void> {
   try {
-    process.stdout.write(answer(args));
+    const text = await answer(args);
+    process.stdout.write(text, () => process.exit(0)); // the runtime of C# would keep the program alive
   } catch (error) {
     process.stderr.write(`code-facts: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

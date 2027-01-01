@@ -9,8 +9,9 @@ import { awakeTimeout } from './awake-timeout';
 import { BATCH_FORMAT, headOf, MOST_BYTES } from './batch-reader';
 import type { ComparedTrees } from './change';
 import type { GitChange, Rename } from './compare';
-import type { CodeFactsFiles } from './code-facts-files';
+import { languagesOf, type CodeFactsFiles } from './code-facts-files';
 import { KEPT_FACTS_DAMAGED } from './facts';
+import { foreignCode, foreignInput } from './foreign-files';
 import { readOnlyGit } from './read-only-git';
 import { isExcludedCode, isProductFile, isUnreadProductCode, isWanted } from './tree-files';
 import { ReadingFailed } from './reading-failed';
@@ -34,9 +35,9 @@ export interface TreeListing {
   readonly commit: string;
   /** One `<id> <path>` per line. */
   readonly files: readonly string[];
-  /** There is TypeScript or JavaScript of the product among them. */
+  /** There is code of the product among them. */
   readonly hasCode: boolean;
-  /** Product code no compiler here reads: files of another language, and repositories inside this one (`<path>/`). */
+  /** Product code nobody here reads: files of another language, and repositories inside this one (`<path>/`). */
   readonly unread: readonly string[];
   /** The paths of all TypeScript and JavaScript that is not read, tests and scripts included. */
   readonly excluded: readonly string[];
@@ -86,12 +87,14 @@ export class CodeFactsProgram {
       return mode.startsWith('100') ? [{ id, name, size: Number(size) }] : []; // no links: they lead anywhere
     });
     const inside = lines.flatMap((line) => (/^160000 commit [^\t]+\t(.+)$/.exec(line) ?? []).slice(1).map((name) => `${name}/`));
-    const files = blobs.filter(({ name }) => isWanted(name));
+    const languages = languagesOf(this.files);
+    const isUnreadForeign = (name: string): boolean => foreignCode(name) !== null && isProductFile(name) && !languages.includes(foreignCode(name)!);
+    const files = blobs.filter(({ name }) => isWanted(name) && (foreignInput(name) === null || languages.includes(foreignInput(name)!)));
     const bytes = files.reduce((sum, { size }) => sum + size, 0);
     if (bytes > MOST_BYTES) {
       throw new ReadingFailed('too-large', `${Math.round(bytes / 1e6)} MB of source`);
     }
-    return { commit, files: files.map(({ id, name }) => `${id} ${name}\n`), hasCode: files.some(({ name }) => isProductFile(name)), unread: [...blobs.map(({ name }) => name), ...inside].filter(isUnreadProductCode), excluded: blobs.map(({ name }) => name).filter(isExcludedCode) };
+    return { commit, files: files.map(({ id, name }) => `${id} ${name}\n`), hasCode: files.some(({ name }) => isProductFile(name)), unread: [...blobs.map(({ name }) => name), ...inside].filter((name) => isUnreadProductCode(name) || isUnreadForeign(name)), excluded: blobs.map(({ name }) => name).filter(isExcludedCode) };
   }
 
   /** The facts of one commit into `file`. */
@@ -102,7 +105,7 @@ export class CodeFactsProgram {
     objects.stdin.end(files.join(''));
     const draft = `${file}.${commit.slice(0, 8)}.tmp`;
     try {
-      await this.run({ ...start, args: ['read', this.files.typescript, String(files.length)], reads: [this.files.typescript], head: headOf(excluded), input: objects.stdout, output: createWriteStream(draft) });
+      await this.run({ ...start, args: ['read', this.files.typescript, String(files.length), this.files.readers ?? ''], reads: [this.files.typescript, ...languagesOf(this.files).map((language) => path.join(this.files.readers!, language))], head: headOf(excluded), input: objects.stdout, output: createWriteStream(draft) });
       await rename(draft, file);
     } finally {
       objects.kill();

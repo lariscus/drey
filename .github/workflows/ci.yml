@@ -1,5 +1,5 @@
-# CI for Drey. Two jobs, Windows and Linux, build, test and pack the app. The
-# Windows job, in order: lint, import cycles, type checks, unit tests, build,
+# CI for Drey. Two jobs, Windows and Linux, build, test and pack the app, with the
+# readers of Go and C# that a job before them builds for both. The Windows job, in order: lint, import cycles, type checks, unit tests, build,
 # e2e (the real Electron app), installer and portable exe, a smoke test of the
 # packed app. The Linux job does the same without e2e, for an AppImage and a .deb.
 #
@@ -43,9 +43,64 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Where the readers of Go and C# lie, for the job that builds them and for those that take them.
+  DREY_CODE_READERS: .cache/code-readers
+
 jobs:
+  # WebAssembly, the same for every system: built once, and again only when their sources change.
+  readers:
+    name: Readers of Go and C#
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Cache the built readers
+        id: built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/code-readers
+          key: code-readers-${{ hashFiles('packages/code-facts/readers/**', 'scripts/build-code-readers.mjs', 'scripts/code-readers.mjs') }}
+
+      - name: Set up Node 24
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - name: Set up Go
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: packages/code-facts/readers/go/go.mod
+          cache: false
+
+      - name: Set up .NET 10
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the readers
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          dotnet workload install wasm-tools
+          npm run build:code-readers
+
+      - name: Hand them to the other jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: code-readers
+          path: .cache/code-readers
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
   windows:
     name: Build, test & package (Windows)
+    needs: readers
     runs-on: windows-latest
     timeout-minutes: 120
     outputs:
@@ -72,6 +127,12 @@ jobs:
             .cache/electron
             .cache/electron-builder
           key: electron-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Readers of Go and C#
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: code-readers
+          path: .cache/code-readers
 
       - name: Install dependencies
         run: npm ci
@@ -185,6 +246,7 @@ jobs:
   # No e2e here: the Windows job runs it.
   linux:
     name: Build, test & package (Linux)
+    needs: readers
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -198,6 +260,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+
+      - name: Readers of Go and C#
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: code-readers
+          path: .cache/code-readers
 
       - name: Install dependencies
         run: npm ci
@@ -263,6 +331,7 @@ jobs:
       - name: Download the packages
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
+          pattern: drey-*
           path: packages
 
       - name: Put the packages on a draft release, a development state on a pre-release

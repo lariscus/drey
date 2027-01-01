@@ -13,7 +13,7 @@ process.env['NoDefaultCurrentDirectoryInExePath'] = '1';
 const args = process.argv.slice(2);
 
 if (args[0] === 'read' || args[0] === 'compare') {
-  runCodeFacts(args);
+  void runCodeFacts(args);
 } else {
   const stopping = new AbortController();
   process.once('SIGINT', () => stopping.abort()).once('SIGTERM', () => stopping.abort());
