@@ -12,13 +12,17 @@
       [attr.aria-expanded]="pickerOpen()"
       aria-label="Choose month and year"
     >
-      <span>{{ headLabel() }}</span>
+      @if (pickerOpen()) {
+        <span>{{ pickerYear() }}</span>
+      } @else {
+        <span>{{ cal.monthName().slice(0, 3) }}<span class="wide">{{ cal.monthName().slice(3) }}</span> {{ cal.viewYear() }}</span>
+      }
       <app-icon chevron class="month-chev" name="chevron-down" />
     </button>
     <span class="nav" (mousedown)="$event.stopPropagation()">
       <button
         type="button"
-        class="icon-btn"
+        class="icon-btn wide"
         (click)="onToday()"
         title="Today"
         aria-label="Open today's daily note"

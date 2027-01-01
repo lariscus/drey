@@ -79,8 +79,6 @@ export class CalendarService {
     });
   }
 
-  readonly monthLabel = computed(() => `${MONTH_NAMES[this.viewMonth()]} ${this.viewYear()}`);
-
   /**
    * Set of `YYYY-MM-DD` for which a daily note exists in the notes folder or
    * the open project (ADR-0149), under the configured daily folder of each. Walks the whole tree and lets
