@@ -12,6 +12,7 @@ import {
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow as providerContextWindow,
+  type LlmConfig,
   LlmProviderId,
   PROVIDER_PRESETS,
   PROVIDER_PRESET_IDS,
@@ -26,7 +27,7 @@ import { keyIsElsewhere, keyIsOffered, llmKeyForRequest, llmKeyOf } from '../../
 import { I18nPipe, I18nService } from '../../i18n';
 import { LlmDebugService } from '../../llm';
 import { SettingsService } from '../../services/settings.service';
-import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
+import { SettingsCard, SettingsRow, type SettingsRowData } from '../settings-card/settings-card';
 import { SettingsPluginModels } from './settings-plugin-models';
 
 /**
@@ -51,14 +52,11 @@ export class SettingsLlm implements OnInit, OnDestroy {
   protected readonly settings = inject(SettingsService);
   protected readonly debug = inject(LlmDebugService);
   private readonly i18n = inject(I18nService);
+  private readonly t = this.i18n.facade.t;
 
   /** The request log is folded until asked for. */
   protected readonly logOpen = signal(false);
 
-  /** The provider catalogue and the draft's active id. */
-  /** A provider this build cannot run is not offered; one already configured stays listed, greyed. */
-  protected readonly providerIds = computed(() => PROVIDER_PRESET_IDS.filter((id) => !PROVIDER_PRESETS[id].unbuilt || id === this.llm()?.provider));
-  protected readonly presets = PROVIDER_PRESETS;
   protected readonly activePreset = computed(
     () => PROVIDER_PRESETS[this.llm()?.provider ?? 'lmstudio'],
   );
@@ -66,8 +64,119 @@ export class SettingsLlm implements OnInit, OnDestroy {
   /** The draft's LLM block. */
   protected readonly llm = computed(() => this.settings.draft()?.llm ?? null);
 
+  protected readonly connectionRows = computed<readonly SettingsRowData[]>(() => {
+    const llm = this.llm();
+    const { capabilities, unbuilt, fieldGroup } = this.activePreset();
+    const hints = this.capabilityHints(capabilities).join(' · ');
+    return llm === null ? [] : [
+      {
+        key: 'llm.enabled', id: 'llm-enabled', label: this.t('settings.llm.enable'),
+        description: this.t('settings.llm.enable_hint'),
+        toggle: { value: llm.enabled, onChange: (enabled) => this.onEnabledChange(enabled) },
+      },
+      {
+        key: 'llm.provider', id: 'llm-provider', label: this.t('settings.llm.provider'),
+        lines: [
+          ...(hints === '' ? [] : [{ text: `${hints}.` }]),
+          ...(llm.pluginModel ? [{ text: this.t('settings.llm.plugin_in_use', { name: llm.pluginModel.name }) }] : []),
+          ...(unbuilt ? [{ text: this.t('settings.llm.pending') }] : []),
+        ],
+        select: {
+          value: llm.provider,
+          // A provider this build cannot run is not offered; one already configured stays listed, greyed.
+          options: PROVIDER_PRESET_IDS.filter((id) => !PROVIDER_PRESETS[id].unbuilt || id === llm.provider).map((id) => ({ value: id, label: PROVIDER_PRESETS[id].label, disabled: !!PROVIDER_PRESETS[id].unbuilt })),
+          onChange: (id) => this.onProviderChange(id as LlmProviderId),
+        },
+      },
+      {
+        key: 'llm.may-read-private', id: 'llm-may-read-private', label: this.t('settings.llm.may_read_private'),
+        description: this.t('settings.llm.may_read_private_hint'),
+        toggle: { value: llm.mayReadPrivate, onChange: (mayReadPrivate) => this.settings.patchLlm({ mayReadPrivate }) },
+      },
+      ...(fieldGroup === 'http' ? this.accessRows(llm) : []),
+    ];
+  });
+
+  private accessRows({ enabled, baseUrl }: LlmConfig): readonly SettingsRowData[] {
+    const disabled = !enabled;
+    const shown = this.showApiKey();
+    return [
+      {
+        key: 'llm.base-url', id: 'llm-base-url', label: this.t('settings.llm.base_url'),
+        text: { value: baseUrl, live: true, disabled, onChange: (url) => this.onBaseUrlChange(url) },
+      },
+      {
+        key: 'llm.api-key', id: 'llm-api-key', label: this.t('settings.llm.api_key'),
+        lines: [{ text: this.keyStatus(), status: this.savedKeyMask() !== null && !this.apiKeyUnsaved() ? 'ok' : undefined }],
+        text: { value: this.apiKey(), type: shown ? 'text' : 'password', live: true, disabled, onChange: (key) => this.settings.setLlmApiKey(key) },
+        buttons: [
+          { label: this.t(shown ? 'settings.llm.key_hide' : 'settings.llm.key_show'), pressed: shown, disabled, onClick: () => this.showApiKey.set(!shown) },
+          ...(this.keyOffered() ? [{ id: 'llm-use-stored-key', label: this.t('settings.llm.key_use'), disabled, onClick: () => this.settings.useOfferedKey() }] : []),
+        ],
+      },
+      ...(this.budgets()?.connection
+        ? [{
+            key: 'llm.budget', id: 'llm-budget', label: this.t('settings.llm.budget'),
+            text: { value: this.budgetText(), disabled, invalid: this.budgetInvalid(), onChange: (text: string) => this.onBudgetChange(text) },
+          }]
+        : []),
+    ];
+  }
+
+  protected readonly modelRows = computed<readonly SettingsRowData[]>(() => {
+    const llm = this.llm();
+    if (llm === null) {
+      return [];
+    }
+    const { unbuilt, fieldGroup } = this.activePreset();
+    const disabled = !llm.enabled;
+    return fieldGroup === 'http' ? this.limitRows(llm) : fieldGroup !== 'cli' ? [] : [{
+      key: 'llm.model', id: 'llm-model-cli', label: this.t('settings.llm.model'),
+      description: this.t('settings.llm.cli_hint'),
+      text: { value: llm.model ?? '', live: true, disabled: disabled || !!unbuilt, title: unbuilt ? this.t('settings.llm.pending') : '', onChange: (model) => this.onModelChange(model) },
+    }];
+  });
+
+  private limitRows({ enabled, model, maxOutputTokens, contextWindows, provider }: LlmConfig): readonly SettingsRowData[] {
+    const disabled = !enabled;
+    const test = this.settings.connectionTest();
+    const testing = this.settings.testing();
+    return [
+      {
+        key: 'llm.max-output', id: 'llm-max-output', label: this.t('settings.llm.max_output'),
+        description: this.t('settings.llm.max_output_hint', { default: DEFAULT_MAX_OUTPUT_TOKENS }),
+        // Empty or not a whole number in range is no value (the default applies); typing a digit never rewrites the field.
+        number: { value: maxOutputTokens, min: 256, step: 256, live: true, disabled, onChange: (tokens) => this.settings.patchLlm({ maxOutputTokens: validMaxOutputTokens(tokens) }) },
+      },
+      {
+        // req-540: the provider's window is shown while the selected model has none of its own.
+        key: 'llm.context-window', id: 'llm-context-window', label: this.t('settings.llm.context_window'),
+        description: this.t('settings.llm.context_window_hint', { default: providerContextWindow(provider) }),
+        number: { value: (model ? contextWindows[model] : undefined) ?? null, min: 2048, step: 1024, live: true, disabled: disabled || !model, onChange: (tokens) => this.onContextWindowChange(tokens) },
+      },
+      {
+        key: 'llm.test', id: 'llm-test', label: this.t('settings.llm.connection'),
+        lines: test === null ? [] : [{ text: test.message, status: test.ok ? 'ok' : 'error' }],
+        buttons: [{ id: 'llm-test', label: this.t(testing ? 'settings.llm.testing' : 'settings.llm.test'), disabled: disabled || testing, onClick: () => void this.settings.testConnection() }],
+      },
+    ];
+  }
+
+  protected readonly logRow = computed<SettingsRowData>(() => {
+    const open = this.logOpen();
+    const count = this.entries().length;
+    return {
+      key: 'llm.log', id: 'llm-log-toggle', label: this.t('settings.llm.log.title'),
+      description: this.t('settings.llm.log.count', { n: count }),
+      buttons: [
+        ...(open ? [{ label: this.t('settings.llm.log.clear'), disabled: count === 0, onClick: () => this.debug.clear() }] : []),
+        { id: 'llm-log-toggle', label: this.t(open ? 'settings.llm.log.hide' : 'settings.llm.log.show'), expanded: open, onClick: () => this.logOpen.set(!open) },
+      ],
+    };
+  });
+
   /** The key of the draft's provider at its address; `''` = there is none. */
-  protected readonly apiKey = computed<string>(() => {
+  private readonly apiKey = computed<string>(() => {
     const llm = this.llm();
     return llm === null ? '' : (llmKeyOf(llm) ?? '');
   });
@@ -87,28 +196,28 @@ export class SettingsLlm implements OnInit, OnDestroy {
   /** Entry id whose curl was just copied, for the transient "Copied" label. */
   protected readonly copied = signal<number | null>(null);
   /** Reveal the API key as plain text (to check what is actually stored). */
-  protected readonly showApiKey = signal(false);
+  private readonly showApiKey = signal(false);
 
   /** Highest entry id already auto-expanded, so a collapse isn't undone on re-render. */
   private lastAutoOpened = 0;
 
   /** The key as *persisted*, masked -- "is a key actually saved?" at a glance. */
-  protected readonly savedKeyMask = computed<string | null>(() => {
+  private readonly savedKeyMask = computed<string | null>(() => {
     const key = this.savedKey();
     return key === '' ? null : maskSecret(key);
   });
 
   /** The draft's key differs from the saved one -- it is still being typed. */
-  protected readonly apiKeyUnsaved = computed<boolean>(() => this.apiKey() !== this.savedKey());
+  private readonly apiKeyUnsaved = computed<boolean>(() => this.apiKey() !== this.savedKey());
 
   /** A key an older Drey stored for this provider without its address waits for the owner's yes. */
-  protected readonly keyOffered = computed<boolean>(() => {
+  private readonly keyOffered = computed<boolean>(() => {
     const llm = this.llm();
     return llm !== null && keyIsOffered(llm);
   });
 
   /** The one status line under the key field. */
-  protected keyStatus(): string {
+  private keyStatus(): string {
     if (this.apiKeyUnsaved()) {
       return this.i18n.t('settings.llm.key_pending');
     }
@@ -176,9 +285,9 @@ export class SettingsLlm implements OnInit, OnDestroy {
    * req-871: the month budget of the connection's API key — the same entry Settings → Accounts edits
    * when a crew account is billed on that key. Shown once a hosted key is saved; '' = none.
    */
-  protected readonly budgets = signal<BudgetsView | null>(null);
-  protected readonly budgetInvalid = signal(false);
-  protected readonly budgetText = computed(() => {
+  private readonly budgets = signal<BudgetsView | null>(null);
+  private readonly budgetInvalid = signal(false);
+  private readonly budgetText = computed(() => {
     const view = this.budgets();
     const held = view?.budgets.find((budget) => budget.key === view.connection?.key);
     return held === undefined ? '' : String(held.monthlyBudgetUsd);
@@ -190,7 +299,7 @@ export class SettingsLlm implements OnInit, OnDestroy {
     this.budgets.set(read === undefined ? null : await read.catch(() => null));
   }
 
-  protected onBudgetChange(text: string): void {
+  private onBudgetChange(text: string): void {
     const value = parseBudget(text);
     const connection = this.budgets()?.connection ?? null;
     this.budgetInvalid.set(value === 'invalid');
@@ -202,7 +311,7 @@ export class SettingsLlm implements OnInit, OnDestroy {
       .then((view) => this.budgets.set(view), () => this.budgetInvalid.set(true));
   }
 
-  protected onEnabledChange(enabled: boolean): void {
+  private onEnabledChange(enabled: boolean): void {
     this.settings.patchLlm({ enabled });
     if (enabled) {
       void this.settings.refreshModels();
@@ -216,7 +325,7 @@ export class SettingsLlm implements OnInit, OnDestroy {
    * share id conventions, and blanking a typed id would be rude. Each
    * provider and address has its own key, so the field shows another one or none.
    */
-  protected onProviderChange(provider: LlmProviderId): void {
+  private onProviderChange(provider: LlmProviderId): void {
     const preset = PROVIDER_PRESETS[provider];
     // req-1007: another connection is not the one the owner trusted with private folders — `patchLlm` turns the flag off.
     this.settings.patchLlm({
@@ -233,12 +342,12 @@ export class SettingsLlm implements OnInit, OnDestroy {
   }
 
   /** Cloud presets need a key before anything works; local ones usually don't. */
-  protected keyRequired(): boolean {
+  private keyRequired(): boolean {
     return this.activePreset().requiresApiKey;
   }
 
   /** One line per missing capability, so the degradation is visible up front. */
-  protected capabilityHints(capabilities: LlmCapabilities): string[] {
+  private capabilityHints(capabilities: LlmCapabilities): string[] {
     const hints: string[] = [];
     if (!capabilities.tools) {
       hints.push(this.i18n.t('settings.llm.cap.no_tools'));
@@ -255,15 +364,12 @@ export class SettingsLlm implements OnInit, OnDestroy {
     return hints;
   }
 
-  /** Why the configured provider cannot answer in this build. */
-  protected readonly pendingProviderNote = computed<string | null>(() => (this.activePreset().unbuilt ? this.i18n.t('settings.llm.pending') : null));
-
   // These fire on every keystroke and write straight into the draft. The
   // value is stored *verbatim*: trimming here would rewrite the bound
   // `[value]` mid-typing and eat the space the user just pressed.
   // `normalizeAppConfig` trims on save, which is where it belongs.
 
-  protected onBaseUrlChange(baseUrl: string): void {
+  private onBaseUrlChange(baseUrl: string): void {
     // req-1007: a new address is a new connection — `patchLlm` turns the flag off until the owner sets it again.
     const before = this.llm()?.baseUrl;
     this.settings.patchLlm({ baseUrl });
@@ -272,37 +378,17 @@ export class SettingsLlm implements OnInit, OnDestroy {
     }
   }
 
-  /** req-1007: the owner's switch *May read private folders* for this connection. */
-  protected onMayReadPrivateChange(mayReadPrivate: boolean): void {
-    this.settings.patchLlm({ mayReadPrivate });
-  }
-
-  /** The key of this provider and address; empty clears it (LM Studio needs none, Unsloth Desktop does). */
-  protected onApiKeyChange(apiKey: string): void {
-    this.settings.setLlmApiKey(apiKey);
-  }
-
   protected onModelChange(model: string): void {
     this.settings.patchLlm({ model: model === '' ? null : model });
   }
 
-  protected readonly defaultMaxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS;
-
-  /** Empty or not a whole number in range = no value (the default applies); typing a digit never rewrites the field. */
-  protected onMaxOutputChange(value: string): void {
-    this.settings.patchLlm({ maxOutputTokens: validMaxOutputTokens(Number(value.trim() === '' ? NaN : value)) });
-  }
-
-  /** req-540: the selected provider's window, shown while the selected model has none of its own. */
-  protected readonly defaultContextWindow = computed(() => providerContextWindow(this.llm()?.provider ?? 'lmstudio'));
-
   /** req-540: the selected model's context window; empty or out of range removes its entry (the default applies). */
-  protected onContextWindowChange(value: string): void {
+  private onContextWindowChange(value: number): void {
     const llm = this.llm();
     if (llm === null || llm.model === null) {
       return;
     }
-    const tokens = validContextWindow(Number(value.trim() === '' ? NaN : value));
+    const tokens = validContextWindow(value);
     const model = llm.model;
     const others = Object.fromEntries(Object.entries(llm.contextWindows).filter(([id]) => id !== model));
     this.settings.patchLlm({ contextWindows: tokens === null ? others : { ...others, [model]: tokens } });
