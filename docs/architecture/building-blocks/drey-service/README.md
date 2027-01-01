@@ -37,6 +37,7 @@ Today two plugins bring a part: Crew, the plugin for coding agents, and the [Ter
 
 - what a part does, which data it keeps and how it passes its work on: the part;
 - what a part may read of the notes: the [read point](../read-point/README.md) decides, and the service hands its answer on (`partNotes`);
+- which skills there are: Drey keeps them, and the service reads the versions in use and judges their folders at each read (`SkillsForAgents`, [ADR-0235](../../../09_architecture_decisions/0235-drey-owns-the-skills-and-agents-read-the-version-in-use.md));
 - access of other programs to the notes over MCP: the [MCP server](../mcp-server/README.md);
 - calls to models, simple local ones included: the [model connection](../model-connection/README.md).
 
@@ -122,7 +123,7 @@ sequenceDiagram
 
 *The plugin gives two things: its half in Drey ([`PluginServicePart`](../../../../shared/plugin-api/plugin-service.ts)) and the path of a file that exports the other half as `servicePart`.*
 
-A part gets a folder for its data, its own section of the settings, a way to write into the log, the service's password for a port of its own, and the read point's answer to what it may read (`PartContexts`). When it starts a process that outlives the service, it can have the files of that process kept (`keepFiles`). It gets nothing of another part.
+A part gets a folder for its data, its own section of the settings, a way to write into the log, the service's password for a port of its own, the read point's answer to what it may read, and the owner's skills for its agents (`PartContexts`). When it starts a process that outlives the service, it can have the files of that process kept (`keepFiles`). It gets nothing of another part.
 
 The file of a part must lie in Drey's own build, in a plugin folder of Drey, or among the copies of plugins in the service's own folder. A copy is loaded only while the plugin it was made from is there. This guards against a wrong file, not against an attacker: a part runs with all rights of the user, as every plugin does.
 

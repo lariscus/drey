@@ -138,6 +138,7 @@ Drey repairs the links to a moved note everywhere, in closed notes too, because 
 |---|---|---|
 | **Every host of the note tools says where a path really lies.** `realPath` and `entryExists` are required in `ToolVault`, and all of them resolve links through `real-place.ts`. | A host without it judged a link by its name, and an agent could read a private note through a junction. | `vault-links.spec.ts` for the agents, Pia and the phone, and for Drey's own tools |
 | **A file from outside is judged by every workspace that holds it.** | You could open a private file of another workspace from the Explorer and attach it. | `outside-path.spec.ts`, `attachment-gate-places.spec.ts` |
+| **A skill reaches an agent only after its folder was judged at that moment,** in the service too. | You mark the folder Private after you put the skill into use, and the copy would still go out. | `skills-for-agents.spec.ts` |
 | **Every new way to a model asks the read point.** | The way that forgets it leaks the folder, and you notice only when the text is gone. | nothing. No test finds a plugin that sends note text without asking |
 | **A path is judged by its name and by its real place.** | A link with a harmless name would open the folder. | `access.spec.ts`, `judge-read.spec.ts` |
 | **Trust comes from your switch, never from the address.** | A program on your computer can pass everything on to the internet. | `access.spec.ts`, `plugin-context-turn-model.spec.ts` |

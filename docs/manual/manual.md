@@ -798,6 +798,11 @@ after [text from others](#access) Drey asks before each change of the draft.
   hides a part of the text, such as a comment or where a link goes, the tab shows
   the source first; look at it and press again.
 
+**Files beside it.** A table, a template or a small program can lie in the folder of the
+skill, beside `SKILL.md`. The line names them, a click opens one, and they go into
+use with the text. Agents read them; Pia reads the text alone. Text files up to 1 MB
+count, no links and no hidden files.
+
 No model and no program can press this button. If text from others went into the
 draft, the line says so before you press. On another computer that gets the file
 by sync, press once more. A skill has 20,000 characters at most, which is what a
@@ -815,8 +820,10 @@ message, and its text goes along for certain, also with a model without tools. T
 text of a prompt goes into the field instead.
 
 **All your skills** are in Settings → Pia → *Skills*, together with your
-prompts. Switch *By itself* off, and a skill is used
-only with `/`. About 2,400 characters of such lines go along in all. Of the
+prompts. Switch a skill off in the column *Pia*, and she uses it
+only with `/`. The column *Agents* names the profiles of Crew that have the
+skill; you give it to one in the profile. A skill that is off for Pia can be on
+for an agent. With Pia switched off, your skills stay here for the agents. About 2,400 characters of such lines go along in all. Of the
 skills behind that Pia sees the name alone, and the list says so; a name that
 tells what the skill is for is then enough for her to take it.
 
@@ -824,7 +831,7 @@ A skill is a file `templates/prompts/reports/SKILL.md` in the notes folder, or i
 the workspace's main folder. Drey reads both; of two with one name the workspace's
 is used. If you delete the file, the skill is out of use. One in a
 [private](#access) folder is shown only to models that may read private notes, and
-a chat that reads it becomes private.
+a chat that reads it becomes private. Agents never get it, whatever the profile says.
 
 A skill gives no permission: the web, what is asked first and which folders are
 open stay as you set them.

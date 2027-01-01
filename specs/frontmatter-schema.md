@@ -511,8 +511,8 @@ git-ignored. Its format is specified with Crew.
 - `<prompts folder>/<slug>/SKILL.md`, exactly one folder deep, is a **skill** (ADR-0181). Frontmatter: `description:` says
   for which requests it is used (one line; with the name at most 200 characters go to a model), `name:` is the slug. The
   skill is called by the first `# ` heading, else `name:`, else its folder. The text below the frontmatter is what a
-  model gets. Every other key, `allowed-tools` included, is kept and never read, and other files in the folder have no
-  effect. The file is the draft: what is in use is a copy in Drey's own data on this computer (`skills/` in its data
+  model gets. Every other key, `allowed-tools` included, is kept and never read. The text files beside it (UTF-8, up to
+  1 MB, no hidden name, no link) go into use with it and reach agents only (ADR-0235; `electron/skills/skill-folder.ts`). The file is the draft: what is in use is a copy in Drey's own data on this computer (`skills/` in its data
   folder), which no vault holds. Read by `shared/skills/skill-text.ts`, written by `shared/skills/new-skill.ts`.
 - Neither folder is created up front: a folder appears when its first
   file is written (`daily.md` on the first daily note, `entry.md` from
