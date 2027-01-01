@@ -648,7 +648,7 @@ at 17:00 to call the garage*. She writes the line into today's daily note, or in
 the note you name.
 
 **Once a day** a notification counts the other tasks that are due or overdue.
-Switch it off in Settings → *Panels and plugins* → *Tasks*.
+Switch it off in Settings → *Tasks*.
 
 ---
 
@@ -1358,7 +1358,10 @@ Both are off at first.
 - **Brave Search** and **Tavily** need an API key.
 - **SearXNG** is a search server you run yourself.
 
-Once one of them is on, a **globe** appears under the message field. It decides
+A **globe** appears under the message field as soon as there is something it can
+open: web search, web fetch, one of your [MCP servers](#mcp-servers-for-pia), or a
+tool of a plugin that uses the internet, such as Git's look at a
+[build pipeline](#pipeline). It decides
 for each question: off, and nothing leaves your computer through a tool; on, and
 Pia may search, read pages and use your MCP servers. With *Ask every
 time* you see each search before it is sent. When an answer needs the web and the
@@ -2050,8 +2053,8 @@ views stand in the middle of the title bar. At first there is one, *Notes*.
 ### Terminal
 
 The terminal runs real shells in the bottom dock, with your own rights, like any
-other terminal. Switch on the *Terminal* plugin in Settings → *Panels and
-plugins* and restart Drey.
+other terminal. Switch on the *Terminal* plugin in Settings → *All plugins* and
+restart Drey.
 
 - `` Ctrl+Shift+` `` opens a new terminal in the project folder: the first Git
   repository of the workspace, or the main folder.
