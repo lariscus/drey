@@ -232,12 +232,11 @@ test.describe('Settings → Terminal (req-601c)', () => {
 test.describe('folding the docked terminal (D-129)', () => {
   test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED });
 
-  test('the chevron folds the panel and the bottom dock shrinks to its header, then grows back', async ({ page, vaultDir }) => {
+  test('the chevron folds the panel and the bottom dock shrinks to its header, then grows back', async ({ page }) => {
     await page.locator('app-editor, .empty').first().waitFor();
     await showTerminal(page);
     const frame = panel(page);
-    // Drey closes at the end of this test, and a shell that is only just starting holds that up.
-    await shellReady(page, await firstPrompt(page), path.join(vaultDir, 'ready.txt'));
+    await firstPrompt(page);
     const dock = page.locator('app-dock.bottom');
     const open = (await dock.boundingBox())!.height;
     const editorOpen = (await page.locator('main').first().boundingBox())!.height;

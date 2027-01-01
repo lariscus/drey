@@ -21,6 +21,7 @@ import {
 import { parseCheckTyped } from '../shared/typed-command';
 import { nodeDetectionHost } from './profiles/detection-host';
 import { ProfileCatalog, readProfileSettings } from './profiles/profile-catalog';
+import { SHELLS_END_MS } from './pty-host/host-core';
 import { PtyHostClient } from './pty-host-client';
 import { SessionEnd } from './session-end';
 import { SessionRegistry } from './session-registry';
@@ -42,7 +43,7 @@ import { KeptTerminals } from './kept-terminals';
 import { LeavingPage, NO_WINDOW } from './leaving-page';
 import { RunningPrograms } from './running-programs';
 import { runShellOf } from './run-shell';
-import { killProcessTree, killProcessTreeNow } from './tree-kill';
+import { endsByItself, killProcessTree, killProcessTreeNow } from './tree-kill';
 import { TerminalService } from './terminal-service';
 import { UtilityHostLauncher } from './utility-host-launcher';
 import { WindowWatch } from './window-watch';
@@ -123,8 +124,13 @@ const plugin: MainPluginModule = {
       },
       {
         log: (message) => ctx.log(message, 'warn'),
-        // D-335: at quit the host's tree ends with Drey, not after it.
-        endTreeNow: (pid) => logged(killProcessTreeNow(pid, process.platform, Math.max(1, quitDeadline - Date.now()))),
+        // D-335: at quit the host's tree ends with Drey, not after it. `taskkill` alone can take 6 s to list the processes:
+        // with nothing but shells there, the host, which is told to stop already, is done long before.
+        endTreeNow: (pid) => {
+          if (!quit.quiet || !endsByItself(pid, SHELLS_END_MS)) {
+            logged(killProcessTreeNow(pid, process.platform, Math.max(1, quitDeadline - Date.now())));
+          }
+        },
         onSpawned: (shell) => {
           recordForSuite?.(shell);
           shellRecord?.added(shell);

@@ -57,12 +57,13 @@ export async function startHost(script: string, folder: string, mayStay: (record
   child.unref();
   try {
     const record: HostRecord = { pid: child.pid ?? 0, address, key, files: [process.execPath, script] };
+    // Before it answers: a service that is ended meanwhile leaves no host that nobody can find.
+    await writeHostRecord(folder, record);
     const link = await Promise.race([reach(record), gone]);
     const refusal = await mayStay(record);
     if (refusal !== null) {
       throw new Error(refusal);
     }
-    await writeHostRecord(folder, record);
     return { record, link };
   } catch (error) {
     child.kill();
