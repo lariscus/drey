@@ -56,12 +56,15 @@ public sealed class Uses(Answer answer, Names names)
         if (answer.Places[to.Key].Members.TryGetValue(member, out var place)) (place.Calls ??= new()).TryAdd(to.Member, from.Line);
     }
 
-    /// <summary>Gives the place its line and the nearest declaration around it.</summary>
+    /// <summary>
+    /// Gives the place its line and the nearest declaration around it. Expressions are passed over: none is a declaration, and
+    /// measuring each of a long chain costs the square of its length.
+    /// </summary>
     private T Placed<T>(T place, SyntaxNode at) where T : Place
     {
         place.File = at.SyntaxTree.FilePath;
         place.Line = Names.LineOf(at.SyntaxTree, at.Span);
-        if (at.Ancestors().Select(names.At).FirstOrDefault(name => name != null) is not { } around) return place;
+        if (at.Ancestors().Where(node => node is not ExpressionSyntax).Select(names.At).FirstOrDefault(name => name != null) is not { } around) return place;
         var (home, name) = around.Split();
         place.Name = name;
         place.Home = home == place.File ? null : home;

@@ -13,6 +13,9 @@ import (
 	"path"
 )
 
+// libraryRoot is where its files are said to lie.
+const libraryRoot = "/std/"
+
 // The standard library without bodies and comments, made by `stdgen`.
 //
 //go:embed std.zip
@@ -67,5 +70,5 @@ func parsePart(part *zip.File, fset *token.FileSet) (*ast.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parser.ParseFile(fset, "/std/"+part.Name, text, parser.SkipObjectResolution)
+	return parser.ParseFile(fset, libraryRoot+part.Name, text, parser.SkipObjectResolution)
 }

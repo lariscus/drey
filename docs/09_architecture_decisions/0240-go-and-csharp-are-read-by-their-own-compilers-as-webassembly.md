@@ -62,7 +62,7 @@ Recommended: A.
 
 ## Consequences
 
-- C# is slow: 129,000 lines took 43 seconds, where the same library as a native program took 24. Go took 6 seconds for 80,000 lines.
+- C# is slow: 129,000 lines took 43 seconds, where the same library as a native program took 24; an expression as deep as only a generator writes it is left out. Go took 6 seconds for 80,000 lines.
 - Whoever changes a reader needs Go, and the .NET SDK with its WebAssembly tools. Nobody else does.
 - A new version of Go or C# is understood only once the readers were built with it.
 - What is decided at run time stays unknown: reflection, and which class the dependency injection hands in. Generated code,

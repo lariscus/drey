@@ -4,7 +4,7 @@ import type { CodePlace, ImportGap, TreeFacts } from './facts';
 export interface ForeignAnswer extends Pick<TreeFacts, 'declarations' | 'places' | 'users' | 'edges' | 'calls'> {
   /** Files with mistakes in their text. */
   readonly broken: readonly string[];
-  /** Files for another system than the one that was read. */
+  /** Files for another system than the one that was read, with a part that is hidden, or too deep to read. */
   readonly skipped: readonly string[];
   /** What the tree names as its own and has not. */
   readonly lost: readonly ImportGap[];

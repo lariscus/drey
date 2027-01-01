@@ -1,5 +1,6 @@
 using System.Xml;
 using System.Xml.Linq;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace CodeFacts;
 
@@ -33,6 +34,8 @@ public sealed class ProjectFile
         }
         IsWeb = sdk.Contains(".Web") || sdk.Contains(".Razor") || sdk.Contains(".Worker") || Named("FrameworkReference").Any(one => IncludeOf(one) == "Microsoft.AspNetCore.App");
         Usings = UsingsOf(sdk).Distinct().ToList();
+        Takes = Named("Compile").SelectMany(one => (IncludeOf(one) ?? "").Split(';')).Where(to => to != "").Select(to => Join(folder, to.Trim().Replace('\\', '/'))).ToList();
+        Symbols = Named("DefineConstants").Where(IsAlways).SelectMany(one => one.Value.Split(';', ',')).Select(one => one.Trim()).Where(SyntaxFacts.IsValidIdentifier).ToList();
         Needs = Named("ProjectReference").Select(IncludeOf).OfType<string>().Select(to => Join(folder, to.Replace('\\', '/'))).ToList();
     }
 
@@ -43,6 +46,12 @@ public sealed class ProjectFile
 
     /// <summary>The project files it refers to.</summary>
     public IReadOnlyList<string> Needs { get; }
+
+    /// <summary>The files it names beside those of its folder; patterns are not followed.</summary>
+    public IReadOnlyList<string> Takes { get; }
+
+    /// <summary>What it defines for `#if` in every build.</summary>
+    public IReadOnlyList<string> Symbols { get; }
 
     public static string FolderOf(string file) => file.Contains('/') ? file[..file.LastIndexOf('/')] : "";
 
@@ -58,6 +67,8 @@ public sealed class ProjectFile
     }
 
     private IEnumerable<XElement> Named(string name) => files.SelectMany(file => file.Descendants().Where(one => one.Name.LocalName == name));
+
+    private static bool IsAlways(XElement element) => element.AncestorsAndSelf().All(one => one.Attribute("Condition") == null);
 
     private static string? IncludeOf(XElement element) => element.Attribute("Include")?.Value;
 

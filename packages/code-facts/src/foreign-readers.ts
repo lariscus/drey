@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readCSharp } from './csharp-reader';
-import type { NotSought, TreeFacts } from './facts';
+import { own, type NotSought, type TreeFacts } from './facts';
 import type { ForeignAnswer } from './foreign-answer';
 import { FOREIGN_LANGUAGES, foreignInput, isForeignFile, type ForeignLanguage } from './foreign-files';
 import { readGo } from './go-reader';
@@ -35,7 +35,7 @@ function joined(facts: TreeFacts, answer: ForeignAnswer, { name, texts, ids }: P
       ...facts.gaps,
       files: [...facts.gaps.files, ...answer.broken, ...answer.skipped].sort(),
       imports: [...facts.gaps.imports, ...answer.lost],
-      calls: Object.fromEntries(calls.map((member) => [member, [...(facts.gaps.calls[member] ?? []), ...(answer.unsure[member] ?? [])]])),
+      calls: Object.fromEntries(calls.map((member) => [member, [...(own(facts.gaps.calls, member) ?? []), ...(own(answer.unsure, member) ?? [])]])),
       notSought: { ...facts.gaps.notSought, [name]: NOT_SOUGHT },
     },
   };
@@ -50,15 +50,15 @@ export async function withForeign(facts: TreeFacts, folder: string, { texts, ids
   let all = facts;
   let failure: unknown = null;
   for (const language of FOREIGN_LANGUAGES) {
-    const own = new Map([...texts].filter(([file]) => foreignInput(file) === language));
-    const files = [...own.keys()].filter(isForeignFile);
+    const taken = new Map([...texts].filter(([file]) => foreignInput(file) === language));
+    const files = [...taken.keys()].filter(isForeignFile);
     if (files.length > 0) {
       const { name, read } = READERS[language];
-      const answer = await read(path.join(folder, language), own).catch((error: unknown) => {
+      const answer = await read(path.join(folder, language), taken).catch((error: unknown) => {
         failure = error;
         return { ...NOTHING, broken: files };
       });
-      all = joined(all, answer, { name, texts: own, ids });
+      all = joined(all, answer, { name, texts: taken, ids });
     }
   }
   if (failure !== null && Object.keys(all.declarations).length === 0) {

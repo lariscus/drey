@@ -73,14 +73,8 @@ func (u *uses) readSpec(file string, spec ast.Spec) {
 // readImport names an import of the tree's own modules that leads to no package that was read.
 func (u *uses) readImport(file string, spec *ast.ImportSpec) {
 	name := strings.Trim(spec.Path.Value, "\"`")
-	if u.tree.byPath[name] != nil {
-		return
-	}
-	for _, folder := range sortedKeys(u.tree.modules) {
-		if module := u.tree.modules[folder]; name == module || strings.HasPrefix(name, module+"/") {
-			u.out.Lost = append(u.out.Lost, importGap{file, name, path.Join(folder, strings.TrimPrefix(name, module))})
-			return
-		}
+	if folder, isOurs := u.tree.modules.folderOf(name, path.Dir(file)); isOurs && u.tree.importable(folder) == nil {
+		u.out.Lost = append(u.out.Lost, importGap{file, name, folder})
 	}
 }
 
@@ -160,6 +154,9 @@ func (u *uses) count(function *types.Func, how string, at *ast.Ident, w within) 
 	u.add(to, &use{place: u.placeOf(at, w), How: how, OneOf: many})
 	for _, one := range behind {
 		u.add(u.of[one], &use{place: u.placeOf(at, w), How: how, Through: to.key, OneOf: many})
+	}
+	if u.open[function] {
+		u.unsure(function.Name(), at, w)
 	}
 	if how == "call" {
 		u.countInside(to, at, w)

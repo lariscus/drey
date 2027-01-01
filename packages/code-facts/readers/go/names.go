@@ -22,6 +22,10 @@ type names struct {
 	classes    []*types.TypeName
 	// behind has the methods that can answer for one of an interface.
 	behind map[*types.Func][]*types.Func
+	// open methods of an interface can be answered by a type nobody can tell.
+	open map[*types.Func]bool
+	// written has the text of a method, for what the types do not know.
+	written map[*types.Func]*ast.FuncType
 }
 
 func (n *names) at(p token.Pos) (string, int) {
@@ -51,8 +55,7 @@ func (n *names) find(o types.Object) (member, bool) {
 
 // eachDeclaration visits the packages by name and their files in order, so that the same commit gives the same answer.
 func (n *names) eachDeclaration(visit func(file string, in *types.Package, d ast.Decl)) {
-	for _, name := range sortedKeys(n.tree.byPath) {
-		own := n.tree.byPath[name]
+	for _, own := range n.tree.all() {
 		if own.types == nil {
 			continue
 		}
@@ -83,7 +86,7 @@ func says(comments ...*ast.CommentGroup) string {
 }
 
 // shapeOf writes a function as the facts do: `(name: string): error`, more than one result in brackets.
-func shapeOf(o types.Object, in *types.Package) string {
+func shapeOf(o types.Object, in *types.Package, written *ast.FuncType) string {
 	if o == nil {
 		return ""
 	}
@@ -93,17 +96,18 @@ func shapeOf(o types.Object, in *types.Package) string {
 	}
 	short := types.RelativeTo(in)
 	takes := []string{}
+	params, results := typesIn(written.Params), typesIn(written.Results)
 	for i := range signature.Params().Len() {
 		v := signature.Params().At(i)
 		name := v.Name()
 		if name == "" {
 			name = "_"
 		}
-		takes = append(takes, name+": "+types.TypeString(v.Type(), short))
+		takes = append(takes, name+": "+textOf(v.Type(), params, i, short))
 	}
 	gives := []string{}
 	for i := range signature.Results().Len() {
-		gives = append(gives, types.TypeString(signature.Results().At(i).Type(), short))
+		gives = append(gives, textOf(signature.Results().At(i).Type(), results, i, short))
 	}
 	result := strings.Join(gives, ", ")
 	switch len(gives) {

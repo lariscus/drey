@@ -1,8 +1,8 @@
 /**
  * The program that reads code facts, one job per start, nothing written but its answer:
  *
- * - `read <typescript> <files>`: the names of the code left out (`headOf`) and a tree of so many files on standard input, as `git cat-file --batch` prints it, its facts on standard output;
- *   `<typescript>` is the folder of the TypeScript that ships with this program;
+ * - `read <typescript> <files> <readers>`: the names of the code left out (`headOf`) and a tree of so many files on standard input, as `git cat-file --batch` prints it, its facts on standard output;
+ *   `<typescript>` is the folder of the TypeScript that ships with this program, `<readers>` the one of the readers of Go and C#, '' without them;
  * - `compare <before.json> <after.json>`: what git says of the two trees as JSON on standard input, the change on standard output;
  * - `propose <facts.json>`: a first `parts-of-code.yaml` for the owner to correct.
  */

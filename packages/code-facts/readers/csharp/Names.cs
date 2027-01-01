@@ -21,16 +21,16 @@ public sealed class Names
 {
     private readonly Dictionary<Spot, Name> names = new();
 
-    public void Add(SyntaxTree tree, TextSpan span, Name name) => names[new(tree, span)] = name;
+    public void Add(SyntaxTree tree, TextSpan span, Name name) => names[new(tree.FilePath, span)] = name;
 
     public Name? Of(ISymbol? symbol) => SpotOf(symbol) is { } spot ? names.GetValueOrDefault(spot) : null;
 
-    public Name? At(SyntaxNode node) => names.GetValueOrDefault(new(node.SyntaxTree, node.Span));
+    public Name? At(SyntaxNode node) => names.GetValueOrDefault(new(node.SyntaxTree.FilePath, node.Span));
 
-    public static Spot? SpotOf(ISymbol? symbol) => symbol?.OriginalDefinition.DeclaringSyntaxReferences.FirstOrDefault() is { } written ? new(written.SyntaxTree, written.Span) : null;
+    public static Spot? SpotOf(ISymbol? symbol) => symbol?.OriginalDefinition.DeclaringSyntaxReferences.FirstOrDefault() is { } written ? new(written.SyntaxTree.FilePath, written.Span) : null;
 
     public static int LineOf(SyntaxTree tree, TextSpan span) => tree.GetLineSpan(span).StartLinePosition.Line + 1;
 
-    /// <summary>Where a symbol is written first.</summary>
-    public sealed record Spot(SyntaxTree Tree, TextSpan Span);
+    /// <summary>Where a symbol is written first. By the file and not its tree: two projects can share a file, each with a tree of its own.</summary>
+    public readonly record struct Spot(string File, TextSpan Span);
 }

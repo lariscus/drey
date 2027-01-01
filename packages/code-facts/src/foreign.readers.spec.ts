@@ -43,16 +43,22 @@ describe('the readers of Go and C#', () => {
       'till.go': 'package main\n\nimport "example.org/shop/prices"\n\n// Prices says what something costs.\ntype Prices interface {\n\tPriceOf(name string) (int, error)\n}\n\ntype Till struct{ prices Prices }\n\nfunc main() {\n\ttill := &Till{prices: &prices.List{}}\n\ttill.Scan("tea")\n}\n',
       'scan.go': 'package main\n\n// Scan adds one thing. It is slow.\nfunc (t *Till) Scan(name string) int {\n\tprice, _ := t.prices.PriceOf(name)\n\treturn price\n}\n',
       'prices/list.go': 'package prices\n\ntype List struct{ lost missing.Thing }\n\nfunc (l *List) PriceOf(name string) (int, error) { return len(name), nil }\n',
+      'prices/a.go': '',
+      'prices/handlers.go': 'package prices\n\nimport (\n\t"example.org/echo"\n\t"example.org/gin"\n)\n\ntype Handler interface{ Serve(c gin.Context) }\n\ntype Echo struct{}\n\nfunc (Echo) Serve(c echo.Context) { c.toString() }\n\nfunc run(h Handler, c gin.Context) { h.Serve(c) }\n',
       'prices/list_windows.go': 'package prices\n',
+      'tool/go.mod': 'module example.org/shop\n',
+      'tool/till.go': 'package main\n\ntype Till struct{}\n\nfunc (t Till) Scan() {}\n\nfunc (t Till) toString() {}\n\nfunc main() { Till{}.Scan() }\n',
       'prices/list_test.go': 'package prices\n',
     });
-    expect(Object.keys(facts.files)).toEqual(['prices/list.go', 'prices/list_windows.go', 'scan.go', 'till.go']);
+    expect(Object.keys(facts.files)).toEqual(['prices/a.go', 'prices/handlers.go', 'prices/list.go', 'prices/list_windows.go', 'scan.go', 'till.go', 'tool/till.go']);
     expect(facts.declarations['till.go::Prices']).toEqual({ kind: 'interface', members: { PriceOf: '(name: string): [int, error]' } });
     expect(facts.places['till.go::Till']?.members?.['Scan']).toMatchObject({ file: 'scan.go', line: 4, says: 'Scan adds one thing.' });
     expect(facts.calls['till.go::Till']?.['Scan']).toEqual([{ file: 'till.go', line: 14, name: 'main', member: '()', how: 'call' }]);
     expect(facts.calls['prices/list.go::List']?.['PriceOf']).toEqual([{ file: 'scan.go', home: 'till.go', line: 5, name: 'Till', member: 'Scan', how: 'call', through: 'till.go::Prices' }]);
     expect(facts.users['prices/list.go::List']).toEqual(['till.go']);
-    expect(facts.gaps.files).toEqual(['prices/list_windows.go']);
+    expect(facts.calls['prices/handlers.go::Echo']).toBeUndefined(); // it takes a context of another package
+    expect(facts.gaps.calls['toString']).toHaveLength(1);
+    expect(facts.gaps.files).toEqual(['prices/a.go', 'prices/list_windows.go']);
     expect(facts.gaps.notSought['Go']).toContain('listening');
   });
 
@@ -62,6 +68,10 @@ describe('the readers of Go and C#', () => {
       'src/Shop/Shop.csproj': project('<ProjectReference Include="..\\Prices\\Prices.csproj" /><ProjectReference Include="..\\Gone\\Gone.csproj" />'),
       'src/Shop/Till.cs': 'using Prices;\nnamespace Shop;\n/// <summary>Scans. Slowly.</summary>\npublic class Till(IPrices prices)\n{\n    public async Task<int> Scan(string name) => await prices.PriceOf(name);\n}\n',
       'src/Prices/Prices.csproj': project(''),
+      'src/Prices/Prices.Old.csproj': project(''),
+      'src/Prices/Generated.cs': `class Generated { string All() => ""${'.Trim()'.repeat(2000)}; }`,
+      'src/Prices/Debug.cs': 'class Hidden\n{\n#if DEBUG\n    void Run() { }\n#endif\n}\n',
+      'src/Prices/Source.cs': 'namespace Prices;\ninterface ISource<out T> { T Get(); }\nclass Animal;\nclass Dog : Animal;\nclass Dogs : ISource<Dog> { public Dog Get() => new(); }\nclass Cars : ISource<string> { public string Get() => ""; }\nclass Zoo { Animal Of(ISource<Animal> source) => source.Get(); }\n',
       'src/Prices/PriceList.cs': 'namespace Prices;\npublic interface IPrices { Task<int> PriceOf(string name); }\npublic class PriceList : IPrices\n{\n    public virtual Task<int> PriceOf(string name) => Task.FromResult(name.Length);\n}\npublic class Sale : PriceList\n{\n    public override Task<int> PriceOf(string name) => base.PriceOf(name);\n}\n',
     });
     const till = { file: 'src/Shop/Till.cs', line: 6, name: 'Till', member: 'Scan', how: 'call' };
@@ -71,7 +81,9 @@ describe('the readers of Go and C#', () => {
     const inSale = { file: 'src/Prices/PriceList.cs', line: 9, name: 'Sale', member: 'PriceOf', how: 'call' };
     expect(facts.calls['src/Prices/PriceList.cs::PriceList']?.['PriceOf']).toEqual([inSale, { ...till, through: 'src/Prices/PriceList.cs::IPrices' }]);
     expect(facts.gaps.imports).toEqual([{ file: 'src/Shop/Shop.csproj', name: 'Gone.csproj', to: 'src/Gone/Gone.csproj' }]);
-    expect(facts.gaps.files).toEqual([]);
+    expect(facts.calls['src/Prices/Source.cs::Dogs']?.['Get']).toEqual([expect.objectContaining({ line: 7, through: 'src/Prices/Source.cs::ISource<T>' })]);
+    expect(facts.calls['src/Prices/Source.cs::Cars']).toBeUndefined();
+    expect(facts.gaps.files).toEqual(['src/Prices/Debug.cs', 'src/Prices/Generated.cs']);
   });
 
   it('run nothing of a project that asks for it', async () => {

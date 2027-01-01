@@ -187,7 +187,7 @@ export interface ImportGap {
 export interface ReadingGaps {
   /** One for each place, so that a second one of the same text counts. */
   readonly imports: readonly ImportGap[];
-  /** `<file>`: its text has mistakes the compiler works around, it is for another system than the one that is read, or its reader broke off. */
+  /** `<file>`: its text has mistakes the compiler works around, it is for another system than the one that is read, `#if` hides a part of it, or its reader did not get through. */
   readonly files: readonly string[];
   /** `<file>::<name>`: names whose shape could not be read. */
   readonly names: readonly string[];

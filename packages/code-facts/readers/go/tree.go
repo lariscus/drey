@@ -9,61 +9,41 @@ import (
 	"go/types"
 	"io"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 )
 
 // sourcePackage is a package of the commit.
 type sourcePackage struct {
-	files []*ast.File
-	types *types.Package
+	// folder and name find it: two modules can have the same path, and a folder can hold `package main` beside a library.
+	folder, name string
+	files        []*ast.File
+	types        *types.Package
 	// isBusy while it is checked: who asks for it then stands in a ring of imports.
 	isBusy bool
 }
 
 // tree holds the packages of one commit, checked against each other and the standard library.
 type tree struct {
-	fset    *token.FileSet
-	texts   map[string]string
-	byPath  map[string]*sourcePackage
-	library *library
-	info    *types.Info
-	broken  map[string]bool
+	fset  *token.FileSet
+	texts map[string]string
+	// packages by their folder, those of one folder by their name.
+	packages map[string]map[string]*sourcePackage
+	library  *library
+	info     *types.Info
+	broken   map[string]bool
 	// skipped files are for another system.
 	skipped []string
-	// modules is the path of a module by the folder of its go.mod.
-	modules map[string]string
+	modules modules
 }
-
-var moduleLine = regexp.MustCompile(`(?m)^module\s+"?([^\s"]+)`)
 
 func newTree(texts map[string]string) *tree {
 	t := &tree{
-		fset: token.NewFileSet(), texts: texts, byPath: map[string]*sourcePackage{}, library: newLibrary(), broken: map[string]bool{}, skipped: []string{}, modules: map[string]string{},
+		fset: token.NewFileSet(), texts: texts, packages: map[string]map[string]*sourcePackage{}, library: newLibrary(), broken: map[string]bool{}, skipped: []string{}, modules: modulesIn(texts),
 		info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}, Types: map[ast.Expr]types.TypeAndValue{}},
-	}
-	for name, text := range texts {
-		if path.Base(name) == "go.mod" {
-			if found := moduleLine.FindStringSubmatch(text); found != nil {
-				t.modules[path.Dir(name)] = found[1]
-			}
-		}
 	}
 	t.parse()
 	return t
-}
-
-// importPath is the name others import a folder by: the one of the nearest module, then the way down.
-func (t *tree) importPath(folder string) string {
-	for at := folder; ; at = path.Dir(at) {
-		if module, ok := t.modules[at]; ok {
-			return path.Join(module, strings.TrimPrefix(folder, strings.TrimSuffix(at, ".")))
-		}
-		if at == "." || at == "/" {
-			return "_/" + folder
-		}
-	}
 }
 
 // parse reads the files as they count on Linux, the system most servers in Go are written for. Nothing decides here
@@ -84,49 +64,86 @@ func (t *tree) parse() {
 		if err != nil {
 			t.broken[name] = true
 		}
-		if file == nil || file.Name == nil {
-			continue
+		if file == nil || file.Name == nil || file.Name.Name == "" || file.Name.Name == "_" {
+			continue // without a package there is nothing it could say, and it is named as broken
 		}
-		// A folder holds one package as a rule; the files of a second one (`package main` beside a library) stay apart.
-		at := t.importPath(path.Dir(name))
-		if own := t.byPath[at]; own != nil && own.files[0].Name.Name != file.Name.Name {
-			at += " " + file.Name.Name
-		}
-		if t.byPath[at] == nil {
-			t.byPath[at] = &sourcePackage{}
-		}
-		t.byPath[at].files = append(t.byPath[at].files, file)
+		t.put(path.Dir(name), file)
 	}
 }
 
+func (t *tree) put(folder string, file *ast.File) {
+	if t.packages[folder] == nil {
+		t.packages[folder] = map[string]*sourcePackage{}
+	}
+	own := t.packages[folder][file.Name.Name]
+	if own == nil {
+		own = &sourcePackage{folder: folder, name: file.Name.Name}
+		t.packages[folder][file.Name.Name] = own
+	}
+	own.files = append(own.files, file)
+}
+
+// all packages, in an order that is the same for the same commit.
+func (t *tree) all() []*sourcePackage {
+	found := []*sourcePackage{}
+	for _, folder := range sortedKeys(t.packages) {
+		for _, name := range sortedKeys(t.packages[folder]) {
+			found = append(found, t.packages[folder][name])
+		}
+	}
+	return found
+}
+
+// importable is the package an import of the folder means: the largest that is no program.
+func (t *tree) importable(folder string) *sourcePackage {
+	var best *sourcePackage
+	for _, name := range sortedKeys(t.packages[folder]) {
+		one := t.packages[folder][name]
+		if best == nil || best.name == "main" || (name != "main" && len(one.files) > len(best.files)) {
+			best = one
+		}
+	}
+	return best
+}
+
 func (t *tree) check() {
-	for _, name := range sortedKeys(t.byPath) {
-		_, _ = t.Import(name) // who cannot be checked has no types, and its uses stay unknown
+	for _, own := range t.all() {
+		_, _ = t.typesOf(own) // who cannot be checked has no types, and its uses stay unknown
 	}
 }
 
 // Import answers go/types. A package of somebody else is not there: its types stay unknown.
-func (t *tree) Import(name string) (*types.Package, error) {
+func (t *tree) Import(name string) (*types.Package, error) { return t.ImportFrom(name, "", 0) }
+
+// ImportFrom knows who asks: the same path can mean another folder in another module.
+func (t *tree) ImportFrom(name, from string, _ types.ImportMode) (*types.Package, error) {
 	if name == "unsafe" {
 		return types.Unsafe, nil
 	}
-	own := t.byPath[name]
-	if own == nil {
-		return t.library.load(name, t.fset, t)
+	if !strings.HasPrefix(from, libraryRoot) {
+		if folder, isOurs := t.modules.folderOf(name, from); isOurs {
+			if own := t.importable(folder); own != nil {
+				return t.typesOf(own)
+			}
+		}
 	}
+	return t.library.load(name, t.fset, t)
+}
+
+func (t *tree) typesOf(own *sourcePackage) (*types.Package, error) {
 	if own.types == nil && !own.isBusy {
 		own.isBusy = true
-		t.checkOne(name, own)
+		t.checkOne(own)
 		own.isBusy = false
 	}
 	if own.types == nil {
-		return nil, errors.New("no types: " + name)
+		return nil, errors.New("no types: " + own.folder)
 	}
 	return own.types, nil
 }
 
 // checkOne keeps a package the checker itself breaks on from ending the whole reading: its files are named as broken.
-func (t *tree) checkOne(name string, own *sourcePackage) {
+func (t *tree) checkOne(own *sourcePackage) {
 	defer func() {
 		if recover() != nil {
 			for _, file := range own.files {
@@ -135,7 +152,7 @@ func (t *tree) checkOne(name string, own *sourcePackage) {
 		}
 	}()
 	conf := types.Config{Importer: t, Error: func(error) {}, FakeImportC: true, Sizes: types.SizesFor("gc", "amd64")}
-	own.types, _ = conf.Check(name, t.fset, own.files, t.info)
+	own.types, _ = conf.Check(t.modules.importPath(own.folder), t.fset, own.files, t.info)
 }
 
 func sortedKeys[V any](all map[string]V) []string {

@@ -78,12 +78,12 @@ Both come from the compiler and never from equal names. A window that reaches it
 The facts mean the same as for TypeScript, with these differences:
 
 - **What a component is.** In Go every type and function of a package, also those with a small letter, because every file of the package can use them. In C# every type. A method can lie in another file than its type; its place then names that file, and a call that stands in it names the file of the type (`home`).
-- **Who stands behind an interface.** In Go every type that has its methods, without naming it; one with type parameters is left out. In C# the classes that name it and the methods that override. Which class the dependency injection hands in is not known, so a call with several candidates carries their number.
-- **What belongs together.** `go.mod` and `.csproj` are read as text. Go is read as on Linux, and files for other systems are named as not read. Conditions of a project file are not followed.
+- **Who stands behind an interface.** In Go every type that has its methods, without naming it; where type parameters take part, the call is unsure. In C# the classes that name it and the methods that override. Which class the dependency injection hands in is not known, so a call with several candidates carries their number.
+- **What belongs together.** `go.mod` and `.csproj` are read as text. Go is read as on Linux, and files for other systems are named as not read. Conditions of a project file are not followed: two projects in one folder both get its files, and a file with a part that `#if` hides is named.
 - **Overloads in C#** are one member, and its place is that of the first one.
 - **What nobody looks for**: callbacks, channels, packages and what a file can do. `gaps.notSought` says so for each language, and `compareTrees` names every changed file of these languages as not read in full.
 
-If a reader breaks off, its files are named as not read and the other languages keep their facts. If nothing else was read, the whole reading fails.
+The time one expression takes grows with the square of its length, so C# files with a very deep one, as generators write them, are named as not read, and so is what is left after six minutes. If a reader breaks off, its files are named as not read and the other languages keep their facts. If nothing else was read, the whole reading fails.
 
 ## What the facts do not know
 
@@ -93,7 +93,7 @@ A missing entry must not look like the answer "nobody". Everything the reader no
 |---|---|
 | `TreeListing.unread` | Product code in languages nobody here reads, Razor and XAML among them, and repositories inside this one |
 | `TreeListing.excluded` | TypeScript and JavaScript that is left out: tests, scripts, installed and built files. An import that leads there is a gap |
-| `gaps.files`, `gaps.imports`, `gaps.names` | Files with mistakes, for another system or whose reader broke off; imports and project references that lead to no file read or whose name is known only at run time, names without a readable shape |
+| `gaps.files`, `gaps.imports`, `gaps.names` | Files with mistakes, for another system, with a part hidden by `#if`, or that a reader did not get through; imports and project references that lead to no file read or whose name is known only at run time, names without a readable shape |
 | `gaps.calls` | Calls of a member whose owner is not known, by the name of the member; `*` for a member that is only known at run time |
 | `gaps.templates` | Classes with an HTML template. The template may call any of their members and is not read |
 | `channels.unknown` | Places that take part in a channel without a constant name, or that hand Electron's messaging on |

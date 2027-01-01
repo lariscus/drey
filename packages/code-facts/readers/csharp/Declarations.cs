@@ -16,6 +16,7 @@ public sealed partial class Declarations(Answer answer, Names names)
 
     public void Add(INamedTypeSymbol type)
     {
+        if (names.Of(type) != null) return; // of a file that two projects share
         // A type in several pieces belongs to the file that has its name, else to the first one.
         var pieces = type.DeclaringSyntaxReferences
             .OrderBy(piece => Path.GetFileNameWithoutExtension(piece.SyntaxTree.FilePath) == type.Name ? 0 : 1)

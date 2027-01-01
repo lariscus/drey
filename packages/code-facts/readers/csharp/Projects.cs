@@ -9,8 +9,13 @@ public sealed class Projects(IReadOnlyDictionary<string, string> texts, Framewor
     /// <summary>The name of the files that lie below no project.</summary>
     private const string None = "";
 
-    private static readonly CSharpParseOptions Language = new(LanguageVersion.Preview, DocumentationMode.Parse, SourceCodeKind.Regular,
-        ["NET", "NETCOREAPP", "NET10_0", "TRACE", .. Enumerable.Range(5, 6).Select(n => $"NET{n}_0_OR_GREATER")]);
+    private static readonly string[] Symbols =
+    [
+        "NET", "NETCOREAPP", "NET10_0", "TRACE", .. Enumerable.Range(5, 6).Select(n => $"NET{n}_0_OR_GREATER"),
+        .. new[] { "1_0", "1_1", "2_0", "2_1", "2_2", "3_0", "3_1" }.Select(version => $"NETCOREAPP{version}_OR_GREATER"),
+    ];
+
+    private static readonly CSharpParseOptions Language = new(LanguageVersion.Preview, DocumentationMode.Parse, SourceCodeKind.Regular);
 
     private readonly Dictionary<string, CSharpCompilation> made = new();
     private readonly Dictionary<string, ProjectFile> files = new();
@@ -22,13 +27,17 @@ public sealed class Projects(IReadOnlyDictionary<string, string> texts, Framewor
 
     public IReadOnlyCollection<CSharpCompilation> All()
     {
-        var byFolder = Ending(".csproj").GroupBy(ProjectFile.FolderOf).ToDictionary(group => group.Key, group => group.First());
+        var byFolder = Ending(".csproj").GroupBy(ProjectFile.FolderOf).ToDictionary(group => group.Key, group => group.ToList());
         foreach (var file in Ending(".cs"))
         {
             var folder = ProjectFile.FolderOf(file);
             while (folder != "" && !byFolder.ContainsKey(folder)) folder = ProjectFile.FolderOf(folder);
-            var project = byFolder.GetValueOrDefault(folder, None);
-            (sources.TryGetValue(project, out var list) ? list : sources[project] = new()).Add(file);
+            // Which files of a folder belong to which of two projects in it is in conditions nobody follows: each gets them all.
+            foreach (var project in byFolder.GetValueOrDefault(folder, [None])) SourcesOf(project).Add(file);
+        }
+        foreach (var project in byFolder.Values.SelectMany(all => all))
+        {
+            SourcesOf(project).AddRange(FileOf(project).Takes.Where(file => file.EndsWith(".cs", StringComparison.Ordinal) && texts.ContainsKey(file)).Except(SourcesOf(project)).ToList());
         }
         foreach (var project in sources.Keys.Where(project => project != None).ToList())
         {
@@ -37,6 +46,8 @@ public sealed class Projects(IReadOnlyDictionary<string, string> texts, Framewor
         foreach (var project in sources.Keys.ToList()) Make(project);
         return made.Values;
     }
+
+    private List<string> SourcesOf(string project) => sources.TryGetValue(project, out var list) ? list : sources[project] = new();
 
     private IEnumerable<string> Ending(string end) => texts.Keys.Where(file => file.EndsWith(end, StringComparison.Ordinal)).Order(StringComparer.Ordinal);
 
@@ -69,9 +80,10 @@ public sealed class Projects(IReadOnlyDictionary<string, string> texts, Framewor
 
     private List<SyntaxTree> TreesOf(string project)
     {
-        var trees = sources.GetValueOrDefault(project, []).Select(file => CSharpSyntaxTree.ParseText(texts[file], Language, file)).ToList();
+        var language = Language.WithPreprocessorSymbols(project == None ? Symbols : [.. Symbols, .. FileOf(project).Symbols]);
+        var trees = SourcesOf(project).Select(file => CSharpSyntaxTree.ParseText(texts[file], language, file)).ToList();
         var usings = project == None ? [] : FileOf(project).Usings;
-        if (usings.Count > 0) trees.Add(CSharpSyntaxTree.ParseText(string.Concat(usings.Select(one => $"global using {one};\n")), Language, ""));
+        if (usings.Count > 0) trees.Add(CSharpSyntaxTree.ParseText(string.Concat(usings.Select(one => $"global using {one};\n")), language, ""));
         return trees;
     }
 }

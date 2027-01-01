@@ -1,4 +1,4 @@
-import { foreignCode, foreignInput, isForeignFile } from './foreign-files';
+import { foreignCode, foreignInput, isForeignFile, isForeignLeftOut } from './foreign-files';
 import { isProductFolder, isProductPlace } from './product-places';
 
 /** Which files of a tree the facts are read from. Paths are relative to the tree, with `/`. */
@@ -30,7 +30,7 @@ export const isProductFile = (path: string): boolean => isScriptFile(path) || is
 export const isExcludedCode = (path: string): boolean => CODE_IN_ANY_CASE.test(path) && !isWanted(path);
 
 /** Code no compiler here reads, or a repository inside this one. */
-const isOther = (path: string): boolean => OTHER_CODE.test(path) || path.endsWith('/');
+const isOther = (path: string): boolean => OTHER_CODE.test(path) || isForeignLeftOut(path) || path.endsWith('/');
 
 /** Code beside the tests that is not read: of another language, installed or built, or in a folder that holds no product code as a rule. */
 export function isUnreadCode(path: string): boolean {
