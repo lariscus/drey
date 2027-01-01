@@ -1,11 +1,13 @@
 import { execFile, spawnSync } from 'node:child_process';
 import { WAITED_LIMIT_MS } from '../../../shared/node/process-tree';
 import { endLinuxFamily, endLinuxFamilyNow } from './linux-end';
+import { processAlive } from './process-list';
 
 /** How long `taskkill` may take, also while Drey quits. A process it waits for could hold it up, and the terminal with it. */
 const END_TIMEOUT_MS = WAITED_LIMIT_MS;
 /** `taskkill`: no such process. It ended by itself. */
 const GONE = 128;
+const LOOK_MS = 20;
 
 interface TaskkillAnswer {
   readonly code: number | null;
@@ -66,6 +68,23 @@ export function killProcessTreeNow(pid: number, platform: NodeJS.Platform = proc
   }
   const { status, error, stderr } = spawnSync('taskkill.exe', argsFor(pid), { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: timeoutMs });
   return failure({ code: status, detail: error?.message ?? (stderr.trim() || `exit ${status}`) });
+}
+
+/**
+ * Waits on Windows until a process that was told to stop has ended, without giving way to anything else: Drey's quit.
+ * False when it still runs after `waitMs`, and elsewhere, where an ended child counts as running until Drey looks after it.
+ */
+export function endsByItself(pid: number, waitMs: number, platform: NodeJS.Platform = process.platform): boolean {
+  if (platform !== 'win32') {
+    return false;
+  }
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (const until = Date.now() + waitMs; processAlive(pid); Atomics.wait(pause, 0, 0, LOOK_MS)) {
+    if (Date.now() >= until) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Where nothing tells what a process started: its group, node-pty starts each shell as the leader of one. */

@@ -29,6 +29,8 @@ export interface QuitWorkDeps {
 export class QuitWork {
   /** The owner was asked at this quit and said yes. */
   agreed = false;
+  /** At this quit nothing was found running in the terminals: their host alone ends all there is. */
+  quiet = false;
   /** What {@link count} found, for that question. */
   words = '';
   /** {@link count} named what ended commands left running. Unnamed it stays: nothing else would tell that it ends. */
@@ -38,7 +40,9 @@ export class QuitWork {
 
   async running(): Promise<{ readonly count: number; readonly left: readonly string[] }> {
     const [count] = await Promise.all([this.deps.programs.count(this.deps.registry.all()), this.deps.leftovers.look()]);
-    return { count, left: this.deps.leftovers.programs() };
+    const left = this.deps.leftovers.programs();
+    this.quiet = count + left.length === 0;
+    return { count, left };
   }
 
   async count(): Promise<number> {
@@ -97,6 +101,7 @@ export function registerQuit({ app, i18n }: Pick<MainPluginContext, 'app' | 'i18
       asks: () => quit.asks(),
       agreed: (yes) => {
         quit.agreed = yes;
+        quit.quiet = false; // said before it is looked at, and after a question about what runs
       },
       ask: async (count, left) =>
         (await app.ask({
