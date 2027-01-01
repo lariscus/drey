@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { RecordedShell } from './leftover-shells';
-import type { SpawnedShell } from './pty-host-client';
+import type { SpawnedShell } from './host-connection';
 
 /**
  * This Drey's own shell record (D-334, owner decision 2026-12-19: option B). Every running Drey keeps one file in the

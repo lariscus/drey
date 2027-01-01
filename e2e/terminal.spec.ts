@@ -164,7 +164,7 @@ test.describe('terminal opt-in, close ask, picker and restore (req-601c)', () =>
     await menu.getByRole('menuitem', { name: 'Command Prompt', exact: true }).click();
     await expect(frame.locator('.term-tab-label')).toHaveText(['Command Prompt'], { timeout: 20_000 });
 
-    // A second tab split down; after a reload both tabs and the split come back with new shells.
+    // A second tab split down; after a reload both tabs and the split come back with their shells.
     await frame.getByRole('button', { name: 'New terminal', exact: true }).click();
     await expect(frame.locator('.term-tab')).toHaveCount(2, { timeout: 20_000 });
     await frame.getByRole('button', { name: 'Split down' }).click();
@@ -261,7 +261,8 @@ test.describe('folding the docked terminal (D-129)', () => {
 });
 
 test.describe('a Drey killed hard (D-334)', () => {
-  test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED });
+  // Without Drey Service a terminal is Drey's own; `terminal-survives.spec.ts` has the one that goes on.
+  test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED, launchEnv: { DREY_SERVICE: 'off' } });
 
   // A hard kill of main has, in every try so far, taken the host and its shell with it (D-335 needed a host ended in
   // the middle of its own shutdown), so this case proves the wiring in the real app: the record the running Drey

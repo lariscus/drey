@@ -1,5 +1,5 @@
 import { appendFileSync } from 'node:fs';
-import type { SpawnedShell } from './pty-host-client';
+import type { SpawnedShell } from './host-connection';
 
 /** The variable the e2e fixture sets to the file a launch records its shells in (D-335). */
 export const SHELL_RECORD_ENV = 'DREY_TERMINAL_SHELL_RECORD';

@@ -83,7 +83,7 @@ describe('*My versions*', () => {
         detail: [
           'You made it at 14:12 from “Comment on a plan” (T-0412).',
           'Drey: comments in the margin\nCrew 1.1.0-rc.2: comments in the margin',
-          'One agent is running. It hands over before Drey closes and goes on in the new version.',
+          'One session is running. It hands over before Drey closes and goes on in the new version.',
           'An answer is being written. It ends when Drey closes.\nA program is running in the terminal. It ends when Drey closes.',
           'You can go back to Drey 0.10.0-rc.1 at any time.',
         ].join('\n\n'),

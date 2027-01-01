@@ -149,11 +149,14 @@ export interface LocatedFile {
   readonly path: string;
 }
 
-/** The panel's tabs with the terminals in them, handed over at a switch of the workspace; `readSession` reads them back. */
+/** The panel's tabs with the terminals in them; `readSession` reads them back. */
 export interface KeptLayout {
   readonly tabs: readonly unknown[];
   readonly active: number;
 }
+
+/** No tab at all. */
+export const KEPT_NOTHING: KeptLayout = { tabs: [], active: 0 };
 
 /** The terminals that ran on while their workspace was not in front (ADR-0149). */
 export interface KeptTerminalsResult extends KeptLayout {
@@ -198,8 +201,8 @@ export interface TerminalInvokeMap {
   readonly busy: { readonly payload: SessionPayload; readonly result: BusyResult };
   /** In how many of these terminals something runs that ends with them, windows opened from them included. Slow: before a question only. */
   readonly closing: { readonly payload: ClosingPayload; readonly result: number };
-  /** The window is about to start over on another workspace: its terminals run on for the return. */
-  readonly leaving: { readonly payload: KeptLayout; readonly result: void };
+  /** How the panel's terminals stand, at every change: they run on when the page or Drey goes, and come back like this. */
+  readonly layout: { readonly payload: KeptLayout; readonly result: void };
   /** The terminals of the workspace in front that ran on. */
   readonly kept: { readonly payload: null; readonly result: KeptTerminalsResult };
   /** The plugin is switched off: the terminals of the other workspaces end too. */
@@ -337,10 +340,10 @@ export function parseClosing(payload: unknown): ClosingPayload {
   return { sessionIds };
 }
 
-export function parseLeaving(payload: unknown): KeptLayout {
-  const { tabs, active } = record(payload, 'leaving');
+export function parseLayout(payload: unknown): KeptLayout {
+  const { tabs, active } = record(payload, 'layout');
   if (!Array.isArray(tabs) || typeof active !== 'number' || !Number.isInteger(active) || JSON.stringify(tabs).length > MAX_LAYOUT_LENGTH) {
-    throw new TerminalProtocolError('terminal.leaving: tabs must be a layout');
+    throw new TerminalProtocolError('terminal.layout: tabs must be a layout');
   }
   return { tabs, active };
 }

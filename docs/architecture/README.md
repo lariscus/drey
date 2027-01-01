@@ -182,7 +182,7 @@ Two decisions give Drey its shape. The first is the platform: a **desktop applic
 - *Why:* stopping, titles, costs and the display are built once, and a new responder needs no interface of its own.
 - *Price:* a responder can show only what the core's display knows ([ADR-0133](../09_architecture_decisions/0133-one-conversation-core-in-the-base.md), [ADR-0110](../09_architecture_decisions/0110-the-chat-transcript-is-a-base-component.md)). The SDK still has an older way in, the conversation target (chapter 11, row 3).
 
-**Work that outlives the window belongs to Drey Service.** The core has one background process, and it does no work of its own: what runs in it comes in as **parts**, each behind one contract ([service part](../../shared/plugin-api/service-part.ts)). A plugin registers its part and never starts a process for it. Without a part no service starts. Today Crew brings the only part.
+**Work that outlives the window belongs to Drey Service.** The core has one background process, and it does no work of its own: what runs in it comes in as **parts**, each behind one contract ([service part](../../shared/plugin-api/service-part.ts)). A plugin registers its part and never starts a process for it. Without a part no service starts. Today Crew and the Terminal bring one.
 - *Why:* closing Drey ends Drey. What continues is visible as a program of its own ([ADR-0092](../09_architecture_decisions/0092-drey-service-the-shipped-background-process.md)).
 - *Why Drey owns it:* the service runs on Electron's program, which Drey brings, its window on Drey's own, and the start with Windows, the icon and the uninstaller are the application's business. Two plugins with a process each would also mean two icons and two rules for quitting.
 - *Price:* Drey needs an update path for a second process, and a new version of Drey or of one part makes the whole service hand over (chapter 7).
@@ -443,8 +443,8 @@ Drey runs on one computer, for one user. There is no server part. The picture sh
 | Main process | The core, and the parts of plugins that need files, programs or models (Crew's included) | The owner starting Drey; a single instance by default | Closing it ends the window and the core's work. Drey Service may continue. |
 | Window process | The Shell, and the parts of plugins that draw and react to clicks | The main process | Unsaved buffers are copied aside and restored with the session. |
 | Child processes | One job each: the installed git, PlantUML, a command-line model, a speech program | The core or a plugin | They end with their job or with the main process. |
-| Processes of a plugin | What a plugin keeps apart from the main process, such as the terminal's shell host, or the web pages of the Browser tab | The plugin | The plugin's own rules. |
-| Drey Service | The parts of plugins that go on without the window; today only Crew's | The main process, when a part asks for it and has something to do, or Windows at sign-in. A running service is adopted | With background mode on it outlives Drey as long as a part needs it, and some minutes more. With background mode off it leaves a few seconds after the last Drey. An update that does not change it leaves it alone; otherwise it hands its work over to the new service. How it lives: [Drey Service](building-blocks/drey-service/README.md). |
+| Processes of a plugin | What a plugin keeps apart from the main process, such as the terminal's shells, or the web pages of the Browser tab | The plugin, or its part in Drey Service | The plugin's own rules. The process with the shells outlives Drey, and ends with Drey Service ([Terminal](building-blocks/plugins/terminal/README.md)). |
+| Drey Service | The parts of plugins that go on without the window; today those of Crew and the Terminal | The main process, when a part asks for it and has something to do, or Windows at sign-in. A running service is adopted | With background mode on it outlives Drey as long as a part needs it, and some minutes more. With background mode off it leaves a few seconds after the last Drey, unless a terminal waits for one that crashed. An update that does not change it leaves it alone; otherwise it hands its work over to the new service. How it lives: [Drey Service](building-blocks/drey-service/README.md). |
 | Service window process | Drey Service's tray icon and window, from Drey's own executable | Drey Service | It ends with the service. |
 | MCP bridge | A stdio adapter for programs that cannot use HTTP | The calling program | Requires Drey's MCP endpoint to be running. |
 
@@ -692,7 +692,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
 | Pia | The name of Drey's assistant on screen: the plugin Assistant, a responder by [ADR-0133](../09_architecture_decisions/0133-one-conversation-core-in-the-base.md). | Lead, companion (as the responder's name) |
 | Crew | The plugin with id `tickets`, delivered on its own: a neighbouring system with its own root, linked in chapter 3. | tickets plugin, fleet, a plugin of Drey |
 | Mission Control | Crew's pages for the browser, served by Drey Service. | dashboard, web client |
-| Drey Service | Drey's optional background process. It runs the parts that plugins register, today only Crew's. | runner, gateway (pieces of Crew's part) |
+| Drey Service | Drey's optional background process. It runs the parts that plugins register, today those of Crew and the Terminal. | runner, gateway (pieces of Crew's part) |
 | Part | What a plugin contributes to Drey Service, behind one versioned contract. | component (a part has several of them) |
 
 ## All pages

@@ -4,7 +4,7 @@ import type { TerminalHost } from './terminal-service';
 
 export interface SessionEndDeps {
   readonly host: Pick<TerminalHost, 'kill'>;
-  readonly registry: Pick<SessionRegistry, 'pidOf'>;
+  readonly registry: Pick<SessionRegistry, 'pidOf' | 'setEnding'>;
   readonly runs: Pick<CommandRuns, 'isLive' | 'stop'>;
   /**
    * Ends a process and everything it started (`killProcessTree`), on Windows, where closing the console leaves a
@@ -22,6 +22,7 @@ export class SessionEnd {
 
   /** Resolves once the family was ended, or could not be in time, and the PTY was told to end. */
   end(sessionId: string): Promise<void> {
+    this.deps.registry.setEnding(sessionId);
     const ending = this.ending.get(sessionId) ?? this.endOnce(sessionId).finally(() => this.ending.delete(sessionId));
     this.ending.set(sessionId, ending);
     return ending;
@@ -40,14 +41,5 @@ export class SessionEnd {
     } finally {
       this.deps.host.kill(sessionId);
     }
-  }
-
-  /** Ends a session nobody was asked about: the shell and what runs on its console. A command run always ends whole. */
-  async hangUp(sessionId: string): Promise<void> {
-    if (this.deps.runs.isLive(sessionId)) {
-      await this.deps.runs.stop(sessionId);
-      return;
-    }
-    this.deps.host.kill(sessionId);
   }
 }

@@ -9,9 +9,13 @@ Drey / Plugins / Terminal
     ProfileCatalog: the shells that this computer has
     CommandRuns: runs a command that another plugin hands over
     --
-    PtyHostClient: starts the host process and survives its crash
+    PtyHostClient: finds or starts the host process and survives its crash
     LostShells etc. > capabilities/closing-and-crashes.md: quit question and leftovers of killed Dreys
   --
+  In Drey Service
+    TerminalPart > capabilities/closing-and-crashes.md: starts the PTY host, shows what runs there and ends it
+  --
   In the PTY host
+    ServedHost: holds the terminals for the Dreys that come and go
     HostCore: runs the shells and holds back floods of output
 below: Plugin host: connects the two parts and the core | Vault layer: names the folders a shell may use | Shells: programs on this computer

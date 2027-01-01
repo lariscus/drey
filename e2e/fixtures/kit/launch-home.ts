@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { meetHost } from '../../../plugins/terminal/main/service-host/host-link';
+import { partFolderIn, readHostRecord } from '../../../plugins/terminal/main/service-host/host-record';
 import { alive, commandLineOf, isEngineCommandLine } from '../engine-sweep';
 
 /** The home this worker started with: the real one, never handed to the app. */
@@ -59,5 +61,16 @@ export async function stopEngineOf(home: string, stopped: Set<number> = new Set(
     } catch {
       // no service was started, or it is already gone
     }
+  }
+}
+
+/** Ends the host of the terminals that outlive Drey, which a launch under `home` left: a killed service ends nothing. */
+export async function stopTerminalsOf(home: string): Promise<void> {
+  const record = await readHostRecord(partFolderIn(path.join(home, '.drey-engine')));
+  const link = record === null ? null : await meetHost(record, { role: 'service' });
+  if (link !== null) {
+    const ended = new Promise<void>((resolve) => link.onClose(() => resolve()));
+    link.send({ type: 'shutdown' });
+    await ended;
   }
 }

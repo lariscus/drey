@@ -1,5 +1,5 @@
 import { APP_RULES, judgeChildren, type ProcessInfo, type RecordedShell } from './leftover-shells';
-import type { SpawnedShell } from './pty-host-client';
+import type { SpawnedShell } from './host-connection';
 
 export interface LostShellPorts {
   alive(pid: number): boolean;

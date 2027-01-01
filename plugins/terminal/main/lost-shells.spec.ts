@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProcessInfo, RecordedShell } from './leftover-shells';
 import { LostShells, withDescendants, type LostShellPorts } from './lost-shells';
-import type { SpawnedShell } from './pty-host-client';
+import type { SpawnedShell } from './host-connection';
 
 const T = 1_700_000_000_000;
 const HOST = 50;

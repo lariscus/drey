@@ -99,7 +99,7 @@ function harness(treeEnd: () => Promise<void> = async () => undefined, jobFor: (
     },
   });
   const kept = new KeptTerminals({ registry, host, runs });
-  const page = new LeavingPage({ registry, end: ends, kept, workspace: async () => null });
+  const page = new LeavingPage({ registry, end: ends, kept, workspace: async () => null, outlives: () => false, unseen: () => false, remember: () => undefined });
   const service = new TerminalService({
     host,
     registry,
@@ -362,14 +362,5 @@ describe('CommandRuns (req-988)', () => {
     expect(h.runs.isLive('shell-1')).toBe(false);
     h.service.hostExit('run-1', 0);
     expect(h.runs.isLive('run-1')).toBe(false);
-  });
-
-  it('ends a run whole, and only the PTY of a shell, when the page is loaded anew', async () => {
-    const h = harness();
-    await h.runs.run(REQUEST, h.events);
-    h.registry.add('shell-1', 7, 'pwsh');
-    h.registry.started('shell-1', 88);
-    await h.page.left(7, false);
-    expect(h.host.order).toEqual(['pty:shell-1', 'tree:4242', 'pty:run-1']);
   });
 });

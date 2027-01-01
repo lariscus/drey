@@ -4,31 +4,38 @@ A server runs in a terminal. You quit Drey, or a part of it crashes, or somebody
 
 ## The idea
 
-No shell shall outlive Drey, and none shall run where you can never see or end it again. In a normal end this is a matter of order: ask first, then end the programs, then the shells.
+The server goes on, unless you end it. But no shell shall run where you can never see or end it again. The PTY host, the process with the shells, therefore belongs to [Drey Service](../../../drey-service/README.md): it outlives Drey, and the service shows what runs in it. When you quit, the one question about the service decides about the terminals too.
 
-It is harder when nobody is left to do it. If Drey is killed, none of its code runs any more. So while it runs, Drey writes down which shells it has started. The next Drey reads this and looks for shells that were left over.
+That leaves one gap. If the PTY host itself is gone, nobody can end its shells in order. So while it runs, Drey writes down on Windows which shells there are. The next Drey reads this and looks for shells that were left over.
 
 Here lies a danger, and it explains the caution of this part. **A process id says very little.** Windows gives a free number to the next program. The shell from yesterday had the number 4711, and today 4711 may be your editor. Whoever ends "4711" from a list will one day end the wrong program. So Drey ends a process only if several things prove that it is the shell from the record. If one is missing, it leaves it alone. Rather a forgotten shell than a killed editor.
 
 | What happens | What you see | What becomes of the programs |
 |---|---|---|
-| You quit Drey | A question, if something is running | They end with Drey |
-| A window closes | The same question, if it is the main window | They end |
+| You quit Drey, or close its window | A question about Drey Service, if something is running | They end with the service. If you keep it, they go on and come back at the next start |
 | You turn on Zen mode, or move the panel to another dock | The terminals are hidden, or appear in the other dock | They run on |
 | You switch the workspace | The terminals of the other workspace. No question | They run on, and their tabs are back when you return |
-| The page of the window is loaded anew, or crashes | New shells, without a question | What runs in the terminal ends. On Windows a window opened from it stays |
+| The page of the window is loaded anew, or crashes | The same terminals, with what they printed | They run on |
 | The PTY host crashes | All panes show their end. Your notes are not affected | On Windows they run on until Drey quits. Elsewhere they end at once |
-| Drey is killed or crashes | Drey is gone | Many shells end by themselves. On Windows the next start ends what is left, except a shell in which a program is still running |
+| Drey is killed or crashes | Drey is gone, its service stays. The next start shows the same terminals | They run on |
+| Drey is updated | The same terminals in the new version | They run on |
+| You end Drey Service | All panes show their end | They end |
+| The computer is restarted | New shells in the same tabs | They end with Windows |
+
+This is the normal case. If Drey Service is switched off or could not start the host, the PTY host is a child of Drey. Then closing the window, a quit and a crash end the terminals, and only a switch of the workspace and a page that is loaded anew leave them running.
 
 ## Who takes part
 
 | Component | Decides | Does not decide |
 |---|---|---|
-| `createQuitGuard` | whether you are asked before Drey quits | |
-| `KeptTerminals` | which terminals go on for a workspace that is not in front, and who takes them back | whether a program may start |
+| `QuitWork` | what the question at the quit says about the terminals, and that they end when you say so | whether the service ends |
+| `createQuitGuard` | whether you are asked before Drey quits, for terminals that end with Drey | |
+| `TerminalPart`, in Drey Service | when the PTY host starts and ends, and that the service stays while a terminal waits for a Drey | who may use a terminal |
+| `ServedHost`, in the PTY host | which Drey gets which terminals, and what of their output is kept | |
+| `KeptTerminals` | which terminals go on while no page shows them, and who takes them back | whether a program may start |
 | `RunningPrograms` | in how many terminals something runs that would end with them: the number in every question | whether you are asked |
 | `WindowWatch` | that the page which started shells is gone: closed, crashed or loaded anew | what is ended then |
-| `LeavingPage` | why a page went: for another workspace, which keeps its terminals; with its window, which ends everything started from them; or for no reason you gave, which only hangs up | |
+| `LeavingPage` | what a page that is gone leaves: its terminals wait for the next one; only a closed window ends its own, when they cannot outlive Drey | |
 | `CommandRuns` | ends the commands of other plugins with everything they started | |
 | `RunJob` | which processes belong to a command, also after its end (Windows, `job-source.ts`) | whether they are ended |
 | `RunLeftovers` | which programs an ended command left running, and when the last one is gone | whether they are ended |
@@ -47,35 +54,69 @@ The order of all this at a quit is wired in the plugin's `main/index.ts`. The qu
 sequenceDiagram
     actor Y as You
     participant D as Drey (core)
-    participant G as createQuitGuard
-    participant R as CommandRuns
-    participant H as PtyHostClient
-    participant L as LostShells and record
+    participant G as serviceQuitGuard (core)
+    participant Q as QuitWork
+    participant H as PTY host
+    participant S as Drey Service
     Y->>D: close the main window
     D->>Y: unsaved notes? save, discard, cancel
     D->>G: may I quit?
-    G->>G: does something started from a terminal run?
-    G->>Y: "Quit Drey and end the programs started from the terminal?"
+    G->>Q: what runs in the terminals?
+    G->>Y: "A program is running in the terminal." Keep Drey Service running?
     alt Cancel
         G-->>D: no, Drey stays open
-    else Quit
-        D->>R: end the commands with all they started
-        D->>H: end the PTY host and its shells
-        D->>L: end shells of a crashed host, close the record
+    else No (chosen already)
+        G->>Q: end your work
+        Q->>H: end each terminal with all it started
+        G->>S: leave
+    else Yes
+        G-->>D: quit, the terminals go on
     end
+    D->>D: end shells of a crashed host, close the record
 ```
 
 *First your notes, then your programs. Nothing is ended before you have answered.*
 
-**The question** comes once, with the number of terminals something was started from that still runs (`RunningPrograms`). A terminal in which only the shell waits does not count. A program on the terminal's console counts, and on Windows also one with a window of its own, such as an editor started from the shell, because it ends too. The console does not know such a window, so Drey looks once at what the idle shells started, for all of them together and ten seconds at most. If that fails, they count: a question too many costs less than lost text. A terminal whose console cannot be asked does not count by its console. Commands of other plugins always count. What an ended command left running is named in the same question. The setting for the question on closing applies here as well. If it is off, terminals and running commands end without a question, but what ended commands left stays: nobody was asked, and nothing else would tell that it ends.
+**The question** is the one of [Drey Service](../../../drey-service/leaving-and-handing-over.md#you-close-drey), together with what other parts have to say. It comes once, with the number of terminals something was started from that still runs (`RunningPrograms`). A terminal in which only the shell waits does not count. A program on the terminal's console counts, and on Windows also one with a window of its own, such as an editor started from the shell, because it ends too. The console does not know such a window, so Drey looks once at what the idle shells started, for all of them together and ten seconds at most. If that fails, they count: a question too many costs less than lost text. A terminal whose console cannot be asked does not count by its console. Commands of other plugins always count. What an ended command left running is named in the same question. The setting for the question on closing applies here as well. If it is off, terminals and running commands end without a question, but what ended commands left stays: nobody was asked, and nothing else would tell that it ends.
+
+**Without the service's host** the plugin asks by itself, "Quit Drey and end the programs started from the terminal?", and Drey ends the commands, the PTY host and its shells, in this order.
 
 **The order matters.** A command may have opened a window of its own. This one does not hang on the terminal and would survive its end. So the whole family of processes is ended first, as long as the family can still be found. If Windows does not manage it, ten seconds at most when you close a terminal, the terminal ends anyway and the log says why.
 
-**On Windows Drey waits** until the shells are gone, five seconds at most. What it could not reach stays in the record, and the next start takes care of it. The step before, ending the commands of other plugins and what they left, has six seconds for all of them together, and five more for each command whose helper is missing or gone.
+**On Windows such a Drey waits** until the shells are gone, five seconds at most. What it could not reach stays in the record, and the next start takes care of it. The step before, ending the commands of other plugins and what they left, has six seconds for all of them together, and five more for each command whose helper is missing or gone.
 
 **On macOS and Linux Drey does not wait.** The PTY host gets the message and ends its shells itself. It takes up to three seconds for that, but if Drey is gone earlier, the PTY host ends too.
 
-**A window that closes** ends its own sessions only, each with all it started. If one of its shells is just being started, it ends as soon as the PTY host has it.
+## A terminal outlives Drey
+
+```mermaid
+sequenceDiagram
+    participant D as Drey
+    participant S as Drey Service
+    participant H as PTY host
+    participant N as The next Drey
+    D->>S: start, for the first terminal
+    S->>H: start, with a random key
+    S->>S: note address and key (HostRecord)
+    D->>H: connect with the key, start shells
+    D->>H: the layout of the tabs, at every change
+    Note over D: killed, or closed by an update
+    H->>H: keep the newest output, hold nobody up
+    S->>S: a terminal runs, so stay
+    N->>H: connect with the key from the note
+    H-->>N: the terminals, what they printed, the layout
+    N->>N: the panel puts up the same tabs
+```
+
+*The service starts the host and keeps it in sight. Keys and output pass it by, so it can be replaced meanwhile.*
+
+**What comes back:** each terminal in its tab, with its folder, the newest 512 K characters, and the exit code if it ended meanwhile. The pane gives the terminal its own size. Output of before that is gone.
+
+**Who gets in:** the host listens on a named pipe with a random name, on Linux on a socket in a folder that only this user may enter. Only who says the key first is let in. A Drey gets the terminals of its own data folder and no others. There is no port and no way for the phone. A program with the rights of the user could read the key, but it could start a shell anyway.
+
+**Over an update** the host keeps its files, because on Windows it runs from the [copies of Drey Service](../../../drey-service/starting-and-finding.md#the-folder-the-service-runs-from). If they cannot be kept, no such host is used.
+
+**When the service ends for good,** by your answer at the quit, in its window or with *End terminals* in the menu of its icon, `TerminalPart` ends the host with everything started from the shells. If the service was killed, the host waits ten minutes for a service or a Drey. Then it ends its shells and itself, because nothing shows them any more.
 
 ## What a command leaves running
 
@@ -110,18 +151,18 @@ If the window closes or its page loads anew, what an ended command left stays, a
 
 ## The panel disappears, but the window stays
 
-The panel is only a view of its shells. If you close it with its icon, fold it or turn on Zen mode, it is hidden and the shells go on. If you move it to another dock, it is taken out of the page and drawn again at the new place, with the same shells. They end only when you close their pane, when the plugin is switched off, or when the page of the window goes for another reason than a switch.
+The panel is only a view of its shells. If you close it with its icon, fold it or turn on Zen mode, it is hidden and the shells go on. If you move it to another dock, it is taken out of the page and drawn again at the new place, with the same shells. They end only when you close their pane or when you end them with Drey Service.
 
 **Switching the workspace loads the page again.** No pane of the new page belongs to the old shells. Still they go on, because switching is only looking elsewhere:
 
-1. The plugin is registered with the core as a leave guard (`LeaveGuardService`). It asks you nothing. It tells the main process which tabs and panes there are and which terminal each one shows.
+1. At every change the panel tells the main process which tabs and panes there are and which terminal each one shows (`LayoutTeller`), and once more before the switch: for that the plugin is registered with the core as a leave guard (`LeaveGuardService`). It asks you nothing.
 2. The page loads anew, and `WindowWatch` reports that the old one is gone.
-3. `LeavingPage` takes the sessions the old page left. Another workspace is open now, so it gives them to `KeptTerminals`, commands of other plugins included. From here on the main process confirms their output, so they do not stand still, and keeps the last 512 K characters of each. What the new page starts meanwhile is not among them, because `SessionRegistry` counts the pages of a window. A start that was still waiting for its folder check compares this count and gives up.
+3. `LeavingPage` takes the sessions the old page left and gives them to `KeptTerminals`, commands of other plugins included. From here on the main process confirms their output, so they do not stand still, and keeps the last 512 K characters of each. What the new page starts meanwhile is not among them, because `SessionRegistry` counts the pages of a window. A start that was still waiting for its folder check compares this count and gives up.
 4. You return, and the panel asks what is there. Each pane takes its terminal back with what it printed. One that ended meanwhile shows its end. A command of another plugin gets a tab of its own.
 
-The terminals you do not see are not forgotten: quitting Drey counts them in its question, and closing the window ends them. If you remove their workspace from the list, they come to the panel of the open one.
+The terminals you do not see are not forgotten: quitting Drey counts them in its question, and they end with the others. If you remove their workspace from the list, they come to the panel of the open one.
 
-A page that is only loaded anew, or that crashes, asks nobody. Its shells and what runs on their consoles end, because no pane shows them any more, and so do commands of other plugins. But a window you opened from a shell stays, with the text you have in it.
+A page that is only loaded anew, or that crashes, goes the same way. The next page takes its terminals back at once. Two kinds do not come back: a shell you closed that is still ending, and one that was still starting. The second ends, because no pane had it yet, and its pane gets another one.
 
 ## The PTY host crashes
 
@@ -143,9 +184,9 @@ All sessions are reported as ended, so each pane shows its end and **Restart**. 
 
 The shells themselves may have survived. On Windows Drey does not end them at once. You may have a server in there, and it is not to blame. They are ended when Drey quits, after the same proof as below. The question before quitting does not count what runs in them, because nobody can ask their terminal any more. On macOS and Linux they could not be recognized later, so they are ended right away.
 
-## Drey is killed
+## The PTY host is gone with its Drey
 
-While Drey runs on Windows, `InstanceShellRecord` keeps a file for this Drey: for each shell its process id, the PTY host it hangs on, the program, the times before and after the start, and which computer and which start of Windows this was.
+A Drey that had to run the PTY host itself takes it along when it is killed, and some shells may stay. While Drey runs on Windows, `InstanceShellRecord` keeps a file for this Drey: for each shell its process id, the PTY host it hangs on, the program, the times before and after the start, and which computer and which start of Windows this was.
 
 **Three seconds after the window of the next Drey appears**, `sweepEarlierDreys` looks into the folder. Starting Drey does not wait for it.
 
@@ -163,7 +204,7 @@ flowchart TB
 
 *Only one of the five ways ends a process.*
 
-**The proof:** the PTY host is dead, the process names it as its parent, it was created between Drey's request and the answer, give or take a second, and it is the program from the record or the console window that belongs to it.
+**The proof:** the PTY host is dead (one of Drey Service that still runs keeps its shells, and the next Drey takes them back), the process names it as its parent, it was created between Drey's request and the answer, give or take a second, and it is the program from the record or the console window that belongs to it.
 
 **Two Dreys side by side** do not disturb each other, because each uses only the records of dead ones.
 
@@ -177,6 +218,7 @@ On macOS and Linux there is no record and no sweep.
 
 | Where | What | Read by |
 |---|---|---|
+| `parts/terminal/host.json` in the home of Drey Service (`HostRecord`) | process id, address, key and files of the PTY host, removed when it ends | Drey and the next service |
 | `plugins/terminal/shells/<process id>-<random id>.jsonl` in the user data folder | the running shells of one Drey, written anew with each start and end of a shell, removed with the last one | the next Drey |
 | Drey's log | which leftover was ended, which was left and why | you |
 
@@ -190,6 +232,8 @@ On macOS and Linux there is no record and no sweep.
 | **End what a command left only through an open handle.** | A number that was given out again belongs to somebody else. | `run-job.process.spec.ts` |
 | **A crash of the PTY host must reach every session.** | A pane would look alive and swallow your keys. | `pty-host-client.spec.ts` |
 | **A switch of the workspace ends nothing and loses no output.** | A build would die because you looked at another project. | `leaving-page.spec.ts`, `kept-terminals.spec.ts` |
+| **The output of a terminal does not go through the service.** | Each new version of the service would break off the terminals. | `terminal-update.process.spec.ts` |
+| **A host that nobody can reach ends itself.** | Shells would run that you can neither see nor end. | `host-server.spec.ts` |
 | **Taking the panel out of the page ends nothing.** Only `dispose` of the panel does. | A running program would end because you moved a panel. | `terminal-panel.spec.ts` |
 | **Ask `pageOf` again after each wait before a shell is started.** | A shell would come up for a page that is gone, and nobody could end it. | `terminal-service.spec.ts`; `command-runs.spec.ts` for a run |
 | **After the second crash, stop trying.** | Drey would start and crash in a circle. | `pty-host-client.spec.ts` |
@@ -206,4 +250,5 @@ On macOS and Linux there is no record and no sweep.
 ## Architecture decisions
 
 - [A process of its own, and who may decide what runs](../../../../../09_architecture_decisions/0122-terminal-plugin-node-pty-pty-host-and-shell-trust-boundary.md)
+- [Terminals run in a host of Drey Service and outlive Drey](../../../../../09_architecture_decisions/0230-terminals-run-in-a-host-of-drey-service-and-outlive-drey.md) (proposed)
 - [A command of a plugin is a terminal session](../../../../../09_architecture_decisions/0137-a-command-a-plugin-runs-is-a-terminal-session.md)

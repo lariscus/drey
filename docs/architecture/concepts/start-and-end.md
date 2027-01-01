@@ -86,7 +86,7 @@ Drey keeps no index of your notes on disk. So none can be out of date after a cr
 
 ### What does not belong to Drey's start
 
-**Drey Service** is a program of its own. When a plugin asks for it, today only Crew, `DreyService` waits until all plugins are active and then looks for a running service or starts one. Nobody waits for that ([How Drey and the service find each other](../building-blocks/drey-service/starting-and-finding.md)). **External tool servers** are started in the background when the settings name some.
+**Drey Service** is a program of its own. When a plugin asks for it, today Crew or the Terminal, `DreyService` waits until all plugins are active and then looks for a running service or starts one. Nobody waits for that ([How Drey and the service find each other](../building-blocks/drey-service/starting-and-finding.md)). **External tool servers** are started in the background when the settings name some.
 
 ## The end
 

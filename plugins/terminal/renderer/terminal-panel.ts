@@ -14,7 +14,7 @@ import { PanelHeader } from './panel-header';
 import { PanelStatus } from './panel-status';
 import { watchOwner } from './owner-watch';
 import { openMoreMenu, openPaneMenu, profileMenuEntries } from './panel-menus';
-import { layoutToKeep, restoreKept, type PaneStart } from './kept-tabs';
+import { LayoutTeller, layoutToKeep, restoreKept, type PaneStart } from './kept-tabs';
 import { restoreTabs, SessionKeeper } from './session-keeper';
 import { SessionRouter } from './session-router';
 import { TerminalTabs, type PaneState } from './tab-model';
@@ -43,6 +43,7 @@ export class TerminalPanel {
   private readonly tabs = new TerminalTabs();
   private readonly sessions = new Map<string, PaneSession>();
   private readonly keeper: SessionKeeper;
+  private readonly layout = new LayoutTeller((layout) => this.api.backend.invoke('layout', layout));
   private body: PanelBody | null = null;
   private readonly status: PanelStatus;
   private hasFocus = false;
@@ -111,9 +112,13 @@ export class TerminalPanel {
     };
   }
 
-  /** The window is about to start over on another workspace: main keeps the terminals and how they stood. */
-  async handOver(): Promise<void> {
-    await this.api.backend.invoke('leaving', layoutToKeep(this.tabs, (id) => this.sessions.get(id)?.liveSession ?? null));
+  /** The window is about to start over on another workspace: main has to know how the terminals stand before. */
+  handOver(): Promise<void> {
+    return this.layout.say(this.placed(), true);
+  }
+
+  private placed(): SavedSession {
+    return layoutToKeep(this.tabs, (id) => this.sessions.get(id)?.liveSession ?? null);
   }
 
   /** The plugin goes: every shell ends. */
@@ -367,6 +372,7 @@ export class TerminalPanel {
     this.body?.draw(this.tabs, (id) => this.sessions.get(id));
     this.drawStatus();
     this.keeper.save(this.tabs);
+    void this.layout.say(this.placed()).catch(() => undefined); // the next change tells it again
     requestAnimationFrame(() => {
       for (const pane of active === null ? [] : this.tabs.panesOf(active)) {
         this.sessions.get(pane.id)?.fit();

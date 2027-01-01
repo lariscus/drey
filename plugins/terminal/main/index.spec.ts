@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandRunner, MainPluginContext } from '../../../shared/plugin-api';
-import type { HostConnection } from './pty-host-client';
+import type { HostConnection } from './host-connection';
 import type { RunJob } from './run-job/run-job';
 
 /** What a quit does with what an ended command left, through the plugin's own wiring: the guard, the answer, the end. */
@@ -22,7 +22,7 @@ vi.mock('./run-job/run-job', () => ({
 }));
 vi.mock('./utility-host-launcher', () => ({
   UtilityHostLauncher: class {
-    start(): HostConnection {
+    async start(): Promise<HostConnection> {
       let hear: (message: unknown) => void = () => undefined;
       fakes.toHost = (message) => hear(message);
       return {
@@ -62,6 +62,7 @@ async function terminal(confirmClose: boolean, answer: number, workspaces?: () =
     config: { get: async (key: string) => (key.toLowerCase().includes('close') ? confirmClose : undefined) },
     vault: { listVaults: async () => [], listWorkspaces: async () => workspaces?.() ?? [] },
     i18n: { t: (key: string, values?: object) => `${key} ${JSON.stringify(values ?? {})}` },
+    service: { register: () => ({ home: root, start: async () => 'nothing' }) },
     log: () => undefined,
   } as unknown as MainPluginContext;
   await (await import('./index')).default.activate(ctx);
@@ -80,7 +81,7 @@ describe('the terminals of a project that was removed', () => {
   ] as const)('that is the notes folder ($notes) come back to the open project: $back', async ({ notes, back }) => {
     let front = 'a';
     const { call, runId } = await terminal(true, 0, () => [{ id: 'a', active: front === 'a', notes }, { id: 'b', active: front === 'b' }]);
-    await call('leaving', { tabs: [], active: 0 });
+    await call('layout', { tabs: [], active: 0 });
     front = 'b';
     fakes.leave();
     expect(await call('kept', undefined)).toMatchObject({ sessions: back === 1 ? [runId] : [], elsewhere: back === 0 });

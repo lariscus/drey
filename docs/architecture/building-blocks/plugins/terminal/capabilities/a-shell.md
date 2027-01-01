@@ -4,7 +4,7 @@ You press **New terminal**. What has to happen until you see a prompt, how does 
 
 ## The idea
 
-Three processes work together, and each knows only what it needs. The **window** draws and passes on your keys. The **main process** decides what may run. The **PTY host** runs it.
+Three processes work together, and each knows only what it needs. The **window** draws and passes on your keys. The **main process** decides what may run. The **PTY host** runs it. It is a process of Drey Service, so the shell goes on when Drey is gone.
 
 The most interesting part is the output. Suppose you print a log file of a gigabyte by mistake. The shell delivers faster than any screen can draw. If all of it were sent on, it would pile up in the window until Drey stops responding. So the window confirms what it has processed. If too much is unconfirmed, the PTY host stops reading. The program then waits with its next line, just as it would in a slow terminal, and Drey stays quick. Ctrl+C works all the time.
 
@@ -68,7 +68,7 @@ sequenceDiagram
     end
 ```
 
-*The first terminal starts the PTY host. Without a terminal there is none.*
+*The first terminal starts the PTY host, and Drey Service before it if that does not run. Without a terminal there is none.*
 
 **1. The pane is built first**, because the shell wants to know its size from the beginning. The part of the core that draws terminals (`createXtermTerminal`) is loaded with the first one.
 
@@ -78,7 +78,7 @@ sequenceDiagram
 
 **4. The variables** (`shellEnvironment`). The shell gets your environment without the variables that belong to Drey. A Drey that you start from the terminal would otherwise take itself for a part of the running one. The variable with which Drey keeps Windows from starting a program out of an opened folder goes too: in your shell `gradlew` is found in the current folder as usual.
 
-**5. The PTY host** is started by `UtilityHostLauncher`, if it does not run yet. It starts the shell and answers with its process id. The first output can be faster than this answer. `SessionRouter` keeps it until the pane knows its session.
+**5. The PTY host** is started by Drey Service, if it does not run yet: `ServiceTerminals` asks for it and connects to it. If the service cannot give one within 20 seconds, `UtilityHostLauncher` starts a host of Drey's own. The host starts the shell and answers with its process id. The first output can be faster than this answer. `SessionRouter` keeps it until the pane knows its session.
 
 **If it fails**, the pane says why in one sentence: the shell was not found, the folder is not there or not allowed, the module for terminals did not load, the PTY host stopped, or the plugin was switched on and Drey has not been started again since. **Restart** tries again.
 
@@ -108,7 +108,7 @@ The main process passes the pieces on and does not look inside. It stays free fo
 
 The limit applies to each session. A flood in one terminal does not slow down the others.
 
-A command of another plugin has no pane that could confirm, and neither has a terminal of a workspace that is not in front. There the main process itself confirms each piece as soon as it arrives. The other plugin can therefore never slow the command down, and nothing keeps a flood of output away from it.
+A command of another plugin has no pane that could confirm, and neither has a terminal of a workspace that is not in front. There the main process itself confirms each piece as soon as it arrives. While no Drey is connected, the PTY host does it (`ServedHost`). The other plugin can therefore never slow the command down, and nothing keeps a flood of output away from it.
 
 ## Pasting, the clipboard and links
 
@@ -116,7 +116,7 @@ What a program prints is not trusted. A log file or a server at the other end of
 
 **A paste** goes through one place, whichever way it was made (`TerminalClipboard` in the core), and that place asks the plugin (`mayPaste`). Many shells mark a paste as one block and wait for your Enter. Such a shell gets the text whole. In others, such as cmd, each line break is an Enter. There you see the lines and confirm them, and a text with characters that cannot be seen is refused. A control character is refused everywhere, because it could end the mark of the block early. The limit: a program says itself that it takes blocks, and so can anything that is printed. After that the lines are not shown, and in a shell that does not know the mark they run.
 
-**The clipboard.** A program may ask the terminal to write to the clipboard. `ClipboardAsk` shows the text and asks once per shell; the settings can allow or forbid it for all. Old output that is drawn again after a switch of the workspace writes nothing, and neither does what an ended shell still prints. The system takes nothing from a window in the background; then the card offers the text to copy. A program that asks what is on the clipboard gets no answer.
+**The clipboard.** A program may ask the terminal to write to the clipboard. `ClipboardAsk` shows the text and asks once per shell; the settings can allow or forbid it for all. Old output that is drawn again when a pane takes its terminal back writes nothing, and neither does what an ended shell still prints. The system takes nothing from a window in the background; then the card offers the text to copy. A program that asks what is on the clipboard gets no answer.
 
 **A link** a program made can carry any text. So its real target shows at the pointer, with the host first. Only `http` and `https` open, with Ctrl and a click.
 

@@ -1,4 +1,4 @@
-import type { KeptTerminalsResult, TerminalProfile } from '../shared/protocol';
+import { KEPT_NOTHING, type KeptTerminalsResult, type TerminalProfile } from '../shared/protocol';
 import { readSession, savePane, savedLeaves, type SavedSession } from './session-state';
 import type { PaneState, TerminalTabs } from './tab-model';
 
@@ -8,7 +8,7 @@ export interface PaneStart {
   readonly sessionId?: string | undefined;
 }
 
-/** The panel's tabs as they stand, each pane with the terminal it shows: what a switch of the workspace leaves behind (ADR-0149). */
+/** The panel's tabs as they stand, each pane with the terminal it shows. */
 export function layoutToKeep(tabs: TerminalTabs, sessionOf: (paneId: string) => string | null): SavedSession {
   const active = tabs.tabs.findIndex((tab) => tab === tabs.activeTab);
   const saved = tabs.tabs.flatMap(
@@ -20,6 +20,22 @@ export function layoutToKeep(tabs: TerminalTabs, sessionOf: (paneId: string) => 
       }) ?? [],
   );
   return { tabs: saved, active: Math.max(0, active) };
+}
+
+/** Tells main the layout when it changed: nobody can ask a page that crashed. */
+export class LayoutTeller {
+  private told = JSON.stringify(KEPT_NOTHING);
+
+  constructor(private readonly tell: (layout: SavedSession) => Promise<unknown>) {}
+
+  /** `again`: also what main knows, for an answer that it has it. */
+  async say(layout: SavedSession, again = false): Promise<void> {
+    const text = JSON.stringify(layout);
+    if (again || text !== this.told) {
+      this.told = text;
+      await this.tell(layout);
+    }
+  }
 }
 
 /** The tabs of the terminals that ran on, as they were; one that stands in no tab (a command of another plugin) gets its own. */

@@ -20,7 +20,7 @@ Some work takes longer than somebody wants to keep a window open. If each plugin
 | Background mode | the switch that lets the service outlive Drey. It is off until the owner switches it on |
 | Handover | an older service passes its work to a new one that takes its place |
 
-Today Crew, the plugin for coding agents, brings the only part. That is a fact and not a rule.
+Today two plugins bring a part: Crew, the plugin for coding agents, and the [Terminal](../plugins/terminal/README.md). That is a fact and not a rule.
 
 ## Context and scope
 
@@ -50,7 +50,7 @@ Today Crew, the plugin for coding agents, brings the only part. That is a fact a
 
 **Drey starts the service, a plugin never does.** A plugin asks for a start. One start then serves the parts of all plugins, and nobody has to agree with anybody.
 
-**Without a part there is no service.** Drey starts none, and Settings has no page *Drey Service*. A service that can load none of its parts leaves again.
+**Without a part there is no service.** Drey starts none, and Settings has no page *Drey Service*. A part that is not needed yet does not start it either: the one of the Terminal asks for it with the first terminal. A service that can load none of its parts leaves again.
 
 ## Building block view
 
@@ -92,7 +92,7 @@ A home from before this note belongs to the part that knows settings lying there
 
 ### `ServiceRuntime` and `RuntimeCleaning`: the service's own folder
 
-An installed Drey on Windows does not start the service from its own folder, because the installer of an update ends every program there and replaces the files. `ServiceRuntime`, in Drey, copies what the service needs into `runtime` in the home of the service, and the start uses the copies. `RuntimeCleaning`, in the service, removes the versions nobody uses any more. [What is written where](starting-and-finding.md#the-folder-the-service-runs-from) shows the folder. On Linux and in a checkout the service runs from Drey's files.
+An installed Drey on Windows does not start the service from its own folder, because the installer of an update ends every program there and replaces the files. `ServiceRuntime`, in Drey, copies what the service needs into `runtime` in the home of the service, and the start uses the copies. A part that comes with Drey is copied too, with the native packages it names. `RuntimeCleaning`, in the service, removes the versions nobody uses any more. [What is written where](starting-and-finding.md#the-folder-the-service-runs-from) shows the folder. On Linux and in a checkout the service runs from Drey's files.
 
 ### `WindowProcesses`: icon and window
 

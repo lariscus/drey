@@ -1,7 +1,7 @@
 import { utilityProcess } from 'electron';
 import path from 'node:path';
 import type { HostCommand } from './pty-host/host-messages';
-import type { HostConnection, HostLauncher } from './pty-host-client';
+import type { HostConnection, HostLauncher } from './host-connection';
 
 /**
  * Starts the PTY host as an Electron `utilityProcess` (ADR-0122) — a Node
@@ -13,7 +13,7 @@ import type { HostConnection, HostLauncher } from './pty-host-client';
 export class UtilityHostLauncher implements HostLauncher {
   constructor(private readonly log: (message: string) => void = () => undefined) {}
 
-  start(): HostConnection {
+  start(): Promise<HostConnection> {
     const child = utilityProcess.fork(path.join(__dirname, 'pty-host', 'host-entry.js'), [], {
       serviceName: 'Drey terminal host',
       stdio: ['ignore', 'ignore', 'pipe'],
@@ -24,7 +24,7 @@ export class UtilityHostLauncher implements HostLauncher {
         this.log(`terminal host: ${text}`);
       }
     });
-    return {
+    return Promise.resolve({
       get pid(): number | undefined {
         return child.pid;
       },
@@ -32,6 +32,6 @@ export class UtilityHostLauncher implements HostLauncher {
       onMessage: (listener) => void child.on('message', listener),
       onExit: (listener) => void child.on('exit', listener),
       kill: () => void child.kill(),
-    };
+    });
   }
 }

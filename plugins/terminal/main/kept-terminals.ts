@@ -14,11 +14,17 @@ export interface KeptTerminalsDeps {
 
 /** The terminals of one workspace a window left. */
 interface Kept {
-  readonly windowId: number;
+  windowId: number;
   readonly workspace: string | null;
   layout: KeptLayout;
   /** Each terminal, with its exit code once it ended meanwhile. */
   readonly sessions: Map<string, number | null>;
+}
+
+/** How the terminals of a workspace stood in their panel. */
+export interface PlacedLayout {
+  readonly workspace: string | null;
+  readonly layout: KeptLayout;
 }
 
 /**
@@ -132,6 +138,23 @@ export class KeptTerminals {
       this.release(sessionId);
     }
     return true;
+  }
+
+  /** A terminal found again after Drey ended: it stands in the entry it was parked in, with what it printed so far. */
+  printed(sessionId: string, replay: string, exitCode: number | undefined): void {
+    this.history.add(sessionId, replay);
+    if (exitCode !== undefined) {
+      this.entryOf(sessionId)?.sessions.set(sessionId, exitCode);
+    }
+  }
+
+  layouts(): readonly PlacedLayout[] {
+    return this.entries.map(({ workspace, layout }) => ({ workspace, layout }));
+  }
+
+  /** Every terminal kept for a window waits for another one now. */
+  moveTo(from: number, to: number): void {
+    this.entries.filter(({ windowId }) => windowId === from).forEach((kept) => (kept.windowId = to));
   }
 
   /** The window is gone, or the plugin was switched off: nobody comes back for these. */

@@ -1,69 +1,68 @@
 import { describe, expect, it } from 'vitest';
 import type { KeptLayout } from '../shared/protocol';
-import { LeavingPage } from './leaving-page';
+import { KeptTerminals, type PlacedLayout } from './kept-terminals';
+import { LeavingPage, NO_WINDOW } from './leaving-page';
+import { SessionEnd } from './session-end';
 import { SessionRegistry } from './session-registry';
 
-const LAYOUT: KeptLayout = { tabs: [{ kind: 'leaf' }], active: 0 };
+const layoutOf = (...ids: string[]): KeptLayout => ({ tabs: ids.map((sessionId) => ({ kind: 'leaf', sessionId })), active: 0 });
 
-function harness() {
+function harness(outlives = false) {
   const registry = new SessionRegistry();
   registry.add('shell', 7, 'pwsh');
+  registry.started('shell', 11);
   registry.add('other', 8, 'pwsh');
   const ended: string[] = [];
-  const parked: unknown[] = [];
-  const held = new Set<string>();
+  const remembered: (readonly PlacedLayout[])[] = [];
   const front = { workspace: 'garden' as string | null };
-  const page = new LeavingPage({
-    registry,
-    end: { end: async (id) => void ended.push(`tree:${id}`), hangUp: async (id) => void ended.push(`hangup:${id}`) },
-    kept: { holds: (id) => held.has(id), park: (...args) => void parked.push(args), forgetWindow: () => [] },
-    workspace: async () => front.workspace,
-  });
-  return { page, ended, parked, held, front, registry };
+  const kept = new KeptTerminals({ registry, host: { ack: () => undefined, resize: () => undefined }, runs: { isHeld: () => false, adopt: () => Promise.reject(new Error('none')) as never } });
+  const end = new SessionEnd({ registry, host: { kill: (id) => void ended.push(id) }, runs: { isLive: () => false, stop: async () => undefined } });
+  const page = new LeavingPage({ registry, kept, end, unseen: (id) => registry.pidOf(id) === null, workspace: async () => front.workspace, outlives: () => outlives, remember: (layouts) => void remembered.push(layouts) });
+  const back = (windowId: number, workspace: string): readonly string[] => kept.of(windowId, workspace, ['garden', 'studio']).sessions;
+  return { page, end, ended, remembered, front, registry, kept, back };
 }
 
 describe('LeavingPage', () => {
-  it('ends everything started from the terminals of a closed window, and of that one only', async () => {
-    const { page, ended, held, registry } = harness();
+  it('ends the terminals of a closed window, those of other workspaces too, and of that window only', async () => {
+    const { page, ended, registry, kept } = harness();
     registry.add('elsewhere', 7, 'pwsh');
-    held.add('elsewhere');
+    kept.park(7, 'studio', layoutOf('elsewhere'), ['elsewhere']);
     await page.left(7, true);
-    expect(ended).toEqual(['tree:shell', 'tree:elsewhere']);
+    expect(ended.sort()).toEqual(['elsewhere', 'shell']);
   });
 
-  it('only hangs up when the page is loaded anew or crashed, and leaves the terminals of other workspaces alone', async () => {
-    const { page, ended, held, registry } = harness();
-    registry.add('elsewhere', 7, 'pwsh');
-    held.add('elsewhere');
+  it('keeps the terminals of a page that goes for the workspace it was loaded for, also of one that only crashed', async () => {
+    const { page, ended, front, back } = harness();
+    await page.tell(7, layoutOf('shell'));
     await page.left(7, false);
-    expect(ended).toEqual(['hangup:shell']);
-  });
-
-  it('ends nothing when another workspace is in front: the terminals are kept for the one left', async () => {
-    const { page, ended, parked, front } = harness();
-    await page.announce(7, LAYOUT);
+    expect(back(7, 'garden')).toEqual(['shell']);
     front.workspace = 'studio';
+    await page.tell(7, layoutOf());
     void page.left(7, false);
     await page.settled;
+    expect([back(7, 'garden'), back(7, 'studio')]).toEqual([['shell'], []]);
     expect(ended).toEqual([]);
-    expect(parked).toEqual([[7, 'garden', LAYOUT, ['shell']]]);
   });
 
-  it('hangs up when the switch did not come about, and forgets that it was announced', async () => {
-    const { page, ended, front } = harness();
-    await page.announce(7, LAYOUT);
+  it('gives the next page no shell that still ends, and none that was still starting: its pane gets another one', async () => {
+    const { page, end, ended, registry, back } = harness();
+    registry.add('starting', 7, 'pwsh');
+    registry.add('closed', 7, 'pwsh');
+    registry.started('closed', 12);
+    await end.end('closed'); // its exit is not there yet
+    await page.tell(7, layoutOf('shell'));
     await page.left(7, false);
-    front.workspace = 'studio';
-    await page.left(7, false);
-    expect(ended).toEqual(['hangup:shell', 'hangup:shell']);
+    expect([ended, back(7, 'garden')]).toEqual([['closed', 'starting'], ['shell']]);
   });
 
-  it('keeps no announcement of a window without a terminal', async () => {
-    const { page, ended, front, registry } = harness();
-    await page.announce(9, LAYOUT);
-    front.workspace = 'studio';
-    registry.add('first', 9, 'pwsh');
-    await page.left(9, false);
-    expect(ended).toEqual(['hangup:first']);
+  it('leaves terminals that outlive Drey to the next window, and remembers at every step how all of them stood', async () => {
+    const { page, ended, remembered, kept, registry, back } = harness(true);
+    await page.tell(7, layoutOf('shell'));
+    await page.left(7, true);
+    expect(ended).toEqual([]);
+    expect(remembered).toEqual([[{ workspace: 'garden', layout: layoutOf('shell') }], [{ workspace: 'garden', layout: layoutOf('shell') }]]);
+    expect([registry.ownerOf('shell'), registry.ownerOf('other')]).toEqual([NO_WINDOW, 8]);
+    kept.moveTo(NO_WINDOW, 9);
+    expect(back(9, 'garden')).toEqual(['shell']);
   });
 });

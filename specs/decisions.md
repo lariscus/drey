@@ -67,7 +67,8 @@ A rejected idea is one line here; reopening one needs the owner's word.
 
 - No xterm.js bundled into the plugin, in an iframe page or as a build exception; no node-pty in the main process, no pipes without PTY, no older prebuilt forks, no `wasm-unsafe-eval` for it.
 - No Windows job object around the terminal PTY host: a start-up sweep instead.
-- No terminal as an editor tab, no scrollback restored after a restart (tabs, panes and folders only), no copy on select.
+- No terminal as an editor tab, no old output above a new shell (only a terminal that still runs comes back with its output), no copy on select.
+- No node-pty inside the process of Drey Service, and no terminal host that Drey leaves behind by itself: the first ends with each new version of the service and can take the agents along, the second runs where nobody sees it (ADR-0230).
 - No Azure Cloud Shell profile. Nothing lets the model near a terminal's shell (a selection to the Assistant, "explain the last error", a tool that runs a command) without its own decision and ADR.
 - No generic service registry between plugins until a fourth provider appears.
 - The plugins `blender-bridge`, `blender-crew`, `model-viewer`, `browser`, `drawio`, `ocr` stay in the core: no optional folder, set or repository.

@@ -2066,10 +2066,22 @@ with hidden characters is not pasted there. The first time a program in a
 terminal wants to put something on the clipboard, Drey shows the text and asks;
 the answer holds until the shell ends. Programs can never read the clipboard.
 
-Hiding the panel or switching the workspace ends nothing. Closing a tab or Drey
-asks first if a program still runs. At the next start your terminals come back in
-their folders with new shells; their old output is gone. Settings → *Terminal*
-holds your own profiles, the font, the cursor, and these questions.
+Hiding the panel or switching the workspace ends nothing. Closing a tab asks first
+if a program still runs.
+
+Your terminals go on when Drey crashes or is updated, with everything that runs in
+them. The next start shows them again in their tabs, with what they printed last.
+They run in Drey Service: its window lists them while Drey is closed, and the menu
+of its icon next to the clock has *End terminals*.
+
+If a program runs in a terminal when you close Drey, Drey asks whether Drey Service
+should keep running. *No* ends the terminals, *Yes, keep running* leaves them for the
+next start. Terminals that have ended come back at the next start in their folders
+with new shells, without their old output. So do all of them after a restart of the
+computer.
+
+Settings → *Terminal* holds your own profiles, the font, the cursor, and these
+questions.
 
 ### Web browser
 
@@ -2392,8 +2404,8 @@ to the model you chose, as if you had typed it.
   as it is.
 - If a plugin you installed would not run with the new version, the update message
   names it before you download.
-- On Windows, what runs in Drey Service, such as agents, goes on during the installation when the
-  new version does not change the service. Otherwise it pauses and goes on after it. If that is not
+- On Windows, what runs in Drey Service, such as agents and terminals, goes on during the installation when the
+  new version does not change the service. Otherwise agents pause and go on after it. If that is not
   possible at the moment, Drey says why and you choose: *Wait*, *Install anyway* or *Cancel*.
 - **Skip this version** in the update message keeps it quiet until the next one.
 - The **portable** Windows file and the Linux **.deb** package do not update

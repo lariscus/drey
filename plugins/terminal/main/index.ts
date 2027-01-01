@@ -9,7 +9,7 @@ import {
   parseAck,
   parseAdopt,
   parseClosing,
-  parseLeaving,
+  parseLayout,
   parseLocate,
   parseResize,
   parseSession,
@@ -32,12 +32,14 @@ import { familyOf, nodeAppSweepPorts, nodeLostShellPorts, processAlive } from '.
 import { machineIdentity, sweepEarlierDreys } from './start-sweep';
 import { shellEnvironment } from './shell-environment';
 import { TERMINAL_SETTINGS } from '../shared/settings-keys';
-import { createQuitGuard } from './quit-guard';
+import { QuitWork, registerQuit } from './quit-work';
+import { putBack } from './found-terminals';
+import { ServiceTerminals } from './service-host/service-terminals';
 import { CommandRuns, endBeforeQuit } from './command-runs';
 import { endJobsNow, RunJobs } from './run-job/run-job';
 import { RunLeftovers } from './run-job/run-leftovers';
 import { KeptTerminals } from './kept-terminals';
-import { LeavingPage } from './leaving-page';
+import { LeavingPage, NO_WINDOW } from './leaving-page';
 import { RunningPrograms } from './running-programs';
 import { runShellOf } from './run-shell';
 import { killProcessTree, killProcessTreeNow } from './tree-kill';
@@ -47,10 +49,9 @@ import { WindowWatch } from './window-watch';
 import { windowsBuild } from './windows-build';
 
 /**
- * The terminal plugin's main entry (req-601a, ADR-0122): the session
- * registry, the profiles and the folder check here; node-pty in the PTY
- * host, a `utilityProcess` started on the first spawn. No panel yet — the
- * renderer is req-601b.
+ * The terminal plugin's main entry (ADR-0122): the session registry, the profiles and the folder check here; node-pty
+ * in a PTY host started with the first terminal. That is the one of Drey Service, which outlives Drey, or, where the
+ * service cannot give one, a `utilityProcess` of this Drey.
  */
 
 /** How long a quit waits for its shells to end, those of a crashed host included. */
@@ -106,8 +107,16 @@ const plugin: MainPluginModule = {
     let quitDeadline = Infinity;
     const recordForSuite = shellRecorderFrom(process.env);
     const emit = <E extends TerminalEventName>(windowId: number, event: E, data: TerminalEventMap[E]): void => ctx.ipc.emitTo(windowId, event, data);
-    const host = new PtyHostClient(
-      new UtilityHostLauncher((message) => ctx.log(message, 'warn')),
+    const outliving: ServiceTerminals = new ServiceTerminals({
+      service: ctx.service,
+      entry: path.join(__dirname, '..', 'service', 'part.js'),
+      owner: ctx.app.userRoot,
+      work: { work: () => quit.count(), endWork: () => quit.endAll(), words: { work: () => quit.words } },
+      log: (message) => ctx.log(message, 'warn'),
+    });
+    const own = new UtilityHostLauncher((message) => ctx.log(message, 'warn'));
+    const host: PtyHostClient = new PtyHostClient(
+      { find: () => outliving.find(), start: async () => (await outliving.start()) ?? own.start() },
       {
         data: (sessionId, chunk) => service.hostData(sessionId, chunk),
         exit: (sessionId, exitCode, signal) => service.hostExit(sessionId, exitCode, signal),
@@ -122,6 +131,7 @@ const plugin: MainPluginModule = {
         },
         onShellExited: (sessionId) => shellRecord?.ended(sessionId),
         onShellsLost: (shells) => lostShells.lost(shells),
+        onFound: (found) => putBack(found, { registry, kept }),
       },
     );
     // The host's shells, then those of a host that crashed; the record closes last and keeps what was not reached.
@@ -140,8 +150,6 @@ const plugin: MainPluginModule = {
     // req-988 (SDK 1.177): a command another plugin checked runs as a session of this host.
     const leftovers = new RunLeftovers((line) => ctx.log(line, 'warn'));
     const jobs = new RunJobs({ log: (line) => ctx.log(line, 'warn') });
-    /** The owner was asked at this quit and said yes. */
-    let agreed = false;
     const runs = new CommandRuns({
       host,
       registry,
@@ -180,8 +188,12 @@ const plugin: MainPluginModule = {
       registry,
       end: sessionEnd,
       kept,
+      unseen: (id) => registry.pidOf(id) === null && !runs.isHeld(id),
       workspace: inFront,
+      outlives: () => host.outlives,
+      remember: (layouts) => host.remember(layouts),
     });
+    const back = host.takeBack().catch((error: unknown) => ctx.log(`terminal: could not take back the terminals that ran on: ${String(error)}`, 'warn'));
     const windows = new WindowWatch((windowId, closed) => void page.left(windowId, closed));
     const watch = (windowId: number): boolean => {
       const window = webContents.fromId(windowId);
@@ -193,7 +205,9 @@ const plugin: MainPluginModule = {
     };
     const programs = new RunningPrograms({ host, registry, runs, ...(process.platform === 'win32' ? { family: (shells: readonly number[]) => familiesLogged(shells, (line) => ctx.log(line, 'warn')) } : {}) });
 
-    // The run belongs to the window that asked for it: it ends when that window closes, as its terminals do.
+    const quit: QuitWork = new QuitWork({ host, registry, programs, leftovers, runs, end: (id) => sessionEnd.end(id), asks: async () => (await ctx.config.get<boolean>(TERMINAL_SETTINGS.confirmClose)) !== false, t: ctx.i18n.t });
+
+    // The run belongs to the window that asked for it, and what becomes of that one's terminals becomes of it.
     ctx.terminal.registerCommandRunner(runs);
 
     ctx.ipc.handle('profiles', () => service.profiles());
@@ -223,9 +237,15 @@ const plugin: MainPluginModule = {
       const { sessionIds } = parseClosing(payload);
       return programs.count(registry.ownedBy(windowId).filter((id) => sessionIds.includes(id)));
     });
-    ctx.ipc.handle('leaving', (payload, windowId) => page.announce(windowId, parseLeaving(payload)));
+    ctx.ipc.handle('layout', (payload, windowId) => {
+      watch(windowId);
+      return page.tell(windowId, parseLayout(payload));
+    });
     ctx.ipc.handle('kept', async (_payload, windowId) => {
-      await page.settled;
+      await Promise.all([page.settled, back]);
+      registry.moveTo(NO_WINDOW, windowId);
+      kept.moveTo(NO_WINDOW, windowId);
+      watch(windowId);
       const workspaces = await ctx.vault.listWorkspaces();
       return kept.of(windowId, workspaces.find(({ active }) => active)?.id ?? null, workspaces.filter(({ notes }) => notes !== 'only').map(({ id }) => id));
     });
@@ -238,44 +258,14 @@ const plugin: MainPluginModule = {
       return kept.adopt(request, windowId);
     });
 
-    ctx.app.registerQuitGuard(
-      createQuitGuard({
-        sessions: () => registry.all(),
-        running: (sessions) => programs.count(sessions),
-        confirmClose: () => ctx.config.get<boolean>(TERMINAL_SETTINGS.confirmClose),
-        leftovers: async () => {
-          await leftovers.look();
-          return leftovers.programs();
-        },
-        agreed: (yes) => {
-          agreed = yes;
-        },
-        ask: async (count, left) => {
-          const answer = await ctx.app.ask({
-            kind: 'warning',
-            message: ctx.i18n.t('terminal.quit.message'),
-            detail: [
-              ...(count > 0 ? [ctx.i18n.t('terminal.quit.detail', { n: count })] : []),
-              ...(left.length > 0 ? [ctx.i18n.t('terminal.quit.left', { programs: left.join(', ') })] : []),
-            ].join('\n'),
-            buttons: [ctx.i18n.t('terminal.quit.quit'), ctx.i18n.t('terminal.quit.cancel')],
-            cancel: 1,
-          });
-          return answer === 0;
-        },
-      }),
-      async () => {
-        const [count] = await Promise.all([programs.count(registry.all()), leftovers.look()]);
-        const left = leftovers.programs();
-        return [
-          ...(count > 0 ? [ctx.i18n.t('terminal.quit.ends', { n: count })] : []),
-          ...(left.length > 0 ? [ctx.i18n.t('terminal.quit.left', { programs: left.join(', ') })] : []),
-        ].join('\n');
-      },
-    );
+    registerQuit(ctx, quit);
     ctx.app.onWillQuit(() => {
-      // A run's tree first (a window a build opened is no console process), then every shell with the host.
-      endBeforeQuit(runs, agreed, endShells);
+      if (host.outlives) {
+        endShells(); // only lets go: Drey Service ends them, or keeps them
+      } else {
+        // A run's tree first (a window a build opened is no console process), then every shell with the host.
+        endBeforeQuit(runs, quit.agreed, endShells);
+      }
     });
   },
 

@@ -145,6 +145,7 @@ export const E2E_BLOCKS = {
   'task-meta.spec.ts': ['plugin:tasks', 'base', 'plugin:tags'],
   'tasks.spec.ts': ['plugin:tasks', 'plugin:tags'],
   'terminal-find.spec.ts': ['plugin:terminal'],
+  'terminal-survives.spec.ts': ['plugin:terminal', 'base'],
   'terminal-type-command.spec.ts': ['plugin:terminal'],
   'terminal.spec.ts': ['plugin:terminal'],
   'topic-page.spec.ts': ['base', 'plugin:tasks'],

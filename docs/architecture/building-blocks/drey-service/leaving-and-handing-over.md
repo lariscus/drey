@@ -42,18 +42,18 @@ Every five seconds `ServiceHost` asks `ServiceStay`.
 
 | Background mode | The service stays as long as |
 |---|---|
-| off | a Drey is connected. After the last one it waits 10 seconds more. If it was started for a Drey that never came, it waits two minutes |
+| off | a Drey is connected, or a part waits for one that is gone without a quit (`waitsForDrey`), as the Terminal does while a terminal runs. After that it waits 10 seconds more. If it was started for a Drey that never came, it waits two minutes |
 | on | a Drey is connected, or a part has a reason to stay. After that it waits 15 minutes more, or as long as you have set |
 
 ## You close Drey
 
 With background mode off, Drey asks each part how much work would end with the service (`work`), and if there is any, it asks you before it closes (`serviceQuitGuard`).
 
-If you choose to stop it, each part ends its work while Drey is still there (`endWork`), and the service leaves on its own a few seconds later.
+To stop it is the answer that is chosen already. Then each part ends its work while Drey is still there (`endWork`), and the service leaves on its own a few seconds later.
 
 This question is the last one before the window closes: your unsaved text and the questions of the plugins come first. Drey waits five seconds at most for the answer of a part, and 60 seconds for the end of its work. A change you made to the settings of the service just before, *Keep running* included, has five seconds to reach it. After that Drey closes and writes into its log that the change was not stored.
 
-If Drey crashes, nobody asks. The service leaves after ten seconds and has its parts end their work first.
+If Drey crashes, nobody asks. If a part waits for the next Drey, the service stays with the work of all parts. Otherwise it leaves after ten seconds and has its parts end their work first.
 
 ## You install an update
 

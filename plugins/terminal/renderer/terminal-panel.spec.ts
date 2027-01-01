@@ -89,7 +89,7 @@ describe('a switch of the workspace', () => {
     panel.mount(document.createElement('div'));
     await panel.newTerminal();
     await panel.handOver();
-    expect(payloads['leaving']).toEqual([{ tabs: [leaf('s1')], active: 0 }]);
+    expect(payloads['layout']!.at(-1)).toEqual({ tabs: [leaf('s1')], active: 0 });
     expect(calls).not.toContain('kill');
   });
 
@@ -104,7 +104,7 @@ describe('a switch of the workspace', () => {
     expect(written).toEqual(['so far', 'so far', 'so far', 'so far']);
     expect(calls.filter((method) => method === 'spawn')).toHaveLength(1);
     await panel.handOver();
-    expect((payloads['leaving']![0] as { tabs: unknown[] }).tabs).toHaveLength(4);
+    expect((payloads['layout']!.at(-1) as { tabs: unknown[] }).tabs).toHaveLength(4);
   });
 
   it('does not open the tabs of the project whose terminals run on elsewhere a second time', async () => {
@@ -127,7 +127,7 @@ describe('a switch of the workspace', () => {
     await vi.waitFor(() => expect(calls).toContain('adopt'));
     await vi.waitFor(() => expect(written).toEqual(['done']));
     await panel.handOver();
-    expect(payloads['leaving']).toEqual([{ tabs: [leaf()], active: 0 }]);
+    expect(payloads['layout']!.at(-1)).toEqual({ tabs: [leaf()], active: 0 });
   });
 });
 

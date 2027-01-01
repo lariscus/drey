@@ -1,7 +1,7 @@
 import { test, type ElectronApplication } from '@playwright/test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { stopEngineOf } from './launch-home';
+import { stopEngineOf, stopTerminalsOf } from './launch-home';
 
 /**
  * Waits for `app.close()` and ends the service the launch started meanwhile. On Windows the detached service
@@ -9,7 +9,7 @@ import { stopEngineOf } from './launch-home';
  * started after the first `stopEngineOf` (a test that ended within the first seconds, before `service.lock`
  * was written) held every such teardown for the whole test budget (D-300). The lock has no
  * event to wait for, so it is looked at every quarter second until the close resolved; the test's own budget
- * stays the ceiling.
+ * stays the ceiling. The host of the terminals, which the service starts, holds the same pipes.
  */
 async function closeEndingService(closing: Promise<unknown>, home: string, stopped: Set<number>, watch: CloseWatch): Promise<void> {
   let closed = false;
@@ -20,6 +20,7 @@ async function closeEndingService(closing: Promise<unknown>, home: string, stopp
   let told = false;
   while (!closed) {
     await stopEngineOf(home, stopped);
+    await stopTerminalsOf(home);
     await watch.tick().catch(() => undefined);
     await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 250))]);
     if (!closed && !told && Date.now() - since > SLOW_CLOSE_MS) {

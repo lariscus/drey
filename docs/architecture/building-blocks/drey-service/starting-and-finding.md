@@ -196,7 +196,7 @@ The installer of an update ends each program that runs from Drey's folder. So on
 |---|---|---|
 | `electron-<version>/` | Electron's program as `drey-service.exe`, and the two files it does not start without. About 260 MB | Drey takes a new Electron |
 | `service/<hash>/` | the service, one file | the service changes |
-| `parts/<id>/<hash>/` | the whole plugin that brought the part, without its settings | the plugin changes |
+| `parts/<id>/<hash>/` | the whole plugin that brought the part, without its settings. Of a plugin that Drey ships: its part and the native packages that one names | the plugin changes |
 | `users/<pid>.json` | the versions the service runs from | |
 | `users/<pid>.<hash>.json` | the versions a process runs from that a part started, and the program of the Drey whose service noted it last | the process runs from other versions as well |
 

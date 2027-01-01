@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HostCommand, HostNotice } from './pty-host/host-messages';
-import { HOST_CRASH_EXIT_CODE, HostRequestError, HostStoppedError, PtyHostClient, type HostConnection, type HostLauncher } from './pty-host-client';
+import type { HostConnection, HostLauncher, OutlivingHost } from './host-connection';
+import { HOST_CRASH_EXIT_CODE, HostRequestError, HostStoppedError, PtyHostClient } from './pty-host-client';
 
 class FakeConnection implements HostConnection {
   readonly posted: HostCommand[] = [];
@@ -20,6 +21,8 @@ class FakeConnection implements HostConnection {
   kill(): void {
     this.killed = true;
   }
+  readonly remembered: unknown[] = [];
+  outliving: OutlivingHost | undefined;
   reply(notice: HostNotice): void {
     this.messageListener(notice);
   }
@@ -37,7 +40,7 @@ class FakeConnection implements HostConnection {
 
 class FakeLauncher implements HostLauncher {
   readonly started: FakeConnection[] = [];
-  start(): HostConnection {
+  async start(): Promise<HostConnection> {
     const connection = new FakeConnection();
     this.started.push(connection);
     return connection;
@@ -56,8 +59,12 @@ function setup(): { client: PtyHostClient; launcher: FakeLauncher; events: strin
 
 const request = { file: 'cmd.exe', args: [], cwd: 'C:\\', env: {}, cols: 80, rows: 24 };
 
+/** The host starts, or is there, before it is asked. */
+const started = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 async function spawn(client: PtyHostClient, launcher: FakeLauncher, sessionId: string): Promise<void> {
   const pending = client.spawn({ ...request, sessionId });
+  await started();
   launcher.started.at(-1)?.acceptSpawn();
   await pending;
 }
@@ -67,6 +74,7 @@ describe('PtyHostClient', () => {
     const { client, launcher } = setup();
     const pending = client.spawn({ ...request, sessionId: 's1' });
     client.kill('s1');
+    await started();
     const [host] = launcher.started;
     expect(host.posted.map((message) => message.type)).toEqual(['spawn']);
     host.acceptSpawn();
@@ -77,6 +85,7 @@ describe('PtyHostClient', () => {
   it('answers a spawn with the process that started the shell, which proves the shell is its child', async () => {
     const { client, launcher } = setup();
     const pending = client.spawn({ ...request, sessionId: 's1' });
+    await started();
     const [host] = launcher.started;
     Object.assign(host, { pid: 4711 });
     host.acceptSpawn();
@@ -109,6 +118,7 @@ describe('PtyHostClient', () => {
   it('rejects a spawn the host refuses', async () => {
     const { client, launcher } = setup();
     const pending = client.spawn({ ...request, sessionId: 's1' });
+    await started();
     const host = launcher.started[0];
     const spawnMsg = host.posted[0];
     host.reply({ type: 'reply', reqId: spawnMsg.type === 'spawn' ? spawnMsg.reqId : 0, ok: false, error: 'no such file', reason: 'shell' });
@@ -144,7 +154,7 @@ describe('PtyHostClient', () => {
     const host = launcher.started[0];
     expect(host.posted.at(-1)).toEqual({ type: 'shutdown' });
     host.crash(0);
-    expect(events).toEqual(['exit a -1']);
+    expect(events).toEqual(['exit a 0']);
     await expect(client.spawn({ ...request, sessionId: 'b' })).rejects.toThrow(/quitting/);
   });
 
@@ -153,6 +163,7 @@ describe('PtyHostClient', () => {
     const ended: number[] = [];
     const client = new PtyHostClient(launcher, { data: () => undefined, exit: () => undefined }, { endTreeNow: (pid) => ended.push(pid) });
     const pending = client.spawn({ ...request, sessionId: 'a' });
+    await started();
     Object.assign(launcher.started[0], { pid: 4242 });
     launcher.started[0].acceptSpawn();
     await pending;
@@ -174,6 +185,7 @@ describe('PtyHostClient', () => {
     const shells: unknown[] = [];
     const client = new PtyHostClient(launcher, { data: () => undefined, exit: () => undefined }, { onSpawned: (shell) => shells.push(shell) });
     const pending = client.spawn({ ...request, sessionId: 'a' });
+    await started();
     Object.assign(launcher.started[0], { pid: 77 });
     launcher.started[0].acceptSpawn(1234);
     await pending;
@@ -197,6 +209,7 @@ describe('PtyHostClient', () => {
     const client = new PtyHostClient(launcher, { data: () => undefined, exit: () => undefined }, { onShellsLost: (shells) => lost.push(shells.map((shell) => shell.pid)) });
     for (const [index, id] of ['a', 'b', 'c'].entries()) {
       const pending = client.spawn({ ...request, sessionId: id });
+      await started();
       launcher.started[0].acceptSpawn(100 + index);
       await pending;
     }
@@ -205,5 +218,38 @@ describe('PtyHostClient', () => {
     expect(lost).toEqual([[100, 102]]);
     client.dispose();
     expect(lost).toHaveLength(1);
+  });
+
+  it('takes back what a host that outlives Drey runs, and lets it go on at the quit', async () => {
+    const host = new FakeConnection();
+    const remember = (state: unknown): void => void host.remembered.push(state);
+    const ran = { file: 'pwsh', folder: 'C:/v', requestedAt: 1, replay: 'so far' };
+    host.outliving = { startedAt: 5, found: { sessions: [{ ...ran, sessionId: 'on', pid: 70 }, { ...ran, sessionId: 'over', pid: 71, exitCode: 2 }], state: 'places' }, remember };
+    const heard: string[] = [];
+    const launcher = { start: () => Promise.reject(new Error('there is one')), find: async () => host };
+    const client = new PtyHostClient(launcher, { data: (id, chunk) => heard.push(`data ${id} ${chunk}`), exit: (id, code) => heard.push(`exit ${id} ${code}`) }, { onFound: ({ state }) => heard.push(`found ${String(state)}`), onSpawned: ({ pid }) => heard.push(`shell ${pid}`) });
+    await client.takeBack();
+    host.reply({ type: 'data', sessionId: 'on', chunk: 'more' });
+    host.reply({ type: 'data', sessionId: 'over', chunk: 'x' });
+    client.write('on', 'ls');
+    client.remember('now');
+    client.dispose();
+    expect(heard).toEqual(['shell 70', 'found places', 'data on more']);
+    expect(host.posted).toEqual([{ type: 'write', sessionId: 'on', data: 'ls' }]);
+    expect(host.remembered).toEqual(['now']);
+    expect(host.killed).toBe(true);
+  });
+
+  it('counts an ordered end of such a host as no crash: its terminals are over, none is lost', async () => {
+    const launcher = new FakeLauncher();
+    const lost: unknown[] = [];
+    const exited: string[] = [];
+    const client = new PtyHostClient(launcher, { data: () => undefined, exit: (id, code) => exited.push(`${id} ${code}`) }, { onShellsLost: (shells) => lost.push(shells) });
+    for (const id of ['a', 'b', 'c']) {
+      await spawn(client, launcher, id);
+      launcher.started.at(-1)!.crash(0);
+    }
+    expect(exited).toEqual(['a 0', 'b 0', 'c 0']);
+    expect(lost).toEqual([]);
   });
 });

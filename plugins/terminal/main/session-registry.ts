@@ -1,10 +1,12 @@
 interface SessionRecord {
-  readonly ownerId: number;
+  ownerId: number;
   readonly profileId: string;
   /** Where it started. */
   readonly folder: string | undefined;
   /** The shell's process; null until the host started it. */
   pid: number | null;
+  /** Somebody said that it ends; its process may take a while. */
+  ending: boolean;
   seq: number;
 }
 
@@ -18,7 +20,7 @@ export class SessionRegistry {
   private readonly pages = new Map<number, number>();
 
   add(sessionId: string, ownerId: number, profileId: string, folder?: string): void {
-    this.sessions.set(sessionId, { ownerId, profileId, folder, pid: null, seq: 0 });
+    this.sessions.set(sessionId, { ownerId, profileId, folder, pid: null, ending: false, seq: 0 });
   }
 
   folderOf(sessionId: string): string | undefined {
@@ -37,6 +39,17 @@ export class SessionRegistry {
     return this.sessions.get(sessionId)?.pid ?? null;
   }
 
+  setEnding(sessionId: string): void {
+    const record = this.sessions.get(sessionId);
+    if (record !== undefined) {
+      record.ending = true;
+    }
+  }
+
+  isEnding(sessionId: string): boolean {
+    return this.sessions.get(sessionId)?.ending === true;
+  }
+
   remove(sessionId: string): boolean {
     return this.sessions.delete(sessionId);
   }
@@ -52,6 +65,15 @@ export class SessionRegistry {
   /** The window a session belongs to, or null for a session that is gone. */
   ownerOf(sessionId: string): number | null {
     return this.sessions.get(sessionId)?.ownerId ?? null;
+  }
+
+  /** Every session of a window passes to another one. */
+  moveTo(from: number, to: number): void {
+    for (const record of this.sessions.values()) {
+      if (record.ownerId === from) {
+        record.ownerId = to;
+      }
+    }
   }
 
   /** The next frame number of a session, or null for one that is gone. */

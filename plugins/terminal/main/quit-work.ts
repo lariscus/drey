@@ -1,0 +1,96 @@
+import type { MainPluginContext } from '../../../shared/plugin-api';
+import type { CommandRuns } from './command-runs';
+import type { PtyHostClient } from './pty-host-client';
+import { createQuitGuard } from './quit-guard';
+import type { RunLeftovers } from './run-job/run-leftovers';
+import type { RunningPrograms } from './running-programs';
+import type { SessionRegistry } from './session-registry';
+
+export interface QuitWorkDeps {
+  readonly host: Pick<PtyHostClient, 'outlives'>;
+  readonly registry: Pick<SessionRegistry, 'all'>;
+  readonly programs: Pick<RunningPrograms, 'count'>;
+  readonly leftovers: Pick<RunLeftovers, 'look' | 'programs'>;
+  readonly runs: Pick<CommandRuns, 'stopAllNow'>;
+  /** Ends a terminal with everything started from it. */
+  readonly end: (sessionId: string) => Promise<void>;
+  /** The owner's setting: whether he is asked before programs end. */
+  readonly asks: () => Promise<boolean>;
+  readonly t: MainPluginContext['i18n']['t'];
+}
+
+/** What runs in the terminals when Drey quits. Those that go on without Drey are part of the one question about Drey Service. */
+export class QuitWork {
+  /** The owner was asked at this quit and said yes. */
+  agreed = false;
+  /** What {@link count} found, for that question. */
+  words = '';
+
+  constructor(private readonly deps: QuitWorkDeps) {}
+
+  async running(): Promise<{ readonly count: number; readonly left: readonly string[] }> {
+    const [count] = await Promise.all([this.deps.programs.count(this.deps.registry.all()), this.deps.leftovers.look()]);
+    return { count, left: this.deps.leftovers.programs() };
+  }
+
+  async count(): Promise<number> {
+    if (!this.deps.host.outlives || !(await this.deps.asks())) {
+      return 0;
+    }
+    const { count, left } = await this.running();
+    this.words = this.said('terminal.quit.runs', count, left);
+    return count + left.length;
+  }
+
+  /** The owner ends Drey Service with what runs: also where another Drey keeps the service, and with it the host. */
+  async endAll(): Promise<void> {
+    if (this.deps.host.outlives) {
+      this.deps.runs.stopAllNow(true);
+      await Promise.all(this.deps.registry.all().map((id) => this.deps.end(id)));
+    }
+  }
+
+  /** One sentence for the terminals, one for what commands left. */
+  said(key: 'terminal.quit.detail' | 'terminal.quit.ends' | 'terminal.quit.runs', count: number, left: readonly string[]): string {
+    const { t } = this.deps;
+    return [...(count > 0 ? [t(key, { n: count })] : []), ...(left.length > 0 ? [t('terminal.quit.left', { programs: left.join(', ') })] : [])].join('\n');
+  }
+
+  /** The terminals end with this Drey. */
+  get own(): boolean {
+    return !this.deps.host.outlives;
+  }
+
+  /** Whether the owner is asked by the plugin itself. */
+  async asks(): Promise<boolean> {
+    return this.own && this.deps.asks();
+  }
+}
+
+/** The plugin's own question, and its line in the question about an update, for terminals that end with Drey. */
+export function registerQuit({ app, i18n }: Pick<MainPluginContext, 'app' | 'i18n'>, quit: QuitWork): void {
+  app.registerQuitGuard(
+    createQuitGuard({
+      running: () => quit.running(),
+      asks: () => quit.asks(),
+      agreed: (yes) => {
+        quit.agreed = yes;
+      },
+      ask: async (count, left) =>
+        (await app.ask({
+          kind: 'warning',
+          message: i18n.t('terminal.quit.message'),
+          detail: quit.said('terminal.quit.detail', count, left),
+          buttons: [i18n.t('terminal.quit.quit'), i18n.t('terminal.quit.cancel')],
+          cancel: 1,
+        })) === 0,
+    }),
+    async () => {
+      if (!quit.own) {
+        return '';
+      }
+      const { count, left } = await quit.running();
+      return quit.said('terminal.quit.ends', count, left);
+    },
+  );
+}

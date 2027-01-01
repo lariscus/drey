@@ -7,7 +7,7 @@ describe('SessionEnd', () => {
     let pid: number | null = 42;
     const endTree = vi.fn((_pid: number) => new Promise<void>((resolve) => over.push(resolve)));
     const kill = vi.fn();
-    const end = new SessionEnd({ host: { kill }, registry: { pidOf: () => pid }, runs: { isLive: () => false, stop: vi.fn() }, endTree });
+    const end = new SessionEnd({ host: { kill }, registry: { setEnding: () => undefined, pidOf: () => pid }, runs: { isLive: () => false, stop: vi.fn() }, endTree });
     return { end, endTree, kill, over, exited: () => (pid = null) };
   }
 

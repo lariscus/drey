@@ -6,21 +6,9 @@ import type {
   HostSpawnRequest,
   HostSpawnValue,
 } from './pty-host/host-messages';
+import type { HostConnection, HostLauncher, OutlivingHost, SpawnedShell } from './host-connection';
 import { isHostNotice } from './pty-host/host-messages';
-
-/** One running PTY host process, as the launcher hands it over. */
-export interface HostConnection {
-  /** The host's process id once it has started; undefined before (and in fakes that have none). */
-  readonly pid?: number | undefined;
-  postMessage(message: HostCommand): void;
-  onMessage(listener: (message: unknown) => void): void;
-  onExit(listener: (code: number) => void): void;
-  kill(): void;
-}
-
-export interface HostLauncher {
-  start(): HostConnection;
-}
+import type { FoundTerminals } from './service-host/wire';
 
 export interface HostEvents {
   data(sessionId: string, chunk: string): void;
@@ -54,22 +42,6 @@ const SHUTDOWN_GRACE_MS = 4_000;
 
 type SpawnRequest = Omit<HostSpawnRequest, 'type' | 'reqId'>;
 
-/** A shell the host started, as `onSpawned` reports it. */
-export interface SpawnedShell {
-  readonly sessionId: string;
-  readonly pid: number;
-  /** The host's pid, the shell's parent; undefined when the connection has none. */
-  readonly hostPid: number | undefined;
-  readonly file: string;
-  /**
-   * `Date.now()` just before the spawn was asked for, and when the host was started (just before its fork): the
-   * shell and its console host were created after both and before the answer, which is what lets a later start
-   * prove a process is this shell by its creation time (D-334). Undefined without a host.
-   */
-  readonly requestedAt: number;
-  readonly hostStartedAt: number | undefined;
-}
-
 export interface PtyHostClientOptions {
   readonly log?: (message: string) => void;
   /**
@@ -84,6 +56,8 @@ export interface PtyHostClientOptions {
   readonly onShellExited?: ((sessionId: string) => void) | undefined;
   /** Told of the shells a crashed host held, before their sessions are reported as ended (`LostShells`). */
   readonly onShellsLost?: ((shells: readonly SpawnedShell[]) => void) | undefined;
+  /** Told of the terminals a host ran already, before anything else comes from it. */
+  readonly onFound?: ((found: FoundTerminals) => void) | undefined;
 }
 
 interface Pending {
@@ -100,6 +74,8 @@ interface Pending {
  */
 export class PtyHostClient {
   private connection: HostConnection | null = null;
+  /** One start or search at a time: a terminal asked for meanwhile goes where the ones found are. */
+  private opening: Promise<unknown> = Promise.resolve();
   private readonly pending = new Map<number, Pending>();
   private readonly live = new Map<string, SpawnedShell>();
   /** The shells being started; true once one was ended before the host answered. */
@@ -178,11 +154,25 @@ export class PtyHostClient {
     return this.connection !== null;
   }
 
+  /** The terminals go on without this Drey. */
+  get outlives(): boolean {
+    return this.connection?.outliving !== undefined;
+  }
+
+  /** Connects to a host that runs from before, if there is one. */
+  async takeBack(): Promise<void> {
+    await this.open(() => this.launcher.find?.() ?? Promise.resolve(null));
+  }
+
+  remember(state: unknown): void {
+    this.connection?.outliving?.remember(state);
+  }
+
   /**
    * Drey quits, or the plugin's start failed. Switching the plugin off does not come here: its main part runs until
    * the next start. The host is told to end its shells and exit. Nobody waits for that, and Electron ends the host
    * once main is gone, so a shell that was not ended by then would outlive Drey with its console host (D-335). With `endTreeNow` (Windows) the host's
-   * whole tree is therefore ended here, and waited for.
+   * whole tree is therefore ended here, and waited for. A host that outlives Drey is let go: Drey Service ends it.
    */
   dispose(): void {
     if (this.stopping) {
@@ -191,6 +181,10 @@ export class PtyHostClient {
     this.stopping = true;
     const connection = this.connection;
     if (connection === null) {
+      return;
+    }
+    if (connection.outliving !== undefined) {
+      connection.kill();
       return;
     }
     connection.postMessage({ type: 'shutdown' });
@@ -209,10 +203,10 @@ export class PtyHostClient {
     }
   }
 
-  private request(
+  private async request(
     command: Omit<HostSpawnRequest, 'reqId'> | { type: 'busy'; sessionId: string },
   ): Promise<HostSpawnValue | HostBusyValue> {
-    const connection = this.ensureHost();
+    const connection = this.connection ?? (await this.open(() => this.startHost()))!;
     const reqId = this.nextReqId++;
     return new Promise((resolve, reject) => {
       this.pending.set(reqId, { resolve, reject });
@@ -220,26 +214,60 @@ export class PtyHostClient {
     });
   }
 
-  private ensureHost(): HostConnection {
-    if (this.connection !== null) {
-      return this.connection;
-    }
-    if (this.stopping) {
-      throw new Error('Drey is quitting');
-    }
+  private open(how: () => Promise<HostConnection | null>): Promise<HostConnection | null> {
+    const opened = this.opening.then(async () => {
+      if (this.connection !== null) {
+        return this.connection;
+      }
+      if (this.stopping) {
+        throw new Error('Drey is quitting');
+      }
+      const startedAt = Date.now();
+      const connection = await how();
+      if (this.stopping) {
+        connection?.kill();
+        throw new Error('Drey is quitting');
+      }
+      if (connection !== null) {
+        this.join(connection, startedAt);
+      }
+      return connection;
+    });
+    this.opening = opened.catch(() => undefined);
+    return opened;
+  }
+
+  private startHost(): Promise<HostConnection> {
     if (this.crashes > MAX_RESTARTS) {
-      throw new HostStoppedError('The terminal host stopped unexpectedly twice; restart Drey to use the terminal again');
+      return Promise.reject(new HostStoppedError('The terminal host stopped unexpectedly twice; restart Drey to use the terminal again'));
     }
-    this.hostStartedAt = Date.now();
-    const connection = this.launcher.start();
+    return this.launcher.start();
+  }
+
+  private join(connection: HostConnection, startedAt: number): void {
+    const { outliving } = connection;
+    this.connection = connection;
+    this.hostStartedAt = outliving?.startedAt ?? startedAt;
+    if (outliving !== undefined) {
+      this.found(connection, outliving);
+    }
     connection.onMessage((message) => {
       if (isHostNotice(message)) {
         this.receive(message);
       }
     });
     connection.onExit((code) => this.hostExited(connection, code));
-    this.connection = connection;
-    return connection;
+  }
+
+  private found({ pid: hostPid }: HostConnection, { found }: OutlivingHost): void {
+    for (const { sessionId, pid, file, requestedAt, exitCode } of found.sessions) {
+      if (exitCode === undefined) {
+        const shell: SpawnedShell = { sessionId, pid, hostPid, file, requestedAt, hostStartedAt: this.hostStartedAt };
+        this.live.set(sessionId, shell);
+        this.options.onSpawned?.(shell);
+      }
+    }
+    this.options.onFound?.(found);
   }
 
   private receive(notice: HostNotice): void {
@@ -273,7 +301,7 @@ export class PtyHostClient {
       return;
     }
     this.connection = null;
-    if (!this.stopping) {
+    if (!this.stopping && code !== 0) {
       this.crashes += 1;
       this.log(`terminal: the PTY host exited unexpectedly (code ${code})`);
     }
@@ -283,11 +311,14 @@ export class PtyHostClient {
     this.pending.clear();
     const lost = [...this.live.values()];
     this.live.clear();
-    if (lost.length > 0) {
+    // An ordered end took its shells along; those of a crash may run on.
+    if (code === 0) {
+      lost.forEach(({ sessionId }) => this.options.onShellExited?.(sessionId));
+    } else if (lost.length > 0) {
       this.options.onShellsLost?.(lost);
     }
     for (const { sessionId } of lost) {
-      this.events.exit(sessionId, HOST_CRASH_EXIT_CODE);
+      this.events.exit(sessionId, code === 0 ? 0 : HOST_CRASH_EXIT_CODE);
     }
   }
 }
