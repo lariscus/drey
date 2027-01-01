@@ -85,6 +85,7 @@ describe('the window without Crew, over what was stored with it', () => {
     localStorage.setItem('drey.dock', JSON.stringify(STORED));
     const answer = (name: string | symbol) =>
       name === 'serviceStatus' ? () => Promise.resolve(SERVICE_STOPPED) :
+      name === 'getOfferedPlugins' ? () => Promise.resolve({ plugins: [], run: null, failed: null }) :
       name === 'getAppInfo' ? () => Promise.resolve({ appVersion: '0.8.1' }) :
       name === 'listPlugins' ? () => Promise.resolve(Object.keys(SHIPPED).map(descriptorOf)) : String(name).startsWith('on') ? () => () => undefined : () => Promise.resolve(/list/i.test(String(name)) ? [] : null);
     (window as unknown as { dreyApi: unknown }).dreyApi = new Proxy({}, { get: (_target, name) => answer(name) });
