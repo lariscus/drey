@@ -81,7 +81,7 @@ Drey owns the skills. A plugin reads them and says who uses them; it does not ke
 
 **Skills of others**
 
-8. A source on GitHub and a skill that a plugin of Drey brings are treated as a plugin folder of ADR-0204 is: Drey shows every
+8. A source on GitHub and a skill that a plugin of Drey brings are treated as a plugin folder of [ADR-0204](0204-pia-is-dreys-and-gets-abilities-over-two-layers.md) is: Drey shows every
    text and every file, one press agrees to all of it, and the exact copy of that is the only thing a model gets. All three
    stand in one file, with one page to agree and one for the changes.
 9. A reading of a repository is fixed to one commit. Drey keeps what it showed in memory, and the press takes that and fetches nothing. So a
