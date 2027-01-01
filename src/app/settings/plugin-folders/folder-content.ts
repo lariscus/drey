@@ -1,20 +1,20 @@
 import type { PackageContent, PackageServer, PackageSkill } from '../../../../shared/agent-plugins';
 import { deepEqual } from '../../../../shared/deep-equal';
-import { comparableText, offered, parseSkill } from '../../../../shared/skills';
+import { comparableText, parseSkill, sameSkillFiles, type SkillFile } from '../../../../shared/skills';
 import { visibleLine, visibleText } from '../../../../shared/visible-text';
 
-/** A skill as the owner reads it before he agrees: name and line as the model is offered them, the whole text, hidden signs written out. */
+/** A skill as the owner reads it before he agrees: name, line and text whole, with the files that belong to it, hidden signs written out. */
 export interface ShownSkill {
   readonly path: string;
   readonly name: string;
   readonly line: string;
   readonly body: string;
+  readonly files: readonly SkillFile[];
 }
 
-export function shownSkill({ path, text }: PackageSkill): ShownSkill {
-  const skill = parseSkill(path, text);
-  const { name, line } = offered(skill);
-  return { path, name: visibleLine(name), line: visibleLine(line), body: visibleText(skill.body) };
+export function shownSkill({ path, text, files = [] }: PackageSkill): ShownSkill {
+  const { name, line, body } = parseSkill(path, text);
+  return { path, name: visibleLine(name), line: visibleLine(line), body: visibleText(body), files: files.map((file) => ({ path: visibleLine(file.path), text: visibleText(comparableText(file.text)) })) };
 }
 
 /** An argument with a space stands in quotes, so that two never read as one. */
@@ -43,11 +43,15 @@ export function entryOf(server: PackageServer): string {
 type Way = 'new' | 'changed' | 'removed';
 
 export interface SkillChange {
+  readonly path: string;
   readonly name: string;
   readonly way: Way;
   readonly line: string;
+  /** Both the same: only the files differ. */
   readonly before: string;
   readonly after: string;
+  /** The files beside it that differ. */
+  readonly files: readonly { readonly path: string; readonly before: string; readonly after: string }[];
 }
 
 export interface ServerChange {
@@ -83,16 +87,22 @@ function skillChange(before: PackageSkill | undefined, after: PackageSkill | und
   const [old, next] = [before, after].map((one) => (one === undefined ? null : shownSkill(one)));
   if (before === undefined || after === undefined || !old || !next) {
     const one = next ?? old;
-    return one ? [{ name: one.name, way: next ? 'new' : 'removed', line: next?.line ?? '', before: old?.body ?? '', after: next?.body ?? '' }] : [];
+    return one ? [{ path: one.path, name: one.name, way: next ? 'new' : 'removed', line: next?.line ?? '', before: old?.body ?? '', after: next?.body ?? '', files: fileChanges(old?.files, next?.files) }] : [];
   }
   const [was, is] = [comparableText(before.text), comparableText(after.text)];
-  if (was === is) {
+  if (was === is && sameSkillFiles(before.files, after.files)) {
     return [];
   }
   // A change above the text, in the description for one, is seen only in the whole file.
   const whole = headOf(before.path, was) !== headOf(after.path, is);
-  return [{ name: next.name, way: 'changed', line: '', before: whole ? visibleText(was) : old.body, after: whole ? visibleText(is) : next.body }];
+  return [{ path: next.path, name: next.name, way: 'changed', line: '', before: whole ? visibleText(was) : old.body, after: whole ? visibleText(is) : next.body, files: fileChanges(old.files, next.files) }];
 }
+
+const fileChanges = (before: readonly SkillFile[] = [], after: readonly SkillFile[] = []): SkillChange['files'] =>
+  pairs(before, after, ({ path }) => path).flatMap(([old, next]) => {
+    const [was, is] = [old?.text, next?.text].map((text) => (text === undefined ? null : comparableText(text)));
+    return was === is ? [] : [{ path: (next ?? old)!.path, before: was ?? '', after: is ?? '' }];
+  });
 
 const headOf = (path: string, text: string): string => text.slice(0, text.lastIndexOf(parseSkill(path, text).body));
 

@@ -31,7 +31,7 @@
           </app-set-row>
           @for (skill of row.skills; track skill.path) {
             <app-set-row [label]="skill.name" [description]="'settings.folders.skill_line' | t: { line: skill.line }">
-              <button type="button" class="ghost" data-action="open-skill" [attr.aria-label]="'settings.skills.open_of' | t: { name: skill.name }" (click)="folders.open({ kind: 'skill', agreed: row.view.agreed, path: skill.path }, $event.currentTarget)">{{ 'settings.skills.open' | t }}</button>
+              <button type="button" class="ghost" data-action="open-skill" [attr.aria-label]="'settings.skills.open_of' | t: { name: skill.name }" (click)="folders.open({ kind: 'skill', content: row.view.agreed, path: skill.path }, $event.currentTarget)">{{ 'settings.skills.open' | t }}</button>
             </app-set-row>
           }
           @for (server of row.servers; track server.name; let nr = $index) {

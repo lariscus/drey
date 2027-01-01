@@ -39,7 +39,7 @@ export class SettingsPluginFolders {
   private readonly i18n = inject(I18nService);
   protected readonly section = PLUGIN_FOLDERS_SECTION;
 
-  protected readonly rows = computed(() => this.folders.views().map((view) => this.rowOf(view)));
+  protected readonly rows = computed(() => this.folders.connected().map((view) => this.rowOf(view)));
 
   constructor() {
     void this.folders.load();

@@ -11,7 +11,7 @@ export const E2E_ENTRIES = {
   '': 'e2e/fixtures/kit/index.ts',
   sweep: 'e2e/fixtures/kit/sweep.ts',
   ...Object.fromEntries(
-    ['active-note', 'asset-url', 'assistant-head', 'composer-send', 'dock-panel', 'editor-mode', 'menu', 'native-dialogs', 'scripted-model', 'tabs', 'terminal-panel', 'view-switcher', 'worker-port'].map((name) => [
+    ['active-note', 'asset-url', 'assistant-head', 'composer-send', 'dock-panel', 'editor-mode', 'fake-github', 'menu', 'native-dialogs', 'scripted-model', 'tabs', 'terminal-panel', 'view-switcher', 'worker-port'].map((name) => [
       name,
       `e2e/fixtures/${name}.ts`,
     ]),
