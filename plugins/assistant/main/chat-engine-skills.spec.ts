@@ -3,7 +3,7 @@ import { DEFAULT_APP_CONFIG, normalizeAppConfig, type AppConfig } from '../../..
 import { parseChatNote } from '../../../shared/conversation';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import type { LlmCapabilities, ToolSpec } from '../../../shared/llm';
-import type { CompanionLayersProvider, GivenSkill, PluginSkills } from '../../../shared/plugin-api';
+import type { CompanionLayersProvider, GivenSkill, ModelSkills } from '../../../shared/plugin-api';
 import type { AskRequest, AskSkill } from '../shared/ask';
 import { ChatEngine, type ChatEnginePorts } from './chat-engine';
 import { SKILL_AWAY_KEY } from './conversation-binding';
@@ -22,7 +22,7 @@ function harness(shelf: GivenSkill[], { tools = true, trusted = true, reads = []
   });
   const config: AppConfig = normalizeAppConfig({ llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'lmstudio', model: 'm', mayReadPrivate: trusted }, tools: { webSearch: { enabled: true, provider: 'duckduckgo' } } });
   const open = (mayReadPrivate: boolean): GivenSkill[] => shelf.filter((one) => mayReadPrivate || !one.private);
-  const skills: PluginSkills = {
+  const skills: ModelSkills = {
     home: () => null,
     offered: async ({ mayReadPrivate }) => open(mayReadPrivate).map(({ name }) => `- ${name}: line of ${name}`),
     read: async (name, { mayReadPrivate }) => open(mayReadPrivate).find((one) => one.name === name) ?? null,

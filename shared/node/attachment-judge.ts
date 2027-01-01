@@ -7,11 +7,11 @@
  *   (`ToolScope.isClosedRecord`) — and for a reader with the flag a read of it binds the conversation.
  * - H3: whether an admitted file came from a *Private* folder is judged where it really lies, every link followed.
  */
-import type { AttachmentRefusal } from '../../shared/conversation';
-import { deniedPath } from '../../shared/read-deny';
+import type { AttachmentRefusal } from '../conversation';
+import { deniedPath } from '../read-deny';
 import { isLinkedFileRefusal } from '../../packages/workspace/src/deny/linked-file';
-import { DEFAULT_CHATS_DIR } from '../../shared/structural-folders';
-import { decideAccess, fromPrivate, hasPrivateRule, isClosed, isConversationRecord, neverReadBy, type VaultAccess } from '../../shared/vault-tools';
+import { DEFAULT_CHATS_DIR } from '../structural-folders';
+import { decideAccess, fromPrivate, hasPrivateRule, isClosed, isConversationRecord, neverReadBy, type VaultAccess } from '../vault-tools';
 
 /** The reader one admission judges for, in one vault; `seen` records that something of a *Private* folder was admitted. */
 export interface Judge {

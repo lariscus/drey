@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { SkillView } from '../../../../shared/ipc/skills';
+import type { SkillUsers, SkillView } from '../../../../shared/ipc/skills';
 import { SkillListService, SkillRemover } from '../../skill-list';
 import { SettingsSkills } from './settings-skills';
 
@@ -8,8 +8,8 @@ const day = new Date(new Date().getFullYear(), 11, 27).getTime();
 const skill = (name: string, more: Partial<SkillView> = {}): SkillView => ({ vaultId: 'v', path: `templates/prompts/${name}/SKILL.md`, kind: 'skill', name, line: `line of ${name}`, body: '', state: 'draft', byItself: true, foreign: [], private: false, ...more });
 
 describe('Settings, Assistant, Skills', () => {
-  function draw(skills: readonly SkillView[]) {
-    const list = { skills: signal(skills), read: signal(true), load: async () => undefined, canCreate: () => true, create: vi.fn(), open: vi.fn(), setByItself: vi.fn() };
+  function draw(skills: readonly SkillView[], users: SkillUsers | null = null) {
+    const list = { skills: signal(skills), read: signal(true), users: signal(users), load: async () => undefined, canCreate: () => true, create: vi.fn(), open: vi.fn(), setByItself: vi.fn() };
     const files = { deleteEntries: vi.fn(async () => true) };
     TestBed.configureTestingModule({ providers: [{ provide: SkillListService, useValue: list }, { provide: SkillRemover, useValue: files }] });
     const fixture = TestBed.createComponent(SettingsSkills);
@@ -42,6 +42,15 @@ describe('Settings, Assistant, Skills', () => {
   it('tells why one that is switched on does not go along', () => {
     const { versions } = draw([skill('Reports', { state: 'in-use', pressedAt: day, left: 'no-room' })]);
     expect(versions[0]).toBe('In use since Dec 27 Offered by its name alone: too many skills. Shorten a line or switch one off.');
+  });
+
+  it('names the agents that have a skill only while a plugin says who does', () => {
+    const heads = (root: HTMLElement): (string | undefined)[] => [...root.querySelectorAll('th[scope="col"]')].map((one) => one.textContent?.trim());
+    expect(heads(draw([skill('Reports')]).root)).toEqual(['Skill', 'Version', 'Pia']);
+    TestBed.resetTestingModule();
+    const { root, rows } = draw([skill('Reports'), skill('Trips')], { reports: ['Build', 'Review'] });
+    expect(heads(root)).toEqual(['Skill', 'Version', 'Pia', 'Agents']);
+    expect(rows.map((row) => row.querySelector('.agents')!.textContent)).toEqual(['Build, Review', '']);
   });
 
   it('deletes a skill with its folder and a prompt file alone', () => {

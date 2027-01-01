@@ -7,6 +7,7 @@ import { currentLists } from '../../../packages/workspace/src/registered-lists';
 import { HomePartSettings } from './home-part-settings';
 import { PartSettings, type SharedSettings } from './part-settings';
 import type { RuntimeUsers } from './runtime/runtime-users';
+import { SkillsForAgents } from './skills-for-agents';
 
 /** The folder below the service home that holds one folder per part. */
 export const PARTS_FOLDER = 'parts';
@@ -45,6 +46,7 @@ export class PartContexts {
       settings: part.ownsHome === true ? new HomePartSettings(settings, part, setPreferences) : new PartSettings(settings, part),
       shippedFiles: part.shipped?.folder ?? null,
       notes: partNotes(settings),
+      skills: new SkillsForAgents(() => settings.get<unknown>(WORKSPACES_KEY)),
       keepFiles: async (pid, files) => {
         try {
           return await runtimeUsers.keep(pid, files);

@@ -1,4 +1,4 @@
-import type { GivenSkill, PluginSkills, SkillPlace, SkillReader } from '../../shared/plugin-api/skills';
+import type { GivenSkill, ModelSkills, SkillPlace, SkillReader } from '../../shared/plugin-api/skills';
 import { givenText, isTooLong, nameKey, offered, offerLine, parseSkill } from '../../shared/skills';
 import { offeredOf, sourcesOf, type ShelvedSkill, type SkillHome, type SkillShelf } from './skill-shelf';
 
@@ -13,7 +13,7 @@ export interface SkillReaderDeps {
 }
 
 /** `ctx.skills` (SDK 1.250): what a model may have of the skills. It reads and never puts anything into use. */
-export function skillReader({ shelf, packaged = async () => [], home, openText }: SkillReaderDeps): PluginSkills {
+export function skillReader({ shelf, packaged = async () => [], home, openText }: SkillReaderDeps): ModelSkills {
   const find = async (at: SkillPlace): Promise<ShelvedSkill | null> => (await shelf.find(at)) ?? (await packaged()).find(({ vaultId, path }) => vaultId === at.vaultId && path === at.path) ?? null;
   /** Every skill that goes along for this reader, with its line or by its name alone, its folder judged now. */
   const inReach = async ({ mayReadPrivate }: SkillReader): Promise<ReturnType<typeof offeredOf>> => {

@@ -95,6 +95,8 @@ import {
   SkillInTab,
   SkillPlace,
   SkillPressOutcome,
+  SkillSeen,
+  SkillUsers,
   SkillView,
   UndoOutcome,
   UndoRequest,
@@ -520,7 +522,8 @@ const dreyApi: DreyApi = {
   // The owner's skills. The press is his alone: main hears of it on this channel and no other way.
   listSkills: (): Promise<readonly SkillView[]> => ipcRenderer.invoke(IPC_CHANNELS.skillsList),
   skillInTab: (at: SkillPlace): Promise<SkillInTab | null> => ipcRenderer.invoke(IPC_CHANNELS.skillsInTab, at),
-  useSkillVersion: (at: SkillPlace, seen: string): Promise<SkillPressOutcome> => ipcRenderer.invoke(IPC_CHANNELS.skillsUse, at, seen),
+  useSkillVersion: (at: SkillPlace, seen: SkillSeen): Promise<SkillPressOutcome> => ipcRenderer.invoke(IPC_CHANNELS.skillsUse, at, seen),
+  skillUsers: (): Promise<SkillUsers | null> => ipcRenderer.invoke(IPC_CHANNELS.skillsUsers),
   setSkillByItself: (at: SkillPlace, byItself: boolean): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.skillsByItself, at, byItself),
   // The folders he connected. His agreement comes on this channel and no other way.
   pickAgentPlugin: (title: string): Promise<AgentPluginPick> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsPick, title),

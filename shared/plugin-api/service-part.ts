@@ -20,6 +20,7 @@
  *   fails counts as one that has a reason.
  */
 import type { ServicePartView } from './service-view';
+import type { AgentSkills } from './skills';
 import type { WorkspaceReadRules } from './workspace-types';
 
 /** `sleeping` rests and wakes on demand; `external` is served by another process. */
@@ -151,6 +152,8 @@ export interface ServicePartContext {
   /** The folder of the files the part ships with; null for a part built into Drey that names none. */
   readonly shippedFiles: string | null;
   readonly notes: ServicePartNotes;
+  /** SDK 1.299 (ADR-0235): the owner's skills for an agent, read and judged by the service itself, also while Drey is closed. */
+  readonly skills: AgentSkills;
   /** The bearer token Drey reads from `service.lock`: for a port the part opens for Drey. */
   readonly token: string;
   /** The vault the service was started for; never null for a part with `needsVault`. */

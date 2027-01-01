@@ -51,6 +51,7 @@ A plugin lives in up to two **parts**: one in the main process and one in the wi
 | Model connection | Model calls of plugins |
 | Vault toolset | Tools offered inside a plugin's model call |
 | `createSkills` | Hand the versions of the owner's skills that are in use to a plugin (`ctx.skills`), under the read point |
+| `createAgentSkills` | Hand the same versions to a plugin for its agents, and keep who has which skill (`registerUsers`) |
 | `GuideRegistry` | Keep the guides of the plugins (`ctx.guides`) and read one, inside a model call or for a tool loop a plugin runs itself |
 | `Abilities` | Keep what plugins let the Assistant do (`ctx.abilities`), hold each call to its rule, run a waiting call after the owner's click, and tell each plugin in which chats of its things something waits |
 | `ModelSources` | Keep the models plugins bring for the Assistant (`ctx.models`, [Model connection](../model-connection/README.md#pluginmodelclient-a-model-a-plugin-brings)) |

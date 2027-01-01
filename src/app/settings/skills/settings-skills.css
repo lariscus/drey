@@ -34,12 +34,18 @@
 }
 
 .line,
+.agents,
 .version {
   color: var(--set-hint);
 }
 
 .version {
   width: 168px;
+}
+
+.agents {
+  width: 140px;
+  overflow-wrap: anywhere;
 }
 
 .switch {
@@ -109,6 +115,20 @@
 
   .skills tbody th {
     flex: 1 0 100%;
+  }
+
+  .skills tbody .agents {
+    flex: 1 0 100%;
+    width: auto;
+  }
+
+  /* The head is gone here: the names say what they are. */
+  .skills tbody .agents::before {
+    content: attr(data-label) ': ';
+  }
+
+  .skills tbody .agents:empty {
+    display: none;
   }
 
   .skills tbody .version {

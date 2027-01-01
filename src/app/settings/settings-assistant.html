@@ -8,6 +8,9 @@
 } @else if (!on()) {
   <app-settings-pane [title]="'settings.assistant.title' | t">
     <app-settings-pia-off />
+    @if (skills.users() !== null) {
+      <app-settings-skills />
+    }
   </app-settings-pane>
 } @else {
   <app-settings-pane

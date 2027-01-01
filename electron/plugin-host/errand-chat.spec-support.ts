@@ -7,7 +7,7 @@ import { VaultChatNoteStore } from '../../shared/conversation/vault-store';
 import { errandNames, findErrands, placeOf, type ErrandPlace } from '../../shared/errands';
 import { answerText, type ChatMessage, type LlmCapabilities } from '../../shared/llm';
 import { NO_LINKS } from '../../shared/no-links.fixture';
-import type { ConversationToolProvider, PluginSkills } from '../../shared/plugin-api';
+import type { ConversationToolProvider, ModelSkills, PluginSkills } from '../../shared/plugin-api';
 import { VaultTools, vaultAccessOf, type AccessWorkspace, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
 import { sdkChatOptions } from '../../plugins/assistant/main/sdk-chat-options';
@@ -39,7 +39,7 @@ export interface Asked {
 /** The first errand of a note, as the window names it. */
 export const placeIn = (path: string, text = TRIP): ErrandPlace => placeOf({ vaultId: 'v1', path }, findErrands(text, NAMES), 0);
 
-export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skills }: { readonly path?: string; readonly caps?: Partial<LlmCapabilities>; readonly agrees?: boolean; readonly skills?: PluginSkills } = {}) {
+export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skills }: { readonly path?: string; readonly caps?: Partial<LlmCapabilities>; readonly agrees?: boolean; readonly skills?: ModelSkills } = {}) {
   const store: Record<string, string> = { [path]: TRIP, 'andere.md': 'alpha\n' };
   const [asked, sent, steps, sidecars]: [string[], string[], StepWrite[], string[]] = [[], [], [], []];
   const vault = {
@@ -111,7 +111,7 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
     onToolEvent: () => undefined,
     tasksTool: () => null,
     filing: () => ({}) as never,
-    ...(skills === undefined ? {} : { skills }),
+    ...(skills === undefined ? {} : { skills: skills as PluginSkills }),
     sentence: (key: string) => key,
     toolSpecs: (options) => toolsFor(options).merged,
   };

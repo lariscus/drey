@@ -49,7 +49,7 @@ export type { FilingFolder, FilingPlace, FilingReads, FilingResult, FilingState,
 export type { MemoryAbout, MemoryChange, MemoryDone, MemoryItem, MemoryKeep, MemoryLine, MemoryOlder, MemoryReader, MemoryRefusal, MemoryReply, MemoryStanding, MemoryWords, PluginMemory } from './memory';
 // SDK 1.273 (ADR-0211): models a plugin brings for Pia.
 export type { ModelCan, ModelEvent, ModelRequest, ModelSource, ModelTools, PluginModels, SourceModel } from './models';
-export type { GivenSkill, PluginSkills, SkillReader } from './skills';
+export type { AgentSkill, AgentSkills, AgentSkillView, GivenSkill, ModelSkills, PluginSkills, SkillReader, SkillUsers, SkillWithheld } from './skills';
 
 // SDK 1.228 (ADR-0158): what the owner says about an element of a web page.
 export type { ElementNote, ElementNoteOutcome, ElementNoteReceiver, ElementNotesApi, ElementSourceHint, PageElement } from './element-note';

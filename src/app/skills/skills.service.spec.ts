@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { SkillInTab, SkillPlace, SkillPressOutcome } from '../../../shared/ipc/skills';
+import type { SkillInTab, SkillPlace, SkillPressOutcome, SkillSeen } from '../../../shared/ipc/skills';
 import { ChangesService } from '../changes';
 import { EditorService } from '../services/editor.service';
 import type { OpenDoc } from '../services/open-doc';
@@ -16,9 +16,10 @@ const text = (points: string): string => `---\nname: reports\ndescription: A rep
 describe('SkillsService', () => {
   const docs = signal<readonly OpenDoc[]>([]);
   let version: SkillInTab['version'] = null;
+  let files: SkillInTab['files'] = [];
   let outcome: SkillPressOutcome = { kind: 'done' };
   let told: () => void = () => undefined;
-  const pressed = vi.fn(async (_at: SkillPlace, _seen: string) => outcome);
+  const pressed = vi.fn(async (_at: SkillPlace, _seen: SkillSeen) => outcome);
   const compareWith = vi.fn();
   const patch = vi.fn((_key: string, change: Partial<OpenDoc>) => docs.update((all) => all.map((doc) => ({ ...doc, ...change }))));
   const editor = {
@@ -39,9 +40,9 @@ describe('SkillsService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    [version, outcome] = [null, { kind: 'done' }];
+    [version, files, outcome] = [null, [], { kind: 'done' }];
     vi.stubGlobal('dreyApi', {
-      skillInTab: async ({ path }: SkillPlace) => (path === at.path ? { ...at, kind: 'skill', version, foreign: [] } : null),
+      skillInTab: async ({ path }: SkillPlace) => (path === at.path ? { ...at, kind: 'skill', files, left: [], version, foreign: [] } : null),
       useSkillVersion: pressed,
       onSkillsChanged: (listener: () => void) => ((told = listener), () => undefined),
       onVaultChanged: () => () => undefined,
@@ -63,7 +64,7 @@ describe('SkillsService', () => {
   it('names the tab by the heading, and judges the state against the text he looks at', async () => {
     expect(docs()[0]!.name).toBe('Reports');
     expect(service.of(KEY)?.state).toBe('draft');
-    version = { text: text('- One page.').replaceAll('\n', '\r\n'), pressedAt: 7 };
+    version = { text: text('- One page.').replaceAll('\n', '\r\n'), files: [], pressedAt: 7 };
     told();
     await settle();
     expect(service.of(KEY)?.state).toBe('in-use');
@@ -77,8 +78,18 @@ describe('SkillsService', () => {
     await settle();
     await service.use(KEY);
     expect(editor.save).toHaveBeenCalledWith({ key: KEY });
-    expect(pressed).toHaveBeenCalledWith(at, text('- Two pages.'));
+    expect(pressed).toHaveBeenCalledWith(at, { text: text('- Two pages.'), files: [] });
     expect(TestBed.inject(ToastService).current()).toBeNull();
+  });
+
+  it('a file beside the text that changed is a change, and the press hands over the files he saw', async () => {
+    version = { text: text('- One page.'), files: [{ path: 'a.md', text: 'One' }], pressedAt: 7 };
+    files = [{ path: 'a.md', text: 'Two' }];
+    told();
+    await settle();
+    expect(service.of(KEY)?.state).toBe('changed');
+    await service.use(KEY);
+    expect(pressed).toHaveBeenCalledWith(at, { text: text('- One page.'), files });
   });
 
   it('a file that says something else is shown instead of being put into use', async () => {

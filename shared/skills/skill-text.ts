@@ -7,6 +7,7 @@
  */
 import { parseDocument } from 'yaml';
 import { frontmatterBlock } from '../frontmatter-end';
+import type { SkillFile } from './skill-record';
 
 export const SKILL_FILE = 'SKILL.md';
 
@@ -26,6 +27,12 @@ export interface SkillText {
 export const comparableText = (text: string): string => text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 
 export const sameSkillText = (a: string, b: string): boolean => comparableText(a) === comparableText(b);
+
+/** Whether the files beside two texts are the same ones with the same texts. */
+export function sameSkillFiles(a: readonly SkillFile[] = [], b: readonly SkillFile[] = []): boolean {
+  const before = new Map(a.map(({ path, text }) => [path, text]));
+  return a.length === b.length && b.every(({ path, text }) => before.has(path) && sameSkillText(before.get(path)!, text));
+}
 
 /** One line of plain text: no break, no control or direction character. */
 export const onOneLine = (text: string): string =>

@@ -5,7 +5,7 @@
  * Prompt text.
  */
 import type { ToolSpec } from '../../../shared/llm';
-import type { GivenSkill, PluginSkills } from '../../../shared/plugin-api';
+import type { GivenSkill, ModelSkills } from '../../../shared/plugin-api';
 import { nameKey, SKILL_FILE } from '../../../shared/skills';
 import type { ChatNoteTurn, ChatSkillMeta } from '../shared/chat-note.js';
 import type { AskSkill } from '../shared/ask.js';
@@ -26,7 +26,7 @@ export interface SkillReads {
 }
 
 /** The skills he put on the message, in his order; null: one of them is not there, not in use, or closed to the reader. */
-export async function pickedSkills(skills: PluginSkills | undefined, asked: readonly AskSkill[], mayReadPrivate: boolean): Promise<readonly GivenSkill[] | null> {
+export async function pickedSkills(skills: ModelSkills | undefined, asked: readonly AskSkill[], mayReadPrivate: boolean): Promise<readonly GivenSkill[] | null> {
   const given: GivenSkill[] = [];
   for (const { vaultId, path, draft } of asked) {
     const skill = (await skills?.pick({ vaultId, path }, { mayReadPrivate, ...(draft === true ? { draft } : {}) })) ?? null;
@@ -39,7 +39,7 @@ export async function pickedSkills(skills: PluginSkills | undefined, asked: read
 }
 
 /** Whether the note of a turn is a skill: its text is worked on there, not followed. */
-export async function isSkillNote(skills: PluginSkills | undefined, note: { readonly vaultId?: string | null; readonly path: string }, mayReadPrivate: boolean): Promise<boolean> {
+export async function isSkillNote(skills: ModelSkills | undefined, note: { readonly vaultId?: string | null; readonly path: string }, mayReadPrivate: boolean): Promise<boolean> {
   const { vaultId, path } = note;
   return typeof vaultId === 'string' && path.toLowerCase().endsWith(`/${SKILL_FILE.toLowerCase()}`) && (await skills?.has({ vaultId, path }, { mayReadPrivate }).catch(() => false)) === true;
 }
@@ -53,7 +53,7 @@ export class TurnSkills {
   private readonly given: GivenSkill[];
 
   constructor(
-    private readonly ports: { readonly skills: PluginSkills | undefined; readonly mayReadPrivate: boolean; readonly reads: SkillReads },
+    private readonly ports: { readonly skills: ModelSkills | undefined; readonly mayReadPrivate: boolean; readonly reads: SkillReads },
     picked: readonly GivenSkill[],
     /** The lines of the skills the model may take by itself; none on a call without tools. */
     readonly lines: readonly string[],
