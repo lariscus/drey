@@ -1,14 +1,15 @@
+<!-- i18n: catalog -->
 @if (palette.open()) {
   <div class="backdrop" appOverlayGuard (mousedown)="palette.close()"></div>
-  <div class="palette" role="dialog" appModalFocus aria-label="Go to file or run a command">
+  <div class="palette" role="dialog" appModalFocus [attr.aria-label]="'palette.title' | t">
     <input
       #field
       type="text"
       role="combobox"
-      aria-label="File name, or > and a command"
+      [attr.aria-label]="'palette.field' | t"
       aria-expanded="true"
       aria-controls="palette-list"
-      [attr.aria-activedescendant]="items().length > 0 ? 'palette-item-' + active() : null"
+      [attr.aria-activedescendant]="items().length !== 0 ? 'palette-item-' + active() : null"
       autocomplete="off"
       spellcheck="false"
       [value]="palette.query()"
@@ -37,16 +38,12 @@
         </div>
       } @empty {
         <div class="empty">
-          {{ palette.mode() === 'commands' ? 'No matching command' : 'No matching file' }}
+          {{ (palette.mode() === 'commands' ? 'palette.no_command' : 'palette.no_file') | t }}
         </div>
       }
     </div>
     <footer>
-      @if (palette.mode() === 'commands') {
-        Enter runs the command
-      } @else {
-        Enter opens · Ctrl Enter opens beside the current tab · &gt; lists commands
-      }
+      {{ (palette.mode() === 'commands' ? 'palette.hint_commands' : 'palette.hint_files') | t }}
     </footer>
   </div>
 }

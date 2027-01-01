@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ModalFocusDirective } from '../services/modal-focus.directive';
+import { I18nPipe } from '../i18n';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { PaletteItem, PaletteService } from './palette.service';
 
@@ -21,7 +22,7 @@ import { PaletteItem, PaletteService } from './palette.service';
 @Component({
   selector: 'app-palette',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModalFocusDirective, OverlayGuardDirective],
+  imports: [I18nPipe, ModalFocusDirective, OverlayGuardDirective],
   templateUrl: './palette.html',
   styleUrl: './palette.css',
 })

@@ -11,6 +11,7 @@ describe('tool steps (req-417)', () => {
     expect(stepSummary(t, ['vault_read', 'vault_search', 'vault_read'])).toBe('Read 2 files · Searched the workspace');
     expect(stepSummary(t, ['vault_comments', '__suggested'])).toBe('Read comments · Suggested 1 change');
     expect(stepSummary(t, ['mcp__git__log'])).toBe('git · log');
+    expect([stepSummary(t, ['garden_look']), stepVerb(t, 'garden_look', 'running')]).toEqual(['Garden look', 'Garden look']);
   });
 
   it('names a step by icon, verb and the file it touched', () => {

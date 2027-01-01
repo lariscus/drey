@@ -22,7 +22,10 @@ export function launchHome(): { readonly home: string; readonly ownedByFixture: 
   if (current !== SUITE_HOME && fs.existsSync(current)) {
     return { home: current, ownedByFixture: false };
   }
-  return { home: fs.mkdtempSync(path.join(os.tmpdir(), 'drey-e2e-home-')), ownedByFixture: true };
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-e2e-home-'));
+  // Windows programs take it for there: every real home has it.
+  fs.mkdirSync(path.join(home, 'AppData', 'Local'), { recursive: true });
+  return { home, ownedByFixture: true };
 }
 
 interface Lock {

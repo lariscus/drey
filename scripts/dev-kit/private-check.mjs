@@ -10,6 +10,9 @@ const PACKAGE_PLACES = /^package\/(?:package\.json|LICENSE|dist\/.+|[\w./-]+\.(?
 /** Even there: Crew's code and texts, papers for the people and agents who work on Drey, specs. */
 const NEVER = /(?:^|\/)(?:plugins\/tickets|packages\/tickets-engine|mission-control|specs|\.claude|\.git|\.env[^/]*|roadmap[^/]*|CLAUDE\.md|AGENTS\.md)(?:\/|$)|\/dist-electron\/.*\.spec\.js$/i;
 
+/** The home of a container's user: the same on every Linux, so it tells of no machine, and texts hold it by chance (`src/root`). */
+const EVERYWHERE = '/root';
+
 /** Every form a path takes in text: as it is, with forward slashes, and escaped in JSON or source code. */
 export function spellings(folder) {
   const windows = folder.replaceAll('/', '\\');
@@ -29,7 +32,7 @@ export function problemsOf(name, data, machinePaths, places = PLACES) {
 
 /** Checks the files below `kit`, and those inside its packages. `folders` are the machine's own. */
 export function privateProblems(kit, files, folders) {
-  const machinePaths = folders.flatMap(spellings).map((folder) => Buffer.from(folder, 'utf8').toString('latin1'));
+  const machinePaths = folders.filter((folder) => folder !== EVERYWHERE).flatMap(spellings).map((folder) => Buffer.from(folder, 'utf8').toString('latin1'));
   return files.flatMap((file) => {
     const data = readFileSync(path.join(kit, file));
     const own = problemsOf(file, data, machinePaths);

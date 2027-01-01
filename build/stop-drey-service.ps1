@@ -36,28 +36,62 @@ function Stop-OwnService {
     $lock = Get-Content -LiteralPath $lockFile -Raw -Encoding UTF8 | ConvertFrom-Json
     $servicePid = [int]$lock.pid
 
-    # WMI, not Get-Process: the installer's 32-bit PowerShell cannot read the path of a 64-bit process otherwise.
-    $process = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $servicePid"
-    if (-not (Test-OwnService $process)) { return }
-
+    # Held open before it is looked at: Windows gives the number of a held process to no other, so what is ended below is
+    # what was looked at here.
+    $held = Get-Held $servicePid
     try {
-        Invoke-WebRequest -UseBasicParsing -Method Post -Uri "http://127.0.0.1:$([int]$lock.port)/shutdown" `
-            -Headers @{ Authorization = "Bearer $($lock.token)" } -ContentType 'application/json' -Body '{}' -TimeoutSec 5 | Out-Null
-    }
-    catch { } # it may leave all the same, and is ended below if not
-    if (Wait-Gone $servicePid $WaitSeconds) { return }
+        if (-not $held -and -not (Get-Process -Id $servicePid -ErrorAction SilentlyContinue)) { return }
 
-    # Looked at once more: the number may be another program's by now.
-    $now = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $servicePid"
-    if ((Test-OwnService $now) -and $now.CreationDate -eq $process.CreationDate) {
-        Stop-Process -Id $servicePid -Force
-        if (-not (Wait-Gone $servicePid 5)) { throw 'the service did not end' }
+        # WMI, not Get-Process: the installer's 32-bit PowerShell cannot read the path of a 64-bit process otherwise.
+        if (-not (Test-OwnService (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $servicePid"))) { return }
+
+        try {
+            Invoke-WebRequest -UseBasicParsing -Method Post -Uri "http://127.0.0.1:$([int]$lock.port)/shutdown" `
+                -Headers @{ Authorization = "Bearer $($lock.token)" } -ContentType 'application/json' -Body '{}' -TimeoutSec 5 | Out-Null
+        }
+        catch { } # it may leave all the same, and is ended below if not
+        if (Wait-Gone $servicePid $WaitSeconds) { return }
+
+        if (-not $held) { throw 'the service may not be ended' }
+        if (-not $held.HasExited) { $held.Kill() }
+        if (-not $held.WaitForExit(5000)) { throw 'the service did not end' }
+    }
+    finally { if ($held) { $held.Dispose() } }
+}
+
+# The process with this number, held open; $null when there is none, or it may not be ended.
+function Get-Held([int]$Id) {
+    try {
+        $process = [Diagnostics.Process]::GetProcessById($Id)
+        [void]$process.Handle
+        return $process
+    }
+    catch { return $null }
+}
+
+function Get-FilesBelow([IO.DirectoryInfo]$Folder) {
+    foreach ($entry in $Folder.GetFileSystemInfos()) {
+        if ($entry -is [IO.FileInfo]) { $entry }
+        elseif (-not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Get-FilesBelow $entry }
     }
 }
 
-# One look at all processes, by number: a question for each takes too long when there are many.
+# Whether a process runs that may have to do with the folder: one the lock or a note names, or one with the name of a
+# file in there.
+function Test-AnyOfInterest {
+    $files = @(Get-FilesBelow $runtime)
+    $names = @($files | ForEach-Object { $_.Name; $_.BaseName })
+    $ids = @($files | Where-Object { $_.Name -match '^\d{1,9}\.' } | ForEach-Object { [int]$_.Name.Split('.')[0] })
+    $lockFile = Join-Path $ServiceHome 'service.lock'
+    if (Test-Path -LiteralPath $lockFile) { $ids += [int](Get-Content -LiteralPath $lockFile -Raw -Encoding UTF8 | ConvertFrom-Json).pid }
+    return [bool](Get-Process | Where-Object { $ids -contains $_.Id -or $names -contains $_.ProcessName } | Select-Object -First 1)
+}
+
+# One look at all processes, by number: a question for each takes too long when there are many. WMI can take seconds even
+# for one, so it is not asked when no process is of interest.
 function Get-Processes {
     $all = @{}
+    if (-not (Test-AnyOfInterest)) { return $all }
     foreach ($one in Get-CimInstance -ClassName Win32_Process) { $all[[int]$one.ProcessId] = $one }
     return $all
 }
@@ -93,34 +127,35 @@ function Get-Noted($All) {
     return $noted
 }
 
-# Held open first and looked at after that: Windows gives the number of a held process to no other, so what is ended is
-# what was looked at.
-function Stop-Noted($All) {
-    $noted = Get-Noted $All
+# The processes a note names, held open before they are looked at, so what is ended is what was looked at.
+function Get-HeldOfNotes {
     $held = @{}
-    foreach ($id in @($noted.Keys)) {
-        if (-not $noted[$id] -or -not (Test-Below $All[$id].ExecutablePath $inRuntime)) { continue }
-        try {
-            $process = [Diagnostics.Process]::GetProcessById($id)
-            [void]$process.Handle
-            $held[$id] = $process
-        }
-        catch { } # it has left by itself, or may not be ended: the folder stays then
+    $users = Join-Path $runtime 'users'
+    if (-not (Test-Path -LiteralPath $users)) { return $held }
+    foreach ($file in Get-ChildItem -LiteralPath $users -File -Force) {
+        if ($file.Name -notmatch '^(\d{1,9})\.' -or $held[[int]$Matches[1]]) { continue }
+        $process = Get-Held ([int]$Matches[1])
+        if ($process) { $held[[int]$Matches[1]] = $process } # none: it has left by itself, or may not be ended, and the folder stays
     }
-    if ($held.Count -eq 0) { return }
-    $now = Get-Processes
-    $ended = @()
-    foreach ($id in $held.Keys) {
-        if (-not $now[$id] -or $now[$id].CreationDate -ne $All[$id].CreationDate -or -not (Test-Below $now[$id].ExecutablePath $inRuntime)) { continue }
+    return $held
+}
+
+# $All loses what was ended.
+function Stop-Noted($All, $Held) {
+    $noted = Get-Noted $All
+    $ended = @{}
+    foreach ($id in @($noted.Keys)) {
+        if (-not $noted[$id] -or -not $Held[$id] -or -not (Test-Below $All[$id].ExecutablePath $inRuntime)) { continue }
         try {
-            $held[$id].Kill()
-            $ended += $held[$id]
+            $Held[$id].Kill()
+            $ended[$id] = $Held[$id]
         }
         catch { }
     }
     $deadline = (Get-Date).AddSeconds(5)
-    foreach ($process in $ended) { [void]$process.WaitForExit([Math]::Max(0, [int]($deadline - (Get-Date)).TotalMilliseconds)) }
-    foreach ($process in $held.Values) { $process.Dispose() }
+    foreach ($id in $ended.Keys) {
+        if ($ended[$id].WaitForExit([Math]::Max(0, [int]($deadline - (Get-Date)).TotalMilliseconds))) { $All.Remove($id) }
+    }
 }
 
 function Test-InUse($All) {
@@ -160,10 +195,13 @@ function Remove-Folder([IO.DirectoryInfo]$Folder) {
 function Remove-Runtime {
     $folder = Get-Item -LiteralPath $runtime -Force -ErrorAction SilentlyContinue
     if (-not $folder -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+    $held = Get-HeldOfNotes
     $all = Get-Processes
     if (Test-OtherService $all) { return }
-    Stop-Noted $all
-    if (Test-InUse (Get-Processes)) { return }
+    Stop-Noted $all $held
+    foreach ($process in $held.Values) { $process.Dispose() }
+    # What is left of that look, and then anew: a process may have started meanwhile.
+    if ((Test-InUse $all) -or (Test-InUse (Get-Processes))) { return }
     Remove-Folder $folder
 }
 
