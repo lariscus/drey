@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -105,9 +105,28 @@ describe('what no agent gets', () => {
   });
 
   it('a file beside it that is closed by now, while the rest goes', async () => {
+    write('work/prompts/reports/home/a.md', 'x');
+    write('work/prompts/reports/b.md', 'x');
     write('userData/work.json', JSON.stringify([record('reports', skillText('Reports', 'x'), { files: [{ path: 'home/a.md', text: 'x' }, { path: 'b.md', text: 'x' }] })]));
     mark('work', 'prompts/reports/home');
     expect(await (await service()).forAgent('reports', 'work')).toMatchObject({ files: [{ path: 'b.md' }] });
+  });
+
+  it('a file beside it that is not at its place any more, for a mark may cover the one it has now', async () => {
+    const files = ['home/a.md', 'b.md', 'c.md'].map((file) => ({ path: file, text: 'x' }));
+    files.forEach(({ path: file }) => write(`work/prompts/reports/${file}`, 'x'));
+    write('userData/work.json', JSON.stringify([record('reports', skillText('Reports', 'x'), { files })]));
+    mark('work', 'prompts/reports/home');
+    renameSync(at('work/prompts/reports/home'), at('work/prompts/reports/diary'));
+    mkdirSync(at('work/private'));
+    renameSync(at('work/prompts/reports/b.md'), at('work/private/b.md'));
+    expect(await (await service()).forAgent('reports', 'work')).toMatchObject({ files: [{ path: 'c.md' }] });
+  });
+
+  it('anything, while there is no workspace: nobody knows whether the skill is on this computer', async () => {
+    settings['workspaces.registered'] = [];
+    expect(await (await service()).forAgent('reports', null)).toMatchObject({ given: false, withheld: 'unknown', detail: expect.stringContaining('no workspace') });
+    await expect((await service()).forAgents()).rejects.toThrow('agents get skills from a workspace');
   });
 
   it('anything, while the workspaces were not sent or the versions in use do not read', async () => {

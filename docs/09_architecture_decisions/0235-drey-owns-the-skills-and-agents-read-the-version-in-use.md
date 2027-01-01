@@ -58,7 +58,8 @@ Drey owns the skills. A plugin reads them and says who uses them; it does not ke
 
 1. The press takes the files beside `SKILL.md` along: text files up to 1 MB. Left out are hidden names, links, comments of
    the editor, and what the vault tools never read, such as keys. The line above the text names the files, and each
-   opens, before he presses. If a file changed since he looked, nothing goes into use.
+   opens, before he presses. A file that is no text, too large, a hard link or closed to every model stands there too, grey, with
+   the reason. If a file changed since he looked, nothing goes into use.
 2. A file that is changed, added or deleted makes the skill *changed since*, like its text.
 3. Pia gets the text alone. Agents get the files too, from the same copy.
 
@@ -77,11 +78,12 @@ Drey owns the skills. A plugin reads them and says who uses them; it does not ke
 **Where private is judged**
 
 8. At each read, on the source folder, as it is marked now: `judgeOutside` asks the lists of every workspace that holds the
-   place, by its name and by where it really lies, and the strictest counts. The files beside it are judged one by one.
+   place, by its name and by where it really lies, and the strictest counts. The files beside it are judged one by one,
+   and one that is not at its place any more stays out: a mark may cover the place it has now.
 9. The reader is an agent, so Private is closed, whatever connection Pia has. Neither the text nor the line of such a skill is
    handed out, only its folder name and the reason.
 10. If the lists the service holds do not match the file of the workspace any more, or a folder or a copy cannot be read,
-    the skill is *not known* and stays out.
+    the skill is *not known* and stays out. The same holds while there is no workspace, for agents get skills from a workspace.
 11. A missing source counts as missing: a text whose source he deleted is not used.
 
 **What a plugin has to do with it**
@@ -94,6 +96,8 @@ Drey owns the skills. A plugin reads them and says who uses them; it does not ke
 - He writes a skill once. His press puts it into use for Pia and for every agent that has it, from their next start.
 - A skill with files beside it that was put into use without them reads *changed since*, until he presses once.
 - After a change of the marks by hand while Drey is closed, agents go without the skills of that workspace until Drey was open once.
+- Drey sees a skill go away while it is open. If he moves one away while Drey is closed and puts a new file at the same place,
+  that counts as an edit: the version in use stays in use, judged at that place, until he presses again or deletes the file.
 - Crew can give up its own library: nothing of this decision depends on it.
 - The skills of a plugin folder ([ADR-0204](0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)) are for Pia. Agents do not get them from here.
 - The service knows a path into Drey's data folder. It only reads there.

@@ -9,6 +9,18 @@ export interface SkillFile {
   readonly text: string;
 }
 
+/** A file beside `SKILL.md` that does not go into use with it, and why: it is no text, too large, a second name of a file that lies elsewhere too, closed to every model, or not to be read now. */
+export interface SkillFileLeft {
+  readonly path: string;
+  readonly why: 'binary' | 'large' | 'linked' | 'closed' | 'unreadable';
+}
+
+/** What lies beside a `SKILL.md`. */
+export interface SkillFolder {
+  readonly files: readonly SkillFile[];
+  readonly left: readonly SkillFileLeft[];
+}
+
 /** The copy the owner put into use: the only text of a skill a model is given by itself. */
 export interface SkillVersion {
   readonly text: string;

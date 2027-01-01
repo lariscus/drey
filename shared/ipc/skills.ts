@@ -4,7 +4,7 @@
  * SDK has one.
  */
 import type { SkillPlace, SkillUsers, SkillView } from '../plugin-api/skills';
-import type { SkillFile, SkillKind } from '../skills';
+import type { SkillFile, SkillFileLeft, SkillKind } from '../skills';
 
 export type { SkillLeftOut, SkillPlace, SkillUsers, SkillView } from '../plugin-api/skills';
 
@@ -13,6 +13,8 @@ export interface SkillInTab extends SkillPlace {
   readonly kind: SkillKind;
   /** The text files beside `SKILL.md` as they are now. */
   readonly files: readonly SkillFile[];
+  /** The files there that the press does not take along. */
+  readonly left: readonly SkillFileLeft[];
   readonly version: { readonly text: string; readonly files: readonly SkillFile[]; readonly pressedAt: number } | null;
   readonly foreign: readonly string[];
 }

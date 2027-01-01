@@ -91,10 +91,10 @@ describe('the files beside a skill', () => {
     expect((await shelf.inTab(AT))?.version?.files).toEqual(files);
   });
 
-  it('one that nobody may read is neither shown nor taken', async () => {
+  it('one that nobody may read is not taken, and named with the reason', async () => {
     const { shelf, disk } = skillsOver({ [KEY]: FIRST }, { deny: ['**/table.md'] });
     disk.set(`work:${TABLE}`, 'x');
-    expect((await shelf.inTab(AT))?.files).toEqual([]);
+    expect(await shelf.inTab(AT)).toMatchObject({ files: [], left: [{ path: 'table.md', why: 'closed' }] });
   });
 });
 

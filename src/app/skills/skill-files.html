@@ -3,7 +3,7 @@
   <div class="files" role="group" [attr.aria-label]="'skill_tab.files' | t">
     <span class="head">{{ 'skill_tab.files' | t }}</span>
     @for (row of rows(); track row.path) {
-      <button type="button" class="file" [disabled]="row.text === null" [attr.aria-expanded]="row.text === null ? null : open()?.path === row.path" (click)="toggle(row.path)">
+      <button type="button" class="file" [disabled]="row.text === null" [attr.title]="row.why === null ? null : (row.why | t)" [attr.aria-expanded]="row.text === null ? null : open()?.path === row.path" (click)="toggle(row.path)">
         {{ row.name }}
         @if (row.mark; as mark) {
           <span class="mark">{{ mark | t }}</span>

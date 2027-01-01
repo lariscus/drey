@@ -801,7 +801,9 @@ after [text from others](#access) Drey asks before each change of the draft.
 **Files beside it.** A table, a template or a small program can lie in the folder of the
 skill, beside `SKILL.md`. The line names them, a click opens one, and they go into
 use with the text. Agents read them; Pia reads the text alone. Text files up to 1 MB
-count, no links and no hidden files.
+count, no links and no hidden files. A picture, a file that is too large or one
+that no model may read stands in the line in grey, and its tooltip says why it
+does not go along.
 
 No model and no program can press this button. If text from others went into the
 draft, the line says so before you press. On another computer that gets the file

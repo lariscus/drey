@@ -42,7 +42,7 @@ describe('SkillsService', () => {
     vi.clearAllMocks();
     [version, files, outcome] = [null, [], { kind: 'done' }];
     vi.stubGlobal('dreyApi', {
-      skillInTab: async ({ path }: SkillPlace) => (path === at.path ? { ...at, kind: 'skill', files, version, foreign: [] } : null),
+      skillInTab: async ({ path }: SkillPlace) => (path === at.path ? { ...at, kind: 'skill', files, left: [], version, foreign: [] } : null),
       useSkillVersion: pressed,
       onSkillsChanged: (listener: () => void) => ((told = listener), () => undefined),
       onVaultChanged: () => () => undefined,

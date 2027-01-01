@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import type { SkillFile } from '../../shared/skills';
+import type { SkillFolder } from '../../shared/skills';
 import type { VaultStatus } from '../../shared/ipc-api';
 import type { ModelSkills, SkillPlace } from '../../shared/plugin-api/skills';
 import { judgeRead, type JudgeReadDeps } from '../plugin-host';
@@ -27,9 +27,9 @@ export function createSkills(ports: SkillsPorts): { readonly shelf: SkillShelf; 
   const homeIn = (one: VaultStatus | undefined): readonly SkillHome[] => (one === undefined || !one.exists ? [] : [{ vaultId: one.id, dir: ports.promptsDirOf(one.id) }]);
   const project = (): readonly SkillHome[] => homeIn(ports.vaults().find((one) => one.active));
   const notes = (): readonly SkillHome[] => homeIn(ports.vaults().find((one) => one.notes === true));
-  const beside = async ({ vaultId, path: file }: SkillPlace): Promise<readonly SkillFile[]> => {
+  const beside = async ({ vaultId, path: file }: SkillPlace): Promise<SkillFolder> => {
     const root = vault.listAllVaults().find((one) => one.id === vaultId)?.path;
-    return root === undefined ? [] : filesBeside(path.join(root, path.dirname(file)));
+    return root === undefined ? { files: [], left: [] } : filesBeside(path.join(root, path.dirname(file)));
   };
   const shelf = new SkillShelf({
     beside: ports.beside ?? beside,

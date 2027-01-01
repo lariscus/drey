@@ -5,7 +5,7 @@
  */
 import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
-import { workspacesUnread, type RegisteredSkills, type RuledWorkspace } from '../../../packages/workspace/src/registered';
+import type { RegisteredSkills, RuledWorkspace } from '../../../packages/workspace/src/registered';
 import { currentLists } from '../../../packages/workspace/src/registered-lists';
 import { judgeOutside } from '../../../shared/node/outside-path';
 import type { AgentSkill, AgentSkills, AgentSkillView, SkillWithheld } from '../../../shared/plugin-api/skills';
@@ -17,10 +17,12 @@ type Withheld = Extract<AgentSkill, { given: false }>;
 type Home = { readonly workspace: RuledWorkspace; readonly main: string; readonly skills: RegisteredSkills };
 type Found = { readonly skill: AgentSkill; readonly view: AgentSkillView };
 
+const NO_WORKSPACE = 'there is no workspace yet, and agents get skills from a workspace';
 const NOT_SAID = 'Drey has not told Drey Service where the skills lie: open Drey once';
 const withheld = (why: SkillWithheld, detail?: string): Withheld => ({ given: false, withheld: why, ...(detail === undefined ? {} : { detail }) });
 const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 const isGone = (error: unknown): boolean => ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
+const isThere = (file: string): Promise<boolean> => fsp.access(file).then(() => true, () => false);
 /** One folder's name and no way out of the prompts folder. */
 const isFolderName = (name: string): boolean => name !== '' && !/^\.+$|[\\/:]/.test(name);
 
@@ -43,10 +45,10 @@ export class SkillsForAgents implements AgentSkills {
       const own = homes.filter((home) => home.workspace.id === workspace);
       const near = [...own, ...homes.filter((home) => home.workspace.notes !== undefined && !own.includes(home))];
       const look = async (some: readonly Home[]): Promise<readonly AgentSkill[]> => (isFolderName(folder) ? Promise.all(some.map(async (home) => (await this.lookAt(workspaces, home, folder)).skill)) : []);
-      const isThere = (skill: AgentSkill): boolean => skill.given || skill.withheld !== 'missing';
+      const isSkill = (skill: AgentSkill): boolean => skill.given || skill.withheld !== 'missing';
       const found = await look(near);
-      const there = found.find(({ given }) => given) ?? found.find(isThere);
-      return there ?? withheld((await look(homes.filter((home) => !near.includes(home)))).some(isThere) ? 'elsewhere' : 'missing');
+      const there = found.find(({ given }) => given) ?? found.find(isSkill);
+      return there ?? withheld((await look(homes.filter((home) => !near.includes(home)))).some(isSkill) ? 'elsewhere' : 'missing');
     } catch (error) {
       return withheld('unknown', said(error));
     }
@@ -55,8 +57,12 @@ export class SkillsForAgents implements AgentSkills {
   /** The workspaces with their marks as the disk has them now. Rejects when it is not known which there are. */
   private async known(): Promise<{ readonly workspaces: readonly RuledWorkspace[]; readonly homes: readonly Home[] }> {
     const workspaces = await currentLists(await this.sent(), this.readFile);
+    if (workspaces.length === 0) {
+      throw new Error(NO_WORKSPACE);
+    }
+    // The main folder is the first one: a list without it does not read.
     const homes = workspaces.flatMap((workspace): Home[] => (workspace.skills === undefined ? [] : [{ workspace, main: workspace.sources[0]!.path, skills: workspace.skills }]));
-    if (workspacesUnread(workspaces) || (workspaces.length > 0 && homes.length === 0)) {
+    if (homes.length === 0) {
       throw new Error(NOT_SAID);
     }
     return { workspaces, homes };
@@ -104,10 +110,11 @@ export class SkillsForAgents implements AgentSkills {
     return version === undefined || (version.missing === true && !sameSkillText(version.text, fileText)) ? withheld('draft') : version;
   }
 
-  /** The files of the version, but those at a place that is closed by now. */
+  /** The files of the version, but those at a place that is closed by now, and those that are not at their place any more: nobody knows what is marked where they lie. */
   private async openFiles(workspaces: readonly RuledWorkspace[], home: Home, at: string, { files = [] }: SkillVersion): Promise<SkillVersion['files'] & object> {
     const folder = at.slice(0, at.lastIndexOf('/') + 1);
-    const open = await Promise.all(files.map(async (file) => (await this.closedAt(workspaces, home, folder + file.path)) === null));
+    const isOpen = async (place: string): Promise<boolean> => (await isThere(path.join(home.main, place))) && (await this.closedAt(workspaces, home, place)) === null;
+    const open = await Promise.all(files.map((file) => isOpen(folder + file.path)));
     return files.filter((_, i) => open[i]).map((file) => ({ path: file.path, text: givenText(file.text) }));
   }
 }

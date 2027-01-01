@@ -37,7 +37,7 @@ function setUp(judge: AgentPluginsDeps['judge'] = async () => ({ closed: null, p
   const shelf = new SkillShelf({
     homes: () => (own === undefined ? [] : [{ vaultId: 'work', dir: 'prompts' }]),
     packaged: () => plugins.skills(),
-    beside: async () => [],
+    beside: async () => ({ files: [], left: [] }),
     vault: { listMarkdownFiles: async () => [own!.path], readFileIfPresent: async () => ({ content: own!.text }) },
     judge: async (at, { vaultId, mayReadPrivate }) => (await plugins.judgeSkill({ vaultId, path: at }, { mayReadPrivate })) ?? { closed: null, private: false },
     readsPrivate: () => false,
