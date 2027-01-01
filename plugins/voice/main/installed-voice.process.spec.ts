@@ -74,7 +74,8 @@ it('removes nothing while another Drey speaks with it', async () => {
   expect(await service.setup()).toMatchObject({ fault: null, languages: { de: { state: 'installed' } } });
   await another.end();
   await said;
-  expect(await service.remove('de')).toBe('ended');
+  // Windows gives the files of a program free a moment after its end, and nothing tells when.
+  await vi.waitFor(async () => expect(await service.remove('de')).toBe('ended'), { timeout: 10_000 });
 });
 
 it('does not end the first start of the program when the other language is removed', async () => {
