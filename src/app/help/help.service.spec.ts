@@ -50,7 +50,7 @@ describe('HelpService', () => {
     await service.openManual();
 
     expect(editor.docFor(HelpService.MANUAL_PATH)).toBeNull();
-    expect(editor.error()).toContain('manual could not be loaded');
+    expect(editor.error()).toContain('User manual could not be opened');
   });
 
   it('opens the generated shortcuts document from the command registry', () => {

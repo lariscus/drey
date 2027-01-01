@@ -489,6 +489,7 @@ export class MenuService {
       label: 'Help',
       rows: [
         { kind: 'item', label: 'User manual', hint: this.hint('help.manual'), run: () => this.run('help.manual') },
+        ...this.help.pluginManuals().map(({ id, title }): MenuRow => ({ kind: 'item', label: title, run: () => this.run(`help.manual.${id}`) })),
         {
           kind: 'item',
           label: 'Keyboard shortcuts',

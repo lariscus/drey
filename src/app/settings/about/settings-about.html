@@ -66,28 +66,42 @@
         </p>
         <ul class="list deps">
           @for (dep of about.licenses(); track dep.name) {
-            <li class="dep">
-              <details>
-                <summary>
-                  <span class="dep-name mono">{{ dep.name }}</span>
-                  <span class="dep-version mono">{{ dep.version }}</span>
-                  <span class="dep-license">{{ dep.license }}</span>
-                </summary>
-                @if (dep.repository) {
-                  <a class="dep-repo mono" [href]="dep.repository" target="_blank" rel="noreferrer">
-                    {{ dep.repository }}
-                  </a>
-                }
-                @if (dep.licenseText) {
-                  <pre class="dep-text">{{ dep.licenseText }}</pre>
-                } @else {
-                  <p class="field-hint">{{ 'settings.about.licenses.no_text' | t }}</p>
-                }
-              </details>
-            </li>
+            <ng-container *ngTemplateOutlet="entry; context: { $implicit: dep, text: dep.licenseText }" />
           }
         </ul>
       }
     </div>
+    @for (plugin of pluginLicences.plugins(); track plugin.id) {
+      <div class="sc-block" [attr.data-plugin-licenses]="plugin.id">
+        <span class="sc-name">{{ 'settings.about.licenses.plugin' | t: { name: plugin.name, version: plugin.version } }}</span>
+        <ul class="list deps">
+          @for (dep of plugin.entries; track $index) {
+            <ng-container *ngTemplateOutlet="entry; context: { $implicit: dep, text: dep.text }" />
+          }
+        </ul>
+      </div>
+    }
   </app-set-card>
 </app-settings-pane>
+
+<ng-template #entry let-dep let-text="text">
+  <li class="dep">
+    <details>
+      <summary>
+        <span class="dep-name mono">{{ dep.name }}</span>
+        <span class="dep-version mono">{{ dep.version }}</span>
+        <span class="dep-license">{{ dep.license }}</span>
+      </summary>
+      @if (dep.repository) {
+        <a class="dep-repo mono" [href]="dep.repository" target="_blank" rel="noreferrer">
+          {{ dep.repository }}
+        </a>
+      }
+      @if (text) {
+        <pre class="dep-text">{{ text }}</pre>
+      } @else {
+        <p class="field-hint">{{ 'settings.about.licenses.no_text' | t }}</p>
+      }
+    </details>
+  </li>
+</ng-template>

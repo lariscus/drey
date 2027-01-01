@@ -82,3 +82,29 @@ test.describe('Help menu (ADR-0070)', () => {
     await expect(page.locator('app-settings .category.active')).toHaveText(/About/);
   });
 });
+
+test.describe('A plugin that brings a manual and licences (SDK 1.295)', () => {
+  const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="teal"/></svg>';
+  const LICENCES = `Holds code of:\n\n${'='.repeat(80)}\nleft-pad 1.3.0\nLicence: MIT\n\nPermission is hereby granted`;
+  const manifest = { id: 'note-tools', name: 'Note tools', version: '1.2.0', requires: { sdk: '1.0' }, manual: 'manual/manual.md', licenses: ['THIRD-PARTY-LICENSES.txt'] };
+  test.use({
+    userDataPlugins: {
+      'note-tools': { 'plugin.json': JSON.stringify(manifest), 'manual/manual.md': '# Note tools\n\n![A picture](img/one.svg)\n', 'manual/img/one.svg': PICTURE, 'THIRD-PARTY-LICENSES.txt': LICENCES },
+    },
+  });
+
+  test('has its row in Help and its licences in About', async ({ page }) => {
+    await openMenu(page, 'Help');
+    await page.locator('app-titlebar .mb-sub .row', { hasText: 'Note tools manual' }).click();
+    await expect(page.locator(tabSelector(), { hasText: 'Note tools manual' })).toBeVisible();
+    const picture = page.locator('app-editor .cm-content img[src="plugin://note-tools/manual/img/one.svg"]');
+    await expect.poll(() => picture.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(40);
+
+    await openMenu(page, 'Help');
+    await page.locator('app-titlebar .mb-sub .row', { hasText: 'About Drey' }).click();
+    const licences = page.locator('[data-plugin-licenses="note-tools"]');
+    await expect(licences).toContainText('Note tools 1.2.0');
+    await licences.locator('summary', { hasText: 'left-pad 1.3.0' }).click();
+    await expect(licences.locator('pre')).toHaveText('Permission is hereby granted');
+  });
+});

@@ -90,8 +90,8 @@ export async function buildPluginRenderer(repoRoot, pluginDir, pluginOut) {
   copyStaticFiles(rendererSrc, path.join(pluginOut, 'renderer'));
 }
 
-/** The stylesheets the manifest lists and the output lacks: the renderer would log a 404 for each at every start (D-24). */
-export function missingSheets(pluginDir, pluginOut) {
-  const manifest = JSON.parse(readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8'));
-  return (manifest.css ?? []).filter((sheet) => !existsSync(path.join(pluginOut, ...sheet.split('/'))));
+/** The files for the window that the manifest names and the output lacks: a stylesheet, the manual, a licence (D-24). */
+export function missingFiles(pluginDir, pluginOut) {
+  const { css = [], manual = [], licenses = [] } = JSON.parse(readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8'));
+  return [...css, ...[manual].flat(), ...licenses].filter((file) => !existsSync(path.join(pluginOut, ...file.split('/'))));
 }

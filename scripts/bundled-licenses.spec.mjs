@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { angularLicences, bundledPackages, licenceFile, licencesOf } from './bundled-licenses.mjs';
+import { licenceTextsOf } from '../shared/licence-texts';
 
 const MIT = 'Copyright (c) 2020 Ada\n\nPermission is hereby granted, free of charge, to any person';
 
@@ -78,5 +79,15 @@ describe("Angular's list beside a page", () => {
 
   it('must be there: a page without it was not built for a release', () => {
     expect(() => angularLicences(root, path.join(root, 'none.txt'))).toThrow('no licence list');
+  });
+});
+
+describe('the written file, read by Drey', () => {
+  it('reads every package of the list our builds write', () => {
+    const licences = [
+      { name: 'a 1.0.0', license: 'MIT', text: 'Permission is hereby granted\n\n==== not a border ====' },
+      { name: 'b 2.0.0', license: 'see the text', text: 'Terms and conditions' },
+    ];
+    expect(licenceTextsOf('THIRD-PARTY-LICENSES.txt', licenceFile('Holds code of:', licences).replaceAll('\n', '\r\n'))).toEqual(licences);
   });
 });

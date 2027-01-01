@@ -73,6 +73,8 @@ plugins/<id>/
 - `main` and `renderer` name the **built** files. Leave out the side you do not have.
 - `requires.sdk` is the lowest [SDK version](#sdk-version) you need. `requires.drey`, such as `"0.9"`, is the lowest Drey, for something the SDK version does not tell.
 - `build`, `{ "commit": "bdc71a31e", "date": "2026-12-23T08:52:38.000Z" }`, is for the script that builds your package. Settings shows the commit beside the version of an installed plugin, so two builds of one version can be told apart.
+- `manual`, such as `"manual/manual.md"`, is your user manual: one Markdown file, with its pictures in the same folder or below. Drey's Help menu and the palette open it while the plugin runs. Put it into `vendor/manual/`.
+- `licenses`, such as `["LICENSE", "THIRD-PARTY-LICENSES.txt"]`, names your own licence and those of the code you bundle. Settings → About shows them, also while the plugin is off. A file `scripts/bundled-licenses.mjs` wrote is listed package by package; any other file is one entry. Put the files into `vendor/`.
 - `textAreas` names the areas of text keys you own beside your id, see [Texts](#texts).
 - A plugin is trusted code: it runs inside Drey with all rights of the user, and nothing in the manifest restricts it.
 - `"defaultEnabled": false` is for a plugin that should run only when the user asks for it, because it runs programs, for example. It is then listed in Settings → All plugins with its switch off and is not loaded.

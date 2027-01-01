@@ -74,6 +74,10 @@ export interface PluginManifest {
   readonly renderer?: string;
   /** Stylesheets injected at activation, relative to the plugin root. */
   readonly css?: readonly string[];
+  /** SDK 1.295: the plugin's user manual, a Markdown file relative to the plugin root, with its pictures beside it. Drey's Help menu opens it. */
+  readonly manual?: string;
+  /** SDK 1.295: the plugin's licence files, relative to the plugin root: its own and those of the code it bundles. Settings, *About* shows them. */
+  readonly licenses?: readonly string[];
   /** SDK 1.214: written by the build of a package, never by hand. Settings shows it, to tell two builds of one version apart. */
   readonly build?: PluginBuild;
   /**
@@ -180,10 +184,10 @@ export function validateManifest(raw: unknown): ManifestValidation {
     errors.push('"author" must be a string when present, such as "Ada Lovelace"');
   }
 
-  for (const entry of ['main', 'renderer'] as const) {
+  for (const entry of ['main', 'renderer', 'manual'] as const) {
     const value = raw_[entry];
     if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-      errors.push(`"${entry}" must be a non-empty string when present, such as "${entry}/index.js"`);
+      errors.push(`"${entry}" must be a non-empty string when present, such as "${entry === 'manual' ? 'manual/manual.md' : `${entry}/index.js`}"`);
     }
   }
 
@@ -192,6 +196,11 @@ export function validateManifest(raw: unknown): ManifestValidation {
     if (!Array.isArray(css) || css.some((c) => typeof c !== 'string' || c.trim() === '')) {
       errors.push('"css" must be an array of non-empty strings when present, such as ["renderer/panel.css"]');
     }
+  }
+
+  const licenses = raw_['licenses'];
+  if (licenses !== undefined && (!Array.isArray(licenses) || licenses.some((file) => typeof file !== 'string' || file.trim() === ''))) {
+    errors.push('"licenses" must be an array of non-empty strings when present, such as ["LICENSE"]');
   }
 
   const build = readBuild(raw_['build'], errors);
@@ -216,6 +225,8 @@ export function validateManifest(raw: unknown): ManifestValidation {
       ...(typeof raw_['main'] === 'string' ? { main: raw_['main'] as string } : {}),
       ...(typeof raw_['renderer'] === 'string' ? { renderer: raw_['renderer'] as string } : {}),
       ...(Array.isArray(css) ? { css: css as string[] } : {}),
+      ...(typeof raw_['manual'] === 'string' ? { manual: raw_['manual'] as string } : {}),
+      ...(Array.isArray(licenses) ? { licenses: licenses as string[] } : {}),
       ...(build !== undefined ? { build } : {}),
       ...(typeof defaultEnabled === 'boolean' ? { defaultEnabled } : {}),
     },

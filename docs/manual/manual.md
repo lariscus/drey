@@ -2407,9 +2407,10 @@ to the model you chose, as if you had typed it.
 The **Help** menu, also behind the **?** at the foot of the rail, offers:
 
 - **User manual** (`F1`): this document.
+- The manuals of the plugins you installed, such as **Crew manual**.
 - **Keyboard shortcuts**: every command with its keys, as they are set now.
 - **Check for updates**.
-- **About Drey**: version and licenses.
+- **About Drey**: version and open-source licenses, those of your plugins included.
 
 Questions and reports are welcome at
 [github.com/lariscus/drey](https://github.com/lariscus/drey/issues).

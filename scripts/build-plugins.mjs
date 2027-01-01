@@ -46,7 +46,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drawioCacheDir, ensureWebapp, installFromCache, pinnedWebappVersion, webappCopyNeeded, webappPaths, WEBAPP_STAMP, WITHOUT_DRAWIO } from './fetch-drawio-lib.mjs';
 import { pluginBuildFile } from './plugin-build-file.mjs';
-import { buildPluginPage, buildPluginRenderer, missingSheets } from './plugin-renderer.mjs';
+import { buildPluginPage, buildPluginRenderer, missingFiles } from './plugin-renderer.mjs';
 import { pluginStringsText } from './plugin-strings.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -132,11 +132,6 @@ for (const entry of readdirSync(pluginsDir)) {
 
   await buildPluginRenderer(repoRoot, pluginDir, pluginOut);
   await buildPluginPage(repoRoot, pluginDir, pluginOut);
-  // Every stylesheet the manifest lists must be in the output, or the renderer logs a 404 per start (D-24).
-  for (const sheet of missingSheets(pluginDir, pluginOut)) {
-    console.error(`build-plugins: ${entry}/plugin.json lists ${sheet}, but the build did not produce it`);
-    process.exit(1);
-  }
   // Text files the plugin's main side reads at runtime: `plugins/<id>/prompts/*` lands beside the
   // compiled main as `<plugin>/prompts/`.
   const promptsSrc = path.join(pluginDir, 'prompts');
@@ -150,6 +145,11 @@ for (const entry of readdirSync(pluginsDir)) {
   const vendorSrc = path.join(pluginDir, 'vendor');
   if (existsSync(vendorSrc)) {
     copyVendor(vendorSrc, pluginOut);
+  }
+  // Every file for the window that the manifest names must be in the output (D-24).
+  for (const file of missingFiles(pluginDir, pluginOut)) {
+    console.error(`build-plugins: ${entry}/plugin.json lists ${file}, but the build did not produce it`);
+    process.exit(1);
   }
   // Folders a package of the plugin reads at runtime: the main tsc program above compiled the package to the same path
   // under dist-electron/ (rootDir = repo root), so its texts land beside it.

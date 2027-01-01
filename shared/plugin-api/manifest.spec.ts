@@ -24,11 +24,13 @@ describe('validateManifest', () => {
       main: 'main/index.js',
       renderer: 'renderer/index.js',
       css: ['renderer/style.css'],
+      manual: 'manual/manual.md',
+      licenses: ['LICENSE'],
       requires: { sdk: '1.208', drey: '0.9.1' },
       textAreas: ['concept', 'board.send_back'],
       build: { commit: 'bdc71a31e+', date: '2026-12-23T08:52:38.000Z' },
     });
-    expect(result).toMatchObject({ manifest: { build: { commit: 'bdc71a31e+', date: '2026-12-23T08:52:38.000Z' } } });
+    expect(result).toMatchObject({ manifest: { manual: 'manual/manual.md', licenses: ['LICENSE'], build: { commit: 'bdc71a31e+', date: '2026-12-23T08:52:38.000Z' } } });
   });
 
   it('refuses a build that names no commit or no date', () => {
