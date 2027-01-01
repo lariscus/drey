@@ -17,6 +17,10 @@ export class WindowWatch {
 
   constructor(private readonly left: (windowId: number, closed: boolean) => void) {}
 
+  get ids(): readonly number[] {
+    return [...this.watched];
+  }
+
   add(window: WatchedWindow): void {
     const { id } = window;
     if (this.watched.has(id)) {

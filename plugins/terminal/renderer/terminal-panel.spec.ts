@@ -117,6 +117,17 @@ describe('a switch of the workspace', () => {
     expect(calls.filter((method) => method === 'spawn')).toHaveLength(1);
   });
 
+  it('puts terminals that were found late beside the tabs there are', async () => {
+    answers = { kept: { tabs: [], active: 0, sessions: [], elsewhere: false }, adopt: { sessionId: 'late', title: '', pid: 1, replay: 'so far' } };
+    const panel = panelOver(fakeApi());
+    panel.mount(document.createElement('div'));
+    await panel.newTerminal();
+    answers['kept'] = { tabs: [leaf('late')], active: 0, sessions: ['late'], elsewhere: false };
+    await panel.takeFound();
+    await panel.handOver();
+    expect(payloads['layout']!.at(-1)).toMatchObject({ tabs: [{ sessionId: 's1' }, { sessionId: 'late' }], active: 0 });
+  });
+
   it('says of one that ended meanwhile that it did', async () => {
     answers = { kept: { tabs: [leaf('a')], active: 0, sessions: ['a'], elsewhere: false }, adopt: { sessionId: 'a', title: '', pid: 0, replay: 'done', exitCode: 3 } };
     const panel = panelOver(fakeApi());

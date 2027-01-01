@@ -61,6 +61,8 @@ export interface PtyHostClientOptions {
 }
 
 interface Pending {
+  /** In the turn of the answer: output or an exit may follow in the same one. */
+  readonly arrived?: ((value: HostSpawnValue) => void) | undefined;
   resolve(value: HostSpawnValue | HostBusyValue): void;
   reject(error: Error): void;
 }
@@ -80,6 +82,7 @@ export class PtyHostClient {
   private readonly live = new Map<string, SpawnedShell>();
   /** The shells being started; true once one was ended before the host answered. */
   private readonly starting = new Map<string, boolean>();
+  private emptied: (() => void)[] = [];
   private nextReqId = 1;
   private hostStartedAt: number | undefined;
   private crashes = 0;
@@ -97,28 +100,45 @@ export class PtyHostClient {
   async spawn(request: SpawnRequest): Promise<HostSpawnValue & Pick<SpawnedShell, 'hostPid'>> {
     const requestedAt = Date.now();
     this.starting.set(request.sessionId, false);
-    let value: HostSpawnValue;
-    let ended = false;
+    let hostPid: number | undefined;
     try {
-      value = (await this.request({ type: 'spawn', ...request })) as HostSpawnValue;
+      const value = await this.request({ type: 'spawn', ...request }, ({ pid }) => {
+        hostPid = this.connection?.pid;
+        this.entered({ sessionId: request.sessionId, pid, hostPid, file: request.file, requestedAt, hostStartedAt: this.hostStartedAt });
+      });
+      return { ...(value as HostSpawnValue), hostPid };
     } finally {
-      ended = this.starting.get(request.sessionId) === true;
       this.starting.delete(request.sessionId);
+      this.lookIfEmpty();
     }
-    const shell: SpawnedShell = {
-      sessionId: request.sessionId,
-      pid: value.pid,
-      hostPid: this.connection?.pid,
-      file: request.file,
-      requestedAt,
-      hostStartedAt: this.connection === null ? undefined : this.hostStartedAt,
-    };
-    this.live.set(request.sessionId, shell);
+  }
+
+  private entered(shell: SpawnedShell): void {
+    const ended = this.starting.get(shell.sessionId) === true;
+    this.starting.delete(shell.sessionId);
+    this.live.set(shell.sessionId, shell);
     this.options.onSpawned?.(shell);
     if (ended) {
-      this.kill(request.sessionId);
+      this.kill(shell.sessionId);
     }
-    return { ...value, hostPid: shell.hostPid };
+  }
+
+  /** Resolves once no shell runs or starts any more, or after `ms`. */
+  empty(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      this.emptied.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+      this.lookIfEmpty();
+    });
+  }
+
+  private lookIfEmpty(): void {
+    if (this.live.size + this.starting.size === 0) {
+      this.emptied.splice(0).forEach((tell) => tell());
+    }
   }
 
   async busy(sessionId: string): Promise<boolean> {
@@ -205,11 +225,12 @@ export class PtyHostClient {
 
   private async request(
     command: Omit<HostSpawnRequest, 'reqId'> | { type: 'busy'; sessionId: string },
+    arrived?: Pending['arrived'],
   ): Promise<HostSpawnValue | HostBusyValue> {
     const connection = this.connection ?? (await this.open(() => this.startHost()))!;
     const reqId = this.nextReqId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(reqId, { resolve, reject });
+      this.pending.set(reqId, { arrived, resolve, reject });
       connection.postMessage({ ...command, reqId } as HostCommand);
     });
   }
@@ -276,6 +297,7 @@ export class PtyHostClient {
         const pending = this.pending.get(notice.reqId);
         this.pending.delete(notice.reqId);
         if (notice.ok) {
+          pending?.arrived?.(notice.value as HostSpawnValue);
           pending?.resolve(notice.value);
         } else {
           pending?.reject(new HostRequestError(notice.error, notice.reason));
@@ -291,6 +313,7 @@ export class PtyHostClient {
         if (this.live.delete(notice.sessionId)) {
           this.options.onShellExited?.(notice.sessionId);
           this.events.exit(notice.sessionId, notice.exitCode, notice.signal);
+          this.lookIfEmpty();
         }
         return;
     }
@@ -320,5 +343,6 @@ export class PtyHostClient {
     for (const { sessionId } of lost) {
       this.events.exit(sessionId, code === 0 ? 0 : HOST_CRASH_EXIT_CODE);
     }
+    this.lookIfEmpty();
   }
 }

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { meetHost, type HostLink } from './host-link';
@@ -16,6 +16,13 @@ const HOST_ENV = ['SystemRoot', 'windir', 'TEMP', 'TMP', 'TMPDIR', 'PATH', 'Path
 function newAddress(): string {
   const name = `drey-terminal-${randomBytes(16).toString('hex')}`;
   return process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : path.join(mkdtempSync(path.join(process.env['XDG_RUNTIME_DIR'] ?? tmpdir(), 'drey-terminal-')), 'pipe');
+}
+
+/** The folder of the socket goes with the host; on Windows there is none. */
+export function removeAddress(address: string): void {
+  if (process.platform !== 'win32') {
+    rmSync(path.dirname(address), { recursive: true, force: true });
+  }
 }
 
 function hostEnvironment(from: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -54,6 +61,7 @@ export async function startHost(script: string, folder: string, mayStay: (record
     return { record, link };
   } catch (error) {
     child.kill();
+    removeAddress(address);
     await removeHostRecord(folder);
     throw error;
   }

@@ -1,4 +1,4 @@
-import type { MainPluginContext } from '../../../shared/plugin-api';
+import { PLUGIN_PART_LIMITS_MS, type MainPluginContext } from '../../../shared/plugin-api';
 import type { CommandRuns } from './command-runs';
 import type { PtyHostClient } from './pty-host-client';
 import { createQuitGuard } from './quit-guard';
@@ -6,8 +6,13 @@ import type { RunLeftovers } from './run-job/run-leftovers';
 import type { RunningPrograms } from './running-programs';
 import type { SessionRegistry } from './session-registry';
 
+/** Drey takes a part that is late as one without work, and would not ask: so an answer goes out a second before. */
+const COUNT_MS = PLUGIN_PART_LIMITS_MS.work - 1_000;
+/** How long the end of the terminals may take to be heard of after their programs were ended. */
+const GONE_MS = 5_000;
+
 export interface QuitWorkDeps {
-  readonly host: Pick<PtyHostClient, 'outlives'>;
+  readonly host: Pick<PtyHostClient, 'outlives' | 'empty'>;
   readonly registry: Pick<SessionRegistry, 'all'>;
   readonly programs: Pick<RunningPrograms, 'count'>;
   readonly leftovers: Pick<RunLeftovers, 'look' | 'programs'>;
@@ -16,6 +21,7 @@ export interface QuitWorkDeps {
   readonly end: (sessionId: string) => Promise<void>;
   /** The owner's setting: whether he is asked before programs end. */
   readonly asks: () => Promise<boolean>;
+  readonly countMs?: number;
   readonly t: MainPluginContext['i18n']['t'];
 }
 
@@ -25,6 +31,8 @@ export class QuitWork {
   agreed = false;
   /** What {@link count} found, for that question. */
   words = '';
+  /** {@link count} named what ended commands left running. Unnamed it stays: nothing else would tell that it ends. */
+  private named = false;
 
   constructor(private readonly deps: QuitWorkDeps) {}
 
@@ -34,19 +42,33 @@ export class QuitWork {
   }
 
   async count(): Promise<number> {
-    if (!this.deps.host.outlives || !(await this.deps.asks())) {
+    this.named = this.deps.host.outlives && (await this.deps.asks());
+    if (!this.named) {
       return 0;
     }
-    const { count, left } = await this.running();
+    const { count, left } = await this.inTime();
     this.words = this.said('terminal.quit.runs', count, left);
     return count + left.length;
   }
 
-  /** The owner ends Drey Service with what runs: also where another Drey keeps the service, and with it the host. */
+  /** What runs; every terminal when that is not known in time, because asking costs less than lost work. */
+  private async inTime(): Promise<{ readonly count: number; readonly left: readonly string[] }> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<Awaited<ReturnType<QuitWork['running']>>>((resolve) => {
+      timer = setTimeout(() => resolve({ count: this.deps.registry.all().length, left: this.deps.leftovers.programs() }), this.deps.countMs ?? COUNT_MS);
+    });
+    return Promise.race([this.running(), late]).finally(() => clearTimeout(timer));
+  }
+
+  /**
+   * The terminals of this Drey end, those of another one in the same host go on. It waits until the host has told of each
+   * end: what is there then belongs to somebody else, and keeps Drey Service.
+   */
   async endAll(): Promise<void> {
     if (this.deps.host.outlives) {
-      this.deps.runs.stopAllNow(true);
+      this.deps.runs.stopAllNow(this.named);
       await Promise.all(this.deps.registry.all().map((id) => this.deps.end(id)));
+      await this.deps.host.empty(GONE_MS);
     }
   }
 

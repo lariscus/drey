@@ -19,6 +19,10 @@ export class FirstSight {
     private readonly isEmpty: () => boolean,
   ) {}
 
+  get begun(): boolean {
+    return this.opening !== null;
+  }
+
   /** The panel was seen: the first look, then one terminal when nothing came back and none was asked for. Once. */
   seen(): void {
     if (this.opening === null) {

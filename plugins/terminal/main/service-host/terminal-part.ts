@@ -2,6 +2,7 @@ import type { ComponentAction, ComponentReply, RunningServicePart, ServiceCompon
 import type { ServicePartLook, ServicePartView } from '../../../../shared/plugin-api/service-view';
 import { TERMINALS } from './component-name';
 import type { HostLink } from './host-link';
+import { processAlive } from '../process-list';
 import { removeHostRecord, readHostRecord, type HostRecord } from './host-record';
 import type { StartedHost } from './host-starter';
 import type { ListedTerminal } from './wire';
@@ -45,7 +46,7 @@ export class TerminalPart implements RunningServicePart {
     private readonly deps: TerminalPartDeps,
   ) {}
 
-  /** Meets the host an earlier service started. */
+  /** Meets the host an earlier service started. One that runs and does not answer now is asked again at every look. */
   async meet(): Promise<void> {
     const record = await readHostRecord(this.ctx.dataFolder);
     const link = record === null ? null : await this.deps.meet(record);
@@ -53,7 +54,7 @@ export class TerminalPart implements RunningServicePart {
       await this.ctx.keepFiles(record.pid, record.files);
       this.hold({ record, link });
       this.ctx.log(TERMINALS, `met the terminal host ${record.pid} again`);
-    } else if (record !== null) {
+    } else if (record !== null && !processAlive(record.pid)) {
       await removeHostRecord(this.ctx.dataFolder);
     }
   }
@@ -67,7 +68,13 @@ export class TerminalPart implements RunningServicePart {
     return this.terminals.length === 0 ? null : { reason: this.deps.words('terminal.service.running', { n: this.terminals.length }) };
   }
 
-  /** Nobody said that the terminals should end: a Drey that crashed comes back for them. */
+  async tick(): Promise<void> {
+    if (this.host === null && this.starting === null) {
+      await this.meet();
+    }
+  }
+
+  /** A Drey that quits ends its own terminals first, so each one here is another's, or waits for a Drey that is gone. */
   waitsForDrey(): boolean {
     return this.terminals.length > 0;
   }
@@ -92,9 +99,9 @@ export class TerminalPart implements RunningServicePart {
     return Promise.resolve({ ...this.look(this.terminals), gone: this.look([]) });
   }
 
-  /** The terminals go on, and the next service meets them. */
+  /** The terminals go on, and the next service meets them, those of a host that only just starts too. */
   async handOver(): Promise<ServiceReply> {
-    this.letGo();
+    await this.letGo();
     return { ok: true };
   }
 
@@ -106,8 +113,8 @@ export class TerminalPart implements RunningServicePart {
     return this.end();
   }
 
-  async stop(): Promise<void> {
-    this.letGo();
+  stop(): Promise<void> {
+    return this.letGo();
   }
 
   private look(terminals: readonly ListedTerminal[]): ServicePartLook {
@@ -122,16 +129,20 @@ export class TerminalPart implements RunningServicePart {
     if (this.host !== null) {
       return;
     }
-    this.starting ??= this.deps
-      .start(this.ctx.dataFolder, (record) => this.refusal(record))
-      .then((host) => {
-        this.hold(host);
-        this.ctx.log(TERMINALS, `the terminal host runs (pid ${host.record.pid})`);
-      })
-      .finally(() => {
-        this.starting = null;
-      });
+    this.starting ??= this.begin().finally(() => {
+      this.starting = null;
+    });
     await this.starting;
+  }
+
+  private async begin(): Promise<void> {
+    await this.meet();
+    if (this.host !== null) {
+      return;
+    }
+    const host = await this.deps.start(this.ctx.dataFolder, (record) => this.refusal(record));
+    this.hold(host);
+    this.ctx.log(TERMINALS, `the terminal host runs (pid ${host.record.pid})`);
   }
 
   /** Why this host must not be used: an installer would end it with every program in it, and nobody would have been asked. */
@@ -160,7 +171,8 @@ export class TerminalPart implements RunningServicePart {
     });
   }
 
-  private letGo(): void {
+  private async letGo(): Promise<void> {
+    await this.starting?.catch(() => undefined);
     const { host } = this;
     this.host = null;
     this.terminals = [];
@@ -169,13 +181,16 @@ export class TerminalPart implements RunningServicePart {
 
   private async end(): Promise<void> {
     await this.starting?.catch(() => undefined);
+    if (this.host === null) {
+      await this.meet();
+    }
     const { host } = this;
     if (host === null) {
       return;
     }
     const gone = new Promise<void>((resolve) => host.link.onClose(() => resolve()));
     const { endTree } = this.deps;
-    if (endTree !== null) {
+    if (endTree !== null && this.terminals.length > 0) {
       const said = new Promise<void>((resolve) => (this.farewell = resolve));
       host.link.send({ type: 'farewell' });
       await within(said, FAREWELL_MS);

@@ -11,6 +11,8 @@ const LOOK_MS = 30_000;
  * installed or a service comes again. Past that nothing on the screen shows them, and nobody could end them.
  */
 const LOOKS_ALONE = 20;
+/** A host that nobody uses is not worth its memory. Two looks, because the Drey it was started for may just be on its way. */
+const LOOKS_UNUSED = 2;
 /** The last words, the exit codes of the terminals, may take this long to leave; then the process ends without them. */
 const LAST_WORDS_MS = 1_000;
 
@@ -30,6 +32,7 @@ export class HostServer {
   private readonly server: Server;
   private readonly sockets = new Set<Socket>();
   private alone = 0;
+  private unused = 0;
   private ending: Promise<void> | null = null;
 
   constructor(private readonly deps: HostServerDeps) {
@@ -57,7 +60,8 @@ export class HostServer {
 
   private look(): void {
     this.alone = this.host.connected ? 0 : this.alone + 1;
-    if (this.alone >= LOOKS_ALONE) {
+    this.unused = this.host.used ? 0 : this.unused + 1;
+    if (this.alone >= LOOKS_ALONE || this.unused >= LOOKS_UNUSED) {
       void this.end();
     }
   }
@@ -78,7 +82,7 @@ export class HostServer {
         this.hear(role, client, message);
       } else if (this.ending === null && this.knows(message)) {
         role = message.role;
-        const found = message.role === 'drey' ? this.host.drey(client, message.owner) : { sessions: [], state: null };
+        const found = message.role === 'drey' ? this.host.drey(client, message.owner) : { sessions: [], states: [] };
         client.send({ type: 'welcome', protocol: HOST_PROTOCOL, startedAt: this.startedAt, ...found });
         if (message.role === 'service') {
           this.host.service(client);

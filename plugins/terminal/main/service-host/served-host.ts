@@ -36,8 +36,8 @@ export class ServedHost {
   private readonly history = new SessionHistory();
   private readonly dreys = new Map<HostClient, string>();
   private readonly services = new Set<HostClient>();
-  /** What each Drey asked to keep beside its terminals. */
-  private readonly states = new Map<string, unknown>();
+  /** What each Drey asked to keep beside its terminals, and what it found of earlier ones until it says something itself. */
+  private readonly states = new Map<HostClient, { readonly owner: string; readonly kept: readonly unknown[] }>();
   private readonly asked = new Map<number, { readonly client: HostClient; readonly reqId: number; readonly starts: string | null }>();
   private lastRequest = 0;
 
@@ -53,13 +53,18 @@ export class ServedHost {
       .map((one): FoundSession => {
         one.client = client;
         const { owner: _owner, client: _client, ...rest } = one;
-        const found = { ...rest, replay: this.history.text(one.sessionId) };
-        if (one.exitCode !== undefined) {
-          this.forget(one.sessionId);
-        }
-        return found;
+        return { ...rest, replay: this.history.text(one.sessionId) };
       });
-    return { sessions, state: this.states.get(owner) ?? null };
+    const kept = this.statesOf(owner);
+    this.states.set(client, { owner, kept });
+    return { sessions, states: kept };
+  }
+
+  /** Of the Dreys of this data folder that are gone, for the one that comes: two may run side by side. */
+  private statesOf(owner: string): readonly unknown[] {
+    const gone = [...this.states].filter(([client, one]) => one.owner === owner && !this.dreys.has(client));
+    gone.forEach(([client]) => this.states.delete(client));
+    return gone.flatMap(([, { kept }]) => kept);
   }
 
   service(client: HostClient): void {
@@ -91,7 +96,8 @@ export class ServedHost {
       return;
     }
     if (message.type === 'state') {
-      this.states.set(owner, message.state);
+      this.states.set(client, { owner, kept: [message.state] });
+      this.seen(client);
     } else if (isHostCommand(message)) {
       this.command(client, owner, message);
     }
@@ -152,10 +158,10 @@ export class ServedHost {
     } else {
       this.forget(one.sessionId);
     }
-    one.client?.send(notice);
     if (notice.type === 'exit') {
-      this.changed();
+      this.changed(); // first the service: a Drey that quits asks it next whether a terminal is left
     }
+    one.client?.send(notice);
   }
 
   private reply(notice: Extract<HostNotice, { type: 'reply' }>): void {
@@ -172,6 +178,11 @@ export class ServedHost {
     } else if (one !== undefined) {
       this.forget(one.sessionId);
     }
+  }
+
+  /** This Drey has put up what it found: the ones that had ended are its own to show now. */
+  private seen(client: HostClient): void {
+    [...this.held.values()].filter((one) => one.client === client && one.exitCode !== undefined).forEach(({ sessionId }) => this.forget(sessionId));
   }
 
   private takeOutput(sessionId: string, bytes: number): void {
@@ -193,8 +204,13 @@ export class ServedHost {
     this.lookForUse();
   }
 
+  /** A terminal runs, or a Drey is there. */
+  get used(): boolean {
+    return this.dreys.size > 0 || this.core.sessionCount > 0;
+  }
+
   private lookForUse(): void {
-    if (this.dreys.size === 0 && this.core.sessionCount === 0) {
+    if (!this.used) {
       this.deps.unused();
     }
   }

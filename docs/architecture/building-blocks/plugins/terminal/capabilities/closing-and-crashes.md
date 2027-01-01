@@ -12,7 +12,7 @@ Here lies a danger, and it explains the caution of this part. **A process id say
 
 | What happens | What you see | What becomes of the programs |
 |---|---|---|
-| You quit Drey, or close its window | A question about Drey Service, if something is running | They end with the service. If you keep it, they go on and come back at the next start |
+| You quit Drey, or close its window | A question about Drey Service, if something is running | The terminals of this Drey end, those of another Drey do not. If you keep it, they go on and come back at the next start |
 | You turn on Zen mode, or move the panel to another dock | The terminals are hidden, or appear in the other dock | They run on |
 | You switch the workspace | The terminals of the other workspace. No question | They run on, and their tabs are back when you return |
 | The page of the window is loaded anew, or crashes | The same terminals, with what they printed | They run on |
@@ -28,7 +28,7 @@ This is the normal case. If Drey Service is switched off or could not start the 
 
 | Component | Decides | Does not decide |
 |---|---|---|
-| `QuitWork` | what the question at the quit says about the terminals, and that they end when you say so | whether the service ends |
+| `QuitWork` | what the question at the quit says about the terminals, and that this Drey's end when you say so or nothing runs in them | whether the service ends |
 | `createQuitGuard` | whether you are asked before Drey quits, for terminals that end with Drey | |
 | `TerminalPart`, in Drey Service | when the PTY host starts and ends, and that the service stays while a terminal waits for a Drey | who may use a terminal |
 | `ServedHost`, in the PTY host | which Drey gets which terminals, and what of their output is kept | |
@@ -68,7 +68,7 @@ sequenceDiagram
     else No (chosen already)
         G->>Q: end your work
         Q->>H: end each terminal with all it started
-        G->>S: leave
+        G->>S: leave, if no other Drey needs you
     else Yes
         G-->>D: quit, the terminals go on
     end
@@ -77,7 +77,7 @@ sequenceDiagram
 
 *First your notes, then your programs. Nothing is ended before you have answered.*
 
-**The question** is the one of [Drey Service](../../../drey-service/leaving-and-handing-over.md#you-close-drey), together with what other parts have to say. It comes once, with the number of terminals something was started from that still runs (`RunningPrograms`). A terminal in which only the shell waits does not count. A program on the terminal's console counts, and on Windows also one with a window of its own, such as an editor started from the shell, because it ends too. The console does not know such a window, so Drey looks once at what the idle shells started, for all of them together and ten seconds at most. If that fails, they count: a question too many costs less than lost text. A terminal whose console cannot be asked does not count by its console. Commands of other plugins always count. What an ended command left running is named in the same question. The setting for the question on closing applies here as well. If it is off, terminals and running commands end without a question, but what ended commands left stays: nobody was asked, and nothing else would tell that it ends.
+**The question** is the one of [Drey Service](../../../drey-service/leaving-and-handing-over.md#you-close-drey), together with what other parts have to say. It comes once, with the number of terminals something was started from that still runs (`RunningPrograms`). A terminal in which only the shell waits does not count. A program on the terminal's console counts, and on Windows also one with a window of its own, such as an editor started from the shell, because it ends too. The console does not know such a window, so Drey looks once at what the idle shells started, for all of them together. If that fails, or the whole count is not there after four seconds, they count: a question too many costs less than lost text. A terminal whose console cannot be asked does not count by its console. Commands of other plugins always count. What an ended command left running is named in the same question. The setting for the question on closing applies here as well. If it is off, terminals and running commands end without a question, but what ended commands left stays: nobody was asked, and nothing else would tell that it ends.
 
 **Without the service's host** the plugin asks by itself, "Quit Drey and end the programs started from the terminal?", and Drey ends the commands, the PTY host and its shells, in this order.
 
@@ -110,13 +110,15 @@ sequenceDiagram
 
 *The service starts the host and keeps it in sight. Keys and output pass it by, so it can be replaced meanwhile.*
 
-**What comes back:** each terminal in its tab, with its folder, the newest 512 K characters, and the exit code if it ended meanwhile. The pane gives the terminal its own size. Output of before that is gone.
+**If nothing runs in the terminals,** nobody asks, and the quit ends them all the same (`endIdle`). So a terminal without a Drey always means a Drey that crashed, closes for an update, or left the service running on your word. Drey waits up to five seconds until the host has told of each end. Then it asks the service whether a terminal is left. If one is, it belongs to another Drey, and the service stays.
+
+**What comes back:** each terminal in its tab, with its folder, the newest 512 K characters, and the exit code if it ended meanwhile. The pane gives the terminal its own size. Output of before that is gone. Two Dreys on the same data folder each leave their own layout, and the next one takes both. The host forgets what ended only when a Drey has put it up, so a Drey that crashes at its start loses nothing. If the host is found after the panel was put up, its terminals come beside the tabs there are.
 
 **Who gets in:** the host listens on a named pipe with a random name, on Linux on a socket in a folder that only this user may enter. Only who says the key first is let in. A Drey gets the terminals of its own data folder and no others. There is no port and no way for the phone. A program with the rights of the user could read the key, but it could start a shell anyway.
 
 **Over an update** the host keeps its files, because on Windows it runs from the [copies of Drey Service](../../../drey-service/starting-and-finding.md#the-folder-the-service-runs-from). If they cannot be kept, no such host is used.
 
-**When the service ends for good,** by your answer at the quit, in its window or with *End terminals* in the menu of its icon, `TerminalPart` ends the host with everything started from the shells. If the service was killed, the host waits ten minutes for a service or a Drey. Then it ends its shells and itself, because nothing shows them any more.
+**When the service ends for good,** by your answer at the quit, in its window or with *End terminals* in the menu of its icon, `TerminalPart` ends the host with everything started from the shells. If a new service cannot reach a host that still runs, it tries again every five seconds. If the service was killed, the host waits ten minutes for a service or a Drey. Then it ends its shells and itself, because nothing shows them any more.
 
 ## What a command leaves running
 

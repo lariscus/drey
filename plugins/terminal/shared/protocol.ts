@@ -230,6 +230,8 @@ export interface ExitEvent {
 export interface TerminalEventMap {
   readonly data: DataEvent;
   readonly exit: ExitEvent;
+  /** Terminals of an earlier Drey were found after the panel had asked for them (`kept`). */
+  readonly found: null;
 }
 
 export type TerminalEventName = keyof TerminalEventMap;

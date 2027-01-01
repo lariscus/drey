@@ -9,7 +9,7 @@ import { TERMINALS } from './component-name';
 const SERVICE_WAIT_MS = 20_000;
 
 /** What the plugin tells Drey about its work at a quit. */
-export type TerminalWork = Required<Pick<PluginServicePart, 'work' | 'endWork' | 'words'>>;
+export type TerminalWork = Required<Pick<PluginServicePart, 'work' | 'endWork' | 'endIdle' | 'words'>>;
 
 export interface ServiceTerminalsDeps {
   readonly service: PluginServiceApi;
@@ -32,6 +32,7 @@ export class ServiceTerminals {
     this.link = deps.service.register({
       id: 'terminal',
       entry: deps.entry,
+      startsWithWindows: false, // no terminal is there yet
       ...deps.work,
       prepare: async () => (this.wanted || (await this.record()) !== null ? { vault: null } : null),
       connect: () => Promise.resolve(),
@@ -102,10 +103,10 @@ export class ServiceTerminals {
 const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 function connectionOf(pid: number, link: HostLink): HostConnection {
-  const { startedAt, sessions, state } = link.greeting;
+  const { startedAt, sessions, states } = link.greeting;
   return {
     pid,
-    outliving: { startedAt, found: { sessions, state }, remember: (kept) => link.send({ type: 'state', state: kept }) },
+    outliving: { startedAt, found: { sessions, states }, remember: (kept) => link.send({ type: 'state', state: kept }) },
     postMessage: (message) => link.send(message),
     onMessage: (listener) => link.onMessage((message) => isHostNotice(message) && listener(message)),
     onExit: (listener) => link.onClose((ordered) => listener(ordered ? 0 : 1)),

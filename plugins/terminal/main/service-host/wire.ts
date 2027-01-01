@@ -24,10 +24,10 @@ export interface FoundSession {
   readonly exitCode?: number;
 }
 
-/** What a Drey finds when it connects: its terminals, and what it last asked to keep beside them. */
+/** What a Drey finds when it connects: its terminals, and what its earlier ones asked to keep beside them. */
 export interface FoundTerminals {
   readonly sessions: readonly FoundSession[];
-  readonly state: unknown;
+  readonly states: readonly unknown[];
 }
 
 export type HostGreeting = { readonly type: 'welcome'; readonly protocol: number; readonly startedAt: number } & FoundTerminals;

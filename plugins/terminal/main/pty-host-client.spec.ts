@@ -115,6 +115,30 @@ describe('PtyHostClient', () => {
     expect(events).toEqual(['data s1 out', 'exit s1 0']);
   });
 
+  it('loses nothing of a shell that prints and ends in the turn of the answer', async () => {
+    const { client, launcher, events } = setup();
+    const pending = client.spawn({ ...request, sessionId: 's1' });
+    await started();
+    const [host] = launcher.started;
+    host.acceptSpawn();
+    host.reply({ type: 'data', sessionId: 's1', chunk: 'hello' });
+    host.reply({ type: 'exit', sessionId: 's1', exitCode: 0 });
+    expect(await pending).toMatchObject({ pid: 10 });
+    expect(events).toEqual(['data s1 hello', 'exit s1 0']);
+  });
+
+  it('tells when the last shell is over', async () => {
+    const { client, launcher } = setup();
+    await client.empty(60_000);
+    await spawn(client, launcher, 's1');
+    let over = false;
+    const empty = client.empty(60_000).then(() => (over = true));
+    await started();
+    expect(over).toBe(false);
+    launcher.started[0].reply({ type: 'exit', sessionId: 's1', exitCode: 0 });
+    await empty;
+  });
+
   it('rejects a spawn the host refuses', async () => {
     const { client, launcher } = setup();
     const pending = client.spawn({ ...request, sessionId: 's1' });
@@ -224,10 +248,10 @@ describe('PtyHostClient', () => {
     const host = new FakeConnection();
     const remember = (state: unknown): void => void host.remembered.push(state);
     const ran = { file: 'pwsh', folder: 'C:/v', requestedAt: 1, replay: 'so far' };
-    host.outliving = { startedAt: 5, found: { sessions: [{ ...ran, sessionId: 'on', pid: 70 }, { ...ran, sessionId: 'over', pid: 71, exitCode: 2 }], state: 'places' }, remember };
+    host.outliving = { startedAt: 5, found: { sessions: [{ ...ran, sessionId: 'on', pid: 70 }, { ...ran, sessionId: 'over', pid: 71, exitCode: 2 }], states: ['places'] }, remember };
     const heard: string[] = [];
     const launcher = { start: () => Promise.reject(new Error('there is one')), find: async () => host };
-    const client = new PtyHostClient(launcher, { data: (id, chunk) => heard.push(`data ${id} ${chunk}`), exit: (id, code) => heard.push(`exit ${id} ${code}`) }, { onFound: ({ state }) => heard.push(`found ${String(state)}`), onSpawned: ({ pid }) => heard.push(`shell ${pid}`) });
+    const client = new PtyHostClient(launcher, { data: (id, chunk) => heard.push(`data ${id} ${chunk}`), exit: (id, code) => heard.push(`exit ${id} ${code}`) }, { onFound: ({ states }) => heard.push(`found ${states.join()}`), onSpawned: ({ pid }) => heard.push(`shell ${pid}`) });
     await client.takeBack();
     host.reply({ type: 'data', sessionId: 'on', chunk: 'more' });
     host.reply({ type: 'data', sessionId: 'over', chunk: 'x' });

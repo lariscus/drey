@@ -62,30 +62,37 @@ Drey connects to the host directly.
 
 **The host**
 
-1. There is one for each home of the service. It starts with the first terminal and ends when no terminal runs
-   and no Drey is connected.
+1. There is one for each home of the service. It starts with the first terminal. It ends when the last terminal ends
+   without a Drey, or the last Drey leaves without a terminal. If the Drey it was started for never comes, it ends
+   within a minute.
 2. Typed text and output go between Drey and the host alone. The service only hears which terminals there are. So
    a service that restarts or is replaced disturbs none, and the next one meets the host again.
 3. The host keeps the newest 512 K characters of each terminal in memory, with its folder, its program and the
-   layout of the tabs. None of it is written to disk. While no Drey is there, it takes the output itself, so that no program
-   stands still.
-4. If neither a service nor a Drey is connected for ten minutes, the host ends its shells and itself: nothing
+   layout of the tabs of each Drey. None of it is written to disk. While no Drey is there, it takes the output itself, so that
+   no program stands still. It forgets a terminal that ended only when a Drey has put it up.
+4. A host that runs and does not answer the service is asked again every five seconds; only the note of one whose
+   process is gone is removed. If neither a service nor a Drey is connected for ten minutes, the host ends its shells and itself: nothing
    would show them any more.
 
 **Who reaches it**
 
 5. The host listens on a named pipe with a random name, on Linux on a socket in a folder that only this user may
    enter. Who connects has to say a random key first. Name and key lie in the folder of the part in the service's home.
-6. A Drey gets only the terminals of its own data folder, and only while no other connection shows them.
+6. A Drey gets only the terminals of its own data folder, and only while no other connection shows them. If it finds them
+   after its panel was put up, they come beside the tabs there are.
 7. The key keeps out other users of the computer and web pages. It does not keep out a program that runs with the rights of
    the user: that one can read the file, and could start a shell anyway.
 
 **When it ends**
 
-8. The service stays as long as a terminal runs that waits for a Drey that is gone without a quit, also when it is
-   set to follow Drey (`waitsForDrey` of the plugin SDK).
+8. A Drey that quits ends its own terminals and none of another Drey, unless the owner keeps the service. One that
+   crashes, or closes for an update, ends none. So a terminal without a Drey waits for one, and the service stays as
+   long as it runs, also when it is set to follow Drey (`waitsForDrey` of the plugin SDK). A Drey that quits leaves the
+   service running while another Drey is connected or has a terminal there.
 9. At a quit the one question about Drey Service names the terminals in which a program runs. *No*, they end with
-   the service, is the answer that is chosen already. Without a running program nobody is asked, and they end.
+   the service, is the answer that is chosen already. If it is not known in four seconds what runs, every terminal counts.
+   Without a running program nobody is asked, and they end (`endIdle` of the plugin SDK), also when another part cannot
+   say whether it has work.
 10. The service window lists the terminals with their folders and a button to end them, the menu of the icon has *End terminals*.
 
 **Over an update**
@@ -93,7 +100,7 @@ Drey connects to the host directly.
 11. On Windows the host runs from the copies of Drey Service, and the service keeps them until it has ended (`keepFiles`). For
     that a part of a plugin that Drey ships is copied as well, with the native packages it names.
 12. If the copies cannot be kept, or the service is off or does not come up in time, the terminals run in the host
-    that Drey starts itself. They end with Drey then, and the question at the quit is the plugin's own.
+    that Drey starts itself. A part whose copy failed stays out of the service for as long as that Drey runs. They end with Drey then, and the question at the quit is the plugin's own.
 
 ## Consequences
 
@@ -106,5 +113,5 @@ Drey connects to the host directly.
 - The service stays with Crew's agents too when Drey crashed while a terminal runs.
 - A window opened from a shell is ended with the terminal at a quit, as before. After a crash of the host itself nothing of this
   helps: the shells are then lost, and the next start of Drey cleans up.
-- Another Drey of the same user with its own data folder uses the same host. If it keeps the service, the idle
-  shells of the Drey that quit stay there until its next start.
+- Another Drey of the same user with its own data folder uses the same host. Each ends its own terminals when it quits.
+- The terminal does not keep the start of the service with Windows: a part says so with `startsWithWindows`.

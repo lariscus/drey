@@ -111,7 +111,7 @@ const plugin: MainPluginModule = {
       service: ctx.service,
       entry: path.join(__dirname, '..', 'service', 'part.js'),
       owner: ctx.app.userRoot,
-      work: { work: () => quit.count(), endWork: () => quit.endAll(), words: { work: () => quit.words } },
+      work: { work: () => quit.count(), endWork: () => quit.endAll(), endIdle: () => quit.endAll(), words: { work: () => quit.words } },
       log: (message) => ctx.log(message, 'warn'),
     });
     const own = new UtilityHostLauncher((message) => ctx.log(message, 'warn'));
@@ -131,7 +131,10 @@ const plugin: MainPluginModule = {
         },
         onShellExited: (sessionId) => shellRecord?.ended(sessionId),
         onShellsLost: (shells) => lostShells.lost(shells),
-        onFound: (found) => putBack(found, { registry, kept }),
+        onFound: (found) => {
+          putBack(found, { registry, kept });
+          windows.ids.forEach((id) => emit(id, 'found', null));
+        },
       },
     );
     // The host's shells, then those of a host that crashed; the record closes last and keeps what was not reached.

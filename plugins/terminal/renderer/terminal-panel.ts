@@ -135,11 +135,32 @@ export class TerminalPanel {
   private async look(): Promise<void> {
     const owner = watchOwner(() => this.body?.element ?? null);
     const saved = await this.keeper.load();
-    const kept = (await this.api.backend.invoke('kept', null).catch(() => null)) as KeptTerminalsResult | null;
+    const kept = await this.kept();
     await Promise.all((await this.starts(saved, kept)).map(({ pane, sessionId }) => this.startPane(pane, sessionId)));
     owner.stop();
     if (!owner.wentOn()) {
       this.focusActive();
+    }
+  }
+
+  private async kept(): Promise<KeptTerminalsResult | null> {
+    return (await this.api.backend.invoke('kept', null).catch(() => null)) as KeptTerminalsResult | null;
+  }
+
+  /** Terminals that ran on were found late: they come beside the tabs there are. The first look asks for them by itself. */
+  async takeFound(): Promise<void> {
+    if (!this.first.begun) {
+      return;
+    }
+    await this.first.beforeRequest();
+    const kept = await this.kept();
+    if (kept !== null && kept.sessions.length > 0) {
+      const front = this.tabs.activeTab;
+      const starts = restoreKept(this.tabs, kept, await this.deps.profiles());
+      if (front !== null) {
+        this.tabs.activate(front.id);
+      }
+      await Promise.all(starts.map(({ pane, sessionId }) => this.startPane(pane, sessionId)));
     }
   }
 

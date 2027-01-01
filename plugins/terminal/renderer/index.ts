@@ -42,6 +42,7 @@ const plugin: PluginRendererModule = {
 
     api.backend.on('data', (data) => panel.router.data(data as DataEvent));
     api.backend.on('exit', (data) => panel.router.exit(data as ExitEvent));
+    api.backend.on('found', () => void panel.takeFound());
 
     api.ui.registerWidget({
       id: TERMINAL_WIDGET_ID,

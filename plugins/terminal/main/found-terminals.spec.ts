@@ -16,7 +16,7 @@ it('puts the terminals of an earlier Drey back into their workspaces, one that e
         { ...ran, sessionId: 'over', pid: 71, replay: 'done', exitCode: 2 },
         { ...ran, sessionId: 'nowhere', pid: 72, replay: '' },
       ],
-      state: ['broken', { workspace: 'garden', layout }],
+      states: [['broken', { workspace: 'garden', layout }]],
     },
     { registry, kept },
   );

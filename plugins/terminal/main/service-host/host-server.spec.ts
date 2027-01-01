@@ -78,10 +78,10 @@ describe('the terminal host of Drey Service', () => {
     shells[0].print(' after');
     expect(service.heard.at(-1)).toEqual({ type: 'running', terminals: [{ sessionId: 's1', folder: 'C:/v' }] });
 
-    expect((await drey('other')).link.greeting).toMatchObject({ sessions: [], state: null });
+    expect((await drey('other')).link.greeting).toMatchObject({ sessions: [], states: [] });
     const { link, heard } = await drey('mine');
     const { greeting } = link;
-    expect(greeting).toMatchObject({ sessions: [{ sessionId: 's1', pid: 100, folder: 'C:/v' }], state: ['place'] });
+    expect(greeting).toMatchObject({ sessions: [{ sessionId: 's1', pid: 100, folder: 'C:/v' }], states: [['place']] });
     // The last output may still be on its way in a batch: then it follows as output.
     await vi.waitFor(() => expect([greeting.sessions[0].replay, ...heard.map(({ chunk }) => chunk)].join('')).toMatch(/^before x{200000} after$/));
     // Nobody acknowledged that output: a program must not stand still because no window looks.
@@ -129,15 +129,49 @@ describe('the terminal host of Drey Service', () => {
   });
 
   it('ends its shells when no Drey and no service comes any more: nothing would show them', async () => {
-    await serve(1);
+    await serve(100);
     const { link, heard } = await drey('mine');
     spawn(link, 's1');
     await vi.waitFor(() => expect(heard).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 200)); // many more looks than it waits alone
+    await new Promise((resolve) => setTimeout(resolve, 300)); // more looks than an unused host gets
     expect(exit).not.toHaveBeenCalled();
     const killed = vi.spyOn(shells[0], 'kill');
     link.close();
-    await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+    await vi.waitFor(() => expect(exit).toHaveBeenCalled(), 10_000);
     expect(killed).toHaveBeenCalled();
+  });
+
+  it('keeps what ended and how the tabs stood until the next Drey has put it up, for each of two Dreys', async () => {
+    const [one, two] = [await drey('mine'), await drey('mine')];
+    spawn(one.link, 's1');
+    spawn(two.link, 's2');
+    await vi.waitFor(() => expect([one.heard, two.heard].map(({ length }) => length)).toEqual([1, 1]));
+    one.link.send({ type: 'state', state: ['one'] });
+    two.link.send({ type: 'state', state: ['two'] });
+    one.link.send({ type: 'busy', reqId: 8, sessionId: 's1' });
+    two.link.send({ type: 'busy', reqId: 8, sessionId: 's2' });
+    await vi.waitFor(() => expect([one.heard, two.heard].map(({ length }) => length)).toEqual([2, 2]));
+    const gone = Promise.all([one, two].map(({ link }) => new Promise((resolve) => link.onClose(resolve))));
+    one.link.close();
+    two.link.close();
+    await gone;
+    shells[0].exit(3);
+    const all = { sessions: [{ sessionId: 's1', exitCode: 3 }, { sessionId: 's2' }], states: [['one'], ['two']] };
+    const broken = await drey('mine'); // gone before it put anything up
+    expect(broken.link.greeting).toMatchObject(all);
+    const over = new Promise((resolve) => broken.link.onClose(resolve));
+    broken.link.close();
+    await over;
+    const next = await drey('mine');
+    expect(next.link.greeting).toMatchObject(all);
+    next.link.send({ type: 'state', state: ['now'] });
+    next.link.close();
+    await vi.waitFor(async () => expect((await drey('mine')).link.greeting).toMatchObject({ sessions: [{ sessionId: 's2' }], states: [['now']] }));
+  });
+
+  it('ends itself when the Drey it was started for never came', async () => {
+    await serve(1);
+    await connect({ role: 'service' });
+    await vi.waitFor(() => expect(exit).toHaveBeenCalled());
   });
 });

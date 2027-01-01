@@ -10,7 +10,7 @@ export interface FoundTerminalsDeps {
 }
 
 /** The terminals of an earlier Drey wait for the first window, each in the place it had; one without a place gets its own tab. */
-export function putBack({ sessions, state }: FoundTerminals, { registry, kept }: FoundTerminalsDeps): void {
+export function putBack({ sessions, states }: FoundTerminals, { registry, kept }: FoundTerminalsDeps): void {
   const waiting = new Map(sessions.map((session) => [session.sessionId, session]));
   for (const { sessionId, folder, pid, exitCode } of sessions) {
     if (exitCode === undefined) {
@@ -18,7 +18,7 @@ export function putBack({ sessions, state }: FoundTerminals, { registry, kept }:
       registry.started(sessionId, pid);
     }
   }
-  for (const { workspace, layout } of [...placesIn(state), { workspace: null, layout: KEPT_NOTHING }]) {
+  for (const { workspace, layout } of [...states.flatMap(placesIn), { workspace: null, layout: KEPT_NOTHING }]) {
     const named = JSON.stringify(layout);
     const here = [...waiting.keys()].filter((id) => layout === KEPT_NOTHING || named.includes(JSON.stringify(id)));
     kept.park(NO_WINDOW, workspace, layout, here);
