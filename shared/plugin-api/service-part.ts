@@ -201,6 +201,11 @@ export interface RunningServicePart {
   /** Why the background service must stay for this part, or null while it may leave. */
   keepsAlive(): { readonly reason: string } | null;
   /**
+   * SDK 1.296. True while the part has work that a Drey which vanished comes back for. A service that follows Drey out
+   * stays that long after a Drey that did not quit, and its work with it. Nothing new starts meanwhile (`mayWork`).
+   */
+  waitsForDrey?(): boolean;
+  /**
    * Whether the running work can be handed over now. Changes nothing. A refusal keeps the service, which serves on and
    * is asked again later. Without it the part is always able to.
    */

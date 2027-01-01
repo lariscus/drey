@@ -169,8 +169,9 @@
  * 1.293 (ADR-0215): files on a page outside Drey: `OwnerChatTurn.files` and `OwnerChats.file` (`OwnerChatFileRef`, `OwnerChatFile`), and a PDF among `OwnerChatMessage.pictures`. `MainChatOptions.away` leaves the reading of the PDFs that came from there. `ctx.conversations.admitFiles` judges and describes files as those of a window. `resolveImage` and `redraw` of `@drey/ui`'s Markdown view.
  * 1.294: `TextMatchOptions.forms` finds other forms of a word; such a hit has `form`, its mark the kind `form`.
  * 1.295: `PluginManifest.manual` and `licenses`: the Help menu opens the manual a plugin brings, and Settings, *About* shows its licences.
+ * 1.296 (ADR-0230): `RunningServicePart.waitsForDrey`: work in Drey Service that a Drey which crashed comes back for, so that the service stays for it.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 295 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 296 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

@@ -115,6 +115,28 @@ describe('the shell of Drey Service', () => {
     host = null;
   });
 
+  it('with Drey, it stays for a part whose work waits for a Drey that vanished, and leaves once that work is over', async () => {
+    let now = Date.now();
+    let waits = true;
+    let ticked: () => void = () => undefined;
+    const looks = async (count: number): Promise<void> => {
+      for (let i = 0; i < count; i++) {
+        await new Promise<void>((resolve) => (ticked = resolve));
+      }
+    };
+    settings = { 'service.enabled': false };
+    const part = fakePart('terminal', [], { tick: async () => ticked(), waitsForDrey: () => waits });
+    await start([part], { now: () => now, withDreyGraceMs: 1_000, firstDreyWaitMs: 1_000 });
+    now += 60 * 60_000;
+    await looks(3);
+    expect(part.context!.mayWork()).toBe(false);
+    waits = false;
+    await looks(2);
+    now += 2_000;
+    expect(await gone).toBe(0);
+    host = null;
+  });
+
   it('a part that does not start leaves the service up: the lock says which and why, and the window can ask for its log', async () => {
     const calls: string[] = [];
     const lines: string[] = [];

@@ -213,7 +213,8 @@ export class ServiceHost {
     await this.parts.tick();
     this.windows?.sync(this.settings.prefs.trayIcon);
     const state = this.liveness();
-    const reason = this.stay.leaveReason(this.settings.mode, this.update.waiting ? { ...state, dreyClients: 1 } : state);
+    const waits = this.update.waiting || this.parts.waitForDrey();
+    const reason = this.stay.leaveReason(this.settings.mode, waits ? { ...state, dreyClients: 1 } : state);
     if (reason !== null) {
       this.log('service', reason);
       void this.shutdown({ handover: false });

@@ -152,6 +152,11 @@ export class ServiceParts {
     return this.started.map((one) => this.holdOf(one)).find((reason) => reason !== null) ?? null;
   }
 
+  /** Whether a part has work that a Drey which vanished comes back for. */
+  waitForDrey(): boolean {
+    return this.started.some(({ part, running }) => this.calls.look(part.id, 'whether it waits for a Drey', () => running.waitsForDrey?.() === true, () => false));
+  }
+
   /** A part that cannot say is one that may have work. */
   private holdOf({ part, running }: StartedPart): string | null {
     return this.calls.look(part.id, 'whether it has work', () => running.keepsAlive()?.reason ?? null, () => `${part.id} does not say whether it has work`);
