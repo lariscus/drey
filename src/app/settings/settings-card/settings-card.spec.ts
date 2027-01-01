@@ -2,7 +2,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { createSettingsCard } from '../settings-builder';
-import { SettingsCard, SettingsRow } from './settings-card';
+import { SettingsCard, SettingsRow, type SettingsRowData } from './settings-card';
 
 @Component({
   imports: [SettingsCard, SettingsRow],
@@ -43,6 +43,36 @@ describe('Settings card (req-491): Angular and the plugin builder write one stru
     card.row({ label: 'Keep versions for (days)', sub: true }).number({ value: 30, onChange: () => undefined });
 
     expect(shape(angular!)).toEqual(shape(card.element));
+  });
+
+  it('matches the builder for rows that are data', () => {
+    const onChange = (): void => undefined;
+    const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
+    const rows: readonly SettingsRowData[] = [
+      { label: 'On', description: 'What it does.', key: 'x.on', toggle: { value: true, onChange } },
+      { label: 'Which', sub: true, select: { value: 'b', options, onChange } },
+      { label: 'Where', text: { value: 'here', onChange } },
+      { label: 'How many', danger: true, number: { value: 3, min: 1, max: 9, onChange } },
+      { label: 'Look', buttons: [{ label: 'Open', onClick: onChange }] },
+    ];
+    const fixture = TestBed.createComponent(SettingsCard);
+    fixture.componentRef.setInput('title', 'History');
+    fixture.componentRef.setInput('rows', rows);
+    fixture.detectChanges();
+
+    const card = createSettingsCard({ title: 'History' });
+    for (const row of rows) {
+      const built = card.row(row);
+      row.toggle && built.toggle({ value: true, onChange });
+      row.select && built.select({ value: 'b', options, onChange });
+      row.text && built.text({ value: 'here', onChange });
+      row.number && built.number({ value: 3, min: 1, max: 9, onChange });
+      row.buttons && built.button({ label: 'Open', onClick: onChange });
+    }
+
+    const angular = fixture.nativeElement as HTMLElement;
+    expect(shape(angular)).toEqual(shape(card.element));
+    expect(angular.querySelector('select')?.value).toBe('b');
   });
 
   it('labels the control with the row name', () => {

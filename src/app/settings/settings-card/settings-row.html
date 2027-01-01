@@ -1,0 +1,50 @@
+@let row = view();
+@let id = row.id || null;
+<div class="sc-text">
+  <label class="sc-name" [attr.for]="id">{{ row.label }}</label>
+  @if (row.description) {
+    <p class="sc-desc">{{ row.description }}</p>
+  }
+  @for (line of row.lines; track $index) {
+    <p class="sc-desc" [class.status-ok]="line.status === 'ok'" [class.status-error]="line.status === 'error'" [attr.role]="line.role">{{ line.text }}</p>
+  }
+  <ng-content select="[sc-desc]" />
+</div>
+<div class="sc-ctl">
+  @if (row.toggle; as one) {
+    <input type="checkbox" role="switch" class="sc-switch" #box [attr.id]="id" [checked]="one.value" [disabled]="!!one.disabled" [attr.title]="one.title || null" (change)="one.onChange(box.checked, box)" />
+  }
+  @if (row.select; as one) {
+    <select #list [attr.id]="id" [disabled]="!!one.disabled" [attr.title]="one.title || null" (change)="one.onChange(list.value, list)">
+      @for (option of one.options; track option.value) {
+        <option [value]="option.value" [disabled]="!!option.disabled" [selected]="option.value === one.value">{{ option.label }}</option>
+      }
+    </select>
+  }
+  @if (row.text; as one) {
+    <input
+      #field spellcheck="false" autocomplete="off"
+      [type]="one.type ?? 'text'" [class.mono-input]="one.mono" [class.sc-wide]="one.wide" [class.sc-short]="one.short" [class.invalid]="one.marked"
+      [attr.inputmode]="one.short ? 'numeric' : null" [attr.aria-invalid]="one.invalid || one.marked || null" [attr.placeholder]="one.placeholder || null"
+      [attr.id]="id" [value]="one.value" [disabled]="!!one.disabled" [attr.title]="one.title || null"
+      (input)="one.live && one.onChange(field.value, field)" (change)="one.live || one.onChange(field.value, field)"
+    />
+  }
+  @if (row.number; as one) {
+    <input
+      type="number" #count [attr.min]="one.min" [attr.max]="one.max" [attr.step]="one.step"
+      [attr.id]="id" [value]="one.value ?? ''" [disabled]="!!one.disabled" [attr.title]="one.title || null"
+      (input)="one.live && one.onChange(+count.value, count)" (change)="one.live || one.onChange(+count.value, count)"
+    />
+  }
+  @if (row.value !== undefined) {
+    <span class="sc-value">{{ row.value }}</span>
+  }
+  @for (one of row.buttons; track $index) {
+    <button
+      type="button" [class]="one.icon ? 'icon-btn' : (one.kind ?? 'ghost')" [attr.id]="one.id" [attr.data-action]="one.action" [attr.aria-pressed]="one.pressed" [attr.aria-expanded]="one.expanded"
+      [disabled]="!!one.disabled" [attr.title]="one.title || (one.icon && one.label) || null" [attr.aria-label]="one.name ?? (one.icon && one.label)" (click)="one.onClick($event)"
+    >@if (one.icon) {<app-icon [name]="one.icon" />} @else {{{ one.label }}}</button>
+  }
+  <ng-content />
+</div>

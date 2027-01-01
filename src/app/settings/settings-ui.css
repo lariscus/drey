@@ -727,10 +727,16 @@
   width: 320px;
 }
 
+:where(.settings-ui) .sc-ctl > .sc-short {
+  width: 72px;
+}
+
 :where(.settings-ui) .sc-value {
   font-size: var(--fs-text);
   line-height: 20px;
   color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
