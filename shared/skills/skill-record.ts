@@ -67,7 +67,8 @@ function isRecord(value: unknown): value is SkillRecord {
 
 function isVersion(value: unknown): value is SkillVersion {
   const version = value as Partial<SkillVersion> | null;
-  return typeof version === 'object' && version !== null && typeof version.text === 'string' && typeof version.pressedAt === 'number' && (version.foreign === undefined || Array.isArray(version.foreign)) && (version.files === undefined || (Array.isArray(version.files) && version.files.every(isFile)));
+  return typeof version === 'object' && version !== null && typeof version.text === 'string' && typeof version.pressedAt === 'number' && (version.foreign === undefined || Array.isArray(version.foreign)) && (version.files === undefined || (Array.isArray(version.files) && version.files.every(isSkillFile)));
 }
 
-const isFile = (value: unknown): value is SkillFile => typeof (value as SkillFile | null)?.path === 'string' && typeof (value as SkillFile).text === 'string';
+/** One file beside a skill, as a store on the disk has it. */
+export const isSkillFile = (value: unknown): value is SkillFile => typeof (value as SkillFile | null)?.path === 'string' && typeof (value as SkillFile).text === 'string';

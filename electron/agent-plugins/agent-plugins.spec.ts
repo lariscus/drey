@@ -158,9 +158,13 @@ describe('a folder in the Agent Plugins form', () => {
     const { root, plugins, connect, make } = setUp();
     await connect();
     const file = path.join(root, 'kept', 'agreed.json');
-    writeFileSync(file, '[{}]');
-    expect(await make().list()).toEqual([]);
-    await expect(plugins.setEnabled('tide-table', false)).rejects.toThrow('does not hold');
-    expect(readFileSync(file, 'utf8')).toBe('[{}]');
+    const [kept] = JSON.parse(readFileSync(file, 'utf8')) as { skills: object[] }[];
+    for (const broken of [{}, { ...kept, skills: [{}] }, { ...kept, skills: [{ ...kept!.skills[0], files: [{ path: 'a.md' }] }] }]) {
+      const text = JSON.stringify([broken]);
+      writeFileSync(file, text);
+      expect([await make().list(), await make().skills()]).toEqual([[], []]);
+      await expect(plugins.setEnabled('tide-table', false)).rejects.toThrow('does not hold');
+      expect(readFileSync(file, 'utf8')).toBe(text);
+    }
   });
 });

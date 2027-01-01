@@ -1,3 +1,4 @@
+import { isSkillFile } from '../skills';
 import type { PackageContent } from './form';
 
 /** In `<userData>/agent-plugins`. */
@@ -32,5 +33,11 @@ export function parseAgreed(text: string): readonly AgreedPackage[] | null {
 function isAgreed(value: unknown): value is AgreedPackage {
   const one = value as Partial<AgreedPackage> | null;
   const texts = [one?.name, one?.title, one?.folder, one?.data];
-  return texts.every((text) => typeof text === 'string' && text !== '') && [one?.skills, one?.servers, one?.allowed].every(Array.isArray) && typeof one?.enabled === 'boolean' && typeof one.agreedAt === 'number';
+  return texts.every((text) => typeof text === 'string' && text !== '') && [one?.skills, one?.servers, one?.allowed].every(Array.isArray) && one!.skills!.every(isSkill) && typeof one?.enabled === 'boolean' && typeof one.agreedAt === 'number';
+}
+
+/** A skill is a file with files beside it, which a reader takes apart without looking again. */
+function isSkill(value: unknown): boolean {
+  const files = (value as { readonly files?: unknown } | null)?.files;
+  return isSkillFile(value) && (files === undefined || (Array.isArray(files) && files.every(isSkillFile)));
 }
