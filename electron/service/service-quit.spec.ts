@@ -12,6 +12,7 @@ function rig(over: Partial<ServiceQuitDeps> & { readonly answer?: number } = {})
     keepOn: async () => (calls.push('keep'), null),
     work: async () => ({ count: 2, words: [], other: 2, waiting: NONE, sure: true }),
     endWork: async () => void calls.push('end'),
+    endIdle: async () => void calls.push('idle'),
     leave: () => void calls.push('leave'),
     ask,
     t: (key, params) => `${key}${params === undefined ? '' : JSON.stringify(params)}`,
@@ -22,20 +23,20 @@ function rig(over: Partial<ServiceQuitDeps> & { readonly answer?: number } = {})
 }
 
 describe('Drey Service when Drey quits', () => {
-  it('ends without a question when nothing runs or waits, also when it is set to outlive Drey', async () => {
+  it('ends what this Drey has there and itself without a question when nothing runs or waits, also when it is set to outlive Drey', async () => {
     for (const outlives of [true, false]) {
       const { guard, ask, calls } = rig({ outlives: async () => outlives, work: async () => ({ ...NONE, waiting: NONE, sure: true }) });
       expect(await guard()).toBe(true);
       expect(ask).not.toHaveBeenCalled();
-      expect(calls).toEqual(['leave']);
+      expect(calls).toEqual(['idle', 'leave']);
     }
   });
 
-  it('is left alone when a part could not say whether it has work', async () => {
-    for (const work of [async () => ({ ...NONE, waiting: NONE, sure: false }), () => Promise.reject(new Error('gone'))]) {
+  it('is left alone when a part could not say whether it has work; what the others have there ends all the same', async () => {
+    for (const [work, ends] of [[async () => ({ ...NONE, waiting: NONE, sure: false }), ['idle']], [() => Promise.reject(new Error('gone')), []]] as const) {
       const { guard, calls } = rig({ work });
       expect(await guard()).toBe(true);
-      expect(calls).toEqual([]);
+      expect(calls).toEqual(ends);
     }
   });
 

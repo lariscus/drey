@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-restricted-imports -- stands in for the host with its plugins: the terminals in the copied service */
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
@@ -22,6 +24,7 @@ const place = mkdtempSync(path.join(os.tmpdir(), 'drey-terminal-update-'));
 const at = (...steps: string[]): string => path.join(place, ...steps);
 const app = at('Programs', 'drey', 'resources', 'app');
 let record: HostRecord | null = null;
+const ends: Promise<unknown>[] = [];
 
 async function install(): Promise<ProcessLaunch> {
   const { bundleService } = await import('../../scripts/bundle-service.mjs');
@@ -36,7 +39,7 @@ async function install(): Promise<ProcessLaunch> {
     copyFileSync(path.join(path.dirname(electron), from), at('Programs', 'drey', to));
   }
   const entry = path.join(app, 'service-entry.js');
-  const runtime = new ServiceRuntime({ home: at('home'), program: at('Programs', 'drey', 'drey.exe'), electronVersion: '1.2.3', entry, drey: `${app}.asar`, plugins: [], ownPlugins: path.join(app, 'plugins'), log: (line) => expect.fail(line) });
+  const runtime = new ServiceRuntime({ home: at('home'), program: at('Programs', 'drey', 'drey.exe'), electronVersion: '1.2.3', entry, drey: `${app}.asar`, plugins: [], ownPlugins: path.join(app, 'plugins'), log: (line) => expect.fail(line), leftOut: (id) => expect.fail(id) });
   return new ProcessLaunch(at('home'), entry, at('plugins'), (line) => expect.fail(line), runtime);
 }
 
@@ -50,6 +53,18 @@ const service = (other?: ServiceLock): Promise<ServiceLock> =>
     },
     { timeout: 40_000, interval: 200 },
   );
+
+/**
+ * Waits for the end of these processes and of all below them, from now on. Windows gives a program's files free a moment
+ * after its number is gone, and only a handle on the process tells when.
+ */
+async function watchEnd(pid: number): Promise<void> {
+  const script = `$all = Get-CimInstance Win32_Process; $ids = @(${pid}); do { $n = $ids.Count; $ids += $all | ? { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | % ProcessId } while ($ids.Count -gt $n)
+    $held = Get-Process -Id $ids -ErrorAction SilentlyContinue; $held | % { $null = $_.Handle }; 'ready'; $held | % { $_.WaitForExit() }`;
+  const watch = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  ends.push(once(watch, 'exit'));
+  await once(watch.stdout, 'data');
+}
 
 /** What a terminal printed, as a Drey hears it. */
 function listen(link: HostLink): { text: string } {
@@ -66,6 +81,7 @@ function listen(link: HostLink): { text: string } {
 afterEach(async () => {
   const lock = await readServiceLock(at('home'));
   if (lock !== null) {
+    await watchEnd(lock.pid);
     await callService(lock, '/shutdown');
     await vi.waitFor(() => expect(processAlive(lock.pid)).toBe(false), { timeout: 20_000 });
   }
@@ -73,10 +89,11 @@ afterEach(async () => {
   if (left !== null) {
     killProcessTreeNow(left);
   }
+  await Promise.all(ends);
   vi.unstubAllEnvs();
-  rmSync(place, { recursive: true, force: true, maxRetries: 10 });
+  rmSync(place, { recursive: true, force: true });
   expect(left).toBeNull();
-});
+}, 60_000);
 
 describe.runIf(process.platform === 'win32')('a terminal through an update of Drey', () => {
   it('goes on while the folder of Drey and the service are replaced, and ends with the last service', async () => {
@@ -98,6 +115,7 @@ describe.runIf(process.platform === 'win32')('a terminal through an update of Dr
     // Windows refuses this while a program runs from the folder or holds a file of it open.
     renameSync(at('Programs'), at('Programs gone'));
     renameSync(at('Programs gone'), at('Programs')); // the new version is there
+    await watchEnd(first.pid); // the host and the shell hang below it
     expect(await callService(first, '/restart')).toMatchObject({ ok: true });
     await service(first);
 

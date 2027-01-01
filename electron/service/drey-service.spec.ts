@@ -327,10 +327,10 @@ describe('while Drey is open', () => {
     await vi.waitFor(() => expect(link.standing).toMatchObject({ state: 'failed', reason: 'another Drey runs it' }));
   });
 
-  it('ends the service with Drey when that was decided, unless another Drey uses it', async () => {
-    for (const [dreyClients, ends] of [[1, true], [2, false]] as const) {
+  it('ends the service with Drey when that was decided, unless another Drey uses it or has work there', async () => {
+    for (const [dreyClients, waitsForDrey, ends] of [[1, false, true], [2, false, false], [1, true, false]] as const) {
       const asked: string[] = [];
-      const fake = await runs({ parts: ['notes'] }, (route) => (asked.push(route), route === '/status' ? { status: 200, body: { dreyClients } } : undefined));
+      const fake = await runs({ parts: ['notes'] }, (route) => (asked.push(route), route === '/status' ? { status: 200, body: { dreyClients, waitsForDrey } } : undefined));
       const { service } = drey();
       service.register(fakePart('notes', {}));
       service.leaveWithDrey();

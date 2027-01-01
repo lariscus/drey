@@ -130,13 +130,13 @@ A new version of one part makes the whole service hand over, because all parts l
 
 ### Start with Windows
 
-The switch *Start with Windows* belongs to background mode. Switching it on switches background mode on as well, and without background mode nothing starts at sign-in.
+The switch *Start with Windows* belongs to background mode. Switching it on switches background mode on as well, and without background mode nothing starts at sign-in. A part can say that it has nothing to do before Drey runs (`startsWithWindows`), as the Terminal does.
 
 `AppliedSettings` applies it: `setAutostart` writes a small script into the folder of the service and names it in the user's list of programs that Windows starts at sign-in. Windows runs the script, and it starts the service without a window. Four things take the entry away again:
 
 - the switch;
 - the uninstaller of Drey;
-- a Drey that starts and has no plugin with a part any more, because the last one was switched off or removed (`endUnneededAutostart`);
+- a Drey that starts and has no plugin with a part that needs it any more, because the last one was switched off or removed (`endUnneededAutostart`);
 - a service that can load none of its parts, because their files are gone.
 
 In the third case the switch goes off as well. A plugin that is switched on again does not bring the start with Windows back, you switch it on yourself. Drey does this once all plugins have had their turn, so it takes effect with the restart that the change of a plugin needs anyway. It leaves the entry alone in these cases:

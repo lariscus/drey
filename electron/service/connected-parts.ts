@@ -19,6 +19,10 @@ export class ConnectedParts {
   private readonly held = new Map<string, HeldPart>();
   /** By id, why a part that asks for the service's home cannot have it. */
   private homeless: ReadonlyMap<string, string> = new Map();
+  /** By id, why a part cannot run in the service. For as long as this Drey runs: else each start replaced a service that lacks it. */
+  private readonly uncopied = new Map<string, string>();
+  /** The parts that could not say at the last quit whether they have work. */
+  private unsure: ReadonlySet<string> = new Set();
 
   constructor(
     private readonly log: Log,
@@ -49,13 +53,13 @@ export class ConnectedParts {
     return this.all().map(({ connection }) => connection.standing.reason).find((reason) => reason !== null) ?? null;
   }
 
-  /** The parts of the real service: those with a stand-in have their own, and one that may not have the home it asks for is in none. */
+  /** The parts of the real service: those with a stand-in have their own, and one that may not have the home it asks for, or cannot be copied, is in none. */
   ofService(): readonly DreyServicePart[] {
     return this.inService().map(({ part }) => part);
   }
 
   private inService(): readonly HeldPart[] {
-    return this.all().filter(({ part }) => part.standIn === undefined && !this.homeless.has(part.id));
+    return this.all().filter(({ part }) => part.standIn === undefined && !this.homeless.has(part.id) && !this.uncopied.has(part.id));
   }
 
   /** The parts that ask for the service's home. */
@@ -68,9 +72,13 @@ export class ConnectedParts {
     this.homeless = homeless;
   }
 
+  notCopied(id: string, reason: string): void {
+    this.uncopied.set(id, reason);
+  }
+
   /** What became of those still here: they are not started. */
   leftOut(): readonly (readonly [string, Error])[] {
-    return [...this.homeless].filter(([id]) => this.held.has(id)).map(([id, reason]) => [id, new Error(reason)] as const);
+    return [...this.homeless, ...this.uncopied].filter(([id]) => this.held.has(id)).map(([id, reason]) => [id, new Error(reason)] as const);
   }
 
   /** Whether every part that runs in this service can be talked to. */
@@ -101,11 +109,12 @@ export class ConnectedParts {
 
   /** The same with the work that waits to start, and whether every part could say. */
   async workAtQuit(): Promise<QuitWork> {
-    let sure = true;
+    const unsure = new Set<string>();
     const count = (what: 'work' | 'waiting') =>
-      Promise.all(this.all().map(async ({ part }) => [part, await this.asks.ask(part, what, () => part[what]?.()).then((n) => n ?? 0, () => ((sure = false), 0))] as const));
+      Promise.all(this.all().map(async ({ part }) => [part, await this.asks.ask(part, what, () => part[what]?.()).then((n) => n ?? 0, () => (unsure.add(part.id), 0))] as const));
     const [running, waiting] = await Promise.all([count('work'), count('waiting')]);
-    return { ...workOf(running, this.log), waiting: workOf(waiting, this.log, 'waiting'), sure };
+    this.unsure = unsure;
+    return { ...workOf(running, this.log), waiting: workOf(waiting, this.log, 'waiting'), sure: unsure.size === 0 };
   }
 
   /** What keeps the service running, in the words of the parts; null when none says it. */
@@ -114,8 +123,17 @@ export class ConnectedParts {
     return said.length === 0 ? null : said.join(' ');
   }
 
-  async endWork(): Promise<void> {
-    await Promise.all(this.all().map(({ part }) => this.asks.ask(part, 'endWork', () => part.endWork?.()).catch((error: unknown) => this.log(`${part.id}: its work was not ended: ${messageOf(error)}`, 'warn'))));
+  endWork(): Promise<void> {
+    return this.end(this.all(), (part) => part.endWork?.());
+  }
+
+  /** The parts that said at the quit that they have no work. */
+  endIdle(): Promise<void> {
+    return this.end(this.all().filter(({ part }) => !this.unsure.has(part.id)), (part) => part.endIdle?.());
+  }
+
+  private async end(held: readonly HeldPart[], how: (part: DreyServicePart) => Promise<void> | undefined): Promise<void> {
+    await Promise.all(held.map(({ part }) => this.asks.ask(part, 'endWork', () => how(part)).catch((error: unknown) => this.log(`${part.id}: its work was not ended: ${messageOf(error)}`, 'warn'))));
   }
 
   /** What the parts found after a break; `moved` answers for one that does not look itself. */

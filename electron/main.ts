@@ -169,6 +169,7 @@ function askBeforeServiceEnds({ dreyService }: AppServices): Promise<boolean> {
     keepOn: () => dreyService.keepOn(QUIT_WAITS_MS),
     work: () => dreyService.workAtQuit(QUIT_WAITS_MS),
     endWork: () => dreyService.endWork(),
+    endIdle: () => dreyService.endIdle(),
     leave: () => dreyService.leaveWithDrey(),
     ask: (options) => new PluginDialogs(() => mainWindow.current).ask(options),
     t: (key, params) => i18n.t(key, params),

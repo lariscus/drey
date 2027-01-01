@@ -79,7 +79,7 @@ describe('a part that hangs', () => {
     service.register(fakePart('bad', { work: never, endWork: never }));
     service.register(fakePart('good', { work: async () => 1 }));
     const ask = vi.fn(async () => 1);
-    const quit = serviceQuitGuard({ outlives: async () => false, keepOn: never, work: () => service.workAtQuit(1), endWork: () => service.endWork(), leave: () => undefined, ask, t: (key) => key, log: () => undefined });
+    const quit = serviceQuitGuard({ outlives: async () => false, keepOn: never, work: () => service.workAtQuit(1), endWork: () => service.endWork(), endIdle: () => service.endIdle(), leave: () => undefined, ask, t: (key) => key, log: () => undefined });
     expect(await quit()).toBe(true);
     expect(ask).toHaveBeenCalledOnce();
   });

@@ -200,7 +200,7 @@ The installer of an update ends each program that runs from Drey's folder. So on
 | `users/<pid>.json` | the versions the service runs from | |
 | `users/<pid>.<hash>.json` | the versions a process runs from that a part started, and the program of the Drey whose service noted it last | the process runs from other versions as well |
 
-**A version is whole or it is not there.** `ServiceRuntime` writes it under another name, checks it and renames it. At each start it checks it again, by the content or, for Electron's program, by the sizes, and replaces one that is damaged. It also runs the copied program for a moment, because a rule of the computer may forbid it.
+**A version is whole or it is not there.** `ServiceRuntime` writes it under another name, checks it and renames it. At each start it checks it again, by the content or, for Electron's program, by the sizes, and replaces one that is damaged. It also runs the copied program for a moment, because a rule of the computer may forbid it. A part that cannot be copied stays out of the service until Drey starts again, so that no later start replaces the service for want of it.
 
 **It is copied and not linked.** A link is the same file as the one in Drey's folder, and the service would read what the installer writes there.
 

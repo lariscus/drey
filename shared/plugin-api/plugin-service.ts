@@ -108,6 +108,13 @@ export interface PluginServicePart {
   waiting?(): Promise<number>;
   /** Ends that work, because the owner quits Drey and its service. */
   endWork?(): Promise<void>;
+  /**
+   * SDK 1.298. The owner quits Drey and the part has no `work`, so he was not asked: ends what this Drey has in the service
+   * besides, and nothing of another Drey. Not called before an update, whose Drey comes back. Its limit is that of `endWork`.
+   */
+  endIdle?(): Promise<void>;
+  /** SDK 1.298. False: the part has nothing to do before Drey runs, so it keeps no start of the service with Windows. */
+  readonly startsWithWindows?: false;
   /** For tests, refused in an installed Drey: this program answers in place of the service. */
   readonly standIn?: ServiceView;
 }

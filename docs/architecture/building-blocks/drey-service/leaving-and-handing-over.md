@@ -47,7 +47,7 @@ Every five seconds `ServiceHost` asks `ServiceStay`.
 
 ## You close Drey
 
-With background mode off, Drey asks each part how much work would end with the service (`work`), and if there is any, it asks you before it closes (`serviceQuitGuard`).
+With background mode off, Drey asks each part how much work would end with the service (`work`), and if there is any, it asks you before it closes (`serviceQuitGuard`). If there is none, nobody is asked, and each part that said so ends what this Drey still has in the service (`endIdle`), as the Terminal does with shells in which nothing runs. Then the service is told to leave, whatever the background mode. It is left alone if another Drey is connected, if a part waits for one (`waitsForDrey`), or if a part could not say whether it has work.
 
 To stop it is the answer that is chosen already. Then each part ends its work while Drey is still there (`endWork`), and the service leaves on its own a few seconds later.
 

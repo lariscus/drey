@@ -12,6 +12,8 @@ export interface ServiceQuitDeps {
   /** The work of the parts: what runs, and what would start next. */
   readonly work: () => Promise<QuitWork>;
   readonly endWork: () => Promise<void>;
+  /** What this Drey has in the service beside that work ends. */
+  readonly endIdle: () => Promise<void>;
   /** The service ends with Drey. */
   readonly leave: () => void;
   readonly ask: (options: AskOptions & { readonly preferred: number }) => Promise<number>;
@@ -42,9 +44,13 @@ export function serviceQuitGuard(deps: ServiceQuitDeps): () => Promise<boolean> 
 
   return async () => {
     const work = await deps.work().catch(() => null);
-    if (work === null || work.count + work.waiting.count === 0) {
+    if (work === null) {
+      return true;
+    }
+    if (work.count + work.waiting.count === 0) {
+      await deps.endIdle();
       // A part that could not say may have work: the service decides by its own rule then.
-      if (work?.sure === true) {
+      if (work.sure) {
         deps.leave();
       }
       return true;

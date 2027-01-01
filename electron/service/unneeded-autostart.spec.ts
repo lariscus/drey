@@ -34,10 +34,11 @@ function drey({ owner = 'ours' as AutostartOwner, env = {} } = {}) {
 }
 
 describe('the start with Windows, after the plugins of a start', () => {
-  it('goes when no plugin brings a part, with the preference: a plugin that comes back does not bring it back', async () => {
+  it('goes when no plugin brings a part that needs it, with the preference: a plugin that comes back does not bring it back', async () => {
     const { service, autostart } = drey();
+    service.register(fakePart('terminal', { startsWithWindows: false }));
     await service.pluginsStarted(ALL_UP);
-    expect(autostart).toHaveBeenCalledExactlyOnceWith(false, []);
+    expect(autostart).toHaveBeenCalledExactlyOnceWith(false, [expect.objectContaining({ id: 'terminal' })]);
     expect(stored()).toEqual({ ...ON, 'service.autostart': false });
   });
 

@@ -34,6 +34,8 @@ export interface ServiceRuntimeDeps {
   /** The folder of Drey's own plugins, in its build: `scripts/plugin-service.mjs` puts what such a part uses into one folder. */
   readonly ownPlugins: string;
   readonly log: Log;
+  /** This part cannot be copied, and why. */
+  readonly leftOut: (id: string, reason: string) => void;
 }
 
 /** Everything a service is started from, copied. */
@@ -129,7 +131,9 @@ export class ServiceRuntime {
       const folder = await this.copy(root, path.join(into, id), new Map([...own, ...native.flatMap((files) => [...files])]));
       return [{ id, entry: path.join(folder, 'service', path.basename(entry)), from: entry }];
     } catch (error) {
-      this.deps.log(`the part "${id}" stays out of Drey Service, it could not be copied: ${messageOf(error)}`, 'warn');
+      const reason = `the part "${id}" stays out of Drey Service, it could not be copied: ${messageOf(error)}`;
+      this.deps.log(reason, 'warn');
+      this.deps.leftOut(id, reason);
       return [];
     }
   }

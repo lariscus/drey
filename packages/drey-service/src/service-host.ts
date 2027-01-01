@@ -233,6 +233,7 @@ export class ServiceHost {
       parts: this.parts.standings(this.opts.partFiles),
       sleep: serviceSleepVerdict(state),
       dreyClients: state.dreyClients,
+      waitsForDrey: this.parts.waitForDrey(),
       mode: this.settings.mode,
       settings: this.settings.prefs,
       logFolder: this.logFiles.folder,

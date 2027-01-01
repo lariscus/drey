@@ -27,6 +27,8 @@ export interface ServiceStatus {
   /** What holds the service now, or that nothing does. */
   readonly sleep: SleepVerdict;
   readonly dreyClients: number;
+  /** A part has work that another Drey shows or comes back for. */
+  readonly waitsForDrey: boolean;
   readonly mode: ServiceMode;
   /** Settings → Background service as the service applies it. */
   readonly settings: ServicePrefs;

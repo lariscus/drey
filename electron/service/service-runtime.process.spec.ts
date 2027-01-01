@@ -82,17 +82,17 @@ afterEach(async () => {
 });
 
 /** An installed Drey: Electron's program under Drey's name, and what lies beside it. */
-function install(): ServiceRuntime {
+function install(leftOut?: (id: string) => void): ServiceRuntime {
   const electron = createRequire(__filename)('electron') as unknown as string;
   for (const [from, to] of [['electron.exe', 'drey.exe'], ['icudtl.dat', 'icudtl.dat'], ['v8_context_snapshot.bin', 'v8_context_snapshot.bin']] as const) {
     copyFileSync(path.join(path.dirname(electron), from), at('Programs', 'drey', to));
   }
-  return runtime();
+  return runtime(leftOut);
 }
 
-function runtime(): ServiceRuntime {
+function runtime(leftOut: (id: string) => void = () => undefined): ServiceRuntime {
   const app = at('Programs', 'drey', 'resources', 'app');
-  return new ServiceRuntime({ home: at('home'), program: at('Programs', 'drey', 'drey.exe'), electronVersion: '1.2.3', entry: path.join(app, 'service-entry.js'), drey: `${app}.asar`, plugins: [at('data', 'plugins')], ownPlugins: path.join(app, 'plugins'), log: () => undefined });
+  return new ServiceRuntime({ home: at('home'), program: at('Programs', 'drey', 'drey.exe'), electronVersion: '1.2.3', entry: path.join(app, 'service-entry.js'), drey: `${app}.asar`, plugins: [at('data', 'plugins')], ownPlugins: path.join(app, 'plugins'), log: () => undefined, leftOut });
 }
 
 describe.runIf(windows)('the service in its own folder', () => {
@@ -117,6 +117,15 @@ describe.runIf(windows)('the service in its own folder', () => {
     await vi.waitFor(() => expect(looks().looks).toBeGreaterThan(before + 1), { timeout: 30_000, interval: 250 });
     expect(looks()).toMatchObject({ said: expect.stringMatching(/^\d+\./), text: 'late text', word: 'helped' });
     expect(readdirSync(at('home', 'runtime', 'users'))).toEqual([`${lock!.pid}.json`]);
+  });
+
+  it('says which part of Drey it cannot copy, and goes without it', async () => {
+    const entry = at('Programs', 'drey', 'resources', 'app', 'plugins', 'broken', 'service', 'part.js');
+    mkdirSync(path.dirname(entry), { recursive: true });
+    writeFileSync(entry, '');
+    const left: string[] = [];
+    expect((await install((id) => left.push(id)).prepare([{ ...part(), id: 'broken', entry, stamped: [] }])).parts).toEqual([]);
+    expect(left).toEqual(['broken']);
   });
 
   it('has the rights of the home and none of the place it was copied from', async () => {

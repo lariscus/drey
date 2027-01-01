@@ -49,7 +49,7 @@ export interface DreyServiceDeps {
   /** The folder whose programs the installer of an update ends; null or absent where there is none. */
   readonly installedIn?: string | null;
   /** What a shipped service is copied from into its home; null or absent where it runs from Drey's build. */
-  readonly runtime?: Omit<ServiceRuntimeDeps, 'home' | 'entry' | 'log'> | null;
+  readonly runtime?: Omit<ServiceRuntimeDeps, 'home' | 'entry' | 'log' | 'leftOut'> | null;
   readonly log: Log;
   readonly home?: string;
   readonly launch?: ServiceLaunch;
@@ -92,7 +92,8 @@ export class DreyService {
     this.build = new ServiceBuild(deps.entry, this.env);
     this.asks = new PartAsks(deps.partLimits);
     this.parts = new ConnectedParts(log, this.asks);
-    const launch = (this.launch = deps.launch ?? new ProcessLaunch(this.home.folder, deps.entry, deps.plugins, log, deps.runtime == null ? null : new ServiceRuntime({ ...deps.runtime, home: this.home.folder, entry: deps.entry, log })));
+    const runtime = deps.runtime == null ? null : new ServiceRuntime({ ...deps.runtime, home: this.home.folder, entry: deps.entry, log, leftOut: (id, reason) => this.parts.notCopied(id, reason) });
+    const launch = (this.launch = deps.launch ?? new ProcessLaunch(this.home.folder, deps.entry, deps.plugins, log, runtime));
     this.starter = new ServiceStart({ home: this.home, build: this.build, launch, asks: this.asks, has: (part) => this.parts.has(part), newer: deps.newer, late: (part, service) => void this.connectedLate(part, service), settings: (parts) => this.settingsOf(parts), log, ...(deps.upWaitMs === undefined ? {} : { upWaitMs: deps.upWaitMs }) });
     this.preferences = new ServicePreferences({ home: this.home, autostart: async (on) => {
         await this.settleHome();
@@ -144,7 +145,7 @@ export class DreyService {
     const { pluginsUp } = plugins;
     if ((await this.leftOn.end(plugins, this.deps.upWaitMs ?? UP_WAIT_MS)) && !this.closed) {
       const live = async (): Promise<boolean> => (await this.home.live()) !== null;
-      await endUnneededAutostart({ hasParts: () => this.parts.all().length > 0, pluginsUp, owner: () => this.launch.autostartOwner(), live, preferences: this.preferences, log: this.deps.log });
+      await endUnneededAutostart({ hasParts: () => this.parts.all().some(({ part }) => part.startsWithWindows !== false), pluginsUp, owner: () => this.launch.autostartOwner(), live, preferences: this.preferences, log: this.deps.log });
     }
   }
 
@@ -178,6 +179,11 @@ export class DreyService {
     return this.parts.endWork();
   }
 
+  /** After {@link workAtQuit} found nothing. */
+  endIdle(): Promise<void> {
+    return this.parts.endIdle();
+  }
+
   /** Switches the service to outlive Drey, for a quit that waits `waitMs` at most; the answer is why that is not stored. */
   async keepOn(waitMs: number): Promise<string | null> {
     const kept = this.preferences.write({ enabled: true }).then(({ error }) => error, messageOf);
@@ -188,7 +194,7 @@ export class DreyService {
     return this.home.logFolder;
   }
 
-  /** The service ends with this Drey, at {@link close}; another Drey that uses it keeps it. */
+  /** The service ends with this Drey, at {@link close}; another Drey that uses it, or comes back for work in it, keeps it. */
   leaveWithDrey(): void {
     this.takesService = true;
   }
@@ -208,8 +214,8 @@ export class DreyService {
 
   private async endService(): Promise<void> {
     const service = await this.home.live();
-    const status = service === null ? null : await readService<{ readonly dreyClients?: number }>(service, '/status', END_SERVICE_MS);
-    if (service === null || status === null || (status.dreyClients ?? 0) > 1) {
+    const status = service === null ? null : await readService<{ readonly dreyClients?: number; readonly waitsForDrey?: boolean }>(service, '/status', END_SERVICE_MS);
+    if (service === null || status === null || (status.dreyClients ?? 0) > 1 || status.waitsForDrey === true) {
       return;
     }
     const { ok, error } = await callService(service, '/shutdown', {}, END_SERVICE_MS);
