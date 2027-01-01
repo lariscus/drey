@@ -931,7 +931,8 @@ shows from where on she still reads.
 Pia can look things up in your earlier chats, and in the beginning of a long one.
 Just ask: *What did we say about the ferry to Crete?* She names the chat and the
 day. A chat that read a [private folder](#access) stays closed to a model that may not
-read private notes; she then says how many chats she did not search.
+read private notes; she then says how many chats she did not search. She looks into the chats
+of the open workspace: for a chat you had elsewhere, open that workspace first.
 
 ### What she remembers {#memory}
 

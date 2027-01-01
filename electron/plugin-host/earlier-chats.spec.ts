@@ -93,6 +93,17 @@ describe('a search in earlier chats', () => {
     }
   });
 
+  it('says that the notes folder beside the open workspace has chats it did not search', async () => {
+    const ids = { home: 'Home', shop: 'Shop', bare: 'Bare' };
+    const all = Object.entries(ids).map(([id, name]) => ({ id, name, path: `/${id}`, exists: true, active: id === 'shop' }) as VaultStatus);
+    const vault = { ...NO_LINKS, realPath: async (path: string) => path, listVaults: () => all, listAllVaults: () => all, getActiveVaultId: () => 'shop', resolveVaultId: (id?: string) => id ?? 'shop', listMarkdownFiles: async (id: string) => (id === 'bare' ? ['trip.md'] : [PLAIN]), readFile: async () => ({ content: FILES[PLAIN]!, modifiedMs: 1 }), readReviewSidecar: async () => null };
+    const tools = new VaultTools({ vault, getConfig: () => ({ mcp: { yolo: false } }) } as unknown as VaultToolDeps);
+    for (const query of ['ferry', 'submarine']) {
+      const { content } = await tools.call('vault_search', { query, chats: true }, { origin: 'assistant', protectAppFolders: true, chats: async () => 'open' });
+      expect(content[0]!.text).toContain('[Not searched: the chats in "Home".');
+    }
+  });
+
   it('leaves out the question that asks now', async () => {
     const { search } = world({ [at('09-now')]: chat('Now', [owner('the start with Knossos'), pia('Noted.'), owner('what did I say about Knossos and the ferry?')]) });
     expect((await search(undefined, 'Knossos')).text).toMatch(/Now\n {2}The owner, 2026-12-03 14:32:\n {4}8: the start with Knossos$/m);
