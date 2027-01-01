@@ -120,6 +120,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0227](09_architecture_decisions/0227-pia-answers-by-herself-once-all-he-ordered-with-one-message-is-back.md) | Pia answers by herself once all he ordered with one message is back | Proposed |
 | [0228](09_architecture_decisions/0228-a-plugin-brings-pictures-into-the-chat-and-asks-inside-the-answer.md) | A plugin's tool can show the model a picture and ask the owner inside the answer, and Blender is an ability of Pia | Proposed |
 | [0229](09_architecture_decisions/0229-a-note-draws-a-map-of-places-from-openstreetmap-after-a-press.md) | A note draws a map of places, from OpenStreetMap, after a press | Proposed |
+| [0230](09_architecture_decisions/0230-terminals-run-in-a-host-of-drey-service-and-outlive-drey.md) | Terminals run in a host of Drey Service and outlive Drey | Proposed |
 | [0231](09_architecture_decisions/0231-word-and-excel-files-are-read-by-a-locked-down-program-and-made-anew.md) | Word and Excel files are read by a locked-down program and made anew by Drey's own code | Proposed |
 | [0233](09_architecture_decisions/0233-drey-offers-the-publishers-own-plugins-from-a-private-repository.md) | Drey offers the publisher's own plugins from a private repository | Proposed |
 
