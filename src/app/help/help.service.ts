@@ -3,6 +3,7 @@ import { I18nService } from '../i18n';
 import { KeybindingService, type Command } from '../keybindings';
 import { EditorService } from '../services/editor.service';
 import { PluginCatalogService } from '../services/plugin-catalog.service';
+import { pluginFileUrl } from '../services/plugin-file-url';
 import { SettingsService } from '../services/settings.service';
 import { buildShortcutsMarkdown } from './shortcuts-doc';
 
@@ -31,7 +32,7 @@ export class HelpService {
   readonly pluginManuals = computed(() =>
     this.catalog.plugins().flatMap(({ id, name, status, manifest }) =>
       status === 'active' && manifest.manual !== undefined && !this.catalog.stopped().has(id)
-        ? [{ id, title: this.i18n.t('help.plugin_manual', { plugin: name }), url: `plugin://${id}/${manifest.manual}` }]
+        ? [{ id, title: this.i18n.t('help.plugin_manual', { plugin: name }), url: pluginFileUrl(id, manifest.manual) }]
         : [],
     ),
   );

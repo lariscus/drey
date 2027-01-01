@@ -10,7 +10,7 @@ import { packageProblems, readManifest } from '../../../electron/plugin-host/pac
 import { classifyArchivePath } from '../../../electron/plugin-host/plugin-archive';
 import { TextAreas, checkPluginCatalog } from '../../../electron/plugin-host/plugin-catalog';
 import { hostVersions } from '../../../electron/plugin-host/plugin-requirements';
-import { copyStaticFiles, missingFiles } from '../../plugin-renderer.mjs';
+import { copyStaticFiles } from '../../plugin-renderer.mjs';
 import { iconWarnings } from './icon-check.mjs';
 import { unloadedSheets } from './stylesheet-check.mjs';
 
@@ -30,8 +30,7 @@ export async function buildPlugin({ plugin, out, host = kitHost() }) {
   clear(target, manifest.id);
   const { sources, bundled } = await writeFiles(path.resolve(plugin), target);
   const problems = await refusals(target, manifest, host);
-  const missing = missingFiles(plugin, target);
-  const unloaded = problems.length > 0 ? null : missing.length > 0 ? `plugin.json names files the build does not have: ${missing.join(', ')}` : unloadedSheets(path.resolve(plugin), target, manifest.css ?? [], bundled);
+  const unloaded = problems.length > 0 ? null : unloadedSheets(path.resolve(plugin), target, manifest.css ?? [], bundled);
   if (problems.length > 0 || unloaded !== null) {
     rmSync(target, { recursive: true, force: true });
     if (unloaded !== null) throw new Error(unloaded);

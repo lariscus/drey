@@ -89,7 +89,7 @@ test.describe('A plugin that brings a manual and licences (SDK 1.295)', () => {
   const manifest = { id: 'note-tools', name: 'Note tools', version: '1.2.0', requires: { sdk: '1.0' }, manual: 'manual/manual.md', licenses: ['THIRD-PARTY-LICENSES.txt'] };
   test.use({
     userDataPlugins: {
-      'note-tools': { 'plugin.json': JSON.stringify(manifest), 'manual/manual.md': '# Note tools\n\n![A picture](img/one.svg)\n', 'manual/img/one.svg': PICTURE, 'THIRD-PARTY-LICENSES.txt': LICENCES },
+      'note-tools': { 'plugin.json': JSON.stringify(manifest), 'manual/manual.md': '# Note tools\n\n![A picture](img/picture%20one.svg)\n', 'manual/img/picture one.svg': PICTURE, 'THIRD-PARTY-LICENSES.txt': LICENCES },
     },
   });
 
@@ -97,7 +97,7 @@ test.describe('A plugin that brings a manual and licences (SDK 1.295)', () => {
     await openMenu(page, 'Help');
     await page.locator('app-titlebar .mb-sub .row', { hasText: 'Note tools manual' }).click();
     await expect(page.locator(tabSelector(), { hasText: 'Note tools manual' })).toBeVisible();
-    const picture = page.locator('app-editor .cm-content img[src="plugin://note-tools/manual/img/one.svg"]');
+    const picture = page.locator('app-editor .cm-content img[src="plugin://note-tools/manual/img/picture%20one.svg"]');
     await expect.poll(() => picture.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(40);
 
     await openMenu(page, 'Help');

@@ -4,7 +4,7 @@
  * and an example that is allowed. The texts are judged beside it, by `plugin-catalog.ts`.
  */
 import type { PluginInstallResult } from '../../shared/ipc-api';
-import { validateManifest, type PluginManifest } from '../../shared/plugin-api';
+import { filesNamedIn, validateManifest, type PluginManifest } from '../../shared/plugin-api';
 import { unmetRequirement, type HostVersions } from './plugin-requirements';
 
 export interface PackageProblem {
@@ -38,12 +38,12 @@ export function readManifest(text: string | undefined): { readonly manifest: Plu
 /** Everything that keeps a package with this manifest and these `files` (forward slashes, seen from `plugin.json`) out. */
 export function packageProblems(manifest: PluginManifest, files: ReadonlySet<string>, host: PackageHost): PackageProblem[] {
   const unmet = unmetRequirement(manifest, host.versions);
-  const missing = [manifest.main, manifest.renderer, ...(manifest.css ?? [])].filter((file) => file !== undefined && !files.has(file));
+  const missing = filesNamedIn(manifest).filter((file) => !files.has(file));
   return [
     ...(unmet === null ? [] : [{ reason: 'api-version' as const, message: unmet }]),
     ...missing.map((file) => ({
       reason: 'missing-entry' as const,
-      message: `plugin.json names "${file}", which is not in the package. "main", "renderer" and "css" name built files as seen from plugin.json, such as "renderer/index.js".`,
+      message: `plugin.json names "${file}", which is not in the package. It names built files as seen from plugin.json, such as "renderer/index.js".`,
     })),
     ...(host.isBuiltin(manifest.id)
       ? [{ reason: 'builtin-collision' as const, message: `"${manifest.id}" is a built-in plugin of this Drey and cannot be replaced. A plugin needs an id of its own, such as "my-${manifest.id}".` }]

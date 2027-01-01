@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { licenceTextsOf, type LicenceText } from '../../../shared/licence-texts';
 import { PluginCatalogService } from './plugin-catalog.service';
+import { pluginFileUrl } from './plugin-file-url';
 
 export interface PluginLicences {
   readonly id: string;
@@ -29,7 +30,7 @@ export class PluginLicencesService {
   }
 
   private async read(id: string, path: string): Promise<readonly LicenceText[]> {
-    const response = await fetch(`plugin://${id}/${path}`).catch(() => null);
+    const response = await fetch(pluginFileUrl(id, path)).catch(() => null);
     return licenceTextsOf(path, response?.ok === true ? await response.text() : '');
   }
 }

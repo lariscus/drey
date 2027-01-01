@@ -22,7 +22,7 @@ import * as path from 'node:path';
 import {
   PLUGIN_ID_PATTERN,
   pluginEnabled,
-  validateManifest,
+  filesNamedIn, validateManifest,
   type PluginManifest,
   type PluginStatus,
 } from '../../shared/plugin-api';
@@ -172,14 +172,9 @@ async function loadManifest(rootDir: string, log: (m: string) => void): Promise<
     log(`plugin: ${manifestPath} rejected: ${result.errors.join('; ')}`);
     return null;
   }
-  for (const entry of [result.manifest.main, ...(result.manifest.css ?? [])]) {
-    if (entry !== undefined && !isSafeEntryPath(entry)) {
-      log(`plugin: ${manifestPath} has an unsafe entry path "${entry}"`);
-      return null;
-    }
-  }
-  if (result.manifest.renderer !== undefined && !isSafeEntryPath(result.manifest.renderer)) {
-    log(`plugin: ${manifestPath} has an unsafe renderer path "${result.manifest.renderer}"`);
+  const unsafe = filesNamedIn(result.manifest).find((entry) => !isSafeEntryPath(entry));
+  if (unsafe !== undefined) {
+    log(`plugin: ${manifestPath} has an unsafe entry path "${unsafe}"`);
     return null;
   }
   return result.manifest;

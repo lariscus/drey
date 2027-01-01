@@ -1,6 +1,6 @@
 /**
  * The licence files a plugin brings (`licenses` of its manifest), read into one entry per package. A file that
- * `scripts/bundled-licenses.mjs` wrote holds many, each under a line of 80 `=`; any other file is one entry, by its name.
+ * `scripts/bundled-licenses.mjs` wrote holds many, each under a line of 80 `=`; any other file is one entry, by its path.
  */
 export interface LicenceText {
   readonly name: string;
@@ -18,5 +18,5 @@ export function licenceTextsOf(path: string, content: string): readonly LicenceT
   if (parts.length > 0 && parts.every((part) => part !== null)) {
     return parts.map((part) => ({ name: part![1]!, license: part![2]!, text: part![3]!.trim() }));
   }
-  return [{ name: path.slice(path.lastIndexOf('/') + 1), license: '', text: text.trim() }];
+  return [{ name: path, license: '', text: text.trim() }];
 }

@@ -113,7 +113,7 @@ export type {
 } from './mcp-tools';
 
 export type { ManifestValidation, PluginManifest } from './manifest';
-export { PLUGIN_ID_PATTERN, pluginEnabled, validateManifest } from './manifest';
+export { PLUGIN_ID_PATTERN, filesNamedIn, pluginEnabled, validateManifest } from './manifest';
 
 export type {
   PluginDescriptorForRenderer,

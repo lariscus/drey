@@ -99,6 +99,11 @@ export function pluginEnabled(
   return manifest.defaultEnabled !== false || config.enabled.includes(manifest.id);
 }
 
+/** Every file of the package that the manifest names, relative to the plugin root. */
+export function filesNamedIn({ main, renderer, css = [], manual, licenses = [] }: PluginManifest): string[] {
+  return [main, renderer, ...css, manual, ...licenses].filter((file) => file !== undefined);
+}
+
 export type ManifestValidation = { manifest: PluginManifest } | { errors: string[] };
 
 /** The `requires` of a raw manifest, or undefined when it is absent or wrong (then `errors` says so). */

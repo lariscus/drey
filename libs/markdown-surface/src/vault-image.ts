@@ -135,8 +135,15 @@ export function resolveHelpImageCandidates(assetBase: string, rawUrl: string): s
   if (/^[a-z][a-z0-9+.-]*:/i.test(rawUrl) || rawUrl.includes('..')) {
     return [];
   }
-  const encoded = rawUrl.split('/').map(encodeURIComponent).join('/');
-  return [`${assetBase}${encoded}`];
+  // Markdown writes a space in a name as %20.
+  const plain = rawUrl.replace(/(?:%[0-9a-f]{2})+/gi, (escape) => {
+    try {
+      return decodeURIComponent(escape);
+    } catch {
+      return escape;
+    }
+  });
+  return plain.includes('..') ? [] : [`${assetBase}${plain.split('/').map(encodeURIComponent).join('/')}`];
 }
 
 /**

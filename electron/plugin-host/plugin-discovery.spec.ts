@@ -215,6 +215,6 @@ describe('discoverPlugins', () => {
     expect(log.join('\n')).toContain('is not valid JSON');
     expect(log.join('\n')).toContain('does not match folder name "folder-name"');
     expect(log.join('\n')).toContain('unsafe entry path "../../outside.js"');
-    expect(log.join('\n')).toContain('unsafe renderer path "/abs/index.js"');
+    expect(log.join('\n')).toContain('unsafe entry path "/abs/index.js"');
   });
 });
