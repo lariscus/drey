@@ -844,7 +844,7 @@ a chat that reads it becomes private. Agents never get it, whatever the profile 
 Press **Add from GitHub** above the list and type the address of a public repository, for example
 `github.com/acme/skills`. It can also name a folder in it, a branch or a version:
 `github.com/acme/skills/tree/v1.4/testing`. **Show skills** fetches all skills there, and Drey shows
-you each text and each file beside it. Read them: such a text tells Pia and your agents what to do. Nothing of it
+you each text with its folder and each file beside it. Read them: such a text tells Pia and your agents what to do. Nothing of it
 counts until you press **Agree and add**. What Drey leaves out, such as pictures, links and files over
 1 MB, stands at the end with the reason.
 

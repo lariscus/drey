@@ -30,6 +30,12 @@ describe('what a plugin folder holds, as the owner reads it', () => {
     expect([change!.way, change!.before === change!.after, change!.files]).toEqual(['changed', true, [{ path: 'b.sh', before: 'one', after: 't\\u200bwo' }, { path: 'c.sh', before: 'gone', after: '' }, { path: 'd.sh', before: '', after: 'new' }]]);
   });
 
+  it('names the folder of a skill, which an agent reads, also where only that is another one', () => {
+    expect(shownSkill(skill('bills', 'Pay')).folder).toBe('bills');
+    const moved = { ...skill('bills', 'Pay'), path: 'skills/orders\u200b/SKILL.md' };
+    expect(changesOf(folder({ skills: [skill('bills', 'Pay')] }), folder({ skills: [moved] })).skills.map(({ folder: at, way }) => [at, way])).toEqual([['bills', 'removed'], ['orders\\u200b', 'new']]);
+  });
+
   it('shows the address that is reached beside one that is typed otherwise', () => {
     expect(startOf(http('https://a.example/mcp'))).toBe('https://a.example/mcp');
     expect(startOf(http('https://a.example'))).toBe('https://a.example');

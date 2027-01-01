@@ -9,10 +9,10 @@ export interface SkillFile {
   readonly text: string;
 }
 
-/** A file beside `SKILL.md` that does not go into use with it, and why: it is no text, too large, a second name of a file that lies elsewhere too, closed to every model, or not to be read now. */
+/** A file beside `SKILL.md` that does not go into use with it, and why: it is no text, too large, a second name of a file that lies elsewhere too, has a name with signs no view shows, closed to every model, or not to be read now. */
 export interface SkillFileLeft {
   readonly path: string;
-  readonly why: 'binary' | 'large' | 'linked' | 'closed' | 'unreadable';
+  readonly why: 'binary' | 'large' | 'linked' | 'hidden-signs' | 'closed' | 'unreadable';
 }
 
 /** What lies beside a `SKILL.md`. */

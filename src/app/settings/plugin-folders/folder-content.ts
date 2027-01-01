@@ -6,6 +6,8 @@ import { visibleLine, visibleText } from '../../../../shared/visible-text';
 /** A skill as the owner reads it before he agrees: name, line and text whole, with the files that belong to it, hidden signs written out. */
 export interface ShownSkill {
   readonly path: string;
+  /** The name of its folder: agents read it, and a profile names the skill by it. */
+  readonly folder: string;
   readonly name: string;
   readonly line: string;
   readonly body: string;
@@ -14,7 +16,7 @@ export interface ShownSkill {
 
 export function shownSkill({ path, text, files = [] }: PackageSkill): ShownSkill {
   const { name, line, body } = parseSkill(path, text);
-  return { path, name: visibleLine(name), line: visibleLine(line), body: visibleText(body), files: files.map((file) => ({ path: visibleLine(file.path), text: visibleText(comparableText(file.text)) })) };
+  return { path, folder: visibleLine(path.split('/').at(-2) ?? ''), name: visibleLine(name), line: visibleLine(line), body: visibleText(body), files: files.map((file) => ({ path: visibleLine(file.path), text: visibleText(comparableText(file.text)) })) };
 }
 
 /** An argument with a space stands in quotes, so that two never read as one. */
@@ -44,6 +46,7 @@ type Way = 'new' | 'changed' | 'removed';
 
 export interface SkillChange {
   readonly path: string;
+  readonly folder: string;
   readonly name: string;
   readonly way: Way;
   readonly line: string;
@@ -87,7 +90,7 @@ function skillChange(before: PackageSkill | undefined, after: PackageSkill | und
   const [old, next] = [before, after].map((one) => (one === undefined ? null : shownSkill(one)));
   if (before === undefined || after === undefined || !old || !next) {
     const one = next ?? old;
-    return one ? [{ path: one.path, name: one.name, way: next ? 'new' : 'removed', line: next?.line ?? '', before: old?.body ?? '', after: next?.body ?? '', files: fileChanges(old?.files, next?.files) }] : [];
+    return one ? [{ path: one.path, folder: one.folder, name: one.name, way: next ? 'new' : 'removed', line: next?.line ?? '', before: old?.body ?? '', after: next?.body ?? '', files: fileChanges(old?.files, next?.files) }] : [];
   }
   const [was, is] = [comparableText(before.text), comparableText(after.text)];
   if (was === is && sameSkillFiles(before.files, after.files)) {
@@ -95,7 +98,7 @@ function skillChange(before: PackageSkill | undefined, after: PackageSkill | und
   }
   // A change above the text, in the description for one, is seen only in the whole file.
   const whole = headOf(before.path, was) !== headOf(after.path, is);
-  return [{ path: next.path, name: next.name, way: 'changed', line: '', before: whole ? visibleText(was) : old.body, after: whole ? visibleText(is) : next.body, files: fileChanges(old.files, next.files) }];
+  return [{ path: next.path, folder: next.folder, name: next.name, way: 'changed', line: '', before: whole ? visibleText(was) : old.body, after: whole ? visibleText(is) : next.body, files: fileChanges(old.files, next.files) }];
 }
 
 const fileChanges = (before: readonly SkillFile[] = [], after: readonly SkillFile[] = []): SkillChange['files'] =>

@@ -40,7 +40,7 @@ export class SkillFiles {
     return [
       ...files.map(({ path, text }) => ({ path, name: visibleLine(path), text: visibleText(text), mark: markOf(path, text), why: null })),
       ...gone.map((path) => ({ path, name: visibleLine(path), text: null, mark: 'skill_tab.files.deleted' as const, why: null })),
-      ...left.map(({ path, why }) => ({ path, name: visibleLine(path), text: null, mark: null, why: `skill_tab.files.left.${why}` as const })),
+      ...left.map(({ path, why }) => ({ path, name: visibleLine(path), text: null, mark: null, why: `skill_tab.files.left.${why === 'hidden-signs' ? 'hidden_signs' : why}` as const })),
     ];
   });
 

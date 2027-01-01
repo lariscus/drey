@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { MANIFEST_FILE, readManifest, readServers, refused, SERVERS_FILE, type PackageFinding, type PackageReading, type PackageReason, type PackageServer, type PackageSkill } from '../../shared/agent-plugins';
 import { filesBeside, FILE_MAX } from '../../shared/node/skill-folder';
 import { parseSkill, SKILL_FILE } from '../../shared/skills';
+import { hidesSigns } from '../../shared/visible-text';
 import { isPathInside } from '../path-guard';
 
 type Kind = 'file' | 'folder';
@@ -114,6 +115,9 @@ async function skillAt(root: string, name: string): Promise<{ readonly skill: Pa
   const file = await textOf(root, at);
   if ('reason' in file) {
     return file.reason === 'missing' ? null : { at, reason: file.reason };
+  }
+  if (hidesSigns(name)) {
+    return { at: `skills/${name}`, reason: 'hidden-signs' };
   }
   if (parseSkill(at, file.text).line === '') {
     return { at, reason: 'no-description' };

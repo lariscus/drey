@@ -1,4 +1,5 @@
 import { SKILL_FILE } from '../skills';
+import { hidesSigns } from '../visible-text';
 import type { PackageFinding } from './form';
 import { collidingPath, isPortableName, isPortablePath, portableKey } from './portable-path';
 
@@ -32,7 +33,7 @@ const isInside = (path: string, folder: string): boolean => folder === '' || pat
 /**
  * Every skill folder under `path`: one with a `SKILL.md`, the topmost where they lie in each other. It is called by
  * its folder's name, and by the repository's where the root is the skill. A skill with a name or a path that is no
- * safe one is left out whole, and named.
+ * safe one is left out whole, and named. So is a link that may stand for a skill: it is not followed.
  */
 export function skillsInTree(entries: readonly TreeEntry[], path: string, repo: string): TreeSkills {
   const inside = entries.filter((entry) => entry.kind !== 'other' && isInside(entry.path, path));
@@ -49,7 +50,13 @@ export function skillsInTree(entries: readonly TreeEntry[], path: string, repo: 
       findings.push(problem);
     }
   }
-  return { skills, findings };
+  return { skills, findings: [...findings, ...linkedSkills(entries, path, tops)] };
+}
+
+/** The links outside every skill that stand for a `SKILL.md`, for a folder by their name, or for the place itself. */
+function linkedSkills(entries: readonly TreeEntry[], path: string, tops: readonly string[]): readonly PackageFinding[] {
+  const mayBeSkill = (at: string): boolean => at === path || /(?:^|\/)(?:SKILL\.md|[^./]*\p{Ll}[^./]*)$/u.test(at);
+  return entries.filter((entry) => entry.kind === 'link' && (entry.path === path || isInside(entry.path, path)) && mayBeSkill(entry.path) && !tops.some((top) => isInside(entry.path, top))).map((entry) => ({ at: entry.path, reason: 'linked' }));
 }
 
 function skillAt(inside: readonly TreeEntry[], folder: string, repo: string): FoundSkill {
@@ -70,6 +77,10 @@ function problemOf({ folder, name, files }: FoundSkill, before: readonly FoundSk
   const bad = files.find((file) => !isPortablePath(file.path))?.path ?? collidingPath(files.map((file) => file.path));
   if (bad !== null) {
     return { at: `${at}/${bad}`, reason: 'bad-name' };
+  }
+  const unseen = hidesSigns(name) ? '' : files.find((file) => hidesSigns(file.path))?.path;
+  if (unseen !== undefined) {
+    return { at: unseen === '' ? at : `${at}/${unseen}`, reason: 'hidden-signs' };
   }
   if (before.some((one) => portableKey(one.name) === portableKey(name))) {
     return { at, reason: 'same-name' };

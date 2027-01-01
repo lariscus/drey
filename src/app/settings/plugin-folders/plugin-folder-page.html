@@ -10,7 +10,10 @@
   @if (skill(); as one) {
     <app-set-card>
       <div class="sc-block part">
-        <p class="sc-desc">{{ one.line }}</p>
+        <div class="sc-text">
+          <p class="sc-desc">{{ one.line }}</p>
+          <p class="sc-desc">{{ 'settings.folders.skill_folder' | t: { name: one.folder } }}</p>
+        </div>
         <pre tabindex="0">{{ one.body }}</pre>
         <ng-container [ngTemplateOutlet]="files" [ngTemplateOutletContext]="{ $implicit: one.files }" />
       </div>
@@ -30,6 +33,7 @@
             <div class="sc-text">
               <p class="sc-name">{{ one.name }}</p>
               <p class="sc-desc">{{ one.line }}</p>
+              <p class="sc-desc">{{ 'settings.folders.skill_folder' | t: { name: one.folder } }}</p>
             </div>
             <pre tabindex="0">{{ one.body }}</pre>
             <ng-container [ngTemplateOutlet]="files" [ngTemplateOutletContext]="{ $implicit: one.files }" />
@@ -73,6 +77,7 @@
             <div class="sc-text">
               <p class="sc-name">{{ one.name }}</p>
               <p class="sc-desc">{{ skillLine(one) }}</p>
+              <p class="sc-desc">{{ 'settings.folders.skill_folder' | t: { name: one.folder } }}</p>
             </div>
             @if (one.before !== one.after) {
               <app-diff-view class="box" mode="inline" [before]="one.before" [after]="one.after" />

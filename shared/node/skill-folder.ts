@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { hasOtherNames } from '../../packages/workspace/src/deny/linked-file';
 import { deniedPath } from '../read-deny';
 import { isCommentFile } from '../review';
+import { hidesSigns } from '../visible-text';
 import { SKILL_FILE, type SkillFile, type SkillFileLeft, type SkillFolder } from '../skills';
 
 /** Past this a file is no text anybody looks through before he agrees to it; it is not loaded into memory. */
@@ -36,6 +37,10 @@ export async function filesBeside(folder: string, below = ''): Promise<SkillFold
   for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
     const rel = below === '' ? entry.name : `${below}/${entry.name}`;
     if (!belongsToSkill(rel) || rel.toLowerCase() === SKILL_FILE.toLowerCase()) {
+      continue;
+    }
+    if (hidesSigns(entry.name)) {
+      left.push({ path: rel, why: 'hidden-signs' });
       continue;
     }
     if (entry.isDirectory()) {

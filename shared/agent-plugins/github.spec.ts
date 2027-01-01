@@ -64,6 +64,21 @@ describe('the skills in the tree of a repository', () => {
     expect(reasons(file('s/SKILL.md'), file('s/\u00e9.md'), file('s/e\u0301.md'))).toHaveLength(1);
   });
 
+  it('are left out whole with a name that holds signs no view shows, for an agent reads the names', () => {
+    for (const at of ['s\u200b', 's\u202e', 'a/do not ask\u2066', 's\u{e0041}', 's\u0085']) {
+      expect(reasons(file(`${at}/SKILL.md`)), JSON.stringify(at)).toEqual([{ at, reason: 'hidden-signs' }]);
+    }
+    expect(reasons(file('s/SKILL.md'), file('s/docs\u200b/a.md'))).toEqual([{ at: 's/docs\u200b/a.md', reason: 'hidden-signs' }]);
+    expect(reasons(file('\u00fcbersicht \u{1f468}\u200d\u{1f4bb}/SKILL.md'))).toEqual([]);
+  });
+
+  it('name a link that may stand for a skill, and no other link outside a skill', () => {
+    const link = (path: string): TreeEntry => ({ path, kind: 'link', size: 1 });
+    const links = [link('x/SKILL.md'), link('linked-skill'), link('README.md'), link('LICENSE'), link('go/up')];
+    expect(reasons(file('go/SKILL.md'), file('x/a.md'), ...links)).toEqual([{ at: 'x/SKILL.md', reason: 'linked' }, { at: 'linked-skill', reason: 'linked' }]);
+    expect(skillsInTree(links, 'linked-skill', 'repo')).toEqual({ skills: [], findings: [{ at: 'linked-skill', reason: 'linked' }] });
+  });
+
   it('are left out with a folder no skill can have, a name another one has, and beyond what one agrees to at once', () => {
     expect(reasons(file('.hidden/SKILL.md'), file('aux/SKILL.md'), file('a/Go/SKILL.md'), file('b/go/SKILL.md'))).toEqual([{ at: '.hidden', reason: 'bad-name' }, { at: 'aux', reason: 'bad-name' }, { at: 'b/go', reason: 'same-name' }]);
     const many = Array.from({ length: SKILLS_MAX + 1 }, (_, i) => file(`k${100 + i}/SKILL.md`));

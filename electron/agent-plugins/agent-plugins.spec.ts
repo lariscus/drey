@@ -19,6 +19,16 @@ describe('a folder in the Agent Plugins form', () => {
     expect(plugins.servers()).toMatchObject([{ id: packagedServerId('tide-table', 'tides'), name: 'Tide table: tides', enabled: true, approval: 'ask' }]);
   });
 
+  it('leaves out and names a skill and a file whose name holds signs nobody sees', async () => {
+    const { look, write } = setUp();
+    write('skills/ask\u202e/SKILL.md', skillText('Ask', 'x'));
+    write('skills/tides/table\u200b.md', 'x');
+    const { content, findings } = await look();
+    expect(content.skills).toMatchObject([{ path: TIDES }]);
+    expect(JSON.stringify(content)).not.toContain('\u200b');
+    expect(findings).toEqual([{ at: 'skills/ask\u202e', reason: 'hidden-signs' }, { at: 'skills/tides/table\u200b.md', reason: 'hidden-signs' }]);
+  });
+
   it('agrees only to a folder he picked, and only to what he saw', async () => {
     const { plugins, folder, look, write } = setUp();
     expect(await plugins.agree(folder, 'x')).toEqual({ kind: 'not-picked' });

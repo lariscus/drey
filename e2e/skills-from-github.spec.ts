@@ -18,8 +18,10 @@ const FILES = {
   'skills/playwright-e2e/SKILL.md': e2e(...RULES),
   'skills/playwright-e2e/scripts/run.sh': 'npx playwright test --workers=1 "$@"\n',
   'skills/angular-standalone/SKILL.md': skill('Angular standalone', 'Writing Angular components without modules.', '- Each component names its own imports.\n- State lives in signals, work in services.'),
+  'skills/commits/SKILL.md': skill('Commit messages', 'Writing a commit message.', 'Say why, not what.'),
 };
-const NEWER = { ...FILES, 'skills/playwright-e2e/SKILL.md': e2e(...RULES, 'Run the changed tests before you finish.'), 'skills/playwright-e2e/scripts/run.sh': 'npx playwright test --workers=2 "$@"\n' };
+const { 'skills/commits/SKILL.md': moved, ...KEPT } = FILES;
+const NEWER = { ...KEPT, 'skills/commit-messages/SKILL.md': moved, 'skills/playwright-e2e/SKILL.md': e2e(...RULES, 'Run the changed tests before you finish.'), 'skills/playwright-e2e/scripts/run.sh': 'npx playwright test --workers=2 "$@"\n' };
 const github = new FakeGithub(workerPort(42471), { 'acme/skills': { tags: { 'v1.4': 'a1b2c3d4', 'v1.5': 'e5f6a7b8' }, commits: { a1b2c3d4: FILES, e5f6a7b8: NEWER } } });
 test.beforeAll(() => github.start());
 test.afterAll(() => github.stop());
@@ -67,7 +69,8 @@ test('a source is read before he agrees, and its old version counts until he agr
   await shot(page, 'address');
   await act('show-skills').click();
   await expect(page.getByText('github.com/acme/skills, v1.4')).toBeVisible();
-  await expect(page.locator('app-settings pre')).toHaveCount(3);
+  await expect(page.locator('app-settings pre')).toHaveCount(4);
+  await expect(page.getByText('Folder: playwright-e2e')).toBeVisible();
   await expect(page.getByText('npx playwright test --workers=1')).toBeVisible();
   expect(await inForce()).not.toContain('Find an element');
   await shot(page, 'add');
@@ -80,10 +83,13 @@ test('a source is read before he agrees, and its old version counts until he agr
   await expect(row('Angular standalone')).not.toContainText('v1.5');
   expect(await inForce()).not.toContain('Run the changed tests');
   await shot(page, 'list');
-  await act('show-changes').click();
+  await row('Playwright e2e').locator('[data-action="show-changes"]').click();
   await expect(page.getByText('github.com/acme/skills, v1.4 → v1.5')).toBeVisible();
-  await expect(page.locator('app-settings [data-change]')).toHaveCount(1);
-  await expect(page.locator('app-settings [data-change]')).toContainText('scripts/run.sh');
+  const changed = page.locator('app-settings [data-change]');
+  await expect(changed).toHaveCount(3);
+  await expect(changed.filter({ hasText: 'Playwright e2e' })).toContainText('scripts/run.sh');
+  await expect(changed.filter({ hasText: /Folder: commits/ })).toContainText('Removed');
+  await expect(changed.filter({ hasText: /Folder: commit-messages/ })).toContainText('New');
   await shot(page, 'changes');
   await act('agree').click();
   await expect(row('Playwright e2e')).toContainText('acme/skills v1.5');
