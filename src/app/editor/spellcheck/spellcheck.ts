@@ -74,9 +74,10 @@ export interface SpellcheckSource {
   /**
    * The dictionary id to check `block` (one paragraph's text) with --
    * the configured language, or the detected one when auto-detect is on.
-   * Called once per changed block; the source is expected to cache.
+   * `document` is the prose around it, for a block too short to tell.
+   * Called for every word; the source is expected to cache.
    */
-  blockLanguage(block: string): string;
+  blockLanguage(block: string, document: string): string;
 }
 
 export interface SpellcheckConfig {
@@ -467,12 +468,13 @@ function checker(config: SpellcheckConfig) {
       private async judge(chunks: ScannedChunk[]): Promise<Flagged[]> {
         const groups = new Map<string, Set<string>>();
         const tagged: Array<{ span: WordSpan; lang: string }> = [];
+        const document = this.prose(chunks);
         for (const chunk of chunks) {
           const ranges: ReadonlyArray<BlockRange> = paragraphRanges(chunk.text);
           for (const span of chunk.spans) {
             const range = blockAt(ranges, span.from - chunk.offset);
             const block = range ? chunk.text.slice(range.from, range.to) : '';
-            const lang = config.source.blockLanguage(block);
+            const lang = config.source.blockLanguage(block, document);
             let words = groups.get(lang);
             if (!words) {
               words = new Set();
@@ -495,6 +497,20 @@ function checker(config: SpellcheckConfig) {
           }
         }
         return flagged;
+      }
+
+      /**
+       * The paragraphs that hold a word to check, without frontmatter and code: what tells the document's language. Of a
+       * document past FULL_SCAN_LIMIT its beginning, so that scrolling changes nothing.
+       */
+      private prose(chunks: readonly ScannedChunk[]): string {
+        const { doc } = this.view.state;
+        const isWhole = doc.length <= FULL_SCAN_LIMIT;
+        const text = isWhole ? (chunks[0]?.text ?? '') : doc.sliceString(0, FULL_SCAN_LIMIT);
+        const ranges = paragraphRanges(text);
+        const spans = isWhole ? (chunks[0]?.spans ?? []) : collectWords(text);
+        const held = new Set(spans.map((span) => blockAt(ranges, span.from)));
+        return ranges.filter((range) => held.has(range)).map(({ from, to }) => text.slice(from, to)).join('\n\n');
       }
 
       /**

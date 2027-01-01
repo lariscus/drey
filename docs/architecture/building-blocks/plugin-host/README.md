@@ -108,7 +108,7 @@ The installer refuses the id of a shipped plugin, also while a folder for develo
 
 ### `OfferedPlugins`: the publisher's own plugins
 
-`OfferedPlugins` is behind the card *From Lariscus*, on *All plugins* and in the window without a workspace. It knows the list of the publisher, compares it with what is installed, and says for each plugin whether it can be installed, updated or neither, and why. The window sends it only an id. The package is fetched after the press, compared with the size, hash, id and version of the list and given to `PluginInstaller`; one at a time, and a stop leaves nothing.
+`OfferedPlugins` is behind the card *From Lariscus*, on *All plugins* and in the window without a workspace. It knows the list of the publisher, compares it with what is installed, and says for each plugin whether it can be installed, updated or neither, and why. The window sends it only an id. Pia's tool `drey_install` puts up a card from the same list, and the click on it takes the same way. The package is fetched after the press, compared with the size, hash, id and version of the list and given to `PluginInstaller`; one at a time, and a stop leaves nothing.
 
 `ListRepository` reads the repository with the owner's Git, which is started so that it cannot ask for a sign-in. It fetches the newest commit without its files, then only the one it needs. `readOfferedList` takes a list from outside and leaves out what breaks a rule of [the format](../../../../specs/plugin-list.md). `KeptList` keeps the last one for the next start. A look that fails leaves only what is installed.
 

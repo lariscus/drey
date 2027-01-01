@@ -153,6 +153,8 @@ export interface LlmChatResult {
   truncated?: boolean;
   /** SDK 1.211: what ended it early was the model's context window, not the output limit. */
   contextFull?: true;
+  /** SDK 1.297: the model's context window, where the provider names it: an agent program that keeps the conversation itself. */
+  contextWindow?: number;
 }
 
 /**

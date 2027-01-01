@@ -1,5 +1,6 @@
 import type { MessageKey } from '../../../../shared/i18n';
 import type { OfferedPlugin, OfferedPluginsView } from '../../../../shared/ipc-api';
+import { packageMegabytes as megabytes } from '../../../../shared/package-size';
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -22,9 +23,6 @@ export interface OfferLine {
 }
 
 const MB = 1_000_000;
-
-/** Whole megabytes, and a tenth where the package has less than one. */
-const megabytes = (bytes: number): number => (bytes < MB ? Math.max(0.1, Math.round((bytes / MB) * 10) / 10) : Math.round(bytes / MB));
 
 export function offerLine(plugin: OfferedPlugin, { run, failed }: Omit<OfferedPluginsView, 'plugins'>, t: Translate): OfferLine {
   const mine = run?.id === plugin.id ? run : null;

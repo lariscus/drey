@@ -125,16 +125,21 @@ describe('*My versions*', () => {
   it('keeps silent at the start about a skipped version and one he went back from; a look of his own finds them', async () => {
     bench.make({ crew: '1.1.0-rc.2' });
     mocks.answers.push(SKIP);
-    const { service, config } = drey();
+    const { service, config, choose } = drey();
+    expect(await service.ownReady()).toMatchObject({ label: 'Crew 1.1.0-rc.2', skipped: false });
     await service.checkManually();
     await vi.waitFor(() => expect(config.updates.skippedVersion).toBe('Crew 1.1.0-rc.2'));
     await service.runStartupCheck();
     expect([mocks.shown.length, service.status().phase]).toEqual([1, 'available']);
+    expect(await service.ownReady()).toMatchObject({ label: 'Crew 1.1.0-rc.2', skipped: true });
+    choose('stable');
+    expect(await service.ownReady()).toBeNull();
 
     await bench.home.saveState({ ...(await bench.home.state())!, left: ['crew-1.1.0-rc.2'] });
     const next = drey();
     await next.service.runStartupCheck();
     expect(mocks.shown).toHaveLength(1);
+    expect(await next.service.ownReady()).toMatchObject({ skipped: true });
     await next.service.checkManually();
     await noticeShown(2);
   });

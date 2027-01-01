@@ -18,7 +18,7 @@
       </thead>
       <tbody>
         @for (row of rows(); track row.key) {
-          <tr [attr.data-skill]="row.skill.path">
+          <tr [attr.data-skill]="row.skill.path" [attr.data-setting-key]="row.key">
             <th scope="row">
               <span class="name">{{ row.skill.name }}</span>
               @if (row.skill.line) {

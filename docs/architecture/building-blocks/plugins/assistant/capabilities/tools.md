@@ -49,6 +49,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `skill_draft` | makes the draft of a new skill and opens it | in the chat panel, unless writing is switched off |
 | `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, where templates lie, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
 | `memory_search`, `remember`, `forget` | find, keep, correct and drop what is [remembered](../../../../capabilities/pias-memory.md) for later chats | in the chat panel, while there is a place for the memory |
+| `day_entry` | adds an entry to the end of today's [daily note](../../../../capabilities/daily-notes.md#quick-capture), and shows nothing of the note. Words that are not yours wait for your click ([ADR-0234](../../../../../09_architecture_decisions/0234-from-the-phone-pia-adds-to-the-daily-note-and-reads-nothing.md)) | only on a message from the phone |
 | Pia's own: her journal | see Crew's own document | Crew offers her |
 
 Other plugins can add [abilities](#abilities), and groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.
@@ -137,6 +138,7 @@ The instructions hold one line for each guide: its id, and for which task to rea
 | `manual` | the core | the user manual Drey ships, by chapter and section |
 | `tags` | Tags | the form of a tag, your prefixes, where a tag goes, the tags in use |
 | `tasks` | Tasks | the form of a task line |
+| `start` | Drey | what the model can start in Drey itself; `drey_workspace`, `drey_plugin`, `drey_version` and `drey_install` come with it |
 | `views` | the Assistant | what a view is and how to propose one; `propose_view` comes with it (`guidedTools`) |
 
 A plugin registers its guide with `ctx.guides`, and it goes when the plugin is switched off. `GuideRegistry` in the core keeps the list and the limits: a line of 120 characters, a list of 1,200, a text of 12,000, and five seconds to make it. A guide that fails answers with an error, and the turn goes on.
@@ -195,6 +197,8 @@ If the thing of a chat cannot be found, the line under the thread says so, and t
 
 **An ability can add kinds to `open`** (`PluginAbility.opens`), for example a bed of the garden by its name. Drey asks it only under the rules of [opening](#opening-what-you-ask-to-see), and a kind that is taken is refused.
 
+Drey itself has one such ability (`dreyAbility`): a new workspace, a new plugin, a version you built yourself, and a plugin of Drey's publisher that is not installed yet. The model hears of such a plugin in one line of its own, taken from the list Drey keeps, without a new look at it. Each call makes a card, and your click runs the same functions as the dialogs of Drey. No profile can hold it back, because nothing of it happens without that click.
+
 Abilities go along only where you see the chat: not in an errand, a reply or a review. The tools come in once the model has read the guide of their ability.
 
 ### A page in a tab
@@ -209,7 +213,7 @@ A review and an answer to a comment get no tab, because nobody there would see i
 
 You want every report with a list of sources, and you do not want to say so each time. A **skill** is a text of yours that says it once. It lies in the prompts folder as an ordinary note, and it has no effect until you press *Use this version* above it. That press copies the text into Drey's own data, and only this copy ever reaches a model as a skill. No tool can press ([ADR-0181](../../../../../09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md)).
 
-The instructions hold the name and one line of each skill in use (`skillLayer`): 200 characters a line, 2,400 in all (`offerOf`). The model compares them with your message and reads a text that fits. A skill you put on the message with `/` stands there with its text, so a model without tools has it as well. A text of more than 20,000 characters, the length one tool result always has, cannot be put into use, so a model never reads half a skill.
+The instructions hold the name and one line of each skill in use (`skillLayer`): 200 characters a line, 2,400 in all (`offerOf`), and the name alone of those behind that. The model compares them with your message and reads a text that fits. A skill you put on the message with `/` stands there with its text, so a model without tools has it as well. A text of more than 20,000 characters, the length one tool result always has, cannot be put into use, so a model never reads half a skill.
 
 | The skill | What follows from reading it |
 |---|---|

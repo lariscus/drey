@@ -8,6 +8,9 @@ import { ToastService } from '../states';
 /** The Assistant's command that opens a new chat with the beginning of a request for a skill. */
 export const NEW_SKILL_COMMAND = 'assistant.newSkill';
 
+/** One name for a skill among those of all vaults. */
+export const skillKey = ({ vaultId, path }: SkillPlace): string => `${vaultId}/${path}`;
+
 /** Every skill and prompt file in reach, as Settings lists them; read again when a file or what is kept about it changes. */
 @Injectable({ providedIn: 'root' })
 export class SkillListService {

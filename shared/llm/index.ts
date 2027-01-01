@@ -30,7 +30,7 @@ export type {
 export { TOOL_RESULT_HEAD_MAX, extractJsonObject, parseJsonObject } from './llm';
 export { EFFORT_LEVELS, isEffortLevel, type EffortLevel, type EffortUse } from './effort';
 export { RefusedParameters, type AskedParameters, type ParameterReply, type ParameterSender } from './refused-parameters';
-export { usageOfBody } from './stream-usage';
+export { anthropicCounters, usageOfBody } from './stream-usage';
 
 export type { ToolArgsCheck } from './tool-args';
 export { checkToolArgs } from './tool-args';
@@ -87,8 +87,8 @@ export type { UntrustedSource } from './untrusted-block';
 export { TOOL_RESULT_MAX_CHARS, capResult, resultCharsFor } from './result-cap';
 export { cutText, cutWithBlocks } from './cut-with-blocks';
 export { untrustedBlock, untrustedResult } from './untrusted-block';
-export type { ManifestUsage, ManifestView, TurnManifest } from './turn-manifest';
-export { calledToolsOf, manifestFor, manifestLine, manifestUsageOf, manifestViewOf, parseManifestLines } from './turn-manifest';
+export type { ManifestUsage, ManifestView, ProgramContext, TurnManifest } from './turn-manifest';
+export { calledToolsOf, manifestFor, manifestLine, manifestUsageOf, manifestViewOf, parseManifestLines, programContextOf } from './turn-manifest';
 export type { ModelPrice, TurnTokens } from './model-prices';
 export { MODEL_PRICES, priceKeyOf, turnCostOf } from './model-prices';
 export { CONTEXT_FULL } from './llm';

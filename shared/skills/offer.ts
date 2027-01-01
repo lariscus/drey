@@ -1,6 +1,6 @@
 /**
  * Which skills go along with a message, as one line each (the owner's budget): at most {@link LINE_MAX} characters a
- * line and {@link LINES_MAX} in all. What does not go along is told in the list of the skills. Pure.
+ * line and {@link LINES_MAX} in all; those behind that go along by their name. The list of the skills tells which. Pure.
  */
 import { TOOL_RESULT_MAX_CHARS } from '../llm';
 import { cutLine, givenText, onOneLine } from './skill-text';
@@ -13,7 +13,7 @@ export const TEXT_MAX = TOOL_RESULT_MAX_CHARS;
 
 export const isTooLong = (body: string): boolean => givenText(body).length > TEXT_MAX;
 
-/** Why a skill in use does not go along: another one of its name does, or the lines are full. */
+/** Why a skill in use has no line there: another one of its name goes along, or the lines are full and its name alone goes along. */
 export type LeftOut = 'same-name' | 'no-room';
 
 export interface Offerable {

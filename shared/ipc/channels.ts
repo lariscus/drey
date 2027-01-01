@@ -104,6 +104,7 @@ export const IPC_CHANNELS = {
   workspaceCloneMissing: 'workspace:clone-missing',
   workspaceCancelClone: 'workspace:cancel-clone',
   workspaceChanged: 'workspace:changed',
+  workspaceOpen: 'workspace:open',
   dailyOpen: 'daily:open',
   // Files the OS hands to Drey (Explorer "Open with" / default program,
   // ADR-0054). `external:take-pending` is the renderer's cold-start PULL of

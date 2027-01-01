@@ -29,7 +29,7 @@ export interface DayEntryDeps {
 }
 
 /** The open note did not say whether it took the entry, so nothing of it may be taken back. */
-class NoAnswerError extends Error {}
+export class NoAnswerError extends Error {}
 
 /**
  * Adds an entry to the end of the day's note. Whoever holds the newest text of the note gets it:

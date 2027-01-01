@@ -254,6 +254,10 @@ Settings. Besides the name you can give an icon, a few words *About* it (Pia get
 You can add folders later under Settings → Workspace → the workspace →
 *Folders*.
 
+Pia prepares one from a chat: *Create a workspace for the training, with this
+repository*. Her card shows name, folder and repository, **Create workspace**
+makes it, and a click on the row below opens it.
+
 **Read only** means that Drey changes nothing in the folder: not the editor, not
 Pia, not a connected program. Use it for an archive or for documents
 of somebody else.
@@ -510,7 +514,8 @@ open one. The **Outline** panel shows its headings; click one to jump there.
 - **Move lines** with `Alt+Up` and `Alt+Down`; `Ctrl+L` selects the line.
 - **Spelling** is checked while you type, in English and German out of the box.
   A new installation starts in German on a German system, in English otherwise.
-  Click a marked word for suggestions. More languages: Settings →
+  A heading or another short line is checked in the language of the note around
+  it. Click a marked word for suggestions. More languages: Settings →
   *Spelling*.
 - **Export as PDF…** is in the `⋯` menu.
 
@@ -593,6 +598,10 @@ the list.
   What stands on the slip stays there.
 
 You can change the keys in Settings → *Keyboard shortcuts*.
+
+**From the phone.** On a phone paired with Crew, tell Pia *Note: clear up the licence question, by Friday*. The entry
+stands at the end of today's note, as a task with its date if it is something to do. What is not in your own words, such
+as the opening hours from a web page, waits there for your click.
 
 **The entry block** is the form of such a section: a heading with the time, and
 the text under it. `/` → *Entry* inserts it anywhere. To change its shape, open it in Settings → *Daily notes* →
@@ -807,8 +816,9 @@ text of a prompt goes into the field instead.
 
 **All your skills** are in Settings → Pia → *Skills*, together with your
 prompts. Switch *By itself* off, and a skill is used
-only with `/`. The list also says when one does not go along, for example because
-there are too many: about 2,400 characters fit in all.
+only with `/`. About 2,400 characters of such lines go along in all. Of the
+skills behind that Pia sees the name alone, and the list says so; a name that
+tells what the skill is for is then enough for her to take it.
 
 A skill is a file `templates/prompts/reports/SKILL.md` in the notes folder, or in
 the workspace's main folder. Drey reads both; of two with one name the workspace's
@@ -882,6 +892,11 @@ model, the duration and the token counts. **Replay from
 here** under a question of yours removes that question and everything after it
 from the chat and puts the question back into the field, so that you can change
 it.
+
+The small ring before the model's name shows how full the model's context window
+was at the last answer; a click shows what filled it. The ring changes its
+colour when older messages no longer fit and were left out. A new chat then
+gives you the whole window again.
 
 Above an answer, folded lines show what the model thought, if it reports that,
 and what it did: which notes it read, what it searched for. Open a line for the
@@ -2161,8 +2176,9 @@ choose for each difference which one to keep.
 ## 18. Settings
 
 Open the settings with `Ctrl+,` or the gear at the foot of the rail. Every change
-applies at once; there is no Save button. The search field at the top finds a
-setting on any page. `Esc` closes the settings.
+applies at once; there is no Save button. The search field at the top finds
+settings, plugins and skills: a plugin of [*From Lariscus*](#settings-panels-plugins) also
+before it is installed. `Esc` closes the settings.
 
 | Page | What you set there |
 | --- | --- |
@@ -2246,6 +2262,10 @@ row has *Update*; the settings and data of the plugin stay. The card is there if
 access to these plugins. Drey does not ask you to sign in. Without a connection it shows
 only the ones you have installed.
 
+Pia knows which of them you do not have yet. If you ask her for something one of them
+does, she says so and puts a card under her answer, with what the plugin does, its version
+and its size. **Install** on the card fetches and installs it.
+
 *From file…* adds a plugin from a file. A plugin is a program that runs with your
 rights: install only what you trust.
 
@@ -2259,6 +2279,11 @@ The settings and data of the plugin stay. It runs after a restart.
 name and choose **Create plugin**. The line above the buttons says what is
 missing and how large it is: the build tools are downloaded once, about 270 MB.
 **Cancel** stops, and nothing of the project stays.
+
+You can also talk the plugin through with Pia first: *Build me a plugin that …*.
+Her card shows name, folder and what was agreed. **Create plugin** makes the
+project, and what was agreed becomes the *About* of its workspace, which every
+agent that builds there reads.
 
 The project lies in the workspace under its short name, in a Git repository with
 a first commit. The plugin loads and does nothing yet. Its `README.md` has the
@@ -2396,7 +2421,8 @@ to the model you chose, as if you had typed it.
 - *My versions*, on Windows, is for versions of Drey that you build yourself. Drey offers
   those from the **Folder** you choose and asks GitHub nothing. Before each installation it
   keeps the running version and your settings. **Mark as working** makes the running version
-  the one that **Go back…** leads to. Going back returns the settings to what they were then
+  the one that **Go back…** leads to. While you talk about Drey or your plugin, Pia can offer a
+  waiting version on a card; **Install…** brings the usual question. Going back returns the settings to what they were then
   and says which ones you had changed; notes, tickets, chats and unsaved text stay. If a new
   version does not start, a box asks after three minutes whether to go back. The entry
   *Drey, last version that worked* in the Start menu asks the same at any time. If Drey

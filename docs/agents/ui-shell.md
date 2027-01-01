@@ -37,5 +37,5 @@ Frameless window: custom titlebar, then rail | left dock | centre column (editor
 
 ## Settings
 
-- An editor tab (`settings://`, `Mod+,`, ADR-0010), one instance. Nav: search (the one field with a placeholder), core pages alphabetical, Plugins group (*All plugins*, then a page per plugin), About. Every page: title, description, section heads over cards; a row is name, at most one quiet description line, control at the right; on/off is a switch. Use `<app-set-card>` / `<app-set-row>` or `api.ui.settings`.
+- An editor tab (`settings://`, `Mod+,`, ADR-0010), one instance. Nav: search (the one field with a placeholder; finds settings, plugins and skills), core pages alphabetical, Plugins group (*All plugins*, then a page per plugin), About. Every page: title, description, section heads over cards; a row is name, at most one quiet description line, control at the right; on/off is a switch. Use `<app-set-card>` / `<app-set-row>` or `api.ui.settings`.
 - **Every change applies as made:** no Save or Discard. Confirmations are centred modals with a diff.

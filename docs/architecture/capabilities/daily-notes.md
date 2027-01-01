@@ -114,7 +114,7 @@ sequenceDiagram
 
 **The entry goes to whoever holds the newest text.** Written past a tab with unsaved changes, it would end in a conflict at your next save. So the tab takes it, and nothing is saved in your name. If the note changes between looking and writing, nothing is written and `DayEntryWriter` looks again.
 
-**The [page of a topic](topic-page.md#writing-on) uses the same writer** for what you type at its foot, with the topic in the heading.
+**The [page of a topic](topic-page.md#writing-on) uses the same writer** for what you type at its foot, with the topic in the heading. So does Pia when you have something noted from the phone (`DayEntryDesk`).
 
 **The moment of saving counts**, for the day and for the time. A slip opened before midnight and saved after it belongs to the new day. Two entries in one minute are two sections.
 

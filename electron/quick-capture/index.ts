@@ -10,7 +10,7 @@ import type { DayEntryWriter } from './day-entry';
 import { KeptSlip } from './kept-slip';
 import { SlipWindow } from './slip-window';
 
-export { DayEntryWriter } from './day-entry';
+export { DayEntryWriter, NoAnswerError } from './day-entry';
 export { slipTags } from './slip-tags';
 
 export interface QuickCaptureDeps {

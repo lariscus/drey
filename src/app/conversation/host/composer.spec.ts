@@ -34,6 +34,7 @@ describe("req-945 B1: Pia's composer shows and sends what it did before", () => 
       'span.composer-tools',
       'span.composer-plugin-chips',
       'span.meta-spacer',
+      'button.icon-btn context-ring [hidden]',
       'button.model-btn',
       'span.model-name',
       'div.meta-speak',

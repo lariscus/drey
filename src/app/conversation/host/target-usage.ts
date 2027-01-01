@@ -4,7 +4,7 @@
  * turn left a manifest (req-546, board `companion/boards/turn-manifest.html`), its layers with their tokens, what
  * was dropped, the window, the tools offered and called, the cost. What was not reported has no row.
  */
-import type { ConversationMessage, ConversationUsage, DreyPluginApi } from '../../../../shared/plugin-api/renderer';
+import type { ConversationMessage, ConversationTurnManifest, ConversationUsage, DreyPluginApi } from '../../../../shared/plugin-api/renderer';
 import { attachDetailsCard } from './details-card';
 import { el, icon } from './dom';
 import type { Box } from './hover-card';
@@ -129,8 +129,23 @@ function detailRows(api: DreyPluginApi, message: ConversationMessage): HTMLEleme
   ];
 }
 
-/** The manifest's rows: cost, the context group with its bar and layer rows, the tools group. */
-function manifestRows(api: DreyPluginApi, manifest: NonNullable<ConversationUsage['manifest']>): HTMLElement[] {
+/** The manifest's rows: cost, the context group, the tools group. */
+function manifestRows(api: DreyPluginApi, manifest: ConversationTurnManifest): HTMLElement[] {
+  return [
+    row(api.i18n.t('conversation.usage.cost'), costValue(api, manifest.costUsd, manifest.local === true), manifest.costUsd === null),
+    ...contextRows(api, manifest),
+    el('div', 'usage-gh', api.i18n.t('conversation.usage.tools')),
+    row(
+      api.i18n.t('conversation.usage.called'),
+      manifest.toolsCalled.length > 0 ? manifest.toolsCalled.join(', ') : api.i18n.t('conversation.usage.called_none'),
+      manifest.toolsCalled.length === 0,
+    ),
+    row(api.i18n.t('conversation.usage.offered'), api.i18n.formatNumber(manifest.toolsOffered), true),
+  ];
+}
+
+/** The context group: the bar, the four layers, what was left out, the window. */
+export function contextRows(api: DreyPluginApi, manifest: ConversationTurnManifest): HTMLElement[] {
   const n = api.i18n.formatNumber;
   const groups = [
     { swatch: 's1', label: api.i18n.t('conversation.usage.identity'), tokens: manifest.identityTokens },
@@ -139,7 +154,6 @@ function manifestRows(api: DreyPluginApi, manifest: NonNullable<ConversationUsag
     { swatch: 's4', label: api.i18n.t('conversation.usage.this_turn'), tokens: manifest.turnTokens },
   ];
   const rows: HTMLElement[] = [
-    row(api.i18n.t('conversation.usage.cost'), costValue(api, manifest.costUsd, manifest.local === true), manifest.costUsd === null),
     el('div', 'usage-gh', api.i18n.t('conversation.usage.context')),
     contextBar(groups, manifest.budgetTokens),
     swatchRow('s1', groups[0]!.label, n(manifest.identityTokens)),
@@ -152,13 +166,6 @@ function manifestRows(api: DreyPluginApi, manifest: NonNullable<ConversationUsag
   rows.push(
     swatchRow('s4', groups[3]!.label, n(manifest.turnTokens)),
     row(api.i18n.t('conversation.usage.window'), api.i18n.t('conversation.usage.window_value', { used: manifest.totalTokens, window: manifest.budgetTokens }), true),
-    el('div', 'usage-gh', api.i18n.t('conversation.usage.tools')),
-    row(
-      api.i18n.t('conversation.usage.called'),
-      manifest.toolsCalled.length > 0 ? manifest.toolsCalled.join(', ') : api.i18n.t('conversation.usage.called_none'),
-      manifest.toolsCalled.length === 0,
-    ),
-    row(api.i18n.t('conversation.usage.offered'), n(manifest.toolsOffered), true),
   );
   return rows;
 }

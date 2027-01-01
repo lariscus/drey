@@ -178,6 +178,12 @@ export class UpdateService {
     return this.status();
   }
 
+  /** The owner's own version that waits, while Drey looks for those; `skipped`: he passed it over, or went back from it. */
+  async ownReady(): Promise<{ readonly label: string; readonly title: string; readonly skipped: boolean } | null> {
+    const ready = this.channel === 'own' && !this.isBusy() ? await this.deps.own?.ready() : null;
+    return ready == null ? null : { label: ready.label, title: ready.title, skipped: ready.left || isVersionSkipped(ready.label, this.deps.appConfig.get().updates.skippedVersion) };
+  }
+
   /**
    * Downloads the found update. The completion ask ("install now?") comes
    * from the `update-downloaded` event. No-op without a found version or

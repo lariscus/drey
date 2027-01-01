@@ -236,6 +236,8 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['needs_web', none],
   ['crew_request', none],
   ['journal_read', ({ answer }) => (answer.startsWith('Journal of ') ? [{ path: '', daily: true, of: 'folder' }] : [])],
+  // The entry holds his own words or those of the card; the note they went into is never told.
+  ['day_entry', none],
   ['propose', none],
   // Lines about the owner lie in no vault, and a chat that read a private one is private itself. The call names the folder of a project's.
   ['memory_search', memoryFolder],

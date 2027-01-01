@@ -62,7 +62,7 @@ export function attachDetailsCard(button: HTMLButtonElement, card: HTMLElement, 
   };
   // The thread scrolls or grows under the card: it follows its button, and goes where a redraw took the button away.
   const follow = (): void => {
-    if (!button.isConnected) {
+    if (!button.isConnected || button.hidden) {
       close();
       return;
     }

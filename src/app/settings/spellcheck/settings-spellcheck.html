@@ -41,7 +41,7 @@
           (change)="onLanguageChange($any($event.target).value)"
         >
           @for (language of languages(); track language.id) {
-            <option [value]="language.id" [disabled]="!language.loaded">
+            <option [value]="language.id" [selected]="language.id === spell.language" [disabled]="!language.loaded">
               {{
                 language.loaded
                   ? language.label

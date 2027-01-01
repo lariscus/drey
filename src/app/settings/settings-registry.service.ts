@@ -10,6 +10,8 @@ import { ServiceClient } from './service/service-client';
 import { SettingsBackgroundService } from './service/settings-background-service';
 import { SettingsDaily } from './daily/settings-daily';
 import { SettingsPlugins } from './all-plugins/settings-plugins';
+import { PluginRowsService } from './all-plugins/plugin-rows.service';
+import { skillKey, SkillListService } from '../skill-list';
 import { SettingsAssistant } from './settings-assistant';
 import { SettingsLlmPage } from './llm/settings-llm-page';
 import { SettingsMcp } from './mcp/settings-mcp';
@@ -73,7 +75,10 @@ export class SettingsCategoryRegistry {
     ];
   });
 
-  /** Every page with its sections and searchable settings -- what the search reads. */
+  private readonly pluginRows = inject(PluginRowsService);
+  private readonly skills = inject(SkillListService);
+
+  /** Every page with its sections, its searchable settings, and the plugins and skills it lists -- what the search reads. */
   readonly searchSources: Signal<readonly SettingsSearchSource[]> = computed(() =>
     this.categories().map((c) => ({
       id: c.id,
@@ -82,9 +87,23 @@ export class SettingsCategoryRegistry {
       description: c.description,
       words: c.words,
       sections: c.sections,
-      entries: c.entries ?? CORE_ENTRIES[c.id],
+      entries: [...(c.entries ?? CORE_ENTRIES[c.id] ?? []), ...this.listedOn(c.id)],
     })),
   );
+
+  /** A search begins: the skills are read if nobody did yet. */
+  lookForSkills(): void {
+    if (this.pia.on() && !this.skills.read()) {
+      void this.skills.load();
+    }
+  }
+
+  private listedOn(page: string): readonly SettingsSearchEntry[] {
+    if (page === WIDGETS_ID) {
+      return this.pluginRows.searchEntries();
+    }
+    return page === PIA_ID && this.pia.on() ? this.skills.skills().map((skill) => ({ key: skillKey(skill), label: skill.name, description: skill.line, section: 'skills', keyUnsearched: true })) : [];
+  }
 
   /** Asks whether Drey Service has anything to do: once the plugins have started, and whenever Settings opens. No answer: its page stays as it is. */
   async lookForService(): Promise<void> {

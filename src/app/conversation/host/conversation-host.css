@@ -1419,6 +1419,27 @@ input.assistant-picker-input {
   border-radius: var(--radius-control);
 }
 
+.assistant-composer .context-ring svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke-width: 2;
+  transform: rotate(-90deg);
+}
+
+.assistant-composer .context-ring .room {
+  stroke: var(--border-strong);
+}
+
+.assistant-composer .context-ring .used {
+  stroke: var(--text-4);
+}
+
+/* Older messages were left out: the same ink as their line in the card. */
+.assistant-composer .context-ring.left-out .used {
+  stroke: var(--needs-you, var(--status-modified));
+}
+
 .assistant-composer .model-btn {
   height: 24px;
   padding: 0 6px;

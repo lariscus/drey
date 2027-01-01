@@ -65,7 +65,7 @@ The chat of a ticket shows its runs: what the agent says and does, what it asks,
 
 ## The phone
 
-The phone and Mission Control show the same chats with Pia. Drey Service passes on what you write, and Drey answers, so Drey must be open on your computer. Otherwise the page says so. A message from there looks up no notes and no code, but it can read the PDF you sent with it, the memory and what the plugins offer for such a page. The pictures and documents that an answer written at the desk shows or names open there too. You see the running turn on both devices and can stop it on both.
+The phone and Mission Control show the same chats with Pia. Drey Service passes on what you write, and Drey answers, so Drey must be open on your computer. Otherwise the page says so. A message from there looks up no notes and no code, but it can read the PDF you sent with it, the memory and what the plugins offer for such a page. It can add an entry to today's [daily note](daily-notes.md#quick-capture), and shows nothing of it. The pictures and documents that an answer written at the desk shows or names open there too. You see the running turn on both devices and can stop it on both.
 
 ## What lies where
 

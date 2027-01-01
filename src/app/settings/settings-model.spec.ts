@@ -24,6 +24,11 @@ describe('searchSettings', () => {
     expect(searchSettings(SOURCES, 'syncseconds')[0].entry.label).toBe('Sync interval');
   });
 
+  it('finds nothing by a key that only leads to a row', () => {
+    const source = { id: 'assistant', label: 'Pia', hint: '', entries: [{ key: 'v1/prompts/minutes/SKILL.md', label: 'Minutes', keyUnsearched: true as const }] };
+    expect([searchSettings([source], 'prompts'), searchSettings([source], 'minutes')].map((hits) => hits.length)).toEqual([0, 1]);
+  });
+
   it('needs every word, ignores case, and returns nothing for an empty query', () => {
     expect(searchSettings(SOURCES, 'WATCH nothing')).toEqual([]);
     expect(searchSettings(SOURCES, '   ')).toEqual([]);

@@ -169,6 +169,8 @@
  * 1.293 (ADR-0215): files on a page outside Drey: `OwnerChatTurn.files` and `OwnerChats.file` (`OwnerChatFileRef`, `OwnerChatFile`), and a PDF among `OwnerChatMessage.pictures`. `MainChatOptions.away` leaves the reading of the PDFs that came from there. `ctx.conversations.admitFiles` judges and describes files as those of a window. `resolveImage` and `redraw` of `@drey/ui`'s Markdown view.
  * 1.294: `TextMatchOptions.forms` finds other forms of a word; such a hit has `form`, its mark the kind `form`.
  * 1.295: `PluginManifest.manual` and `licenses`: the Help menu opens the manual a plugin brings, and Settings, *About* shows its licences.
+ * 1.296 (ADR-0234): `vault.addDayEntry`: adds an entry at the end of today's daily note, as quick capture does.
+ * 1.297: `LlmChatResult.contextWindow`: the window an agent program names for the model that answered.
  * 1.298 (ADR-0230): `RunningServicePart.waitsForDrey`: work in Drey Service that a Drey which crashed comes back for, so that the service stays for it. `PluginServicePart.endIdle`: what a Drey that quits ends there without a question. `PluginServicePart.startsWithWindows`: false for a part that does not need the start with Windows.
  */
 export const PLUGIN_API_VERSION = { major: 1, minor: 298 } as const;

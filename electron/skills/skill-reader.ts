@@ -1,5 +1,5 @@
 import type { GivenSkill, PluginSkills, SkillPlace, SkillReader } from '../../shared/plugin-api/skills';
-import { givenText, isTooLong, nameKey, offerLine, parseSkill } from '../../shared/skills';
+import { givenText, isTooLong, nameKey, offered, offerLine, parseSkill } from '../../shared/skills';
 import { offeredOf, sourcesOf, type ShelvedSkill, type SkillHome, type SkillShelf } from './skill-shelf';
 
 export interface SkillReaderDeps {
@@ -15,15 +15,15 @@ export interface SkillReaderDeps {
 /** `ctx.skills` (SDK 1.250): what a model may have of the skills. It reads and never puts anything into use. */
 export function skillReader({ shelf, packaged = async () => [], home, openText }: SkillReaderDeps): PluginSkills {
   const find = async (at: SkillPlace): Promise<ShelvedSkill | null> => (await shelf.find(at)) ?? (await packaged()).find(({ vaultId, path }) => vaultId === at.vaultId && path === at.path) ?? null;
-  /** Every skill that goes along for this reader, its folder judged now. */
-  const inReach = async ({ mayReadPrivate }: SkillReader): Promise<readonly ShelvedSkill[]> => {
+  /** Every skill that goes along for this reader, with its line or by its name alone, its folder judged now. */
+  const inReach = async ({ mayReadPrivate }: SkillReader): Promise<ReturnType<typeof offeredOf>> => {
     const open: ShelvedSkill[] = [];
     for (const skill of [...(await shelf.shelved()), ...(await packaged())]) {
       if (skill.version !== null && skill.byItself && (await shelf.verdict(skill, mayReadPrivate)).closed === null) {
         open.push(skill);
       }
     }
-    return offeredOf(open).flatMap(({ skill, left }) => (left === undefined ? [skill] : []));
+    return offeredOf(open).filter(({ left }) => left !== 'same-name');
   };
   const give = async (skill: ShelvedSkill, { mayReadPrivate, draft }: SkillReader & { readonly draft?: boolean }): Promise<GivenSkill | null> => {
     const verdict = await shelf.verdict(skill, mayReadPrivate);
@@ -38,10 +38,14 @@ export function skillReader({ shelf, packaged = async () => [], home, openText }
   };
   return {
     home,
-    offered: async (reader) => (await inReach(reader)).map((skill) => offerLine(skill.version!)),
+    offered: async (reader) => {
+      const skills = await inReach(reader);
+      const named = skills.filter(({ left }) => left === 'no-room').map(({ skill }) => offered(skill.version!).name);
+      return [...skills.flatMap(({ skill, left }) => (left === undefined ? [offerLine(skill.version!)] : [])), ...(named.length === 0 ? [] : [`More of them, by name only: ${named.join('; ')}`])];
+    },
     read: async (name, reader) => {
-      const skill = (await inReach(reader)).find(({ version }) => nameKey(version!.name) === nameKey(name));
-      return skill === undefined ? null : give(skill, reader);
+      const found = (await inReach(reader)).find(({ skill }) => nameKey(skill.version!.name) === nameKey(name));
+      return found === undefined ? null : give(found.skill, reader);
     },
     pick: async (at, reader) => {
       const skill = await find(at);

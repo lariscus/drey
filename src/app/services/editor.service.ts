@@ -15,7 +15,7 @@ import { DayDraftsService } from './day-drafts.service';
 import { DocDiskSyncService } from './doc-disk-sync.service';
 import { DocOpenService } from './doc-open.service';
 import { DocSaveService } from './doc-save.service';
-import { OpenDoc, docKey, isDirty, isMarkdownPath, takesNoText } from './open-doc';
+import { OpenDoc, docKey, fileNameOf, isDirty, isMarkdownPath, takesNoText } from './open-doc';
 import { OpenDocsStore } from './open-docs.store';
 import { ShownMapsService } from './shown-maps.service';
 import { UnsavedTabsService } from './unsaved-tabs.service';
@@ -373,6 +373,14 @@ export class EditorService {
       return;
     }
     this.store.patch(key, { name });
+  }
+
+  /** The name a plugin gave the document of a tab that comes back at the start, unless a plugin names it again already. */
+  restoreName(name: string, key: string): void {
+    const doc = this.docFor(key);
+    if (doc !== null && doc.askOnSave !== true && doc.name === fileNameOf(doc)) {
+      this.store.patch(key, { name });
+    }
   }
 
   /** Pins / unpins a tab; a no-op for a key that is not open. */

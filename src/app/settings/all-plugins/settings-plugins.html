@@ -38,7 +38,7 @@
 </ng-template>
 
 <ng-template #pluginRow let-row>
-  <app-set-row [for]="'plugin-' + row.id" [label]="row.name">
+  <app-set-row [key]="row.id" [for]="'plugin-' + row.id" [label]="row.name">
     @if (row.problem && row.error) {
       <p sc-desc class="sc-desc" data-plugin-reason>{{ row.error }}</p>
     } @else if (row.stillRuns || row.description || row.keepsLine) {

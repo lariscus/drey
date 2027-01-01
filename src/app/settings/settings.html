@@ -111,7 +111,7 @@
               </button>
             } @empty {
               <div class="no-match" role="status">
-                <p>No setting matches "{{ query().trim() }}". Try another word, or clear the search.</p>
+                <p>Nothing matches "{{ query().trim() }}". Try another word, or clear the search.</p>
                 <button type="button" class="ghost" (click)="clearSearch()">Clear search</button>
               </div>
             }
