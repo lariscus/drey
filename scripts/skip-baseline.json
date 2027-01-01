@@ -11,6 +11,9 @@
   "e2e/plantuml.spec.ts": {
     "test.skip(": 1
   },
+  "e2e/terminal-survives.spec.ts": {
+    "test.skip(": 1
+  },
   "e2e/terminal.spec.ts": {
     "test.skip(": 5
   },
@@ -24,6 +27,9 @@
     ".runIf(": 1
   },
   "electron/service/service-runtime.process.spec.ts": {
+    ".runIf(": 1
+  },
+  "electron/service/terminal-update.process.spec.ts": {
     ".runIf(": 1
   },
   "electron/vault-manager-same-entry.spec.ts": {
