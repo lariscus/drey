@@ -50,6 +50,7 @@ import { viewsGuide } from './views-guide.js';
 import { ViewRelay } from './view-tool';
 import { WindowCalls } from './window-calls';
 import { TurnManifestStore } from '../../../shared/node/turn-manifest-store';
+import { withDayEntryCard, type DayEntryPort } from './day-entry-tool.js';
 import { DocumentSeenStore } from './document-seen-store';
 import { ChatSideFiles } from './chat-side-files';
 import { sideFileDisk } from './side-file-disk';
@@ -191,9 +192,11 @@ const plugin: MainPluginModule = {
       }
     });
 
+    const dayEntry: DayEntryPort = { add: (text) => ctx.vault.addDayEntry(text), t: (key, params) => ctx.i18n.t(key, params ?? {}), log: (message) => ctx.log(message, 'warn') };
+    const pressable = withDayEntryCard(ctx.abilities, dayEntry);
     const abilityCards = new AbilityCards({
       store: chatStore,
-      abilities: ctx.abilities,
+      abilities: pressable,
       readsOf: (chat, view) => chatEngine.readsOf(chat, view),
       noteReads: (chat, reads) => chatEngine.noteReads(chat, reads),
       ran: (chat, done, order) => news.asked(chat, done, order),
@@ -299,7 +302,7 @@ const plugin: MainPluginModule = {
       answering: (chat) => chatEngine.answering(chat) !== null,
       news,
       cards: abilityCards,
-      abilities: ctx.abilities,
+      abilities: pressable,
       run: (turn, sink) => ctx.conversations.runRemote(ASSISTANT_RESPONDER_ID, turn, sink),
       runOwn: (turn, sink) => ctx.conversations.runOwn(ASSISTANT_RESPONDER_ID, turn, sink),
       atDesk: (answer) => deskAnswers.run(answer),
@@ -493,6 +496,7 @@ const plugin: MainPluginModule = {
         sentence: (key) => ctx.i18n.t(key),
         proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
         opener: new Opener({ abilities: ctx.abilities, window: openRelay, workspaceId: turnWorkspace, line: (name) => ctx.i18n.t('assistant.open.line', { name }) }),
+        dayEntry,
         skillDraft: (access, mayReadPrivate, read) => skillDraftOf(ctx, { access, mayReadPrivate, ...read }),
       },
     );

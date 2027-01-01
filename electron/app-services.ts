@@ -8,6 +8,7 @@ import { ownerName } from './owner-name';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
 import { DailyNoteManager } from './daily-note';
+import { DayEntryWriter, NoAnswerError } from './quick-capture';
 import { attachedOfficeLine, OFFICE_MAX_BYTES, type OfficeReader, type OfficeReading, type OfficeWindow } from '../shared/office-files';
 import { attachedPdfLine, isPdfPath, PDF_MAX_BYTES, type PdfReader, type PdfReading, type PdfWindow } from '../shared/pdf-text';
 import type { VaultToolDeps } from '../shared/vault-tools';
@@ -128,6 +129,8 @@ export interface AppServices {
   readonly vaultAnnouncer: VaultChangeAnnouncer;
   readonly vaultWatcher: VaultWatcher;
   readonly dailyNotes: DailyNoteManager;
+  /** The one way into the day's note for an entry: quick capture, the page of a topic and the phone. */
+  readonly dayEntries: DayEntryWriter;
   readonly topicPages: TopicPages;
   readonly noteManager: NoteManager;
   readonly llm: LlmRouter;
@@ -637,6 +640,11 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     // req-680: Pia's journal creates the day's note through the quick capture's path, without its empty time heading.
     ensureDailyNote: (date) => dailyNotes.ensureNote(date, { timeHeading: false }),
     dailyNotePlace: (date) => dailyNotes.placeOf(date),
+    addDayEntry: (text) =>
+      dayEntries.add({ text, clipping: null }).then(
+        () => 'written',
+        (error: unknown) => (error instanceof NoAnswerError ? 'unsure' : Promise.reject(error as Error)),
+      ),
     // req-526: the crew home is made at `<New workspaces in>\.crew` on a device that works in workspaces.
     newWorkspacesIn: () => (workspaces.isEnabled() ? workspaces.state().newWorkspacesIn : null),
     prepareNewWorkspaces: (prepare) => workspaces.prepareWith(prepare),
@@ -733,6 +741,13 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
           programs: await host.quitEndings(),
         }),
       });
+  const dayEntries = new DayEntryWriter({
+    days: dailyNotes,
+    vault: vaultManager,
+    notes: noteManager,
+    tabs: deps.openDocsBridge,
+    announce: (changes) => vaultAnnouncer.announceExternal(changes),
+  });
   const updateService = new UpdateService({
     getMainWindow: deps.getMainWindow,
     quitThen: deps.quitToInstall,
@@ -769,6 +784,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaultAnnouncer,
     vaultWatcher,
     dailyNotes,
+    dayEntries,
     topicPages,
     noteManager,
     llm,

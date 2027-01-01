@@ -49,6 +49,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `skill_draft` | makes the draft of a new skill and opens it | in the chat panel, unless writing is switched off |
 | `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, where templates lie, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
 | `memory_search`, `remember`, `forget` | find, keep, correct and drop what is [remembered](../../../../capabilities/pias-memory.md) for later chats | in the chat panel, while there is a place for the memory |
+| `day_entry` | adds an entry to the end of today's [daily note](../../../../capabilities/daily-notes.md#quick-capture), and shows nothing of the note. Words that are not yours wait for your click ([ADR-0234](../../../../../09_architecture_decisions/0234-from-the-phone-pia-adds-to-the-daily-note-and-reads-nothing.md)) | only on a message from the phone |
 | Pia's own: her journal | see Crew's own document | Crew offers her |
 
 Other plugins can add [abilities](#abilities), and groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.

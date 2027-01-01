@@ -82,6 +82,8 @@ export interface PromptTools {
   needsWeb?: boolean;
   /** ADR-0181: `skill_draft`: the draft of a new skill. */
   skillDraft?: boolean;
+  /** ADR-0234: `day_entry`, from his phone alone. */
+  dayEntry?: boolean;
   /** req-611: `repo_list`, `repo_grep`, `repo_read`, `git_log` — the host offers them on this call. */
   repos?: boolean;
   /** req-698: a review pass's tools — `vault_read`, `vault_comments`, `vault_comment_add` on its document. */
@@ -170,6 +172,7 @@ export const LINKS_RULE = `When your answer refers to notes in the vault, write 
 
 /** What does not work from the phone, and what to say then: a model that only misses a tool says that Drey cannot do it. Prompt text. */
 export const AWAY_RULE = `The owner wrote this message on his phone. On his computer, in Drey, you read and change his notes, tasks and templates, read the code of his projects, read and use his open web pages and reach the servers he connected. From the phone none of that works, and what you read of it earlier in this conversation is left out. When a message needs it, say in one sentence that it does not work from the phone and that he can ask here in Drey on his computer. Everything your tools do in this call works from the phone too.`;
+const AWAY_ENTRY = ' One thing reaches his notes from there: day_entry adds to the end of today\'s daily note when he asks you to note something. You do not see that note.';
 
 /** The turn is the architect's: the attached note is a concept and nobody reviews it. */
 function isConceptTurn(input: SystemPromptInput): boolean {
@@ -373,7 +376,7 @@ export function systemLayers(input: SystemPromptInput): ContextLayer[] {
     // req-829: nor on a review pass — its hand-over makes each finding a suggestion, where the composer's rule says comments only.
     // req-973, D-287: a review pass's hand-over carries the rules of a review; what stays is the rule for all writing.
     { id: 'note-voice', group: 'identity', text: reviewPass ? NOTE_PLAIN_WRITING_RULE : noteVoice(noteReview(input, withTools), concept) },
-    { id: 'away', group: 'standing', text: input.away === true ? AWAY_RULE : '' },
+    { id: 'away', group: 'standing', text: input.away === true ? `${AWAY_RULE}${input.tools.dayEntry === true ? AWAY_ENTRY : ''}` : '' },
     { id: 'environment', group: 'standing', text: environment(input) },
     { id: 'tools', group: 'standing', text: withTools ? toolList(input) : '' },
     { id: 'web', group: 'standing', text: input.web === undefined ? '' : webReachText(input.web) },

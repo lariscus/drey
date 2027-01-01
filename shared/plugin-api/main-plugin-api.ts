@@ -1019,6 +1019,13 @@ export interface MainPluginContext {
     /** SDK 1.223: where `ensureDailyNote` has or would make the note of `date`; creates nothing. */
     dailyNotePlace(date: string): Promise<{ readonly path: string; readonly vaultId: string }>;
     /**
+     * SDK 1.296: adds `text` with the time at the end of today's daily note, the way quick capture does: in the entry
+     * block, into the open tab where that holds unsaved text, else into the file under the guard of every save.
+     * `unsure`: the note is open and its tab did not answer, so it may hold the entry. Rejects where nothing was written;
+     * the reason can name the folder of the note.
+     */
+    addDayEntry(text: string): Promise<'written' | 'unsure'>;
+    /**
      * SDK 1.224: keeps the file as it is now before a tool of the plugin's replaces it: a note in its version history,
      * every other file in the recycle bin, the file itself staying in place. True when it is kept, or no file is
      * there. False: nothing was kept, or something else stands in place of one of its folders, so do not replace it. Rejects in a read-only folder.

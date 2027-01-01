@@ -13,6 +13,7 @@ import { AssistantResponder } from '../../plugins/assistant/main/assistant-respo
 import { AwayChats } from '../../plugins/assistant/main/away-chats';
 import { AwayFiles } from '../../plugins/assistant/main/away-files';
 import { AwayProfiles } from '../../plugins/assistant/main/away-profiles';
+import { withDayEntryCard, type DayEntryPort } from '../../plugins/assistant/main/day-entry-tool';
 import { ChatEngine, type ChatEnginePorts } from '../../plugins/assistant/main/chat-engine';
 import { NewsBooks } from '../../plugins/assistant/main/news-books';
 import { PluginNews, TOGETHER_MS, TYPING_MS } from '../../plugins/assistant/main/plugin-news';
@@ -79,6 +80,11 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
   /** The files of pictures, and whether the model sees any. */
   const pictures = { files: new Map<string, Uint8Array>(), see: true, vaults: new Set<string>() };
 
+  /** Today's daily note as the writer of the desk would fill it. */
+  const day = { entries: [] as string[], add: async (text: string): Promise<'written' | 'unsure'> => (day.entries.push(text), 'written') };
+  const dayEntry: DayEntryPort = { add: (text) => day.add(text), t: (key, params) => [key, ...Object.values(params ?? {})].join(' '), log: (message) => void seen.log.push(message) };
+  const pressable = withDayEntryCard(double.host, dayEntry);
+
   /** Drey starts: what was kept in files is there, what it had in memory is not. */
   const start = () => {
     const events: OwnerChatEvent[] = [];
@@ -96,6 +102,7 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       onToolEvent: () => undefined,
       tasksTool: () => ({ spec: spec('tasks_list'), run: async () => SECRET, query: async () => [] }),
       sentence: (key: string) => key,
+      dayEntry,
       toolSpecs: (options) => toolsFor(options).merged,
       abilityRan: (chat, done, order) => news.asked(chat, done, order),
       abilitiesReachWorld: () => double.host.reachesWorld(),
@@ -160,8 +167,8 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
       store,
       answering: (chat) => engine.answering(chat) !== null,
       news: { unread: async () => seen.unread, seen: async (chat) => void (seen.unread = seen.unread.filter((one) => one !== chat)) },
-      cards: new AbilityCards({ store, abilities: double.host, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), ran: (chat, done, order) => news.asked(chat, done, order), changed: () => undefined, log: () => undefined }),
-      abilities: double.host,
+      cards: new AbilityCards({ store, abilities: pressable, readsOf: (chat, view) => engine.readsOf(chat, view), noteReads: (chat, reads) => engine.noteReads(chat, reads), ran: (chat, done, order) => news.asked(chat, done, order), changed: () => undefined, log: () => undefined }),
+      abilities: pressable,
       run: (turn, sink) => turns.runRemote('assistant', turn, sink, 'assistant'),
       runOwn: (turn, sink) => turns.runDesk('assistant', turn, sink, 'assistant'),
       atDesk: ({ turnId, chat, text, answers }) => {
@@ -217,5 +224,5 @@ export function awayWorld(ability: Partial<PluginAbility> = {}) {
     const desk = (question: string, chatPath: string | null, more: Record<string, unknown> = {}) => away.follow('desk', chatPath, () => engine.ask({ question, note: null, extraFiles: [], images: [], chatPath, noteKey: null, vaultIds: ['v1'], web: true, ...more }, 'desk'));
     return { page, door, desk, news, events, release, turns, engine, stop: (chat: string) => away.stop(chat) };
   };
-  return { ...double, config, files, kept, script, seen, ran, pictures, start, turns: (chat: string) => parseChatNote(files.get(chat)!).turns };
+  return { ...double, config, files, kept, script, seen, ran, pictures, day, start, turns: (chat: string) => parseChatNote(files.get(chat)!).turns };
 }

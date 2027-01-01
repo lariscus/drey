@@ -54,7 +54,7 @@ function modelWriteClosed(deps: Pick<PluginHostDeps, 'vaultManager' | 'documentR
 /** `ctx.vault`: file IO in the vaults, with the plugin's id as the history origin. */
 export function buildVaultContext(
   pluginId: string,
-  deps: Pick<PluginHostDeps, 'vaultManager' | 'vaultAnnouncer' | 'confirmWrite' | 'managedVaults' | 'registerVaultAt' | 'documentRoutes' | 'peekOpenDoc' | 'applyOpenDoc' | 'unsavedOpenDocs' | 'newWorkspacesIn' | 'prepareNewWorkspaces' | 'noteHistoryPlace' | 'ensureDailyNote' | 'dailyNotePlace' | 'moveNote' | 'noteFiling' | 'readPoint' | 'judgeChat'>,
+  deps: Pick<PluginHostDeps, 'vaultManager' | 'vaultAnnouncer' | 'confirmWrite' | 'managedVaults' | 'registerVaultAt' | 'documentRoutes' | 'peekOpenDoc' | 'applyOpenDoc' | 'unsavedOpenDocs' | 'newWorkspacesIn' | 'prepareNewWorkspaces' | 'noteHistoryPlace' | 'ensureDailyNote' | 'dailyNotePlace' | 'addDayEntry' | 'moveNote' | 'noteFiling' | 'readPoint' | 'judgeChat'>,
   manifestName: string,
   onChanged: (cb: (event: VaultChangeEvent) => void) => Unsubscribe,
   sweeper: NoteSweeper = new NoteSweeper(deps.vaultManager),
@@ -147,6 +147,7 @@ export function buildVaultContext(
       }
       return deps.dailyNotePlace(date);
     },
+    addDayEntry: (text) => deps.addDayEntry?.(text) ?? Promise.reject(new Error('Daily notes are not available.')),
     // SDK 1.191: `mode: 'create'` and `vaultId` name a new file and its vault in the dialog.
     confirmWrite: ({ mode, vaultId, ...request }, signal) => {
       const vault = vaultId === undefined ? undefined : vaultManager.listVaults().find((entry) => entry.id === vaultId);
