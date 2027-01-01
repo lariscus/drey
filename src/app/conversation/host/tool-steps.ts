@@ -18,10 +18,10 @@ import { summarizeArguments } from '../../../../shared/conversation';
 /** The catalog's `t`, as `api.i18n.t`. */
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
 
-/** `mcp__<server>__<tool>` reads as "server · tool"; any other name as it is. */
+/** `mcp__<server>__<tool>` reads as "server · tool", the name of any other tool as words: `crew_look` as "Crew look". */
 function toolDisplayName(name: string): string {
   const match = /^mcp__(.+?)__(.+)$/.exec(name);
-  return match !== null ? `${match[1]} · ${match[2]}` : name;
+  return match !== null ? `${match[1]} · ${match[2]}` : `${name.charAt(0).toUpperCase()}${name.slice(1)}`.replaceAll('_', ' ');
 }
 
 /** The host icon of each tool's row. */
