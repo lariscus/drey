@@ -1,7 +1,7 @@
 // i18n: catalog
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { i18n } from '../../shared/i18n';
-import { PROVIDER_PRESETS, atProvider, isPluginPick, leastRights, mayUse, profileInForce, settingsAs, type AppConfig, type PiaProfile, type ProfileModel } from '../../shared/app-config';
+import { DREY_ABILITY, PROVIDER_PRESETS, atProvider, isPluginPick, leastRights, mayUse, profileInForce, settingsAs, type AppConfig, type PiaProfile, type ProfileModel } from '../../shared/app-config';
 import { pluginModelOf, type PluginModelPick } from '../../shared/config/plugin-model';
 import type { ChosenModel, TurnProfileRequest } from '../../shared/plugin-api';
 
@@ -72,7 +72,7 @@ export class TurnProfiles {
 
   /** Whether the profile may use what `key` names (`pluginUse`, `folderUse`); outside a turn nothing is held back. */
   mayUse(key: string): boolean {
-    return this.turn.getStore() === undefined || mayUse(profileInForce(this.get()).rights, key);
+    return this.turn.getStore() === undefined || key === DREY_ABILITY || mayUse(profileInForce(this.get()).rights, key);
   }
 
   /** Why a tool resting on this right no longer runs, once he took it away while the answer is written. */
@@ -81,7 +81,7 @@ export class TurnProfiles {
       return null;
     }
     const { name, rights } = profileInForce(this.get());
-    const has = typeof right === 'string' ? rights.web : 'use' in right ? mayUse(rights, right.use) : right.notes === 'unasked' ? rights.notes === 'auto' : rights.notes !== 'off';
+    const has = typeof right === 'string' ? rights.web : 'use' in right ? this.mayUse(right.use) : right.notes === 'unasked' ? rights.notes === 'auto' : rights.notes !== 'off';
     return has ? null : `Error: the user took this right away from the profile "${name}" while you answered, so ${tool} does not run any more. Go on without it, and say what is left to do.`;
   }
 

@@ -289,4 +289,6 @@ export interface WorkspaceIpc {
   cancelWorkspaceClone(id: string, name: string): Promise<void>;
   /** The workspaces changed outside a call (a clone's progress or end). */
   onWorkspaceChanged(listener: (state: WorkspaceState) => void): () => void;
+  /** He pressed a workspace in a chat; the window opens it, as its switcher does. */
+  onOpenWorkspace(listener: (id: string) => void): () => void;
 }

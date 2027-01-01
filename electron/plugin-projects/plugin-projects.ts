@@ -44,11 +44,15 @@ export class PluginProjects {
     return { folder, problem, download: missing.node + missing.packages + missing.electron };
   }
 
-  /** One at a time: a second call answers with the end of the first. */
-  create(name: string, parent: string | null, tell: (progress: NewPluginProgress) => void): Promise<NewPluginResult> {
+  get isMaking(): boolean {
+    return this.running !== null;
+  }
+
+  /** One at a time: a second call answers with the end of the first. `purpose` becomes the About of the workspace. */
+  create(name: string, parent: string | null, tell: (progress: NewPluginProgress) => void, purpose = ''): Promise<NewPluginResult> {
     if (this.running === null) {
       const stop = new AbortController();
-      const done = this.make(name.trim(), parent, tell, stop.signal).finally(() => (this.running = null));
+      const done = this.make({ name: name.trim(), parent, purpose }, tell, stop.signal).finally(() => (this.running = null));
       this.running = { stop, done };
     }
     return this.running.done;
@@ -78,14 +82,14 @@ export class PluginProjects {
     }
   }
 
-  private async make(name: string, parent: string | null, tell: (progress: NewPluginProgress) => void, signal: AbortSignal): Promise<NewPluginResult> {
+  private async make({ name, parent, purpose }: { readonly name: string; readonly parent: string | null; readonly purpose: string }, tell: (progress: NewPluginProgress) => void, signal: AbortSignal): Promise<NewPluginResult> {
     try {
       const { folder, problem } = await this.look(name, parent);
       if (problem !== null || name === '') {
         return { status: 'failed', message: problem ?? i18n.t('new_plugin.no_name') };
       }
       await this.maker.make({ id: pluginIdOf(name), name, mainFolder: folder }, (loaded, total) => tell({ loaded, total }), signal);
-      const result = await this.opened(name, folder, signal);
+      const result = await this.opened({ name, folder, purpose }, signal);
       const own = this.deps.nodes.fetched();
       if (own !== null) {
         this.deps.offerNode(own.folder);
@@ -101,11 +105,11 @@ export class PluginProjects {
   }
 
   /** The workspace of the project that is in its place. When there is none in the end, the project goes too. */
-  private async opened(name: string, folder: string, signal: AbortSignal): Promise<NewPluginResult> {
+  private async opened({ name, folder, purpose }: { readonly name: string; readonly folder: string; readonly purpose: string }, signal: AbortSignal): Promise<NewPluginResult> {
     const { workspaces } = this.deps;
     try {
       signal.throwIfAborted();
-      const made = await workspaces.create({ name, mainFolder: folder, existingFolder: true, folders: [path.join(folder, pluginIdOf(name))], readOnlyFolders: [] }, { byNewPlugin: true });
+      const made = await workspaces.create({ name, mainFolder: folder, existingFolder: true, ...(purpose === '' ? {} : { purpose }), folders: [path.join(folder, pluginIdOf(name))], readOnlyFolders: [] }, { byNewPlugin: true });
       if (!made.ok) {
         throw new Error(made.error);
       }

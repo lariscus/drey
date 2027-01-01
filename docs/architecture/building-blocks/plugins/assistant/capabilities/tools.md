@@ -137,6 +137,7 @@ The instructions hold one line for each guide: its id, and for which task to rea
 | `manual` | the core | the user manual Drey ships, by chapter and section |
 | `tags` | Tags | the form of a tag, your prefixes, where a tag goes, the tags in use |
 | `tasks` | Tasks | the form of a task line |
+| `start` | Drey | what the model can start in Drey itself; `drey_workspace`, `drey_plugin` and `drey_version` come with it |
 | `views` | the Assistant | what a view is and how to propose one; `propose_view` comes with it (`guidedTools`) |
 
 A plugin registers its guide with `ctx.guides`, and it goes when the plugin is switched off. `GuideRegistry` in the core keeps the list and the limits: a line of 120 characters, a list of 1,200, a text of 12,000, and five seconds to make it. A guide that fails answers with an error, and the turn goes on.
@@ -194,6 +195,8 @@ flowchart LR
 If the thing of a chat cannot be found, the line under the thread says so, and the message goes out without it.
 
 **An ability can add kinds to `open`** (`PluginAbility.opens`), for example a bed of the garden by its name. Drey asks it only under the rules of [opening](#opening-what-you-ask-to-see), and a kind that is taken is refused.
+
+Drey itself has one such ability (`dreyAbility`): a new workspace, a new plugin, and a version you built yourself. Each call makes a card, and your click runs the same functions as the dialogs of Drey. No profile can hold it back, because nothing of it happens without that click.
 
 Abilities go along only where you see the chat: not in an errand, a reply or a review. The tools come in once the model has read the guide of their ability.
 
