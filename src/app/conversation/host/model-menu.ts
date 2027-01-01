@@ -213,6 +213,8 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     // While a deleted profile has the chat there is no model to pick.
     head.hidden = body.hidden = models?.profiles?.options.some(({ id, unavailable }) => id === models?.profiles?.selected && unavailable !== undefined) === true;
     head.textContent = models?.source === undefined ? api.i18n.t('conversation.composer.model_picker') : api.i18n.t('conversation.composer.model_picker_of', { source: models.source });
+    // Asked before the field leaves the body: that takes the focus from it.
+    const isTyping = document.activeElement === handInput;
     body.textContent = '';
     if (models?.note !== undefined) {
       body.appendChild(el('div', 'assistant-picker-note', models.note));
@@ -223,7 +225,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     }
     body.appendChild(listBox);
     if (typed) {
-      if (document.activeElement !== handInput) {
+      if (!isTyping) {
         // The field is for the provider's ids; the pick of a model with a name of its own does not stand in it.
         const picked = models?.options.find((option) => option.id === models?.selected);
         handInput.value = picked !== undefined && picked.label !== picked.id ? '' : (models?.selected ?? '');
