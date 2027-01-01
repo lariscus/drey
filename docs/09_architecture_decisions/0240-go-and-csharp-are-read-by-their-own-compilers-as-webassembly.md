@@ -1,6 +1,6 @@
 # 0240. Go and C# are read by their own compilers, as WebAssembly inside the locked-down program
 
-| **Status** | Proposed |
+| **Status** | Accepted |
 |---|---|
 | **Date** | 2027-01-01 |
 | **Decided by** | Owner: the picture of a project also for C# and Go, built as the trial proposed; the details were worked out while building |
@@ -47,7 +47,7 @@ languages, and facts others build on.
 
 ## Decision
 
-Recommended: A.
+A.
 
 1. The reader of each language is a small program around the library of its own compiler. It gets the texts of the commit
    and answers with the part of the facts that depends on the language. It runs inside the process that reads

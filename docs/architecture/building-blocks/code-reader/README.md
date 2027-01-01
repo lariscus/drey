@@ -73,7 +73,7 @@ Both come from the compiler and never from equal names. A window that reaches it
 
 ### `withForeign`: Go and C#
 
-`withForeign` hands the Go and the C# of a commit to a reader for each and joins their answers with the other facts. Whoever works with the facts does not see which language a name comes from. Each reader is a small program around the library of the language's own compiler, built to WebAssembly: `go/types` for Go, Roslyn for C#. It runs inside the locked-down process and gets nothing but the texts of the commit ([ADR-0240](../../../09_architecture_decisions/0240-go-and-csharp-are-read-by-their-own-compilers-as-webassembly.md), `⚠ proposed`). Neither is loaded for a project without its language.
+`withForeign` hands the Go and the C# of a commit to a reader for each and joins their answers with the other facts. Whoever works with the facts does not see which language a name comes from. Each reader is a small program around the library of the language's own compiler, built to WebAssembly: `go/types` for Go, Roslyn for C#. It runs inside the locked-down process and gets nothing but the texts of the commit ([ADR-0240](../../../09_architecture_decisions/0240-go-and-csharp-are-read-by-their-own-compilers-as-webassembly.md)). Neither is loaded for a project without its language.
 
 The facts mean the same as for TypeScript, with these differences:
 
