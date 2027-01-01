@@ -52,6 +52,16 @@ export interface RegisteredWorkspace {
   readonly language?: ProjectLanguage;
   /** Its main folder is the notes folder, seen beside every project: `only` = nothing but that, so no project; `also` = a project too. */
   readonly notes?: 'only' | 'also';
+  /** Where its skills lie (ADR-0235); absent: sent by a Drey that did not say. */
+  readonly skills?: RegisteredSkills;
+}
+
+/** The prompts folder of a workspace, and what the owner put into use of it. */
+export interface RegisteredSkills {
+  /** In the main folder, relative to it. */
+  readonly folder: string;
+  /** The file with the versions in use, absolute: it lies in Drey's own data, in no workspace. */
+  readonly records: string;
 }
 
 /**
@@ -226,10 +236,16 @@ function parseRuledWorkspaces(raw: unknown): RuledWorkspace[] {
         ...(text(item['definitionFile']) !== '' ? { definitionFile: text(item['definitionFile']) } : {}),
         ...languageOf(item['language']),
         ...notesOf(item['notes']),
+        ...skillsOf(item['skills']),
         sources,
       },
     ];
   });
+}
+
+function skillsOf(raw: unknown): Pick<RegisteredWorkspace, 'skills'> {
+  const { folder, records } = (raw ?? {}) as Record<string, unknown>;
+  return text(folder) === '' || text(records) === '' ? {} : { skills: { folder: text(folder), records: text(records) } };
 }
 
 /** A workspace without its access lists. */

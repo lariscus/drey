@@ -10,6 +10,7 @@
  * continues), to namespace what plugins can register, and to give every
  * plugin a lifecycle (activate/deactivate + will-quit).
  */
+import type { RuledWorkspace } from '../../packages/workspace/src/registered';
 import type { JudgeChat } from '../conversation';
 import type { PrepareWorkspace } from '../../shared/plugin-api/workspace-types';
 import type { NoteHistoryPlace } from '../../packages/workspace/src/note-history/note-history-store';
@@ -231,6 +232,8 @@ export interface PluginHostDeps {
   readonly prepareNewWorkspaces?: (prepare: PrepareWorkspace) => Unsubscribe;
   /** `ctx.vault.historyPlace` (SDK 1.178, ADR-0060): the note history's folder and limits. */
   readonly noteHistoryPlace?: () => NoteHistoryPlace;
+  /** ADR-0235: the workspaces as another program gets them, with the place of their skills; absent in specs: as the vaults hold them. */
+  readonly registeredWorkspaces?: () => readonly RuledWorkspace[];
   /** `ctx.vault.moveNote` (SDK 1.140, req-812): the owner's confirmed rename of Pia's card, through the base's `vault_move`. */
   readonly moveNote?: (input: { readonly vaultId: string; readonly from: string; readonly to: string }) => Promise<{ readonly ok: true; readonly path: string; readonly text: string } | { readonly ok: false; readonly error: string }>;
   /** `ctx.vault.filing` (SDK 1.248): a text becomes a note where the owner says. */
@@ -274,7 +277,7 @@ export interface PluginHostDeps {
   readonly memory?: PluginMemory;
   /** The Memory page is to be read anew (`ctx.companion.memoryChanged`); absent in specs. */
   readonly memoryChanged?: () => void;
-  /** ADR-0181: what a model may have of the owner's skills, behind `ctx.skills`; absent in specs. */
+  /** ADR-0181, ADR-0235: what a model and an agent may have of the owner's skills, behind `ctx.skills`; absent in specs. */
   readonly skills?: PluginSkills;
   /**
    * The external-change announcer, as a lazy closure — plugin vault
@@ -343,7 +346,7 @@ const NO_MEMORY: PluginMemory = {
   undo: async () => NO_PLACE,
 };
 /** A host without skills. */
-const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined };
+const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined, forAgents: async () => [], forAgent: async () => ({ given: false, withheld: 'unknown' }), registerUsers: () => () => undefined };
 
 export class PluginHost {
   private readonly discovered = new Map<string, DiscoveredPlugin>();
@@ -1305,8 +1308,8 @@ export class PluginHost {
       models: { register: (source) => (this.deps.modelSources === undefined ? () => undefined : track(this.deps.modelSources.register(id, source))) },
       // SDK 1.270 (ADR-0208): the memory is Drey's; a plugin asks for it here.
       memory: this.deps.memory ?? NO_MEMORY,
-      // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press.
-      skills: this.deps.skills ?? NO_SKILLS,
+      // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press. Who has one goes with the plugin.
+      skills: { ...(this.deps.skills ?? NO_SKILLS), registerUsers: (users) => track((this.deps.skills ?? NO_SKILLS).registerUsers(users)) },
       companion: {
         registerLayers: (provider) => plugin.guards.track(this.companion.registerLayers(provider, id)),
         layersProvider: () => (this.companionOf === null || this.deps.turnProfiles?.mayUse(this.companionOf) !== false ? this.companion.layersProvider() : null),

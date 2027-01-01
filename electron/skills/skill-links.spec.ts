@@ -52,7 +52,7 @@ it('gives nothing of a private folder behind a link, and nothing that lies outsi
   });
   const vaultId = vaults.getActiveVaultId()!;
   for (const name of ['Open', 'Diary', 'Outside']) {
-    await shelf.press({ vaultId, path: `${DIR}/${name.toLowerCase()}/SKILL.md` }, skillText(name, `Line of ${name}`));
+    await shelf.press({ vaultId, path: `${DIR}/${name.toLowerCase()}/SKILL.md` }, { text: skillText(name, `Line of ${name}`), files: [] });
   }
   expect(await reader.offered({ mayReadPrivate: false })).toEqual(['- Open: Line of Open']);
   expect((await reader.offered({ mayReadPrivate: true })).join()).not.toContain('Outside');

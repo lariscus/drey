@@ -1,0 +1,120 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parseWorkspace } from '../../../packages/workspace/src/parse-workspace';
+import { PartContexts } from './part-contexts';
+import { RuntimeUsers } from './runtime/runtime-users';
+import { fakePart, memorySettings } from './service-part.fake';
+import type { AgentSkills } from '../../../shared/plugin-api/skills';
+
+/** Folders on the disk and the settings Drey sent: a service that no Drey is connected to has nothing else. */
+let root = '';
+let settings: Record<string, unknown> = {};
+const at = (...parts: string[]): string => path.join(root, ...parts);
+const write = (file: string, text: string): void => {
+  mkdirSync(path.dirname(at(file)), { recursive: true });
+  writeFileSync(at(file), text);
+};
+const skillText = (name: string, body: string): string => `---\nname: x\ndescription: Line of ${name}\n---\n\n# ${name}\n\n${body}\n`;
+const definition = (id: string, pia = ''): string => `---\nid: ${id}\nname: ${id}\n${pia}---\n`;
+const record = (folder: string, text: string, more: object = {}): object => ({ path: `prompts/${folder}/SKILL.md`, byItself: false, foreign: [], version: { text, pressedAt: 1, ...more } });
+const PRIVATE = (folder: string): string => `pia:\n  folders:\n    main/${folder}: local\n`;
+
+const workspace = (id: string, more: object = {}): object => ({
+  id, name: id, active: false, color: '', icon: '', purpose: '', definitionFile: at(id, '.drey/workspace.md'),
+  sources: [{ name: id, kind: 'main', path: at(id), vaultId: id, exists: true }],
+  skills: { folder: 'prompts', records: at('userData', `${id}.json`) },
+  ...more,
+});
+
+async function service(): Promise<AgentSkills> {
+  const contexts = new PartContexts({ home: at('home'), settings: memorySettings(settings), setPreferences: async () => undefined, runtimeUsers: new RuntimeUsers(at('home')), token: '', vault: null, build: '', log: () => undefined, mayWork: () => true, changed: () => undefined, restart: async () => ({ ok: true }) });
+  return (await contexts.of(fakePart('crew', [], {}, { ownsHome: true }))).skills;
+}
+const why = async (folder: string, inside: string | null = 'work'): Promise<string> => {
+  const skill = await (await service()).forAgent(folder, inside);
+  return skill.given ? skill.text : skill.withheld;
+};
+
+beforeEach(() => {
+  root = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'drey-agent-skills-')));
+  for (const id of ['work', 'notes', 'other']) {
+    write(`${id}/.drey/workspace.md`, definition(id));
+  }
+  settings = { 'workspaces.registered': [workspace('work', { active: true }), workspace('notes', { notes: 'only' }), workspace('other')] };
+  write('work/prompts/reports/SKILL.md', skillText('Reports', 'The draft of now.'));
+  write('work/prompts/reports/table.md', 'The draft of now.');
+  write('work/prompts/minutes/SKILL.md', skillText('Minutes', 'Never pressed.'));
+  write('notes/prompts/letters/SKILL.md', skillText('Letters', 'x'));
+  write('other/prompts/tides/SKILL.md', skillText('Tides', 'x'));
+  write('userData/work.json', JSON.stringify([record('reports', skillText('Reports', 'One\u200b page.'), { files: [{ path: 'table.md', text: 'A | B' }] })]));
+  write('userData/notes.json', JSON.stringify([record('letters', skillText('Letters', 'Short ones.'))]));
+  write('userData/other.json', JSON.stringify([record('tides', skillText('Tides', 'By the moon.'))]));
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+describe('a skill for an agent, read by a service without Drey', () => {
+  it('is the version in use with its files, never the files of now, and without the signs he could not see', async () => {
+    expect(await (await service()).forAgent('reports', 'work')).toEqual({ given: true, folder: 'reports', name: 'Reports', line: 'Line of Reports', text: '# Reports\n\nOne page.', files: [{ path: 'table.md', text: 'A | B' }] });
+  });
+
+  it('comes from the project the agent works in or the notes folder, and is named with the reason otherwise', async () => {
+    expect(await why('letters')).toContain('Short ones.');
+    expect(await why('letters', null)).toContain('Short ones.');
+    expect(await Promise.all([why('reports', null), why('tides'), why('minutes'), why('none'), why('../../notes/prompts/letters')])).toEqual(['elsewhere', 'elsewhere', 'draft', 'missing', 'missing']);
+    expect(await (await service()).forAgents()).toMatchObject([{ folder: 'letters', name: 'Letters', workspace: { id: 'notes' } }, { folder: 'minutes', withheld: 'draft' }, { folder: 'reports', line: 'Line of Reports' }, { folder: 'tides', workspace: { id: 'other' } }]);
+  });
+
+  it('is gone with its file, and one that was seen deleted counts again with the same text only', async () => {
+    write('userData/work.json', JSON.stringify([record('reports', skillText('Reports', 'One page.'), { missing: true })]));
+    expect(await why('reports')).toBe('draft');
+    write('work/prompts/reports/SKILL.md', skillText('Reports', 'One page.'));
+    expect(await why('reports')).toContain('One page.');
+    rmSync(at('work/prompts/reports/SKILL.md'));
+    expect(await why('reports')).toBe('missing');
+  });
+});
+
+describe('what no agent gets', () => {
+  const mark = (id: string, folder: string): void => {
+    const file = definition(id, PRIVATE(folder));
+    write(`${id}/.drey/workspace.md`, file);
+    const { pia } = parseWorkspace(file, { id, name: id }).definition;
+    settings['workspaces.registered'] = (settings['workspaces.registered'] as { id: string }[]).map((one) => (one.id === id ? { ...one, pia } : one));
+  };
+
+  it('a skill whose folder was marked Private after he put it into use: neither its text nor its name and line', async () => {
+    mark('work', 'prompts/reports');
+    expect(await why('reports')).toBe('private');
+    expect(JSON.stringify(await (await service()).forAgents())).not.toContain('Line of Reports');
+  });
+
+  it('a skill, when the mark was set while Drey is closed: the lists it sent do not hold any more, so it cannot be judged', async () => {
+    write('work/.drey/workspace.md', definition('work', PRIVATE('prompts/reports')));
+    expect(await (await service()).forAgent('reports', 'work')).toMatchObject({ given: false, withheld: 'unknown', detail: expect.stringContaining('open Drey') });
+  });
+
+  it('a skill that lies behind a link in a Private folder, of another project too', async () => {
+    write('other/diary/SKILL.md', skillText('Diary', 'x'));
+    symlinkSync(at('other/diary'), at('work/prompts/diary'), 'junction');
+    write('userData/work.json', JSON.stringify([record('diary', skillText('Diary', 'x'))]));
+    expect(await why('diary')).toContain('x');
+    mark('other', 'diary');
+    expect(await why('diary')).toBe('private');
+  });
+
+  it('a file beside it that is closed by now, while the rest goes', async () => {
+    write('userData/work.json', JSON.stringify([record('reports', skillText('Reports', 'x'), { files: [{ path: 'home/a.md', text: 'x' }, { path: 'b.md', text: 'x' }] })]));
+    mark('work', 'prompts/reports/home');
+    expect(await (await service()).forAgent('reports', 'work')).toMatchObject({ files: [{ path: 'b.md' }] });
+  });
+
+  it('anything, while the workspaces were not sent or the versions in use do not read', async () => {
+    write('userData/work.json', '{');
+    expect(await why('reports')).toBe('unknown');
+    settings = {};
+    expect(await why('reports')).toBe('unknown');
+    await expect((await service()).forAgents()).rejects.toThrow('have not reached');
+  });
+});

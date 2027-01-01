@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ app: { isPackaged: false }, dialog: {}, webContents: { fromId: () => undefined }, utilityProcess: {} }));
 
-import type { PluginSkills } from '../../shared/plugin-api';
+import type { ModelSkills } from '../../shared/plugin-api';
 import { errandChat, PLAN, placeIn, TRIP, type Asked } from './errand-chat.spec-support';
 
 /** ADR-0176: one press, one text at one place. The page the run reads tries to give orders of its own. */
@@ -52,7 +52,7 @@ describe('an errand he pressed', () => {
 
   it('may read a skill he has in use, and makes none', async () => {
     const timetable = { vaultId: 'v1', path: 'templates/prompts/times/SKILL.md', name: 'Times', text: 'Times in the 24-hour form.', private: false, foreign: [] };
-    const skills: PluginSkills = { home: () => null, offered: async () => ['- Times: How times are written'], read: async () => timetable, pick: async () => timetable, has: async () => true, noteForeign: async () => undefined };
+    const skills: ModelSkills = { home: () => null, offered: async () => ['- Times: How times are written'], read: async () => timetable, pick: async () => timetable, has: async () => true, noteForeign: async () => undefined };
     const w = errandChat({ skills });
     await w.ask(async ({ prompt, offered, call }) => {
       expect(prompt).toContain('- Times: How times are written');

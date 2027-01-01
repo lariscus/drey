@@ -54,7 +54,7 @@ function modelWriteClosed(deps: Pick<PluginHostDeps, 'vaultManager' | 'documentR
 /** `ctx.vault`: file IO in the vaults, with the plugin's id as the history origin. */
 export function buildVaultContext(
   pluginId: string,
-  deps: Pick<PluginHostDeps, 'vaultManager' | 'vaultAnnouncer' | 'confirmWrite' | 'managedVaults' | 'registerVaultAt' | 'documentRoutes' | 'peekOpenDoc' | 'applyOpenDoc' | 'unsavedOpenDocs' | 'newWorkspacesIn' | 'prepareNewWorkspaces' | 'noteHistoryPlace' | 'ensureDailyNote' | 'dailyNotePlace' | 'addDayEntry' | 'moveNote' | 'noteFiling' | 'readPoint' | 'judgeChat'>,
+  deps: Pick<PluginHostDeps, 'vaultManager' | 'vaultAnnouncer' | 'confirmWrite' | 'managedVaults' | 'registerVaultAt' | 'documentRoutes' | 'peekOpenDoc' | 'applyOpenDoc' | 'unsavedOpenDocs' | 'newWorkspacesIn' | 'prepareNewWorkspaces' | 'noteHistoryPlace' | 'registeredWorkspaces' | 'ensureDailyNote' | 'dailyNotePlace' | 'addDayEntry' | 'moveNote' | 'noteFiling' | 'readPoint' | 'judgeChat'>,
   manifestName: string,
   onChanged: (cb: (event: VaultChangeEvent) => void) => Unsubscribe,
   sweeper: NoteSweeper = new NoteSweeper(deps.vaultManager),
@@ -72,7 +72,7 @@ export function buildVaultContext(
   return {
     listVaults: () => Promise.resolve(vaultManager.listVaults()),
     listAllVaults: () => Promise.resolve(vaultManager.listAllVaults()),
-    listWorkspaces: () => Promise.resolve(vaultManager.listWorkspaces()),
+    listWorkspaces: () => Promise.resolve(deps.registeredWorkspaces?.() ?? vaultManager.listWorkspaces()),
     newWorkspacesIn: () => Promise.resolve(deps.newWorkspacesIn?.() ?? null),
     onNewWorkspaceFolder: (prepare) => deps.prepareNewWorkspaces?.(prepare) ?? (() => undefined),
     historyPlace: () => Promise.resolve(deps.noteHistoryPlace?.() ?? null),

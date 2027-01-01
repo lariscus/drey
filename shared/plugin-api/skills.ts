@@ -60,7 +60,49 @@ export interface GivenSkill {
   readonly foreign: readonly string[];
 }
 
-export interface PluginSkills {
+/**
+ * Why an agent does not get a skill. `missing`: no such file here. `draft`: it was never put into use on this computer.
+ * `elsewhere`: it belongs to another project. `private`, `closed`: the folder it lies in, as it is marked now.
+ * `unknown`: that cannot be told now.
+ */
+export type SkillWithheld = 'missing' | 'draft' | 'elsewhere' | 'private' | 'closed' | 'unknown';
+
+/** SDK 1.299 (ADR-0235): a skill of the owner's as he sees it where he gives it to an agent. */
+export interface AgentSkillView {
+  /** The name of its folder: what a plugin keeps to name the skill by. */
+  readonly folder: string;
+  /** The project whose prompts folder it lies in, or the notes folder. */
+  readonly workspace: { readonly id: string; readonly name: string };
+  /** Of the version in use, of the file while there is none; the folder's name while `withheld` is another reason than `draft`. */
+  readonly name: string;
+  /** What it is for; '' where the name is the folder's. */
+  readonly line: string;
+  /** No agent gets it, and why; absent: an agent it is given to does. */
+  readonly withheld?: SkillWithheld;
+}
+
+/** What an agent gets: the version in use with its files, or the reason why it gets nothing. */
+export type AgentSkill =
+  | { readonly given: true; readonly folder: string; readonly name: string; readonly line: string; readonly text: string; readonly files: readonly { readonly path: string; readonly text: string }[] }
+  | { readonly given: false; readonly withheld: SkillWithheld; /** In words, where there is more to say. */ readonly detail?: string };
+
+/**
+ * SDK 1.299 (ADR-0235): the owner's skills for an agent, in Drey (`ctx.skills`) and in Drey Service
+ * (`ServicePartContext.skills`) alike. An agent gets the version in use and never the file; *Private* is closed to it.
+ * Each call looks at the copies and at the marks as they are now, so keep nothing.
+ */
+export interface AgentSkills {
+  /** The skills of every project and of the notes folder. Rejects while the projects are not known. */
+  forAgents(): Promise<readonly AgentSkillView[]>;
+  /** One skill by its folder's name, for an agent that works in `workspace` (null: in none): that project's own, else that of the notes folder. Never rejects. */
+  forAgent(folder: string, workspace: string | null): Promise<AgentSkill>;
+}
+
+/** The names of those who have a skill, by the name of its folder. */
+export type SkillUsers = Readonly<Record<string, readonly string[]>>;
+
+/** The skills for a model that talks with him. */
+export interface ModelSkills {
   /** Where a new skill goes: the prompts folder of the notes folder, else of the open project; null: no folder is open. */
   home(): { readonly vaultId: string; readonly dir: string } | null;
   /**
@@ -77,4 +119,13 @@ export interface PluginSkills {
   has(at: { readonly vaultId: string; readonly path: string }, reader: SkillReader): Promise<boolean>;
   /** A model wrote a draft in a conversation that had read text from others: the line above the draft names the sources. */
   noteForeign(at: { readonly vaultId: string; readonly path: string }, sources: readonly string[]): Promise<void>;
+}
+
+/** `ctx.skills`. */
+export interface PluginSkills extends ModelSkills, AgentSkills {
+  /**
+   * SDK 1.299: says who has a skill besides Pia. Drey's list of skills shows them in the column *Agents*, which is there
+   * only while a plugin says so. Asked each time the list is read; null: it cannot be told now. It goes with the plugin.
+   */
+  registerUsers(users: () => Promise<SkillUsers | null>): () => void;
 }

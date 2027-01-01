@@ -1,30 +1,11 @@
 import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
+import { parseSkillRecords, skillRecordsFile, type SkillFile, type SkillRecord } from '../../shared/skills';
 import { withForeignSources } from '../../shared/vault-tools';
 
 export interface SkillAt {
   readonly vaultId: string;
   readonly path: string;
-}
-
-/** The copy the owner put into use: the only text of a skill a model is given by itself. */
-export interface SkillVersion {
-  readonly text: string;
-  readonly pressedAt: number;
-  /** The sources of text from others that went into it, those of the versions it was made from among them; absent: none. */
-  readonly foreign?: readonly string[];
-  /** Seen deleted since: it counts again only when the file is back with this very text. */
-  readonly missing?: true;
-}
-
-/** What Drey keeps about one file of a prompts folder. */
-export interface SkillRecord {
-  readonly path: string;
-  readonly version?: SkillVersion;
-  /** The model may take it by itself. */
-  readonly byItself: boolean;
-  /** The sources of text from others the chats had read that wrote the draft, since the last press. */
-  readonly foreign: readonly string[];
 }
 
 export interface SkillStoreOptions {
@@ -54,11 +35,11 @@ export class SkillStore {
     return (await this.read(at.vaultId)).find((one) => keyOf(one.path) === keyOf(at.path)) ?? null;
   }
 
-  /** The owner's press: `text` is in use from now on. Whose text went into it stays with it; `marked` names its folder where that holds text from others. */
-  press(at: SkillAt, text: string, pressedAt: number, marked: readonly string[] = []): Promise<void> {
+  /** The owner's press: `text` and the `files` beside it are in use from now on. Whose text went into it stays with it; `marked` names its folder where that holds text from others. */
+  press(at: SkillAt, { text, files }: { readonly text: string; readonly files: readonly SkillFile[] }, pressedAt: number, marked: readonly string[] = []): Promise<void> {
     return this.change(at, (record) => {
       const foreign = withForeignSources(record.version?.foreign ?? [], [...record.foreign, ...marked]);
-      return { ...record, version: { text, pressedAt, ...(foreign.length === 0 ? {} : { foreign }) }, foreign: [] };
+      return { ...record, version: { text, ...(files.length === 0 ? {} : { files }), pressedAt, ...(foreign.length === 0 ? {} : { foreign }) }, foreign: [] };
     });
   }
 
@@ -138,11 +119,11 @@ export class SkillStore {
       }
       throw error;
     }
-    const raw: unknown = JSON.parse(text);
-    if (!Array.isArray(raw) || !raw.every(isRecord)) {
+    const records = parseSkillRecords(text);
+    if (records === null) {
       throw new Error(`${this.fileOf(vaultId)} does not hold the skills in use.`);
     }
-    return raw;
+    return records;
   }
 
   private async save(vaultId: string, records: readonly SkillRecord[]): Promise<void> {
@@ -158,17 +139,8 @@ export class SkillStore {
   }
 
   private fileOf(vaultId: string): string {
-    return path.join(this.options.root, `${encodeURIComponent(vaultId)}.json`);
+    return path.join(this.options.root, skillRecordsFile(vaultId));
   }
 }
 
 const isUnder = (at: string, folder: string): boolean => keyOf(at) === keyOf(folder) || keyOf(at).startsWith(`${keyOf(folder)}/`);
-
-function isRecord(value: unknown): value is SkillRecord {
-  const record = value as Partial<SkillRecord> | null;
-  if (record === null || typeof record !== 'object' || typeof record.path !== 'string' || typeof record.byItself !== 'boolean' || !Array.isArray(record.foreign)) {
-    return false;
-  }
-  const { version } = record;
-  return version === undefined || (typeof version === 'object' && version !== null && typeof version.text === 'string' && typeof version.pressedAt === 'number' && (version.foreign === undefined || Array.isArray(version.foreign)));
-}

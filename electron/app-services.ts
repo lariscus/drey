@@ -16,7 +16,7 @@ import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
 import { DREY_ABILITY, folderUse } from '../shared/app-config';
 import { AgentPlugins, AgreedStore, folderJudge, packageOfPlace } from './agent-plugins';
-import { SkillStore, createSkills, type SkillShelf } from './skills';
+import { SkillStore, createAgentSkills, createSkills, type SkillShelf, type SkillUsersRegistry } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
 import type { JudgeNote, McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
@@ -113,6 +113,7 @@ export interface AppServices {
   readonly changeSteps: ChangeSteps;
   /** The owner's skills and the versions he put into use (ADR-0181). */
   readonly skills: SkillShelf;
+  readonly skillUsers: SkillUsersRegistry;
   /** The folders in the Agent Plugins form he connected (ADR-0204). */
   readonly agentPlugins: AgentPlugins;
   /** What Pia remembers, for the settings (ADR-0208). */
@@ -407,18 +408,22 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     log: (message) => consoleLog(message, 'warn'),
   });
   // ADR-0181: the versions of his skills in use lie in Drey's own data, beside the local versions.
+  const skillsRoot = path.join(app.getPath('userData'), 'skills');
+  const promptsDirOf = (vaultId: string): string => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts;
+  const skillsChanged = (): void => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged);
   const skills = createSkills({
     vault: vaultManager,
     readPoint,
     packaged: async () => (await agentPlugins.skills()).filter(({ vaultId }) => mayUseFolder(packageOfPlace(vaultId))),
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     vaults: () => turnProject.listVaults(),
-    promptsDirOf: (vaultId) => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts,
+    promptsDirOf,
     openText: async (vaultId, file) => (await deps.openDocsBridge.peek(vaultId, file))?.content ?? null,
-    store: new SkillStore({ root: path.join(app.getPath('userData'), 'skills'), replace: atomicWriteFile, locks: noteLocks }),
-    changed: () => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged),
+    store: new SkillStore({ root: skillsRoot, replace: atomicWriteFile, locks: noteLocks }),
+    changed: skillsChanged,
     log: (message) => consoleLog(message, 'warn'),
   });
+  const agentSkills = createAgentSkills({ root: skillsRoot, listWorkspaces: () => vaultManager.listWorkspaces(), promptsDirOf, reader: skills.reader, changed: skillsChanged });
   const repoTools = {
     tools: new RepoTools(new NodeRepoHost(gitProgram)),
     // req-676: each repository carries the workspace's deny list (built-in patterns + `deny:`), and the read point's
@@ -666,7 +671,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     modelSources,
     memory,
     memoryChanged: memoryPageStale,
-    skills: skills.reader,
+    skills: agentSkills.plugin,
+    registeredWorkspaces: agentSkills.registered,
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     packagedServers: () => agentPlugins.servers(),
     // Plugin vault writes that must be visible immediately (chat notes)
@@ -777,6 +783,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     noteHistory,
     changeSteps,
     skills: skills.shelf,
+    skillUsers: agentSkills.users,
     agentPlugins,
     memoryPage,
     syncToolServers,

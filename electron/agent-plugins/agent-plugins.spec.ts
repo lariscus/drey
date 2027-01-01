@@ -37,6 +37,7 @@ function setUp(judge: AgentPluginsDeps['judge'] = async () => ({ closed: null, p
   const shelf = new SkillShelf({
     homes: () => (own === undefined ? [] : [{ vaultId: 'work', dir: 'prompts' }]),
     packaged: () => plugins.skills(),
+    beside: async () => [],
     vault: { listMarkdownFiles: async () => [own!.path], readFileIfPresent: async () => ({ content: own!.text }) },
     judge: async (at, { vaultId, mayReadPrivate }) => (await plugins.judgeSkill({ vaultId, path: at }, { mayReadPrivate })) ?? { closed: null, private: false },
     readsPrivate: () => false,
@@ -187,7 +188,7 @@ describe('a folder in the Agent Plugins form', () => {
     const own = { path: 'prompts/tides/SKILL.md', text: skillText('Tides', 'Mine.') };
     const { shelf, reader, connect } = setUp(undefined, own);
     await connect();
-    await shelf.press({ vaultId: 'work', path: own.path }, own.text);
+    await shelf.press({ vaultId: 'work', path: own.path }, { text: own.text, files: [] });
     expect(await reader.offered(READER)).toEqual(['- Tides: Mine.']);
     expect((await shelf.list()).map(({ line, from, state, left }) => [line, from, state, left])).toEqual([['Mine.', undefined, 'in-use', undefined], ['Questions about high and low water.', 'Tide table', 'in-use', 'same-name']]);
   });
