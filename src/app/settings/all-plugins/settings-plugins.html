@@ -50,39 +50,43 @@
         [title]="row.stillRuns || row.description"
       >{{ row.stillRuns || row.description || '\u00a0' }}</p>
     }
+    @if (row.problem || row.version || row.developmentFolder || row.removable) {
+      <div sc-desc class="sc-meta">
+        @if (row.problem; as problem) {
+          <span
+            class="badge plugin-status status-error"
+            [attr.data-status]="row.status"
+            >{{ problem | t }}</span
+          >
+        }
+        @if (row.version) {
+          <span class="badge plugin-status" data-plugin-version>{{ row.version }}</span>
+        }
+        @if (row.developmentFolder; as folder) {
+          <span class="badge plugin-status" data-plugin-development [title]="folder">{{
+            row.developmentLabel | t
+          }}</span>
+        }
+        @if (row.removable) {
+          <button
+            type="button"
+            class="link-danger"
+            [attr.data-plugin-remove]="row.id"
+            (click)="onRemovePlugin(row.id, row.name)"
+          >
+            {{ 'settings.widgets.remove' | t }}
+          </button>
+        }
+      </div>
+    }
     @if (row.offer; as offer) {
       <div sc-desc class="sc-bar" [attr.data-bar]="offer.bar === null ? 'none' : 'moves'"><span [style.width.%]="offer.bar ?? 0"></span></div>
-    }
-    @if (row.problem; as problem) {
-      <span
-        class="badge plugin-status status-error"
-        [attr.data-status]="row.status"
-        >{{ problem | t }}</span
-      >
-    }
-    @if (row.version) {
-      <span class="badge plugin-status" data-plugin-version>{{ row.version }}</span>
-    }
-    @if (row.developmentFolder; as folder) {
-      <span class="badge plugin-status" data-plugin-development [title]="folder">{{
-        row.developmentLabel | t
-      }}</span>
-    }
-    @if (row.pending) {
-      <span class="badge plugin-status" data-plugin-pending>{{ 'settings.widgets.restart_row' | t }}</span>
     }
     @if (row.offer?.press; as press) {
       <button type="button" class="ghost sc-steady" [attr.data-offer]="row.id" [disabled]="press.disabled" [title]="press.title" (click)="onOffer(row.id, press.act)">{{ press.label }}</button>
     }
-    @if (row.removable) {
-      <button
-        type="button"
-        class="link-danger"
-        [attr.data-plugin-remove]="row.id"
-        (click)="onRemovePlugin(row.id, row.name)"
-      >
-        {{ 'settings.widgets.remove' | t }}
-      </button>
+    @if (row.pending) {
+      <span class="badge plugin-status" data-plugin-pending>{{ 'settings.widgets.restart_row' | t }}</span>
     }
     @if (row.installed) {
       <input

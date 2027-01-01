@@ -677,6 +677,29 @@
   white-space: nowrap;
 }
 
+/* What a row tells beside its description (a version, a badge, *Remove*): below the text, so the control keeps its place. */
+:where(.settings-ui) .sc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+}
+
+/* A row whose text can be cut never breaks: its switch stands where every other switch stands. */
+:where(.settings-ui) .sc-row:has(> .sc-text > :is(.sc-meta, .sc-one-line)) {
+  flex-wrap: nowrap;
+}
+
+/* The lines below the description do not pull the control down: it stays beside the name and the description. */
+:where(.settings-ui) .sc-row:has(> .sc-text > .sc-meta) {
+  align-items: flex-start;
+}
+
+:where(.settings-ui) .sc-row:has(> .sc-text > .sc-meta) > .sc-ctl {
+  min-height: 42px;
+}
+
 :where(.settings-ui) .sc-ctl {
   display: flex;
   flex: none;
@@ -764,6 +787,7 @@
 
 /* A button that becomes another one keeps its width, so that nothing moves. */
 :where(.settings-ui) .sc-ctl > .sc-steady {
+  align-self: center;
   min-width: 68px;
 }
 
