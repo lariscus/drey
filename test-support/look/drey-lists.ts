@@ -143,6 +143,7 @@ addLook({
       ':where(.settings-ui) .mono', // shortcut chords, dictionary ids -- borderline, req-631
       ':where(.settings-ui) pre',
     ],
+    'src/app/skills/skill-files.css': ['pre'], // a file beside a skill as it stands on the disk: a program, a template, a table
     'src/app/tool-approval/tool-approval-dialog.css': ['.mono', '.args'], // the tool's name and its JSON arguments
     'src/app/transcript/transcript-chat.css': ['.tx-chat .tx-pre'], // the chat's code in the document's face, req-989
     'src/app/transcript/transcript.css': [

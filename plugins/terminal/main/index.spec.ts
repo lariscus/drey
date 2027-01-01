@@ -8,15 +8,15 @@ import type { RunJob } from './run-job/run-job';
 
 /** What a quit does with what an ended command left, through the plugin's own wiring: the guard, the answer, the end. */
 
-const fakes = vi.hoisted(() => ({ endJobsNow: vi.fn((_names: readonly string[]) => new Map()), toHost: undefined as undefined | ((message: unknown) => void), leave: (): void => undefined }));
+const fakes = vi.hoisted(() => ({ endJobsNow: vi.fn((_names: readonly string[]) => new Map()), killTreeNow: vi.fn((_pid: number) => null), toHost: undefined as undefined | ((message: unknown) => void), programs: ['MyApp'], leave: (): void => undefined }));
 
 vi.mock('electron', () => ({ webContents: { fromId: (id: number) => ({ id, once: () => undefined, on: (event: string, run: () => void) => event === 'did-navigate' && (fakes.leave = run) }) } }));
-vi.mock('./tree-kill', () => ({ killProcessTree: async () => null, killProcessTreeNow: () => null }));
+vi.mock('./tree-kill', () => ({ killProcessTree: async () => null, killProcessTreeNow: fakes.killTreeNow, endsByItself: () => true }));
 vi.mock('./run-job/run-job', () => ({
   endJobsNow: fakes.endJobsNow,
   RunJobs: class {
     async open(): Promise<RunJob> {
-      return { name: 'job-1', assign: async () => true, programs: async () => ['MyApp'], end: async () => true, close: () => undefined };
+      return { name: 'job-1', assign: async () => true, programs: async () => fakes.programs, end: async () => true, close: () => undefined };
     }
   },
 }));
@@ -44,6 +44,8 @@ let root = '';
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-index-'));
   fakes.endJobsNow.mockClear();
+  fakes.killTreeNow.mockClear();
+  fakes.programs = ['MyApp'];
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -109,5 +111,18 @@ describe('quitting while something an ended command left still runs', () => {
     expect(ask).not.toHaveBeenCalled();
     quit();
     expect(fakes.endJobsNow).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
+  // `taskkill` takes 6 s where Windows is slow to list its processes, and the quit stood still for it.
+  it.each([
+    { programs: [], confirmClose: true, walks: 0 },
+    { programs: ['MyApp'], confirmClose: true, walks: 1 },
+    { programs: [], confirmClose: false, walks: 1 },
+  ])('leaves the end to the host when nothing was found running: $programs, asked $confirmClose', async ({ programs, confirmClose, walks }) => {
+    fakes.programs = programs;
+    const { guard, quit } = await terminal(confirmClose, 0);
+    expect(await guard()).toBe(true);
+    quit();
+    expect(fakes.killTreeNow).toHaveBeenCalledTimes(walks);
   });
 });

@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { MessageKey } from '../../../shared/i18n';
 import type { SkillInTab, SkillPlace } from '../../../shared/ipc/skills';
-import { comparableText, hidesText, isTooLong, parseSkill, sameSkillText } from '../../../shared/skills';
+import { comparableText, hidesText, isTooLong, parseSkill, sameSkillFiles, sameSkillText } from '../../../shared/skills';
 import { ChangesService } from '../changes';
 import { I18nService } from '../i18n';
 import { KeybindingService } from '../keybindings';
@@ -16,7 +16,7 @@ export const TRY_SKILL_COMMAND = 'assistant.trySkill';
 
 /** What the line above an open skill says, judged against the text in the tab. */
 export interface SkillShown extends SkillInTab {
-  /** `changed`: a version is in use, and the text in the tab is another one. */
+  /** `changed`: a version is in use, and the text in the tab or a file beside it is another one. */
   readonly state: 'draft' | 'in-use' | 'changed';
 }
 
@@ -74,7 +74,7 @@ export class SkillsService {
       return null;
     }
     const { version } = skill;
-    return { ...skill, state: version === null ? 'draft' : sameSkillText(version.text, doc.bufferContent) ? 'in-use' : 'changed' };
+    return { ...skill, state: version === null ? 'draft' : sameSkillText(version.text, doc.bufferContent) && sameSkillFiles(version.files, skill.files) ? 'in-use' : 'changed' };
   }
 
   /**
@@ -99,7 +99,7 @@ export class SkillsService {
       if (text === null) {
         return;
       }
-      const outcome = await window.dreyApi!.useSkillVersion({ vaultId: at.vaultId, path: at.path }, text);
+      const outcome = await window.dreyApi!.useSkillVersion({ vaultId: at.vaultId, path: at.path }, { text, files: at.files });
       if (outcome.kind === 'changed') {
         await this.editor.reloadFromVaultChange(at.vaultId, [at.path]);
       }
@@ -201,7 +201,7 @@ export class SkillsService {
       }
       const version = skill?.version ? { ...skill.version, text: comparableText(skill.version.text) } : null;
       this.tabs.update((tabs) => new Map(tabs).set(key, skill === null ? null : { ...skill, version }));
-      this.changes.compareWith(key, version);
+      this.changes.compareWith(key, version === null ? null : { text: version.text, pressedAt: version.pressedAt });
     } finally {
       this.asking.delete(key);
     }

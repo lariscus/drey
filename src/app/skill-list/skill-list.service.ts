@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { SkillPlace, SkillView } from '../../../shared/ipc/skills';
+import type { SkillPlace, SkillUsers, SkillView } from '../../../shared/ipc/skills';
 import { I18nService } from '../i18n';
 import { KeybindingService } from '../keybindings';
 import { EditorService } from '../services/editor.service';
@@ -23,6 +23,8 @@ export class SkillListService {
 
   readonly skills = computed(() => this.all() ?? []);
   readonly read = computed(() => this.all() !== null);
+  /** Who has a skill besides Pia, by its folder in small letters; null: no plugin says so. */
+  readonly users = signal<SkillUsers | null>(null);
 
   constructor() {
     // For as long as the window lives, as this service does; without a list on screen nothing is read.
@@ -35,9 +37,10 @@ export class SkillListService {
   /** Reads them; a slower earlier read never overwrites a later one, and a failed one leaves the list as it is. */
   async load(): Promise<void> {
     const serial = ++this.serial;
-    const read = await window.dreyApi?.listSkills?.().catch(() => null);
+    const [read, users] = await Promise.all([window.dreyApi?.listSkills?.().catch(() => null), window.dreyApi?.skillUsers?.().catch(() => null)]);
     if (serial === this.serial && read) {
       this.all.set(read);
+      this.users.set(users ?? null);
     }
   }
 

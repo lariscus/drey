@@ -1,6 +1,6 @@
 /** What `AttachmentGate` asks of Drey, and who reads what it admits. */
 import type { VaultAccess } from '../../shared/vault-tools';
-import type { OutsideVerdict } from '../access/outside-path';
+import type { OutsideVerdict } from '../../shared/node/outside-path';
 
 /** What the gate reads: the active vault, the workspace's rights, where a path really lies, and a file. */
 export interface AttachmentGatePorts {

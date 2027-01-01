@@ -71,7 +71,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     s('mcp-servers', 'tools.mcp', i18n.t('settings.assistant.section.mcp_servers'), 'Model Context Protocol, external servers'),
     s('plugin-folders', 'assistant.plugin-folders', i18n.t('settings.folders.title'), 'Agent plugins, plugin.json, SKILL.md, mcp.json, tool servers'),
     s('memory', 'assistant.memory', i18n.t('settings.memory.title'), 'Remember, forget, about you, about the project, notes on me'),
-    s('skills', 'assistant.skills', i18n.t('settings.skills.title'), 'Skill, prompt files, SKILL.md, by itself, the / menu'),
+    s('skills', 'assistant.skills', i18n.t('settings.skills.title'), 'Skill, prompt files, SKILL.md, GitHub, by itself, the / menu'),
     s('default-prompts', 'prompts.defaults', i18n.t('settings.default_prompts.title'), 'Writing for you, senior architect, prompt layers, profile prompts, newer default'),
   ],
   mcp: [

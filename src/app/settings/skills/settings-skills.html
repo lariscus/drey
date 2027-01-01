@@ -1,18 +1,38 @@
 <!-- i18n: catalog -->
 <app-set-card [title]="'settings.skills.title' | t" section="skills">
-  <span sc-head [title]="list.canCreate() ? '' : ('skill_tab.try.off' | t)">
-    <button type="button" class="outlined" data-action="new-skill" [disabled]="!list.canCreate()" (click)="list.create()">
+  <span sc-head class="heads">
+    <button type="button" class="outlined" data-action="add-github" [attr.aria-expanded]="sources.asking()" (click)="sources.ask()">
       <app-icon name="plus" />
-      {{ 'settings.skills.new' | t }}
+      {{ 'settings.skills.github.add' | t }}
     </button>
+    <span [title]="list.canCreate() ? '' : ('skill_tab.try.off' | t)">
+      <button type="button" class="outlined" data-action="new-skill" [disabled]="!list.canCreate()" (click)="list.create()">
+        <app-icon name="plus" />
+        {{ 'settings.skills.new' | t }}
+      </button>
+    </span>
   </span>
+  @if (sources.asking()) {
+    <form class="sc-block address" (submit)="$event.preventDefault(); sources.show(sources.address(), address)">
+      <input #address type="text" spellcheck="false" autocomplete="off" [attr.aria-label]="'settings.skills.github.address' | t" [placeholder]="'settings.skills.github.placeholder' | t" [value]="sources.address()" (input)="sources.address.set(address.value)" (keydown.escape)="$event.stopPropagation(); sources.ask()" />
+      <button type="submit" class="outlined" data-action="show-skills" [disabled]="sources.reading() || sources.address().trim() === ''">{{ 'settings.skills.github.show' | t }}</button>
+    </form>
+  }
+  @if (sources.fault(); as fault) {
+    <div class="sc-block"><p class="sc-desc status-error" role="alert">{{ fault }}</p></div>
+  }
   @if (rows().length > 0) {
     <table class="skills">
       <thead>
         <tr>
           <th scope="col">{{ 'settings.skills.column.skill' | t }}</th>
           <th scope="col" class="version">{{ 'settings.skills.column.version' | t }}</th>
-          <th scope="col">{{ 'settings.skills.column.by_itself' | t }}</th>
+          @if (pia()) {
+            <th scope="col">{{ 'settings.skills.column.pia' | t }}</th>
+          }
+          @if (list.users() !== null) {
+            <th scope="col" class="agents">{{ 'settings.skills.column.agents' | t }}</th>
+          }
           <td></td>
         </tr>
       </thead>
@@ -22,27 +42,41 @@
             <th scope="row">
               <span class="name">{{ row.skill.name }}</span>
               @if (row.skill.line) {
-                <span class="line">{{ row.skill.line }}</span>
+                <span class="line" [title]="row.skill.line">{{ row.skill.line }}</span>
               }
             </th>
             <td class="version">
               {{ row.version }}
+              @if (row.news) {
+                <span class="left">{{ row.news }}</span>
+              }
               @if (row.left) {
                 <span class="left">{{ row.left }}</span>
               }
             </td>
-            <td>
-              <!-- The wrapper carries the reason: a disabled switch shows no tooltip. -->
-              <span class="switch" [title]="row.switchable ? '' : ((row.inUse ? 'settings.skills.by_itself.plugin' : 'settings.skills.by_itself.press_first') | t)">
-                <input type="checkbox" role="switch" class="sc-switch" [disabled]="!row.switchable" [checked]="row.inUse && row.skill.byItself" [attr.aria-label]="'settings.skills.by_itself.of' | t: { name: row.skill.name }" (change)="list.setByItself(row.skill, $any($event.target).checked)" />
-              </span>
-            </td>
+            @if (pia()) {
+              <td>
+                <!-- The wrapper carries the reason: a disabled switch shows no tooltip. -->
+                <span class="switch" [title]="row.fixed === null ? '' : (row.fixed | t)">
+                  <input type="checkbox" role="switch" class="sc-switch" [disabled]="row.fixed !== null" [checked]="row.inUse && row.skill.byItself" [attr.aria-label]="'settings.skills.by_itself.of' | t: { name: row.skill.name }" (change)="switch(row.skill, $any($event.target))" />
+                </span>
+              </td>
+            }
+            @if (list.users() !== null) {
+              <td class="agents" [attr.data-label]="'settings.skills.column.agents' | t">{{ row.agents }}</td>
+            }
             <td class="acts">
-              @if (row.skill.from === undefined) {
-                <button type="button" class="outlined" data-action="open" [attr.aria-label]="'settings.skills.open_of' | t: { name: row.skill.name }" (click)="list.open(row.skill)">{{ 'settings.skills.open' | t }}</button>
+              @if (row.changed) {
+                <button type="button" class="outlined" data-action="show-changes" [attr.aria-label]="'settings.folders.changes_title' | t: { name: row.skill.name }" (click)="sources.showChanges(row.skill, $event.currentTarget)">{{ 'settings.folders.show_changes' | t }}</button>
+              } @else if (row.opens) {
+                <button type="button" class="outlined" data-action="open" [attr.aria-label]="'settings.skills.open_of' | t: { name: row.skill.name }" (click)="open(row.skill, $event.currentTarget)">{{ 'settings.skills.open' | t }}</button>
+              }
+              @if (row.own) {
                 <button type="button" class="icon-btn" data-action="delete" [title]="'settings.skills.delete_of' | t: { name: row.skill.name }" [attr.aria-label]="'settings.skills.delete_of' | t: { name: row.skill.name }" (click)="remove(row.skill)">
                   <app-icon name="trash" />
                 </button>
+              } @else {
+                <span class="icon-btn none"></span>
               }
             </td>
           </tr>

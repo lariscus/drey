@@ -188,6 +188,20 @@ describe('the one model and effort menu (req-880; req-400, req-873)', () => {
     expect(document.querySelector('.assistant-picker-note')?.textContent).toBe('The provider did not answer');
   });
 
+  it('lists read anew leave the id he is typing alone', async () => {
+    const { api } = fakeApi();
+    const picks: ModelChoice[] = [];
+    const menu = openModelMenu(api, anchor(), host(picks), ASSISTANT);
+    const field = document.querySelector<HTMLInputElement>('.assistant-picker-hand input')!;
+    field.focus();
+    field.value = 'my-model';
+    menu.update(ASSISTANT);
+    expect(document.activeElement).toBe(field);
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(picks).toEqual([{ model: 'my-model' }]);
+  });
+
   it('greys what cannot be picked and says why; the field stays empty for a model with a name of its own', async () => {
     const { api } = fakeApi();
     const picks: ModelChoice[] = [];

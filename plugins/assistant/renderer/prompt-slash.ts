@@ -38,7 +38,7 @@ export function skillsForQuery(skills: readonly SkillView[], query: string): rea
 function itemOf(skill: SkillView, from: SkillsLoad, own: boolean): SlashItem[] {
   const { vaultId, path, name, line, body } = skill;
   const draft = skill.kind === 'skill' && skill.state === 'draft';
-  if (draft && skill.tooLong === true) {
+  if ((draft || skill.from !== undefined) && skill.tooLong === true) {
     return [{ label: name, description: from.tooLong }];
   }
   const said = draft ? from.draft : [skill.from ?? '', line].filter((part) => part !== '').join(' · ');
@@ -56,8 +56,8 @@ export function skillsSlashSource(label: string, from: SkillsLoad): SlashSource 
     label,
     order: 50,
     items: async (query, context) => {
-      // Read for every word: what is inserted is the text the file has now.
-      const skills = await from.load();
+      // Read for every word: what is inserted is the text the file has now. What a plugin brings is no model's before he agreed to it.
+      const skills = (await from.load()).filter((skill) => skill.from === undefined || skill.state !== 'draft');
       if (skills.length === 0) {
         return OWN_WORDS.some((word) => word.startsWith(query.toLowerCase())) ? [{ label: from.empty }] : [];
       }

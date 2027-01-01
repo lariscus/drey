@@ -92,9 +92,6 @@ export class Calendar {
   protected readonly pickerOpen = signal(false);
   protected readonly pickerYear = signal(this.cal.viewYear());
 
-  protected readonly headLabel = computed(() =>
-    this.pickerOpen() ? String(this.pickerYear()) : this.cal.monthLabel(),
-  );
   protected readonly stepUnit = computed(() => (this.pickerOpen() ? 'year' : 'month'));
 
   protected onDayClick(day: CalendarDay, second = false): void {

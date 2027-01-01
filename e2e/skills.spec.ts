@@ -116,7 +116,10 @@ test('made in the chat, put into use by the press, taken by the next request, an
 test.describe('a skill that is there', () => {
   test.use({ seedVault: { ...SEED, ...REPORTS } });
 
-  test('put into use, changed, tried as a draft, switched off, and called by name', async ({ page, electronApp }) => {
+  test('put into use, changed, tried as a draft, switched off, and called by name', async ({ page, electronApp, vaultDir }) => {
+    fs.writeFileSync(path.join(vaultDir, path.dirname(SKILL), 'sources.md'), '| Source | Date |\n|---|---|\n');
+    fs.writeFileSync(path.join(vaultDir, path.dirname(SKILL), 'logo.png'), new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+    fs.writeFileSync(path.join(vaultDir, path.dirname(SKILL), 'addresses.csv'), Buffer.from('Name;M\u00fcller', 'latin1'));
     await start(page, electronApp);
     let list = await settings(page);
     await expect(list.locator('tbody .name')).toHaveText(['Holiday planning', 'Minutes', 'Reports', 'Autotag', 'Structure note (lossless)']);
@@ -127,6 +130,15 @@ test.describe('a skill that is there', () => {
     list = await settings(page);
     await row(list, 'Reports').getByRole('button', { name: /^Open/ }).click();
     await expect(page.locator('app-editor .cm-content').first()).toContainText('Start with the answer');
+    // What goes into use with the text is there to read before the press.
+    const beside = page.locator('app-skill-files').first();
+    // So is what does not go along, with the reason.
+    await expect(beside.getByRole('button', { name: 'addresses.csv' })).toHaveAttribute('title', /not a UTF-8 text file/);
+    await expect(beside.getByRole('button', { name: 'logo.png' })).toBeDisabled();
+    await beside.getByRole('button', { name: 'sources.md' }).click();
+    await expect(beside.locator('pre')).toContainText('| Source | Date |');
+    await shot(page, 'skills-2-files');
+    await beside.getByRole('button', { name: 'sources.md' }).click();
     await use(page).click();
     await expect(state(page)).toHaveText(/In use/);
 

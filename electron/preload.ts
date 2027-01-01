@@ -95,6 +95,8 @@ import {
   SkillInTab,
   SkillPlace,
   SkillPressOutcome,
+  SkillSeen,
+  SkillUsers,
   SkillView,
   UndoOutcome,
   UndoRequest,
@@ -520,10 +522,13 @@ const dreyApi: DreyApi = {
   // The owner's skills. The press is his alone: main hears of it on this channel and no other way.
   listSkills: (): Promise<readonly SkillView[]> => ipcRenderer.invoke(IPC_CHANNELS.skillsList),
   skillInTab: (at: SkillPlace): Promise<SkillInTab | null> => ipcRenderer.invoke(IPC_CHANNELS.skillsInTab, at),
-  useSkillVersion: (at: SkillPlace, seen: string): Promise<SkillPressOutcome> => ipcRenderer.invoke(IPC_CHANNELS.skillsUse, at, seen),
+  useSkillVersion: (at: SkillPlace, seen: SkillSeen): Promise<SkillPressOutcome> => ipcRenderer.invoke(IPC_CHANNELS.skillsUse, at, seen),
+  skillUsers: (): Promise<SkillUsers | null> => ipcRenderer.invoke(IPC_CHANNELS.skillsUsers),
   setSkillByItself: (at: SkillPlace, byItself: boolean): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.skillsByItself, at, byItself),
-  // The folders he connected. His agreement comes on this channel and no other way.
+  // The packages he agrees to. His agreement comes on this channel and no other way.
   pickAgentPlugin: (title: string): Promise<AgentPluginPick> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsPick, title),
+  lookAtSkills: (at: string): Promise<AgentPluginPick> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsLookAt, at),
+  askForSkillNews: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsNews),
   listAgentPlugins: (): Promise<readonly AgentPluginView[]> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsList),
   agreeToAgentPlugin: (folder: string, seen: string): Promise<AgentPluginOutcome> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsAgree, folder, seen),
   setAgentPluginEnabled: (name: string, enabled: boolean): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.agentPluginsEnabled, name, enabled),

@@ -1,10 +1,13 @@
 import { execFile, spawnSync } from 'node:child_process';
 import { WAITED_LIMIT_MS } from '../../../shared/node/process-tree';
+import { endLinuxFamily, endLinuxFamilyNow } from './linux-end';
+import { processAlive } from './process-list';
 
 /** How long `taskkill` may take, also while Drey quits. A process it waits for could hold it up, and the terminal with it. */
 const END_TIMEOUT_MS = WAITED_LIMIT_MS;
 /** `taskkill`: no such process. It ended by itself. */
 const GONE = 128;
+const LOOK_MS = 20;
 
 interface TaskkillAnswer {
   readonly code: number | null;
@@ -32,7 +35,7 @@ const failure = ({ code, detail }: TaskkillAnswer): string | null => (code === 0
 /**
  * Ends a process and every process it started (req-988's Stop): `taskkill /T /F` on Windows, which
  * walks the children by parent id — a window a build started is ended too, not only what is attached to the
- * console —, the process group elsewhere (node-pty starts each shell as a group leader). Resolves in bounded time,
+ * console —, on Linux what it started and what is left in its session (`linux-end.ts`). Resolves in bounded time,
  * with null, or with why some of them may still run; a process that is already gone is no error.
  */
 export async function killProcessTree(
@@ -42,6 +45,9 @@ export async function killProcessTree(
 ): Promise<string | null> {
   if (!Number.isInteger(pid) || pid <= 0) {
     return null;
+  }
+  if (platform === 'linux') {
+    return endLinuxFamily(pid);
   }
   return platform === 'win32' ? failure(await taskkill(argsFor(pid))) : endGroup(pid);
 }
@@ -54,6 +60,9 @@ export function killProcessTreeNow(pid: number, platform: NodeJS.Platform = proc
   if (!Number.isInteger(pid) || pid <= 0) {
     return null;
   }
+  if (platform === 'linux') {
+    return endLinuxFamilyNow(pid, timeoutMs);
+  }
   if (platform !== 'win32') {
     return endGroup(pid);
   }
@@ -61,6 +70,24 @@ export function killProcessTreeNow(pid: number, platform: NodeJS.Platform = proc
   return failure({ code: status, detail: error?.message ?? (stderr.trim() || `exit ${status}`) });
 }
 
+/**
+ * Waits on Windows until a process that was told to stop has ended, without giving way to anything else: Drey's quit.
+ * False when it still runs after `waitMs`, and elsewhere, where an ended child counts as running until Drey looks after it.
+ */
+export function endsByItself(pid: number, waitMs: number, platform: NodeJS.Platform = process.platform): boolean {
+  if (platform !== 'win32') {
+    return false;
+  }
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (const until = Date.now() + waitMs; processAlive(pid); Atomics.wait(pause, 0, 0, LOOK_MS)) {
+    if (Date.now() >= until) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Where nothing tells what a process started: its group, node-pty starts each shell as the leader of one. */
 function endGroup(pid: number): null {
   try {
     process.kill(-pid, 'SIGKILL');

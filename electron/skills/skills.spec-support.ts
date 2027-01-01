@@ -59,6 +59,10 @@ export function skillsOver(files: Record<string, string>, rights: Partial<Access
       readPoint,
       vaults,
       promptsDirOf: () => DIR,
+      beside: async ({ vaultId, path: file }) => {
+        const folder = `${vaultId}:${file.slice(0, -'SKILL.md'.length)}`;
+        return { left: [], files: [...disk].filter(([key]) => key.startsWith(folder) && !key.endsWith('/SKILL.md')).map(([key, text]) => ({ path: key.slice(folder.length), text })) };
+      },
       store: new SkillStore({ root, replace: atomicWriteFile, ...(locks === undefined ? {} : { locks }) }),
       changed: () => undefined,
       log: () => undefined,

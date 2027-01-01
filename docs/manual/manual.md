@@ -143,7 +143,9 @@ Your notes work without any of these. Switch on what you want in Settings:
   [The architecture of a project](#architecture).
 
 The only thing Drey does on the network by itself is ask GitHub at the start
-whether a newer version exists. You can turn that off under Settings → *About*.
+whether a newer version exists. You can turn that off under Settings → *About*. If you
+added [skills from GitHub](#skills-from-github), it also asks there for a newer version when you open
+the settings of Pia.
 
 ---
 
@@ -798,6 +800,13 @@ after [text from others](#access) Drey asks before each change of the draft.
   hides a part of the text, such as a comment or where a link goes, the tab shows
   the source first; look at it and press again.
 
+**Files beside it.** A table, a template or a small program can lie in the folder of the
+skill, beside `SKILL.md`. The line names them, a click opens one, and they go into
+use with the text. Agents read them; Pia reads the text alone. Text files up to 1 MB
+count, no links and no hidden files. A picture, a file that is too large or one
+that no model may read stands in the line in grey, and its tooltip says why it
+does not go along.
+
 No model and no program can press this button. If text from others went into the
 draft, the line says so before you press. On another computer that gets the file
 by sync, press once more. A skill has 20,000 characters at most, which is what a
@@ -815,8 +824,12 @@ message, and its text goes along for certain, also with a model without tools. T
 text of a prompt goes into the field instead.
 
 **All your skills** are in Settings → Pia → *Skills*, together with your
-prompts. Switch *By itself* off, and a skill is used
-only with `/`. About 2,400 characters of such lines go along in all. Of the
+prompts. Switch a skill off in the column *Pia*, and she uses it
+only with `/`. The column *Agents* names the profiles of Crew that have the
+skill; you give it to one in the profile. A skill that is off for Pia can be on
+for an agent. With Pia switched off, your skills stay here for the agents.
+
+About 2,400 characters of such lines go along in all. Of the
 skills behind that Pia sees the name alone, and the list says so; a name that
 tells what the skill is for is then enough for her to take it.
 
@@ -824,7 +837,27 @@ A skill is a file `templates/prompts/reports/SKILL.md` in the notes folder, or i
 the workspace's main folder. Drey reads both; of two with one name the workspace's
 is used. If you delete the file, the skill is out of use. One in a
 [private](#access) folder is shown only to models that may read private notes, and
-a chat that reads it becomes private.
+a chat that reads it becomes private. Agents never get it, whatever the profile says.
+
+#### Skills from GitHub {#skills-from-github}
+
+Press **Add from GitHub** above the list and type the address of a public repository, for example
+`github.com/acme/skills`. It can also name a folder in it, a branch or a version:
+`github.com/acme/skills/tree/v1.4/testing`. **Show skills** fetches all skills there, and Drey shows
+you each text with its folder and each file beside it. Read them: such a text tells Pia and your agents what to do. Nothing of it
+counts until you press **Agree and add**. What Drey leaves out, such as pictures, links and files over
+1 MB, stands at the end with the reason.
+
+The list then names the source and its version. When a newer one is out, it says so, and **Show changes**
+shows what is different. The version you agreed to stays in use until you agree to the new one, also when GitHub cannot be
+reached or the repository is gone. **Open** shows the text again, and **Remove** there takes away all
+skills of the source.
+
+#### Skills of a plugin
+
+A plugin can bring skills of its own; the list names the plugin. Its agents have them at once. Before Pia
+uses one, Drey shows you the text, and **Agree and switch on** gives it to her. A skill of more than 20,000 characters is too
+long for her, and its switch stays grey.
 
 A skill gives no permission: the web, what is asked first and which folders are
 open stay as you set them.
@@ -922,7 +955,8 @@ shows from where on she still reads.
 Pia can look things up in your earlier chats, and in the beginning of a long one.
 Just ask: *What did we say about the ferry to Crete?* She names the chat and the
 day. A chat that read a [private folder](#access) stays closed to a model that may not
-read private notes; she then says how many chats she did not search.
+read private notes; she then says how many chats she did not search. She looks into the chats
+of the open workspace: for a chat you had elsewhere, open that workspace first.
 
 ### What she remembers {#memory}
 
@@ -1455,12 +1489,12 @@ Some AI programs use plugins in the open Agent Plugins format: a folder with a `
 texts for the model (`skills/<name>/SKILL.md`) and servers that offer tools (`mcp.json`). Pia can use such a folder too. Under Settings → Pia → **Plugin folders**, press
 **Add folder…** and choose it.
 
-Drey first shows you all of it: each skill with its text, and for each server the program it
+Drey first shows you all of it: each skill with its text and the files beside it, and for each server the program it
 starts or the address it reaches. Nothing starts and no model reads any of it until you press
 **Agree and add**. What Drey does not use stands under *Not used*, with the reason. Programs in
 `hooks.json` are never started.
 
-- The skills work like [your own](#your-skills). They stand behind them in the `/` menu.
+- The skills work like [your own](#your-skills), for Pia and for agents. They stand behind them in the `/` menu.
 - The servers work only while the globe is on. Each call is asked until you set that server to
   *Allow*.
 - When the folder changes, the version you agreed to stays in use. **Show changes** shows what
@@ -2086,8 +2120,9 @@ with hidden characters is not pasted there. The first time a program in a
 terminal wants to put something on the clipboard, Drey shows the text and asks;
 the answer holds until the shell ends. Programs can never read the clipboard.
 
-Hiding the panel or switching the workspace ends nothing. Closing a tab asks first
-if a program still runs.
+Hiding the panel or switching the workspace ends nothing. Closing a tab ends all that
+was started from it, and asks first if a program still runs. On Linux that includes what
+you started with `nohup` or `&`; what you start with `setsid` goes on.
 
 Your terminals go on when Drey crashes or is updated, with everything that runs in
 them. The next start shows them again in their tabs, with what they printed last.
@@ -2438,6 +2473,7 @@ to the model you chose, as if you had typed it.
 - On Windows, what runs in Drey Service, such as agents and terminals, goes on during the installation when the
   new version does not change the service. Otherwise agents pause and go on after it. If that is not
   possible at the moment, Drey says why and you choose: *Wait*, *Install anyway* or *Cancel*.
+  On Linux it always goes on.
 - **Skip this version** in the update message keeps it quiet until the next one.
 - The **portable** Windows file and the Linux **.deb** package do not update
   themselves; Drey opens the download page instead, and *Versions* is greyed. The installer version and

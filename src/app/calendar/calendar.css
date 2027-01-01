@@ -2,7 +2,7 @@
   display: block;
   /* The panel's own width decides how many months show (req-430, a grid and a container
      query, not the window): each month is between 220 and 400 px wide, as many as fit
-     side by side; the rest are not drawn, so no key reaches them. Cells keep a
+     side by side, and one month takes a narrower panel whole; the rest are not drawn, so no key reaches them. Cells keep a
      fixed height and the dock gives the Calendar panel its content height
      (`DockService.contentHeight`), so the panel never grows taller than one month. */
   container-type: inline-size;
@@ -11,7 +11,7 @@
 
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   gap: 0 var(--space-5);
 }
 
@@ -82,6 +82,14 @@
   flex: 1;
   min-width: 0;
   height: 100%;
+  container: calendar-head / inline-size;
+}
+
+/* No room for all of it: the month in short, and no Today, which the grid marks. */
+@container calendar-head (max-width: 216px) {
+  .wide {
+    display: none;
+  }
 }
 
 /* Board 9a: the month reads as the panel's title; everything else about the

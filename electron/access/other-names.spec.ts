@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
 import { locateInVaults } from '../external-open-paths';
 import { VaultManager } from '../vault-manager';
 import { WorkspaceManager } from '../workspace';
-import { judgeOutside } from './outside-path';
+import { judgeOutside } from '../../shared/node/outside-path';
 
 /**
  * One folder has several names: its own, one through a link, and on Windows a short one (`RUNNER~1`), which the temp

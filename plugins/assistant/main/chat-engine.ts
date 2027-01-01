@@ -69,7 +69,7 @@ import { AskedQuestions, QUESTION_SPEC, QUESTION_TOOL_NAME } from './question-to
 import { questionsBlock } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
-import type { AbilityConversation, AbilityDone, AbilityRequest, AbilityState, TurnProfileRequest, AskForPicture, CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, ProfileInForce, SdkTaskRecord, WebPictureQuestion, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
+import type { AbilityConversation, AbilityDone, AbilityRequest, AbilityState, TurnProfileRequest, AskForPicture, CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, ModelSkills, ProfileInForce, SdkTaskRecord, WebPictureQuestion, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow,
@@ -304,7 +304,7 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   /** ADR-0204: what the plugins say of the things a message carries (`ctx.abilities.told`); one that is gone is left out. */
   thingsTold?(things: readonly ThingRef[], request: Omit<AbilityRequest, 'workspaceId'>): Promise<readonly ToldThing[]>;
   /** ADR-0181: the owner's skills (`ctx.skills`). Absent: there are none. */
-  skills?: PluginSkills;
+  skills?: ModelSkills;
   /** ADR-0181: the tool that makes the draft of a new skill, under this turn's reader; null, or absent: no folder takes one. */
   skillDraft?(access: TurnAccess, mayReadPrivate: boolean, read: { readonly bound: () => boolean; readonly foreign: ForeignTurn }): SkillDraftTool | null;
   /**

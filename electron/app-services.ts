@@ -15,8 +15,9 @@ import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
 import { DREY_ABILITY, folderUse } from '../shared/app-config';
-import { AgentPlugins, AgreedStore, folderJudge, packageOfPlace } from './agent-plugins';
-import { SkillStore, createSkills, type SkillShelf } from './skills';
+import { AgentPlugins, AgreedStore, BroughtSkills, folderJudge, GithubSkills, HttpGithubClient } from './agent-plugins';
+import { folderOfPlace } from '../shared/agent-plugins';
+import { SkillStore, createAgentSkills, createSkills, type SkillShelf, type SkillUsersRegistry } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
 import type { JudgeNote, McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
@@ -24,7 +25,7 @@ import { LlmDebugLog, LlmRouter, LlmTaskRegistry, buildClients } from './llm';
 import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, VaultTools, askForCaller, createVaultMcpServer, mcpCaller } from './mcp';
 import { noteMcpKeyUse } from './mcp-keys';
 import type { ClosedToTools } from '../shared/vault-tools';
-import { isLinked, judgeOutside } from './access/outside-path';
+import { isLinked, judgeOutside } from '../shared/node/outside-path';
 import { FileProcess } from './file-program/file-process';
 import { OfficeFiles } from './office-write/office-files';
 import { ReadPoint } from './access/read-point';
@@ -113,6 +114,7 @@ export interface AppServices {
   readonly changeSteps: ChangeSteps;
   /** The owner's skills and the versions he put into use (ADR-0181). */
   readonly skills: SkillShelf;
+  readonly skillUsers: SkillUsersRegistry;
   /** The folders in the Agent Plugins form he connected (ADR-0204). */
   readonly agentPlugins: AgentPlugins;
   /** What Pia remembers, for the settings (ADR-0208). */
@@ -394,8 +396,12 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   });
   const mayUseFolder = (name: string | null): boolean => name === null || turnProfiles.mayUse(folderUse(name));
   const syncToolServers = (): Promise<void> => mcpClients.sync([...appConfig.get().tools.servers, ...agentPlugins.servers()]);
+  const agreedStore = new AgreedStore({ root: path.join(app.getPath('userData'), 'agent-plugins'), replace: atomicWriteFile, locks: noteLocks });
   const agentPlugins: AgentPlugins = new AgentPlugins({
-    store: new AgreedStore({ root: path.join(app.getPath('userData'), 'agent-plugins'), replace: atomicWriteFile, locks: noteLocks }),
+    store: agreedStore,
+    // The addresses of the tests' own server stand in the environment.
+    github: new GithubSkills(new HttpGithubClient({ apiBase: process.env['DREY_GITHUB_API_URL'], rawBase: process.env['DREY_GITHUB_RAW_URL'] })),
+    brought: new BroughtSkills(() => pluginHost?.skillFolders() ?? []),
     judge: folderJudge({ readPoint, vaultManager }),
     changed: async () => {
       deps.getMainWindow()?.webContents.send(IPC_CHANNELS.agentPluginsChanged);
@@ -407,18 +413,22 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     log: (message) => consoleLog(message, 'warn'),
   });
   // ADR-0181: the versions of his skills in use lie in Drey's own data, beside the local versions.
+  const skillsRoot = path.join(app.getPath('userData'), 'skills');
+  const promptsDirOf = (vaultId: string): string => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts;
+  const skillsChanged = (): void => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged);
   const skills = createSkills({
     vault: vaultManager,
     readPoint,
-    packaged: async () => (await agentPlugins.skills()).filter(({ vaultId }) => mayUseFolder(packageOfPlace(vaultId))),
+    packaged: async () => (await agentPlugins.skills()).filter(({ vaultId }) => mayUseFolder(folderOfPlace(vaultId))),
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     vaults: () => turnProject.listVaults(),
-    promptsDirOf: (vaultId) => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts,
+    promptsDirOf,
     openText: async (vaultId, file) => (await deps.openDocsBridge.peek(vaultId, file))?.content ?? null,
-    store: new SkillStore({ root: path.join(app.getPath('userData'), 'skills'), replace: atomicWriteFile, locks: noteLocks }),
-    changed: () => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged),
+    store: new SkillStore({ root: skillsRoot, replace: atomicWriteFile, locks: noteLocks }),
+    changed: skillsChanged,
     log: (message) => consoleLog(message, 'warn'),
   });
+  const agentSkills = createAgentSkills({ root: skillsRoot, agreed: agreedStore.file, brought: () => pluginHost?.skillFolders().map(({ title, folder }) => ({ title, folder })) ?? [], listWorkspaces: () => vaultManager.listWorkspaces(), promptsDirOf, reader: skills.reader, changed: skillsChanged });
   const repoTools = {
     tools: new RepoTools(new NodeRepoHost(gitProgram)),
     // req-676: each repository carries the workspace's deny list (built-in patterns + `deny:`), and the read point's
@@ -570,7 +580,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     proposed: () => host.companion.layersProvider()?.proposed,
     log: (message) => consoleLog(message, 'warn'),
   });
-  // Only where an installer replaces the folder of a running Drey, and where it was tried: on Linux the service runs from Drey's files.
+  // Only the installer for Windows ends what runs from Drey's folder. On Linux a running program keeps its files: the old
+  // AppImage stays mounted while one runs from it, and a package puts new files beside the open ones.
   const installedOnWindows = app.isPackaged && process.platform === 'win32';
   const pluginsFolder = path.join(app.getPath('userData'), 'plugins');
   const extraPlugins = process.env['DREY_EXTRA_PLUGIN_DIR'] ?? '';
@@ -583,6 +594,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     newer: () => i18n.t('settings.service.newer'),
     nothing: () => i18n.t('settings.service.start_nothing'),
     packaged: app.isPackaged,
+    updateEndsNothing: app.isPackaged && process.platform === 'linux',
     installedIn: installedOnWindows ? path.dirname(process.execPath) : null,
     runtime: installedOnWindows ? { program: process.execPath, electronVersion: process.versions.electron, drey: app.getAppPath(), plugins: [pluginsFolder, ...(extraPlugins === '' ? [] : [extraPlugins])], ownPlugins: path.join(__dirname, '..', 'plugins') } : null,
     log: consoleLog,
@@ -664,7 +676,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     modelSources,
     memory,
     memoryChanged: memoryPageStale,
-    skills: skills.reader,
+    skills: agentSkills.plugin,
+    registeredWorkspaces: agentSkills.registered,
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     packagedServers: () => agentPlugins.servers(),
     // Plugin vault writes that must be visible immediately (chat notes)
@@ -775,6 +788,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     noteHistory,
     changeSteps,
     skills: skills.shelf,
+    skillUsers: agentSkills.users,
     agentPlugins,
     memoryPage,
     syncToolServers,

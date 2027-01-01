@@ -1384,7 +1384,7 @@ export interface MainPluginContext {
   /** SDK 1.273 (ADR-0211): models the plugin brings for Pia. They go with the plugin. */
   readonly models: PluginModels;
 
-  /** SDK 1.250 (ADR-0181): the owner's skills, as far as a model may have them. */
+  /** SDK 1.250 (ADR-0181): the owner's skills, as far as a model may have them; SDK 1.299 (ADR-0235): for an agent, and who has one. */
   readonly skills: PluginSkills;
 
   /**

@@ -6,6 +6,7 @@ import { APP_RULES, classifyLeftover } from '../plugins/terminal/main/leftover-s
 import { childrenOfSync, processAlive } from '../plugins/terminal/main/process-list';
 import { test, expect, reloadApp } from './fixtures/drey';
 import { endLaunchShells, parseRecord, SHELL_RECORD_ENV } from './fixtures/shell-sweep';
+import { SHELL } from './fixtures/system-shell';
 import { tabSelector } from './fixtures/tabs';
 import { ENABLED, PINNED, SEED, firstPrompt, panel, run, shellReady, showTerminal } from './fixtures/terminal-panel';
 
@@ -15,12 +16,11 @@ import { ENABLED, PINNED, SEED, firstPrompt, panel, run, shellReady, showTermina
  * typed into, split, maximized, a pane's shell exited and restarted, the ask
  * before ending a running program, the picker and the layout back after a
  * reload -- with the CSP clean the whole way (the xterm chunk and its
- * injected stylesheet included). The regression half pins Windows PowerShell
- * as the default so it does not depend on what the machine has installed.
+ * injected stylesheet included). The profiles and the lines typed are those of the
+ * system (`fixtures/system-shell.ts`), so it does not depend on what the machine has installed.
  */
 
 test.describe('the Terminal waits in a view of the frame (D-185)', () => {
-  test.skip(process.platform !== 'win32', 'the built-in profiles are Windows shells');
   test.use({
     seedVault: SEED,
     userDataPlugins: PINNED,
@@ -72,7 +72,6 @@ test.describe('the Terminal waits in a view of the frame (D-185)', () => {
 });
 
 test.describe('terminal panel (req-601b)', () => {
-  test.skip(process.platform !== 'win32', 'the built-in profiles are Windows shells');
   test.use({
     seedVault: SEED,
     userDataPlugins: PINNED,
@@ -91,7 +90,7 @@ test.describe('terminal panel (req-601b)', () => {
     // leave the quote open for good, so the shell answers a line without quotes first.
     await shellReady(page, screen, path.join(vaultDir, 'first-pane.txt'));
     const marker = path.join(vaultDir, 'drey-e2e.txt');
-    await run(page, screen, "Set-Content -Path drey-e2e.txt -Value ok; $host.ui.RawUI.WindowTitle = 'drey-e2e'");
+    await run(page, screen, `${SHELL.write('drey-e2e.txt')}; ${SHELL.title('drey-e2e')}`);
     await expect.poll(() => fs.existsSync(marker), { timeout: 15_000 }).toBe(true);
     await expect(frame.locator('.term-tab-label').first()).toHaveText('drey-e2e', { timeout: 15_000 });
 
@@ -131,7 +130,6 @@ test.describe('terminal panel (req-601b)', () => {
 });
 
 test.describe('terminal opt-in, close ask, picker and restore (req-601c)', () => {
-  test.skip(process.platform !== 'win32', 'the built-in profiles are Windows shells');
   test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED });
 
   test('asks before ending a running program, offers the profiles, and brings the layout back', async ({ page, vaultDir }) => {
@@ -142,7 +140,7 @@ test.describe('terminal opt-in, close ask, picker and restore (req-601c)', () =>
     await shellReady(page, screen, path.join(vaultDir, 'ready.txt'));
 
     // A program other than the shell runs: Kill asks, Cancel keeps it, Close ends it.
-    await run(page, screen, 'ping -n 60 127.0.0.1');
+    await run(page, screen, SHELL.wait);
     await expect(frame.locator('.term-tab-busy')).toHaveCount(1, { timeout: 15_000 });
     await frame.getByRole('button', { name: 'Kill terminal' }).click();
     const dialog = page.locator('app-confirm-dialog .dialog');
@@ -156,13 +154,13 @@ test.describe('terminal opt-in, close ask, picker and restore (req-601c)', () =>
     // The picker: the pinned default first and marked, the built-ins, Terminal settings at the foot.
     await frame.getByRole('button', { name: 'New terminal with profile' }).click();
     const menu = page.locator('.term-menu');
-    await expect(menu.locator('.term-menu-item').first()).toContainText('Windows PowerShell');
+    await expect(menu.locator('.term-menu-item').first()).toContainText(SHELL.first);
     await expect(menu.locator('.term-menu-item').first()).toContainText('Default');
-    await expect(menu).toContainText('Command Prompt');
+    await expect(menu).toContainText(SHELL.other);
     await expect(menu.locator('.term-menu-item').last()).toHaveText('Terminal settings');
-    // Exact: Visual Studio brings a "Developer Command Prompt" of its own.
-    await menu.getByRole('menuitem', { name: 'Command Prompt', exact: true }).click();
-    await expect(frame.locator('.term-tab-label')).toHaveText(['Command Prompt'], { timeout: 20_000 });
+    // The whole name: Visual Studio brings a "Developer Command Prompt" of its own. An own profile is marked as one.
+    await menu.getByRole('menuitem', { name: new RegExp(`^${SHELL.other}(\\s*Own)?$`) }).click();
+    await expect(frame.locator('.term-tab-label')).toHaveText([SHELL.other], { timeout: 20_000 });
 
     // A second tab split down; after a reload both tabs and the split come back with their shells.
     await frame.getByRole('button', { name: 'New terminal', exact: true }).click();
@@ -173,14 +171,13 @@ test.describe('terminal opt-in, close ask, picker and restore (req-601c)', () =>
     await reloadApp(page);
     const again = panel(page);
     await expect(again.locator('.term-tab')).toHaveCount(2, { timeout: 30_000 });
-    await expect(again.locator('.term-tab-label').first()).toHaveText('Command Prompt');
+    await expect(again.locator('.term-tab-label').first()).toHaveText(SHELL.other);
     await expect(again.locator('.term-split--down')).toHaveCount(1);
-    await expect(again.locator('.term-tab--active .term-tab-label')).toHaveText('Windows PowerShell');
+    await expect(again.locator('.term-tab--active .term-tab-label')).toHaveText(SHELL.first);
   });
 });
 
 test.describe('Settings → Terminal (req-601c)', () => {
-  test.skip(process.platform !== 'win32', 'the built-in profiles are Windows shells');
   test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED });
 
   test('opens from the picker, hides a profile, adds an own one, and the picker follows', async ({ page }) => {
@@ -196,11 +193,11 @@ test.describe('Settings → Terminal (req-601c)', () => {
     await expect(settings.locator('.sc-head', { hasText: 'Appearance' })).toBeVisible();
     await expect(settings.locator('.sc-head', { hasText: 'Behavior' })).toBeVisible();
 
-    // Hide Command Prompt: its row says Hidden, the picker leaves it out.
-    const cmd = settings.locator('.term-set-profile').filter({ has: page.locator('.sc-name', { hasText: /^\s*Command Prompt/ }) });
-    await cmd.getByRole('button', { name: 'Hide from the picker' }).click();
+    // Hide one that Drey found: its row says Hidden, the picker leaves it out.
+    const found = settings.locator('.term-set-profile').filter({ has: page.locator('.sc-name', { hasText: new RegExp(`^\\s*${SHELL.found}`) }) });
+    await found.getByRole('button', { name: 'Hide from the picker' }).click();
     await expect(page.locator('[data-terminal-settings]')).not.toHaveAttribute('aria-busy', 'true');
-    await expect(cmd.locator('.term-set-tag')).toHaveText('Hidden');
+    await expect(found.locator('.term-set-tag')).toHaveText('Hidden');
 
     // Add an own profile: it opens in place; its program and name are saved field by field.
     const root = page.locator('[data-terminal-settings]');
@@ -212,7 +209,7 @@ test.describe('Settings → Terminal (req-601c)', () => {
     await name.fill('Build shell');
     await name.press('Tab');
     const program = settings.locator('.sc-row.sc-sub', { hasText: 'Program' }).locator('input');
-    await program.fill('cmd.exe');
+    await program.fill(SHELL.program);
     await program.press('Tab');
     // The fields line up: one width, one left edge (owner correction 2026-11-26).
     const boxes = await settings.locator('.sc-row.sc-sub .term-set-field').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
@@ -227,21 +224,19 @@ test.describe('Settings → Terminal (req-601c)', () => {
       await expect(menu).toContainText('Build shell', { timeout: 1_000 });
     }).toPass({ timeout: 15_000 });
     await expect(menu.getByRole('menuitem', { name: /Build shell/ })).toContainText('Own');
-    await expect(menu.getByRole('menuitem', { name: 'Command Prompt', exact: true })).toHaveCount(0);
+    await expect(menu.getByRole('menuitem', { name: SHELL.found, exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
   });
 });
 
 test.describe('folding the docked terminal (D-129)', () => {
-  test.skip(process.platform !== 'win32', 'the built-in profiles are Windows shells');
   test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED });
 
-  test('the chevron folds the panel and the bottom dock shrinks to its header, then grows back', async ({ page, vaultDir }) => {
+  test('the chevron folds the panel and the bottom dock shrinks to its header, then grows back', async ({ page }) => {
     await page.locator('app-editor, .empty').first().waitFor();
     await showTerminal(page);
     const frame = panel(page);
-    // Drey closes at the end of this test, and a shell that is only just starting holds that up.
-    await shellReady(page, await firstPrompt(page), path.join(vaultDir, 'ready.txt'));
+    await firstPrompt(page);
     const dock = page.locator('app-dock.bottom');
     const open = (await dock.boundingBox())!.height;
     const editorOpen = (await page.locator('main').first().boundingBox())!.height;
@@ -262,6 +257,7 @@ test.describe('folding the docked terminal (D-129)', () => {
 });
 
 test.describe('a Drey killed hard (D-334)', () => {
+  test.skip(process.platform !== 'win32', 'the record of the shells is kept on Windows, where one can outlive its host');
   // Without Drey Service a terminal is Drey's own; `terminal-survives.spec.ts` has the one that goes on.
   test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED, launchEnv: { DREY_SERVICE: 'off' } });
 

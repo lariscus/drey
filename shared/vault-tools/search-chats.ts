@@ -59,12 +59,24 @@ export async function searchChats(search: ChatSearch): Promise<McpToolResult> {
       }
     }
   }
-  const notSearched = closed === 0 ? [] : ['', `[${plural(closed, 'chat')} not searched: closed to this model]`];
+  const notSearched = [...(closed === 0 ? [] : ['', `[${plural(closed, 'chat')} not searched: closed to this model]`]), ...(await chatsElsewhere(search, vault))];
   if (shown === 0) {
-    return ok([`No matches for ${said} in ${plural(searched, 'chat')}. Try other or fewer words (all of them must occur in one message).`, ...notSearched].join('\n'));
+    return ok([`No matches for ${said} in ${plural(searched, 'chat')} of this workspace. Try other or fewer words (all of them must occur in one message).`, ...notSearched].join('\n'));
   }
   const more = shown >= limit ? ['', `[stopped at ${shown} lines \u2014 use more words, name one chat in \`path\`, or raise \`max_results\`]`] : [];
   return ok([`${plural(shown, 'matching line')} for ${said} in earlier chats, the newest first:`, '', ...out, ...more, ...notSearched].join('\n'));
+}
+
+/** The other folders in reach that hold chats: it may have been said there, and only he can open them. */
+async function chatsElsewhere({ deps, scope }: ChatSearch, { id: here }: ScopedVault): Promise<readonly string[]> {
+  const others = await Promise.all(
+    scope.inScope.filter(({ id }) => id !== here).map(async ({ id, name }) => {
+      const files = await deps.vault.listMarkdownFiles(id).catch(() => []);
+      return files.some((file) => scope.liesAmongChats(id, file)) ? [name] : [];
+    }),
+  );
+  const names = others.flat();
+  return names.length === 0 ? [] : ['', `[Not searched: the chats in ${names.map((name) => `"${name}"`).join(', ')}. You can search them once the owner opens that workspace.]`];
 }
 
 /** A chat's file name begins with its day. */

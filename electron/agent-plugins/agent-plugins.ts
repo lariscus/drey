@@ -1,61 +1,43 @@
 /**
- * The folders in the Agent Plugins form the owner connected (ADR-0204). What is in force is the copy he agreed to,
- * whatever the folder holds by now; the folder is read again only to show him the difference.
+ * The packages the owner agreed to: the folders in the Agent Plugins form he connected (ADR-0204), the sources on
+ * GitHub, and of the skills Drey's own plugins bring those he gave Pia. What is in force is the copy he agreed to,
+ * whatever lies at its place by now; that is read again only to show him the difference.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
-import { refused, type PackageContent, type PackageReading, type PackageServer } from '../../shared/agent-plugins';
+import { isBroughtPlace, isGithubPlace, packageOfPlace, type AgreedPackage, type PackageContent } from '../../shared/agent-plugins';
 import type { McpClientServer, ToolApprovalMode } from '../../shared/app-config';
 import { deepEqual } from '../../shared/deep-equal';
-import type { AgentPluginLook, AgentPluginOutcome, AgentPluginPick, AgentPluginView } from '../../shared/ipc/agent-plugins';
-import { comparableText } from '../../shared/skills';
+import type { AgentPluginOutcome, AgentPluginPick, AgentPluginView } from '../../shared/ipc/agent-plugins';
 import type { ShelvedSkill, SkillVerdict } from '../skills';
-import type { AgreedPackage, AgreedStore } from './agreed-store';
-import { foreignSourceOf, packagedServerId, packageOfPlace, serversOf, skillsOf } from './joins';
-import { FolderReadings } from './folder-readings';
-import { readPackage } from './package-reader';
+import type { AgreedStore } from './agreed-store';
+import { draftOf, foreignSourceOf, packagedServerId, serversOf, skillsOf } from './joins';
+import { PackageLooks, seenOf, type Look, type PackageLooksDeps } from './package-looks';
 
-export interface AgentPluginsDeps {
+export interface AgentPluginsDeps extends PackageLooksDeps {
   readonly store: AgreedStore;
-  /** The read point's verdict on what lies in this folder of the disk; a folder outside every vault is open. */
-  readonly judge: (folder: string, reader: { readonly mayReadPrivate: boolean }) => Promise<SkillVerdict>;
   /** Something else is in force; resolves when the servers that went have ended. */
   readonly changed: () => Promise<void>;
-  /** The list says something else about a folder; nothing in force changed. */
-  readonly news: () => void;
   /** Moves a folder to the recycle bin. */
   readonly discard: (folder: string) => Promise<unknown>;
-  readonly log: (message: string) => void;
-  readonly now?: () => number;
 }
 
-type Look = { readonly kind: 'read'; readonly look: AgentPluginLook } | Extract<PackageReading, { kind: 'refused' }>;
+const isFolder = (place: string): boolean => !isGithubPlace(place) && !isBroughtPlace(place);
+const placeOf = (place: string): string => (isFolder(place) ? path.resolve(place) : place);
+const samePlace = (a: string, b: string): boolean => (isFolder(a) && isFolder(b) ? path.relative(a, b) === '' : a === b);
 
-const inOrder = (map: Readonly<Record<string, string>>): readonly (readonly [string, string])[] => Object.entries(map).sort(([a], [b]) => (a < b ? -1 : 1));
-const entryOf = (server: PackageServer): unknown => (server.kind === 'http' ? [server.name, server.url, inOrder(server.headers)] : [server.name, server.command, server.args, inOrder(server.env), server.cwd]);
-
-/** Names what he looked at. Line ends and the order of variables and headers make no difference, everything else does. */
-const seenOf = ({ name, title, skills, servers }: PackageContent): string => createHash('sha256').update(JSON.stringify([name, title, skills.map(({ path: at, text }) => [at, comparableText(text)]), servers.map(entryOf)])).digest('hex');
-
-const sameFolder = (a: string, b: string): boolean => path.relative(a, b) === '';
+const pickOf = (read: Look): AgentPluginPick => (read.kind === 'refused' ? read : { kind: 'look', look: read.look });
 
 export class AgentPlugins {
   private agreed: readonly AgreedPackage[] = [];
   private picked: string | null = null;
-  private readonly readings: FolderReadings<Look>;
+  private readonly looks: PackageLooks;
   /** Resolves when what he agreed to before is known. */
   readonly ready: Promise<void>;
 
   constructor(private readonly deps: AgentPluginsDeps) {
-    this.readings = new FolderReadings(
-      (folder) =>
-        this.look(folder).catch((error: unknown) => {
-          deps.log(`agent plugins: ${String(error)}`);
-          return refused(folder, 'unreadable');
-        }),
-      deps.news,
-    );
+    this.looks = new PackageLooks(deps);
     this.ready = deps.store.read().then(
       (all) => void (this.agreed = all),
       (error: unknown) => deps.log(`agent plugins: ${String(error)}`),
@@ -65,31 +47,43 @@ export class AgentPlugins {
   /** The folder he chose in the system's dialog; only such a one can be agreed to. */
   async pick(folder: string): Promise<AgentPluginPick> {
     this.picked = path.resolve(folder);
-    const read = await this.look(this.picked);
-    return read.kind === 'refused' ? read : { kind: 'look', look: read.look };
+    return pickOf(await this.looks.read(this.picked));
   }
 
-  /** What he agreed to, at once, with what is known of each folder; `news` tells when more is. */
+  /** What lies at the address on GitHub he typed, or the skill of a plugin he wants Pia to have. */
+  async lookAt(typed: string): Promise<AgentPluginPick> {
+    return pickOf(await this.looks.open(typed));
+  }
+
+  /** He looks at his skills: GitHub is asked for what came after the versions in force. */
+  async askForNews(): Promise<void> {
+    await this.ready;
+    await this.looks.askForNews(this.agreed);
+  }
+
+  /** What he agreed to, at once, with what is known of each place; `news` tells when more is. */
   async list(): Promise<readonly AgentPluginView[]> {
     await this.ready;
-    this.agreed.forEach(({ folder }) => this.readings.refresh(folder));
+    this.looks.refresh(this.agreed);
     return this.agreed.map((one) => this.viewOf(one));
   }
 
   /** Resolves when no folder is being read. */
   idle(): Promise<void> {
-    return this.readings.idle();
+    return this.looks.idle();
   }
 
-  /** Puts what the folder holds into force when it is what he looked at; what is kept is the text read here, once. */
+  /** Puts what lies at a place into force when it is what he looked at; what is kept is the text read here, once. */
   async agree(folder: string, seen: string): Promise<AgentPluginOutcome> {
     await this.ready;
-    const at = path.resolve(folder);
-    if (!(this.picked !== null && sameFolder(this.picked, at)) && !this.agreed.some((one) => sameFolder(one.folder, at))) {
+    const at = placeOf(folder);
+    if (isFolder(at) && !(this.picked !== null && samePlace(this.picked, at)) && !this.agreed.some((one) => samePlace(one.folder, at))) {
       return { kind: 'not-picked' };
     }
-    const read = await this.look(at);
-    this.readings.put(at, read);
+    const read = await this.looks.now(at, seen);
+    if (read === null) {
+      return { kind: 'not-picked' };
+    }
     if (read.kind === 'refused') {
       return read;
     }
@@ -97,16 +91,25 @@ export class AgentPlugins {
     if (read.look.seen !== seen) {
       return { kind: 'changed', look: read.look };
     }
-    const other = this.agreed.find((one) => one.name === content.name && !sameFolder(one.folder, at));
+    const other = this.agreed.find((one) => one.name === content.name && !samePlace(one.folder, at));
     if (other !== undefined) {
       return { kind: 'same-name', folder: other.folder };
     }
     await this.change((all) => {
-      const here = (one: AgreedPackage): boolean => one.name === content.name || sameFolder(one.folder, at);
+      const here = (one: AgreedPackage): boolean => one.name === content.name || samePlace(one.folder, at);
       const before = all.find((one) => one.name === content.name) ?? all.find(here);
       return [...all.filter((one) => !here(one)), agreedOf(at, { content, foreign, before, agreedAt: this.deps.now?.() ?? Date.now() })];
     });
+    this.looks.agreed(at, read);
     return { kind: 'done' };
+  }
+
+  /** Whether Pia takes a skill by herself; one of a folder he connected goes with the whole folder. */
+  async setByItself({ vaultId, path: skill }: { readonly vaultId: string; readonly path: string }, byItself: boolean): Promise<void> {
+    await this.changeOne(packageOfPlace(vaultId) ?? '', ({ off = [], ...one }) => {
+      const others = off.filter((other) => other !== skill);
+      return { ...one, off: byItself || one.origin === undefined ? others : [...others, skill] };
+    });
   }
 
   setEnabled(name: string, enabled: boolean): Promise<void> {
@@ -150,10 +153,12 @@ export class AgentPlugins {
     return this.agreed.find(({ name, servers }) => servers.some((server) => packagedServerId(name, server.name) === serverId))?.name ?? null;
   }
 
-  /** The skills in use of the packages that are switched on. */
+  /** The skills in use of the packages that are switched on, and those of Drey's own plugins that Pia was not given yet. */
   async skills(): Promise<readonly ShelvedSkill[]> {
     await this.ready;
-    return this.inForce().flatMap(skillsOf);
+    const waiting = (await this.deps.brought.places()).filter((place) => !this.agreed.some(({ folder }) => folder === place));
+    const drafts = await Promise.all(waiting.map(async (place) => draftOf(place, await this.deps.brought.read(place))));
+    return [...this.inForce().flatMap(skillsOf), ...drafts.flat()];
   }
 
   /** The verdict on a skill of a package, for a new message and for what an earlier one read; null: the place is none of a package. */
@@ -167,29 +172,23 @@ export class AgentPlugins {
     if (agreed === undefined) {
       return { closed: `Error: ${at} belongs to no package that is switched on.`, private: false };
     }
+    if (agreed.origin !== undefined) {
+      return { closed: null, private: false };
+    }
     const { closed, private: isPrivate, foreign } = await this.deps.judge(agreed.folder, reader);
     const source = foreignSourceOf(agreed, foreign);
     return { closed, private: isPrivate, ...(source === undefined ? {} : { foreign: source }) };
   }
 
-  /** What counts for a model. Rights that depend on who asks belong here. */
+  /** What counts for a model. What a plugin brings goes with the plugin. */
   private inForce(): readonly AgreedPackage[] {
-    return this.agreed.filter(({ enabled }) => enabled);
-  }
-
-  private async look(folder: string): Promise<Look> {
-    const read = await readPackage(folder);
-    if (read.kind === 'refused') {
-      return read;
-    }
-    const { foreign } = await this.deps.judge(folder, { mayReadPrivate: true });
-    return { kind: 'read', look: { folder, content: read.value, findings: read.findings, seen: seenOf(read.value), ...(foreign === undefined ? {} : { foreign }) } };
+    return this.agreed.filter(({ enabled, folder }) => enabled && (!isBroughtPlace(folder) || this.deps.brought.isThere(folder)));
   }
 
   private viewOf(one: AgreedPackage): AgentPluginView {
     const { data: _data, allowed, foreign: _foreign, ...rest } = one;
     const agreed = { ...rest, approvals: one.servers.map(({ name }) => ({ server: name, id: packagedServerId(one.name, name), approval: allowed.includes(name) ? ('allow' as const) : ('ask' as const) })) };
-    const read = this.readings.of(one.folder);
+    const read = this.looks.of(one.folder);
     if (read === null) {
       return { agreed, now: { kind: 'reading' } };
     }
@@ -216,5 +215,7 @@ export class AgentPlugins {
 /** `before`: the package in force until now, maybe under another name. A server that runs without a question goes on doing so only while the names and its entry stay the same. */
 function agreedOf(folder: string, { content, foreign, before, agreedAt }: { readonly content: PackageContent; readonly foreign?: string; readonly before?: AgreedPackage; readonly agreedAt: number }): AgreedPackage {
   const allowed = (before?.name === content.name ? before.allowed : []).filter((name) => deepEqual(before?.servers.find((one) => one.name === name), content.servers.find((one) => one.name === name)));
-  return { ...content, folder, agreedAt, enabled: before?.enabled ?? true, data: before?.data ?? `${content.name}-${randomBytes(4).toString('hex')}`, allowed, ...(foreign === undefined ? {} : { foreign }) };
+  const off = (before?.off ?? []).filter((skill) => content.skills.some(({ path: at }) => at === skill));
+  const data = before?.data ?? `${content.name.replace(/[^a-z0-9.-]+/gi, '-')}-${randomBytes(4).toString('hex')}`;
+  return { ...content, folder, agreedAt, enabled: before?.enabled ?? true, data, allowed, ...(off.length === 0 ? {} : { off }), ...(foreign === undefined ? {} : { foreign }) };
 }

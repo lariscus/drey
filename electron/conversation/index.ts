@@ -10,5 +10,5 @@ export { TargetPrivacy } from './target-privacy';
 export { ANNOTATE_TIMEOUT_MS, ConversationChats, type ConversationChatsPorts } from './conversation-chats';
 export { AttachmentGate, type AdmitOptions, type AttachmentGatePorts } from './attachment-gate';
 export { ConversationTools, mcpProviderOf, registerToolGroup, type CallGroupTools, type GroupRequest, type ToolGroupTargets } from './conversation-tools';
-export { closedFor, failure, fromPrivatePlace, judgeIn, recordClosed } from './attachment-judge';
+export { closedFor, failure, fromPrivatePlace, judgeIn, recordClosed } from '../../shared/node/attachment-judge';
 export { chatNotesFor } from './plugin-chat-notes';

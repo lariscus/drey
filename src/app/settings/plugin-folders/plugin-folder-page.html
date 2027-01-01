@@ -1,17 +1,21 @@
 <!-- i18n: catalog -->
 <app-settings-pane [title]="title()">
   <h2 paneTitle class="crumbs">
-    <button type="button" class="icon-btn" data-action="back" [title]="'settings.folders.back' | t" [attr.aria-label]="'settings.folders.back' | t" (click)="folders.back($event.currentTarget)">
+    <button type="button" class="icon-btn" data-action="back" [title]="backTo() | t" [attr.aria-label]="backTo() | t" (click)="folders.back($event.currentTarget)">
       <app-icon name="arrow-left" />
     </button>
-    <span class="from">{{ 'settings.folders.title' | t }} /</span>
+    <span class="from">{{ list() | t }} /</span>
     <span class="here">{{ title() }}</span>
   </h2>
   @if (skill(); as one) {
     <app-set-card>
       <div class="sc-block part">
-        <p class="sc-desc">{{ one.line }}</p>
+        <div class="sc-text">
+          <p class="sc-desc">{{ one.line }}</p>
+          <p class="sc-desc">{{ 'settings.folders.skill_folder' | t: { name: one.folder } }}</p>
+        </div>
         <pre tabindex="0">{{ one.body }}</pre>
+        <ng-container [ngTemplateOutlet]="files" [ngTemplateOutletContext]="{ $implicit: one.files }" />
       </div>
     </app-set-card>
   }
@@ -29,8 +33,10 @@
             <div class="sc-text">
               <p class="sc-name">{{ one.name }}</p>
               <p class="sc-desc">{{ one.line }}</p>
+              <p class="sc-desc">{{ 'settings.folders.skill_folder' | t: { name: one.folder } }}</p>
             </div>
             <pre tabindex="0">{{ one.body }}</pre>
+            <ng-container [ngTemplateOutlet]="files" [ngTemplateOutletContext]="{ $implicit: one.files }" />
           </div>
         }
       </app-set-card>
@@ -55,6 +61,9 @@
       </app-set-card>
     }
   }
+  @if (versions(); as line) {
+    <p class="about mono">{{ line }}</p>
+  }
   @if (changes(); as all) {
     @if (all.title; as name) {
       <app-set-card [title]="'settings.folders.name' | t">
@@ -63,13 +72,20 @@
     }
     @if (all.skills.length > 0) {
       <app-set-card [title]="'settings.skills.title' | t">
-        @for (one of all.skills; track one.name) {
+        @for (one of all.skills; track one.path) {
           <div class="sc-block part" data-change>
             <div class="sc-text">
               <p class="sc-name">{{ one.name }}</p>
               <p class="sc-desc">{{ skillLine(one) }}</p>
+              <p class="sc-desc">{{ 'settings.folders.skill_folder' | t: { name: one.folder } }}</p>
             </div>
-            <app-diff-view class="box" mode="inline" [before]="one.before" [after]="one.after" />
+            @if (one.before !== one.after) {
+              <app-diff-view class="box" mode="inline" [before]="one.before" [after]="one.after" />
+            }
+            @for (file of one.files; track file.path) {
+              <p class="sc-desc mono">{{ file.path }}</p>
+              <app-diff-view class="box" mode="inline" [before]="file.before" [after]="file.after" />
+            }
           </div>
         }
       </app-set-card>
@@ -100,13 +116,26 @@
       }
     </app-set-card>
   }
+  @if (source(); as name) {
+    <app-set-card>
+      <app-set-row for="source-remove" [label]="'settings.folders.remove' | t" [description]="'settings.skills.remove_hint' | t">
+        <button id="source-remove" type="button" class="ghost" data-action="remove" (click)="folders.removeHere(name, $event.currentTarget)">{{ 'settings.folders.remove' | t }}</button>
+      </app-set-row>
+    </app-set-card>
+  }
   @if (page().kind !== 'skill') {
     <div class="answer">
       @if (folders.fault(); as fault) {
         <p class="status-error" role="alert">{{ fault }}</p>
       }
       <button type="button" class="ghost" data-action="keep" (click)="folders.back($event.currentTarget)">{{ (page().kind === 'add' ? 'settings.folders.cancel' : 'settings.folders.keep_old') | t }}</button>
-      <button type="button" class="primary" data-action="agree" (click)="agree($event.currentTarget)">{{ (page().kind === 'add' ? 'settings.folders.agree_add' : 'settings.folders.agree_changes') | t }}</button>
+      <button type="button" class="primary" data-action="agree" (click)="agree($event.currentTarget)">{{ agreeKey() | t }}</button>
     </div>
   }
 </app-settings-pane>
+<ng-template #files let-all>
+  @for (file of all; track file.path) {
+    <p class="sc-desc mono">{{ file.path }}</p>
+    <pre tabindex="0">{{ file.text }}</pre>
+  }
+</ng-template>

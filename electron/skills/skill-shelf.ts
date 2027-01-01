@@ -3,9 +3,9 @@
  * always the draft; what a model gets by itself is the copy his press made. Whether a reader may have one is judged at
  * every reading, by the one read point and where the file lies now.
  */
-import { isTooLong, offerOf, parseSkill, sameSkillText, skillFilesIn, skillKindOf, type SkillKind, type SkillText } from '../../shared/skills';
-import type { SkillInTab, SkillLeftOut, SkillPlace, SkillPressOutcome, SkillView } from '../../shared/ipc/skills';
-import type { SkillRecord, SkillStore, SkillVersion } from './skill-store';
+import { isTooLong, offerOf, parseSkill, sameSkillFiles, sameSkillText, skillFilesIn, skillKindOf, type SkillFolder, type SkillKind, type SkillRecord, type SkillText, type SkillVersion } from '../../shared/skills';
+import type { SkillInTab, SkillLeftOut, SkillPlace, SkillPressOutcome, SkillSeen, SkillView } from '../../shared/ipc/skills';
+import type { SkillStore } from './skill-store';
 
 /** One prompts folder: that of the open workspace's main folder, then that of the notes folder. */
 export interface SkillHome {
@@ -26,10 +26,12 @@ export interface SkillShelfDeps {
     listMarkdownFiles(vaultId: string, under: string): Promise<readonly string[]>;
     readFileIfPresent(path: string, vaultId: string): Promise<{ readonly content: string } | null>;
   };
+  /** What lies in a skill's folder beside its `SKILL.md`. */
+  readonly beside: (at: SkillPlace) => Promise<SkillFolder>;
   readonly judge: (path: string, reader: { readonly vaultId: string; readonly mayReadPrivate: boolean }) => Promise<SkillVerdict>;
   /** Whether the Assistant's connection may read *Private* folders, for the list. */
   readonly readsPrivate: () => boolean;
-  /** The skills of the folders he connected (ADR-0204), behind his own ones. */
+  /** The skills of the packages he agreed to (ADR-0204), behind his own ones. */
   readonly packaged?: () => Promise<readonly ShelvedSkill[]>;
   readonly store: SkillStore;
   readonly changed: () => void;
@@ -42,11 +44,11 @@ export interface ShelvedSkill extends SkillPlace {
   readonly kind: SkillKind;
   readonly fileText: string;
   readonly draft: SkillText;
-  readonly version: (SkillText & Pick<SkillVersion, 'text' | 'pressedAt'> & { readonly foreign: readonly string[] }) | null;
+  readonly version: (SkillText & Pick<SkillVersion, 'text' | 'files' | 'pressedAt'> & { readonly foreign: readonly string[] }) | null;
   readonly byItself: boolean;
   /** Whose text went into the file since the last press. */
   readonly foreign: readonly string[];
-  /** The plugin whose folder it comes from. */
+  /** The package it comes from: the file is what he agreed to, and no draft of his. */
   readonly from?: string;
 }
 
@@ -80,7 +82,7 @@ export class SkillShelf {
         const { name, line } = version ?? skill.draft;
         const { body } = kind === 'prompt' ? skill.draft : (version ?? skill.draft);
         const left = version === null || !byItself ? undefined : (offers.get(skill) ?? (await this.closedFor(skill, verdicts.get(skill)!, mayReadPrivate)));
-        const state = version === null ? ('draft' as const) : sameSkillText(version.text, skill.fileText) ? ('in-use' as const) : ('changed' as const);
+        const state = version === null ? ('draft' as const) : from !== undefined || (sameSkillText(version.text, skill.fileText) && sameSkillFiles(version.files, (await this.beside(skill)).files)) ? ('in-use' as const) : ('changed' as const);
         return { vaultId, path, kind, name, line, body, state, byItself, private: verdicts.get(skill)!.private, foreign: sourcesOf(skill, verdicts.get(skill)!), ...(kind === 'skill' && isTooLong(skill.draft.body) ? { tooLong: true as const } : {}), ...(version === null ? {} : { pressedAt: version.pressedAt }), ...(left === undefined ? {} : { left }), ...(from === undefined ? {} : { from }) };
       }),
     );
@@ -94,23 +96,24 @@ export class SkillShelf {
     }
     const { vaultId, path, kind, version } = skill;
     const foreign = sourcesOf(skill, await this.verdict(skill, true));
-    return { vaultId, path, kind, version: version === null ? null : { text: version.text, pressedAt: version.pressedAt }, foreign };
+    return { vaultId, path, kind, ...(await this.beside(skill)), version: version === null ? null : { text: version.text, files: version.files ?? [], pressedAt: version.pressedAt }, foreign };
   }
 
-  /** Puts the file's text into use when it is what he looked at; the copy is the text read here, once. */
-  async press(at: SkillPlace, seen: string): Promise<SkillPressOutcome> {
+  /** Puts the file's text, and the files beside it, into use when they are what he looked at; the copy is what is read here, once. */
+  async press(at: SkillPlace, seen: SkillSeen): Promise<SkillPressOutcome> {
     const skill = await this.find(at);
     if (skill === null) {
       return { kind: 'gone' };
     }
-    if (!sameSkillText(skill.fileText, seen)) {
+    const { files } = await this.beside(skill);
+    if (!sameSkillText(skill.fileText, seen.text) || !sameSkillFiles(files, seen.files)) {
       return { kind: 'changed' };
     }
     if (isTooLong(skill.draft.body)) {
       return { kind: 'too-long' };
     }
     const { foreign } = await this.verdict(skill, true);
-    await this.deps.store.press(skill, skill.fileText, this.deps.now?.() ?? Date.now(), foreign === undefined ? [] : [foreign]);
+    await this.deps.store.press(skill, { text: skill.fileText, files }, this.deps.now?.() ?? Date.now(), foreign === undefined ? [] : [foreign]);
     this.deps.changed();
     return { kind: 'done' };
   }
@@ -149,6 +152,17 @@ export class SkillShelf {
     return this.deps.judge(skill.path, { vaultId: skill.vaultId, mayReadPrivate });
   }
 
+  /** What belongs to a skill besides its text, as it lies there now; a file nobody may read is left out. */
+  private async beside(skill: Pick<ShelvedSkill, 'vaultId' | 'path' | 'kind'>): Promise<SkillFolder> {
+    if (skill.kind !== 'skill') {
+      return { files: [], left: [] };
+    }
+    const folder = skill.path.slice(0, skill.path.lastIndexOf('/') + 1);
+    const { files, left } = await this.deps.beside(skill);
+    const closed = await Promise.all(files.map(async (file) => (await this.verdict({ vaultId: skill.vaultId, path: folder + file.path }, true)).closed !== null));
+    return { files: files.filter((_, i) => !closed[i]), left: [...left, ...files.filter((_, i) => closed[i]).map(({ path }) => ({ path, why: 'closed' as const }))] };
+  }
+
   private homeOf(at: SkillPlace): SkillHome | null {
     return this.deps.homes().find((home) => home.vaultId === at.vaultId && skillKindOf(at.path, home.dir) !== null) ?? null;
   }
@@ -178,7 +192,7 @@ export class SkillShelf {
           kind,
           fileText: file.content,
           draft: parseSkill(path, file.content),
-          version: version === null ? null : { ...parseSkill(path, version.text), text: version.text, pressedAt: version.pressedAt, foreign: version.foreign ?? [] },
+          version: version === null ? null : { ...parseSkill(path, version.text), text: version.text, files: version.files ?? [], pressedAt: version.pressedAt, foreign: version.foreign ?? [] },
           byItself: record?.byItself ?? true,
           foreign: record?.foreign ?? [],
         });

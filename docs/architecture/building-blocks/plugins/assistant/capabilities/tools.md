@@ -159,7 +159,7 @@ A file of a program outside Drey, such as a Word document, is refused, because o
 
 ### Plugin folders
 
-A folder in the open Agent Plugins format brings skills and tool servers without code for Drey. `AgentPlugins` in the core (`electron/agent-plugins/`) keeps an exact copy of what the owner agreed to in the settings, and only that copy counts. Its skills join the skills in use, its servers join the servers the owner typed in, under the same rules. The program of a server is not copied and starts from the folder. `readPackage` is the only place that reads the files of the format ([ADR-0204](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)).
+A folder in the open Agent Plugins format brings skills and tool servers without code for Drey. `AgentPlugins` in the core (`electron/agent-plugins/`) keeps an exact copy of what the owner agreed to in the settings, and only that copy counts. Its skills join the skills in use, its servers join the servers the owner typed in, under the same rules. The program of a server is not copied and starts from the folder. `readPackage` is the only place that reads the files of the format. Skills from a repository on GitHub (`GithubSkills`) and those a plugin of Drey brings (`BroughtSkills`) take the same way: shown whole, agreed to once, and only the copy counts ([ADR-0235](../../../../../09_architecture_decisions/0235-drey-owns-the-skills-and-agents-read-the-version-in-use.md)). The format and its rules are those of [ADR-0204](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md).
 
 ### Abilities
 
@@ -211,7 +211,7 @@ A review and an answer to a comment get no tab, because nobody there would see i
 
 ### Skills
 
-You want every report with a list of sources, and you do not want to say so each time. A **skill** is a text of yours that says it once. It lies in the prompts folder as an ordinary note, and it has no effect until you press *Use this version* above it. That press copies the text into Drey's own data, and only this copy ever reaches a model as a skill. No tool can press ([ADR-0181](../../../../../09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md)).
+You want every report with a list of sources, and you do not want to say so each time. A **skill** is a text of yours that says it once. It lies in the prompts folder as an ordinary note, and it has no effect until you press *Use this version* above it. That press copies the text, with the text files beside it, into Drey's own data, and only this copy ever reaches a model as a skill. Pia gets the text; agents of a plugin get the files too ([ADR-0235](../../../../../09_architecture_decisions/0235-drey-owns-the-skills-and-agents-read-the-version-in-use.md)). No tool can press ([ADR-0181](../../../../../09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md)).
 
 The instructions hold the name and one line of each skill in use (`skillLayer`): 200 characters a line, 2,400 in all (`offerOf`), and the name alone of those behind that. The model compares them with your message and reads a text that fits. A skill you put on the message with `/` stands there with its text, so a model without tools has it as well. A text of more than 20,000 characters, the length one tool result always has, cannot be put into use, so a model never reads half a skill.
 
@@ -287,7 +287,7 @@ How the text before is kept, and how suggestions are stored and accepted, is des
 
 You ask: "What did we say about the ferry?" The model calls `vault_search` with `chats: true`, gets the chat, its title, who said it and when, and reads the passage with `vault_read`. The beginning of the present chat, which no longer fits into the window, is found the same way. An ordinary search leaves chats out, so that old answers do not stand beside your notes.
 
-Each chat is [judged by itself](../../../../capabilities/private-folders/judging-a-read.md#the-idea). The answer names the number of chats a model without your trust may not see, whatever the words were. A chat that had read text from others makes this one count as such too.
+Each chat is [judged by itself](../../../../capabilities/private-folders/judging-a-read.md#the-idea). The answer names the number of chats a model without your trust may not see, whatever the words were. It searches the chats of the open workspace, and names the other folders in reach that hold chats. A chat that had read text from others makes this one count as such too.
 
 ### After it has read something private
 

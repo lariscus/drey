@@ -132,6 +132,7 @@ export const E2E_BLOCKS = {
   'settings-row-narrow.spec.ts': ['base'],
   'settings-vscode.spec.ts': ['base'],
   'shortcuts.spec.ts': ['base'],
+  'skills-from-github.spec.ts': ['base'],
   'skills.spec.ts': ['plugin:assistant', 'base'],
   'slash-entry.spec.ts': ['plugin:templates', 'base'],
   'smoke.spec.ts': ['base'],

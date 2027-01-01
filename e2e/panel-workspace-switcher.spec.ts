@@ -210,6 +210,8 @@ for (const theme of ['dark', 'light'] as const) {
       expect(await tab.locator('.project-name').evaluate((name) => name.scrollWidth > name.clientWidth)).toBe(false);
       await tabButton.click();
       const at = (await tabButton.boundingBox())!;
+      // The menu comes in 2 px higher than it stands, under reduced motion for its first frame.
+      await tab.locator('.ws-menu').evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
       const menu = (await tab.locator('.ws-menu').boundingBox())!;
       expect(Math.abs(menu.x - at.x)).toBeLessThan(2);
       expect(Math.abs(menu.y - (at.y + at.height + 4))).toBeLessThan(2);

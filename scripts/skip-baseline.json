@@ -11,11 +11,8 @@
   "e2e/plantuml.spec.ts": {
     "test.skip(": 1
   },
-  "e2e/terminal-survives.spec.ts": {
-    "test.skip(": 1
-  },
   "e2e/terminal.spec.ts": {
-    "test.skip(": 5
+    "test.skip(": 1
   },
   "electron/mcp/link-guarded-vault.spec.ts": {
     "ctx.skip(": 1
@@ -27,9 +24,6 @@
     ".runIf(": 1
   },
   "electron/service/service-runtime.process.spec.ts": {
-    ".runIf(": 1
-  },
-  "electron/service/terminal-update.process.spec.ts": {
     ".runIf(": 1
   },
   "electron/vault-manager-same-entry.spec.ts": {
@@ -57,7 +51,7 @@
     ".runIf(": 1
   },
   "plugins/terminal/main/pty-host/host-core.process.spec.ts": {
-    ".runIf(": 2
+    ".runIf(": 1
   },
   "plugins/terminal/main/run-job/run-job.process.spec.ts": {
     ".runIf(": 2

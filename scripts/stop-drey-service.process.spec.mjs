@@ -3,7 +3,7 @@
  * `build/stop-drey-service.ps1`), over real processes with a fake service on a port and a home of its own. Windows only,
  * as both are.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -105,7 +105,7 @@ describe('the uninstaller and a running Drey Service', () => {
     await startService('polite');
     expect(await uninstallStep(ownFolder())).toBe(0);
     expect(said).toContain('POST /shutdown Bearer fake-token');
-    expect(spawnSync('tasklist', ['/FI', `PID eq ${service.pid}`, '/NH']).stdout.toString()).not.toContain(String(service.pid));
+    expect(() => process.kill(service.pid, 0)).toThrow('ESRCH');
   });
 
   it.runIf(onWindows)('leaves the service of another install alone', async () => {

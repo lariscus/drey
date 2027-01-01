@@ -1,6 +1,7 @@
 import { fork } from 'node:child_process';
 import path from 'node:path';
 import type * as NodePty from 'node-pty';
+import { hasForegroundProgram } from '../linux-processes';
 import { PtyModuleError, type PtyProcess, type PtySpawner, type PtySpawnOptions } from './pty-port';
 
 /**
@@ -63,7 +64,7 @@ export class NodePtySpawner implements PtySpawner {
 
   busy(pid: number): Promise<boolean> {
     if (process.platform !== 'win32') {
-      return Promise.resolve(false);
+      return Promise.resolve(hasForegroundProgram(pid));
     }
     const agent = path.join(path.dirname(unpackedPath(require.resolve('node-pty'))), 'conpty_console_list_agent.js');
     return consoleProcessCount(agent, pid).then((others) => others > 0);

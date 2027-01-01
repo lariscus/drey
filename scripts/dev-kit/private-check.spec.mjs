@@ -23,6 +23,11 @@ describe('what must not leave with a kit', () => {
     expect(privateProblems(kit, files, ['C:\\work\\drey']).map((line) => line.split(' ')[0])).toEqual(['app/dist/a.js', 'app/dist/b.js', 'app/dist/c.css']);
   });
 
+  it('takes a folder named root for no home of a container, and still names the checkout in it', () => {
+    const files = [put('app/dist/a.js', 'import "./src/root/index"'), put('app/dist/b.js', 'file:///root/drey/b')];
+    expect(privateProblems(kit, files, ['/root', '/root/drey']).map((line) => line.split(' ')[0])).toEqual(['app/dist/b.js']);
+  });
+
   it.each(['specs/roadmap.md', 'docs/agents/tickets.md', 'scripts/land-block.mjs', 'app/dist-electron/plugins/tickets/main/index.js', 'app/dist-electron/packages/tickets-engine/src/a.js', 'app/dist/mission-control/index.html', 'example/CLAUDE.md', 'app/dist-electron/electron/a.spec.js', 'app/.env'])(
     'refuses %s by its name',
     (name) => expect(problemsOf(name, Buffer.alloc(0), [])).toEqual([`${name} does not belong into a kit`]),

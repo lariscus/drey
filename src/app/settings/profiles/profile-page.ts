@@ -54,7 +54,7 @@ export class ProfilePage {
   protected readonly uses = computed(() => {
     const { rights } = this.row().profile;
     const plugins = this.profiles.parts().plugins.map(({ id, name, description }) => ({ key: pluginUse(id), name, line: description }));
-    const folders = this.folders.views().map((view) => ({ key: folderUse(view.agreed.name), name: visibleLine(view.agreed.title), line: this.folders.countOf(view) }));
+    const folders = this.folders.connected().map((view) => ({ key: folderUse(view.agreed.name), name: visibleLine(view.agreed.title), line: this.folders.countOf(view) }));
     return [...plugins, ...folders].map((use) => ({ ...use, allowed: mayUse(rights, use.key) }));
   });
 

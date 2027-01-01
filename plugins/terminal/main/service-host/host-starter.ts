@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { meetHost, type HostLink } from './host-link';
@@ -21,7 +21,12 @@ function newAddress(): string {
 /** The folder of the socket goes with the host; on Windows there is none. */
 export function removeAddress(address: string): void {
   if (process.platform !== 'win32') {
-    rmSync(path.dirname(address), { recursive: true, force: true });
+    rmSync(address, { force: true });
+    try {
+      rmdirSync(path.dirname(address));
+    } catch {
+      // Gone already, or not empty and so not ours.
+    }
   }
 }
 
@@ -52,12 +57,13 @@ export async function startHost(script: string, folder: string, mayStay: (record
   child.unref();
   try {
     const record: HostRecord = { pid: child.pid ?? 0, address, key, files: [process.execPath, script] };
+    // Before it answers: a service that is ended meanwhile leaves no host that nobody can find.
+    await writeHostRecord(folder, record);
     const link = await Promise.race([reach(record), gone]);
     const refusal = await mayStay(record);
     if (refusal !== null) {
       throw new Error(refusal);
     }
-    await writeHostRecord(folder, record);
     return { record, link };
   } catch (error) {
     child.kill();

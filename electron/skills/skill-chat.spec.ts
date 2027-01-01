@@ -15,7 +15,7 @@ const READS: ScriptedCall = { name: 'owner_skill_read', args: { name: 'Reports' 
 /** A chat beside the skill *Reports*, pressed into use. */
 async function chatWithSkill() {
   const world = skillsOver({ [`work:${REPORTS}`]: TEXT });
-  await world.shelf.press(AT, TEXT);
+  await world.shelf.press(AT, { text: TEXT, files: [] });
   return chatOver(world);
 }
 
@@ -29,7 +29,7 @@ describe('a skill in a chat, over the real shelf', () => {
   it.each(WAYS)('%s, the version in use still counts as text from others after the press', async (_way, reads, more) => {
     const { shelf, disk, ask, model, note } = await chatWithSkill();
     await shelf.noteForeign(AT, ['example.org']);
-    await shelf.press(AT, disk.get(`work:${REPORTS}`)!);
+    await shelf.press(AT, { text: disk.get(`work:${REPORTS}`)!, files: [] });
     model.call = reads ? READS : null;
     const { chatPath } = await ask(more);
     expect(note(chatPath).frontmatter.readForeign).toEqual(['example.org']);

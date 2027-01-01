@@ -33,7 +33,7 @@ function machine(running: readonly ProcessInfo[], takes = { list: 0, end: 0 }): 
 }
 
 function lostOn(system: ReturnType<typeof machine>, ...shells: SpawnedShell[]): LostShells {
-  const lost = new LostShells({ platform: 'win32', endTreeNow: () => undefined, ports: system.ports, now: system.now });
+  const lost = new LostShells({ platform: 'win32', endTree: () => undefined, ports: system.ports, now: system.now });
   lost.lost(shells);
   return lost;
 }
@@ -80,9 +80,9 @@ describe('LostShells', () => {
     expect(system.waits).toEqual([]);
   });
 
-  it.each(['darwin', 'linux'] as const)('on %s ends the process groups at the crash, where no later proof exists', (platform) => {
+  it.each(['darwin', 'linux'] as const)('on %s ends each shell at the crash, where no later proof exists', (platform) => {
     const ended: number[] = [];
-    new LostShells({ platform, endTreeNow: (pid) => ended.push(pid), ports: machine([]).ports }).lost([spawned(100), spawned(101)]);
+    new LostShells({ platform, endTree: (pid) => ended.push(pid), ports: machine([]).ports }).lost([spawned(100), spawned(101)]);
     expect(ended).toEqual([100, 101]);
   });
 });

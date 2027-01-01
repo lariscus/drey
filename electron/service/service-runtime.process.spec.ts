@@ -162,13 +162,14 @@ describe.runIf(windows)('the service in its own folder', () => {
   it('takes nothing of another place: a link in the plugin, a file outside it, a folder that leads away', async () => {
     const one = install();
     cpSync(at('data', 'plugins', 'late', 'texts'), at('outside'), { recursive: true });
+    // First: Windows may hold the program of a runtime folder for a moment after it ran, and nothing ran from this one yet.
+    symlinkSync(at('outside'), at('home', 'runtime'), 'junction');
+    await expect(one.prepare([])).rejects.toThrow('leads to another place');
+    rmSync(at('home', 'runtime'));
     await expect(one.prepare([{ ...part(), stamped: [at('outside')] }])).rejects.toThrow('not in its plugin');
     await expect(one.prepare([{ ...part(), entry: at('Programs', 'drey', 'resources', 'app', 'service-entry.js') }])).rejects.toThrow('plugin folder');
     symlinkSync(at('outside'), at('data', 'plugins', 'late', 'linked'), 'junction');
     await expect(one.prepare([part()])).rejects.toThrow('is a link');
-    rmSync(at('home', 'runtime'), { recursive: true });
-    symlinkSync(at('outside'), at('home', 'runtime'), 'junction');
-    await expect(one.prepare([])).rejects.toThrow('leads to another place');
   });
 
   it('leaves nothing behind when a copy breaks off', async () => {

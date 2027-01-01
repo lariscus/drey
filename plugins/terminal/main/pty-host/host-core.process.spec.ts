@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FLOW_HIGH_WATERMARK } from '../../shared/protocol';
-import { familyOf } from '../process-list';
+import { familyOf, processAlive } from '../process-list';
 import { RunningPrograms } from '../running-programs';
 import { shellEnvironment } from '../shell-environment';
 import { killProcessTree } from '../tree-kill';
@@ -13,12 +13,43 @@ import { NodePtySpawner } from './node-pty-spawner';
 
 /**
  * Real node-pty spawns (req-601a): the host core over the real spawner,
- * as the PTY host runs it, minus the utilityProcess around it. Windows only
- * — the package ships Windows (ConPTY).
+ * as the PTY host runs it, minus the utilityProcess around it, with a shell of the system.
  */
 const windows = process.platform === 'win32';
 const systemRoot = process.env['SystemRoot'] ?? 'C:\\Windows';
 const cmdExe = path.join(systemRoot, 'System32', 'cmd.exe');
+
+/** A shell, and what is typed into it or given to it. */
+const SHELL = windows
+  ? {
+      file: cmdExe,
+      once: (command: string) => ['/c', command],
+      stays: ['/k'],
+      prompt: '>',
+      size: 'mode con',
+      // The prompt after mode's table, not the table: while it prints, `mode` is still attached to the console.
+      sized: /132[^>]*>/,
+      waits: 'ping -n 30 127.0.0.1',
+      // A reply line of ping itself (`TTL=` in every locale): the echo of the typed command carries the address before ping runs.
+      waiting: /TTL=/i,
+      // A console of its own, which the shell's console does not list.
+      opens: {
+        file: path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+        args: ['-NoProfile', '-NoLogo', '-NoExit', '-Command', `Start-Process -FilePath '${process.execPath}' -ArgumentList '-e','setInterval(()=>{},1000)' -WindowStyle Hidden; 'opened' + '-ok'`],
+      },
+    }
+  : {
+      file: '/bin/sh',
+      once: (command: string) => ['-c', command],
+      stays: ['-i'],
+      prompt: /[$#] $/,
+      size: 'stty size',
+      sized: /40 132\s[^$#]*[$#] $/,
+      waits: 'sh -c "echo up-\\$\\$; sleep 30"',
+      waiting: /up-\d/,
+      // Each in a group of its own, as from a prompt: one that hears no hangup, and one whose parent is gone.
+      opens: { file: '/bin/sh', args: ['-c', 'set -m; nohup sleep 300 > /dev/null 2>&1 & (sleep 300 > /dev/null 2>&1 &); echo opened-ok; exec sh -i'] },
+    };
 
 function hasPwsh(): boolean {
   try {
@@ -83,23 +114,24 @@ class Harness {
   }
 }
 
-describe.runIf(windows)('PTY host with real node-pty', () => {
+describe('PTY host with real node-pty', () => {
   let harness: Harness;
+  const atPrompt = (sessionId: string): boolean => (typeof SHELL.prompt === 'string' ? harness.output(sessionId).includes(SHELL.prompt) : SHELL.prompt.test(harness.output(sessionId)));
 
   afterEach(async () => {
     await harness.core.dispose();
   });
 
-  it('runs cmd /c echo and reports the exit', async () => {
+  it('runs one command and reports the exit', async () => {
     harness = new Harness();
-    harness.spawn('echo', cmdExe, ['/c', 'echo drey-terminal-ok']);
+    harness.spawn('echo', SHELL.file, SHELL.once('echo drey-terminal-ok'));
     await harness.until(() => harness.exitOf('echo') !== undefined, 'the exit');
     expect(harness.notices[0]).toMatchObject({ type: 'reply', ok: true });
     expect(harness.output('echo')).toContain('drey-terminal-ok');
     expect(harness.exitOf('echo')?.exitCode).toBe(0);
   });
 
-  it.runIf(hasPwsh())('runs pwsh -NoProfile', async () => {
+  it.runIf(windows && hasPwsh())('runs pwsh -NoProfile', async () => {
     harness = new Harness();
     // node-pty looks a bare name up on PATH only with its extension.
     harness.spawn('pwsh', 'pwsh.exe', ['-NoProfile', '-NoLogo', '-Command', 'Write-Output ("pw" + "sh-ok"); exit 3']);
@@ -112,22 +144,20 @@ describe.runIf(windows)('PTY host with real node-pty', () => {
 
   it('types into a shell, resizes it, sees busy while a program runs, and kills it', async () => {
     harness = new Harness();
-    harness.spawn('live', cmdExe, ['/k']);
-    await harness.until(() => harness.output('live').includes('>'), 'the prompt');
+    harness.spawn('live', SHELL.file, [...SHELL.stays]);
+    await harness.until(() => atPrompt('live'), 'the prompt');
     harness.core.handle({ type: 'resize', sessionId: 'live', cols: 132, rows: 40 });
-    harness.core.handle({ type: 'write', sessionId: 'live', data: 'mode con\r' });
-    // The prompt after mode's table, not the table: while it prints, `mode` is still attached to the console.
-    await harness.until(() => /132[^>]*>/.test(harness.output('live').split('mode con')[1] ?? ''), 'the prompt after mode con with 132 columns');
+    harness.core.handle({ type: 'write', sessionId: 'live', data: `${SHELL.size}\r` });
+    await harness.until(() => SHELL.sized.test(harness.output('live').split(SHELL.size)[1] ?? ''), 'the prompt after the size with 132 columns');
 
     harness.core.handle({ type: 'busy', reqId: 500, sessionId: 'live' });
     await harness.until(() => harness.notices.some((n) => n.type === 'reply' && n.reqId === 500), 'busy (idle)');
     expect(harness.notices.find((n) => n.type === 'reply' && n.reqId === 500)).toMatchObject({ ok: true, value: { busy: false } });
 
-    harness.core.handle({ type: 'write', sessionId: 'live', data: 'ping -n 30 127.0.0.1\r' });
-    // A reply line of ping itself (`TTL=` in every locale): the echo of the typed command carries the address before ping runs.
-    await harness.until(() => /TTL=/i.test(harness.output('live')), 'a ping reply');
+    harness.core.handle({ type: 'write', sessionId: 'live', data: `${SHELL.waits}\r` });
+    await harness.until(() => SHELL.waiting.test(harness.output('live')), 'output of the program');
     harness.core.handle({ type: 'busy', reqId: 501, sessionId: 'live' });
-    await harness.until(() => harness.notices.some((n) => n.type === 'reply' && n.reqId === 501), 'busy (ping)');
+    await harness.until(() => harness.notices.some((n) => n.type === 'reply' && n.reqId === 501), 'busy (running)');
     expect(harness.notices.find((n) => n.type === 'reply' && n.reqId === 501)).toMatchObject({ ok: true, value: { busy: true } });
 
     harness.core.handle({ type: 'kill', sessionId: 'live' });
@@ -135,25 +165,29 @@ describe.runIf(windows)('PTY host with real node-pty', () => {
     expect(harness.core.sessionCount).toBe(0);
   });
 
-  it('finds a program opened from the shell with a console of its own, which the shell\'s console does not list', async () => {
+  it('finds a program opened from the shell that does not have its terminal, and ends it with the shell', async () => {
     harness = new Harness();
-    const opens = `Start-Process -FilePath '${process.execPath}' -ArgumentList '-e','setInterval(()=>{},1000)' -WindowStyle Hidden; 'opened' + '-ok'`;
-    harness.spawn('idle', cmdExe, ['/k']);
-    harness.spawn('editor', path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NoLogo', '-NoExit', '-Command', opens]);
-    await harness.until(() => harness.output('idle').includes('>') && harness.output('editor').includes('opened-ok'), 'both shells');
+    harness.spawn('idle', SHELL.file, [...SHELL.stays]);
+    harness.spawn('editor', SHELL.opens.file, SHELL.opens.args);
+    await harness.until(() => atPrompt('idle') && harness.output('editor').includes('opened-ok'), 'both shells');
     const pidOf = (sessionId: string): number => {
       const reqId = ['idle', 'editor'].indexOf(sessionId) + 1;
       return (harness.notices.find((n) => n.type === 'reply' && n.reqId === reqId) as { value: { pid: number } }).value.pid;
     };
+    let opened: readonly number[] = [];
     try {
       const spawner = new NodePtySpawner();
       expect(await spawner.busy(pidOf('editor'))).toBe(false);
       const programs = new RunningPrograms({ host: { busy: (id) => spawner.busy(pidOf(id)) }, registry: { pidOf }, runs: { isLive: () => false }, family: familyOf });
       expect(await programs.count(['idle'])).toBe(0);
       expect(await programs.count(['idle', 'editor'])).toBe(1);
+      opened = (await familyOf([pidOf('editor')]))!.filter(({ parentPid }) => parentPid === pidOf('editor')).map(({ pid }) => pid);
     } finally {
-      await killProcessTree(pidOf('editor'));
+      expect(await killProcessTree(pidOf('editor'))).toBeNull();
     }
+    expect(opened.length).toBeGreaterThan(0);
+    await expect.poll(() => opened.filter((pid) => processAlive(pid)), { timeout: 10_000 }).toEqual([]);
+    expect(processAlive(pidOf('idle'))).toBe(true);
     expect(await familyOf([0x7ffffffc])).toBeNull();
   });
 

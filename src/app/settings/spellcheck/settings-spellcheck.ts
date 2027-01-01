@@ -1,12 +1,12 @@
 // i18n: catalog
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
-import { BUNDLED_DICTIONARIES } from '../../../../shared/app-config';
+import { BUNDLED_DICTIONARIES, type SpellcheckConfig } from '../../../../shared/app-config';
 import { SpellLanguage } from '../../../../shared/ipc-api';
 import { SettingsService } from '../../services/settings.service';
 import { SpellcheckService } from '../../services/spellcheck.service';
 import { Icon } from '../../icons/icon';
-import { I18nPipe } from '../../i18n';
-import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
+import { I18nPipe, I18nService } from '../../i18n';
+import { SettingsCard, type SettingsRowData } from '../settings-card/settings-card';
 import { SettingsPane } from '../settings-pane/settings-pane';
 
 /**
@@ -22,13 +22,14 @@ import { SettingsPane } from '../settings-pane/settings-pane';
 @Component({
   selector: 'app-settings-spellcheck',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, SettingsPane, SettingsCard, SettingsRow, I18nPipe],
+  imports: [Icon, SettingsPane, SettingsCard, I18nPipe],
   templateUrl: './settings-spellcheck.html',
   styleUrls: ['./settings-spellcheck.css'],
 })
 export class SettingsSpellcheck implements OnInit {
-  protected readonly settings = inject(SettingsService);
-  protected readonly spellcheck = inject(SpellcheckService);
+  private readonly settings = inject(SettingsService);
+  private readonly spellcheck = inject(SpellcheckService);
+  private readonly t = inject(I18nService).facade.t;
 
   protected readonly config = computed(() => this.settings.draft()?.spellcheck ?? null);
 
@@ -63,38 +64,53 @@ export class SettingsSpellcheck implements OnInit {
 
   protected readonly bundledIds = new Set(BUNDLED_DICTIONARIES.map((entry) => entry.id));
 
-  /** The global personal list, and the list pinned to the active dictionary. */
-  protected readonly personalWords = computed<readonly string[]>(
-    () => this.config()?.personalWords ?? [],
-  );
-  protected readonly languageWords = computed<readonly string[]>(() => {
-    const draft = this.config();
-    return draft ? (draft.languageWords[draft.language] ?? []) : [];
+  protected readonly rows = computed<readonly SettingsRowData[]>(() => {
+    const spell = this.config();
+    return spell === null ? [] : [
+      {
+        key: 'spelling', id: 'spell-enabled', label: this.t('settings.spellcheck.enabled'),
+        toggle: { value: spell.enabled, onChange: (enabled) => this.change({ enabled }) },
+      },
+      {
+        id: 'spell-auto', label: this.t('settings.spellcheck.auto_detect'),
+        description: this.t('settings.spellcheck.auto_detect_desc'),
+        toggle: { value: spell.autoDetect, disabled: !spell.enabled, onChange: (autoDetect) => this.change({ autoDetect }) },
+      },
+      {
+        key: 'spelling.language', id: 'spell-language', label: this.t('settings.spellcheck.language'),
+        select: {
+          value: spell.language, disabled: !spell.enabled,
+          options: this.languages().map(({ id, label, loaded }) => ({ value: id, label: loaded ? label : this.t('settings.spellcheck.cannot_load', { name: label }), disabled: !loaded })),
+          onChange: (language) => this.change({ language }),
+        },
+      },
+    ];
   });
-  protected readonly activeLanguageLabel = computed<string>(() => {
-    const id = this.config()?.language ?? 'de';
-    return this.languages().find((entry) => entry.id === id)?.label ?? id;
+
+  /** The global personal list, and the list pinned to the active dictionary. */
+  protected readonly wordLists = computed(() => {
+    const draft = this.config();
+    const id = draft?.language ?? 'de';
+    const language = this.languages().find((entry) => entry.id === id)?.label ?? id;
+    return [
+      {
+        target: 'personal' as const, id: 'spell-personal', words: draft?.personalWords ?? [], label: this.t('settings.spellcheck.personal'),
+        empty: this.t('settings.spellcheck.personal_empty'), hint: this.t('settings.spellcheck.personal_desc'),
+      },
+      {
+        target: 'language' as const, id: 'spell-lang-word', words: draft?.languageWords[id] ?? [], label: this.t('settings.spellcheck.language_words', { language }),
+        empty: this.t('settings.spellcheck.language_words_empty'), hint: this.t('settings.spellcheck.language_words_desc'),
+      },
+    ];
   });
 
   ngOnInit(): void {
     void this.spellcheck.refreshLanguages();
   }
 
-  protected onEnabledChange(on: boolean): void {
-    this.settings.patchSpellcheck({ enabled: on });
-    this.spellcheck.invalidate();
-  }
-
-  protected onAutoDetectChange(on: boolean): void {
-    this.settings.patchSpellcheck({ autoDetect: on });
-    // Cached verdicts are keyed by language, so they stay valid -- but the
-    // paragraph cache maps blocks onto the old policy.
-    this.spellcheck.invalidate();
-  }
-
-  protected onLanguageChange(language: string): void {
-    this.settings.patchSpellcheck({ language });
-    // Cached verdicts belong to the old dictionary.
+  /** The cached verdicts belong to the policy and the dictionary they were made with. */
+  private change(patch: Partial<SpellcheckConfig>): void {
+    this.settings.patchSpellcheck(patch);
     this.spellcheck.invalidate();
   }
 

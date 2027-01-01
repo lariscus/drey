@@ -81,6 +81,15 @@ describe('Drey Service before an update', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
+  it('where an update ends no program, one that is another in the new Drey goes on too; nobody is asked', async () => {
+    const { update, ready } = rig(never, { installedIn: null, endsNothing: true });
+    expect(await ready('other')).toBe('gone');
+    service = await FakeService.start(place.home);
+    expect(await ready('other')).toBe('stays');
+    expect(service.routes()).toEqual(['/update']);
+    expect(update.holdsStart()).toBe(false);
+  });
+
   it.each([['another in the new Drey', 'other', undefined], ['of a release that does not say', null, undefined], ['that does not know the call', 'same', { status: 404 }]] as const)('one in its own folder, %s, hands over', async (_name, next, reply) => {
     const { process, ready } = rig(never, { runsFrom: inItsOwnFolder });
     service = await FakeService.start(place.home, {}, (route) => (route === '/update' ? reply : ((process.runs = false), undefined)));

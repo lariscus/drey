@@ -3,6 +3,9 @@ import type { HostCommand, HostFailureReason, HostNotice, HostRequest } from './
 import { OutputBatcher } from './output-batcher';
 import { PtyModuleError, type PtyProcess, type PtySpawner } from './pty-port';
 
+/** How long a host that is told to stop waits for the exits of its shells. */
+export const SHELLS_END_MS = 3_000;
+
 interface HostSession {
   readonly pty: PtyProcess;
   readonly batcher: OutputBatcher;
@@ -56,7 +59,7 @@ export class HostCore {
    * console's child processes asynchronously, so the host must not exit
    * before that has run, or a started server could outlive Drey.
    */
-  dispose(timeoutMs = 3_000): Promise<void> {
+  dispose(timeoutMs = SHELLS_END_MS): Promise<void> {
     for (const id of [...this.sessions.keys()]) {
       this.kill(id);
     }

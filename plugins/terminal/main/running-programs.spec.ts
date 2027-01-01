@@ -42,11 +42,6 @@ describe('RunningPrograms', () => {
     expect(await programs({ family: async () => [...SHELLS, stranger] }).running.count(['idle'])).toBe(0);
   });
 
-  it('goes by the console alone where the end of a terminal reaches no window', async () => {
-    const { running } = programs({ family: undefined });
-    expect(await running.count(['idle', 'editor', 'server'])).toBe(1);
-  });
-
   it('takes a console that cannot be asked as idle', async () => {
     const { running } = programs({ host: { busy: () => Promise.reject(new Error('gone')) } });
     expect(await running.count(['idle', 'server'])).toBe(0);

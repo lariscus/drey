@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { vaultAccessOf, type AccessWorkspace } from '../../shared/vault-tools';
-import type { OutsideVerdict } from '../access/outside-path';
+import type { OutsideVerdict } from '../../shared/node/outside-path';
 import { AttachmentGate, type AdmitOptions, type AttachmentGatePorts } from './attachment-gate';
 
 /** Where a turn's text really comes from: a file outside the vaults, one with a second name on disk, a tab whose folder is a link. */

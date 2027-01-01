@@ -64,7 +64,7 @@ export class SettingsCategoryRegistry {
     const workspaceCards = this.workspaceCardList();
     const core = this.core
       .filter((c) => c.group === 'core' && (c.id !== SERVICE_ID || this.serviceShown()))
-      .map((c) => (c.id === WORKSPACE_ID ? withWorkspaceCards(c, workspaceCards) : c.id === PIA_ID && !this.pia.on() ? switchedOff(c) : c));
+      .map((c) => (c.id === WORKSPACE_ID ? withWorkspaceCards(c, workspaceCards) : c.id === PIA_ID && !this.pia.on() ? switchedOff(c, this.skills.users() !== null) : c));
     const widgets = this.core.find((c) => c.id === WIDGETS_ID);
     const plugins = [...this.pluginPages()].sort((a, b) => a.label.localeCompare(b.label));
     return [
@@ -93,7 +93,7 @@ export class SettingsCategoryRegistry {
 
   /** A search begins: the skills are read if nobody did yet. */
   lookForSkills(): void {
-    if (this.pia.on() && !this.skills.read()) {
+    if (!this.skills.read()) {
       void this.skills.load();
     }
   }
@@ -102,7 +102,7 @@ export class SettingsCategoryRegistry {
     if (page === WIDGETS_ID) {
       return this.pluginRows.searchEntries();
     }
-    return page === PIA_ID && this.pia.on() ? this.skills.skills().map((skill) => ({ key: skillKey(skill), label: skill.name, description: skill.line, section: 'skills', keyUnsearched: true })) : [];
+    return page === PIA_ID && (this.pia.on() || this.skills.users() !== null) ? this.skills.skills().map((skill) => ({ key: skillKey(skill), label: skill.name, description: skill.line, section: 'skills', keyUnsearched: true })) : [];
   }
 
   /** Asks whether Drey Service has anything to do: once the plugins have started, and whenever Settings opens. No answer: its page stays as it is. */
@@ -193,7 +193,7 @@ export class SettingsCategoryRegistry {
 
 /** Settings, Pia: switched off, its page has no parts, and the search finds her switch (ADR-0219). */
 const PIA_ID = 'assistant';
-const switchedOff = (page: SettingsCategory): SettingsCategory => ({ ...page, sections: undefined, entries: CORE_ENTRIES[PIA_ID]?.slice(0, 1) });
+const switchedOff = (page: SettingsCategory, skills: boolean): SettingsCategory => ({ ...page, sections: skills ? page.sections?.filter(({ id }) => id === 'skills') : undefined, entries: CORE_ENTRIES[PIA_ID]?.slice(0, 1) });
 
 const WIDGETS_ID = 'widgets';
 const SERVICE_ID = 'service';

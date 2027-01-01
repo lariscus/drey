@@ -490,6 +490,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       noteHistory: built.noteHistory,
       changeSteps: built.changeSteps,
       skills: built.skills,
+      skillUsers: built.skillUsers,
       agentPlugins: built.agentPlugins,
       memoryPage: built.memoryPage,
       vaultManager,

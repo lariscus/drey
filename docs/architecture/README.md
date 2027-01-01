@@ -531,7 +531,7 @@ Verified by: [access.spec.ts](../../shared/vault-tools/access.spec.ts) (a connec
 
 #### INV-SYS-06 Nothing leaves the machine unasked
 
-**Target:** Drey opens no connection that leaves the machine on its own, apart from the update check, the look at the publisher's plugin list that goes with it, and Crew reading how much of the allowance is used, of its accounts and of the sign-ins of agent programs it finds on the computer, and no note content reaches a model, web tool, tool server or program the owner did not switch on. The owner decides each.
+**Target:** Drey opens no connection that leaves the machine on its own, apart from the update check, the look at the publisher's plugin list that goes with it, the question for a newer version of the GitHub sources of skills the owner added, asked when he opens his skills, and Crew reading how much of the allowance is used, of its accounts and of the sign-ins of agent programs it finds on the computer, and no note content reaches a model, web tool, tool server or program the owner did not switch on. The owner decides each.
 
 A feature quietly fetches a page or posts a note to a hosted model on first start. Notes are the owner's private writing; once content has left, no later setting takes it back. Because a script of the window cannot connect (INV-SYS-03), every outbound path but the pictures of a page is in the main process and can be listed.
 

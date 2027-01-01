@@ -172,8 +172,9 @@
  * 1.296 (ADR-0234): `vault.addDayEntry`: adds an entry at the end of today's daily note, as quick capture does.
  * 1.297: `LlmChatResult.contextWindow`: the window an agent program names for the model that answered.
  * 1.298 (ADR-0230): `RunningServicePart.waitsForDrey`: work in Drey Service that a Drey which crashed comes back for, so that the service stays for it. `PluginServicePart.endIdle`: what a Drey that quits ends there without a question. `PluginServicePart.startsWithWindows`: false for a part that does not need the start with Windows.
+ * 1.299 (ADR-0235): the owner's skills for agents. `AgentSkills` with `forAgents` and `forAgent` is on `ServicePartContext.skills` and on `ctx.skills` alike; `ctx.skills.registerUsers` says who has a skill, for the column *Agents* of Drey's list. `RegisteredWorkspace.skills` names where they lie. A plugin that has a folder `skills/`, with a folder and its `SKILL.md` for each, brings them: agents have them as part of it, Pia once he agreed to the text.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 298 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 299 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

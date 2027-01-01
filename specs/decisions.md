@@ -72,7 +72,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - No Azure Cloud Shell profile. Nothing lets the model near a terminal's shell (a selection to the Assistant, "explain the last error", a tool that runs a command) without its own decision and ADR.
 - No generic service registry between plugins until a fourth provider appears.
 - The plugins `blender-bridge`, `blender-crew`, `model-viewer`, `browser`, `drawio`, `ocr` stay in the core: no optional folder, set or repository.
-- The browser plugin stays; the skills library with GitHub sources stays; the Copilot adapter stays (needed at work): never propose removing them.
+- The browser plugin stays; skills from GitHub stay (in Drey's list of skills, ADR-0235); the Copilot adapter stays (needed at work): never propose removing them.
 - `copilot-web` (Playwright driving M365 Copilot) lives only in the private plugins repo (ADR-0040). GitHub Copilot CLI as the Assistant's model is an open concept, not rejected ([concept](../docs/design/open/copilot-for-the-assistant.md)).
 - No separate file for secrets and no entry per key in the operating system's credential store: secrets are encrypted in place in the settings file ([ADR-0010](../docs/09_architecture_decisions/0010-app-settings-storage.md)).
 - No package source (apt repository) for the Linux deb package: Drey reports a new version and opens the releases page ([ADR-0074](../docs/09_architecture_decisions/0074-github-releases-auto-update.md)).

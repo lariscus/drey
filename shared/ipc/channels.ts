@@ -241,9 +241,12 @@ export const IPC_CHANNELS = {
   skillsInTab: 'skills:in-tab',
   skillsUse: 'skills:use',
   skillsByItself: 'skills:by-itself',
+  skillsUsers: 'skills:users',
   skillsChanged: 'skills:changed',
-  // The folders in the Agent Plugins form the owner connected, and what he agreed to of each.
+  // The packages the owner agreed to: folders in the Agent Plugins form, sources on GitHub, skills a plugin brings.
   agentPluginsPick: 'agent-plugins:pick',
+  agentPluginsLookAt: 'agent-plugins:look-at',
+  agentPluginsNews: 'agent-plugins:news',
   agentPluginsList: 'agent-plugins:list',
   agentPluginsAgree: 'agent-plugins:agree',
   agentPluginsEnabled: 'agent-plugins:enabled',
