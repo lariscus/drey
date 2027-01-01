@@ -313,7 +313,7 @@ describe('Settings screen (E13-22)', () => {
 
   it('names the query when nothing matches and offers to clear the search', () => {
     typeQuery('zzzqq');
-    expect(root.querySelector('.no-match')?.textContent).toContain('No setting matches "zzzqq"');
+    expect(root.querySelector('.no-match')?.textContent).toContain('Nothing matches "zzzqq"');
     click(root.querySelector('.no-match button'));
     expect(root.querySelector('.no-match')).toBeNull();
     expect(root.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('');
@@ -324,7 +324,7 @@ describe('Settings screen (E13-22)', () => {
     typeQuery('sync interval');
     expect(category('Long').querySelector('.count')?.textContent?.trim()).toBe('1');
     expect(category('Long').classList.contains('dim')).toBe(false);
-    expect(root.querySelector('.found')?.textContent?.trim()).toBe('1 setting');
+    expect(root.querySelector('.found')?.textContent?.trim()).toBe('1 found');
     expect([...root.querySelectorAll('.category.dim')].length).toBeGreaterThan(0);
   });
 

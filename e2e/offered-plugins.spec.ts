@@ -4,7 +4,10 @@ import * as path from 'node:path';
 import { _electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { PLUGIN_API_VERSION } from '../shared/plugin-api/versions';
 import { PluginListServer } from '../test-support/plugin-list-server';
+import { openAssistant } from './fixtures/assistant-head';
 import { test as base, expect, waitForStartupReady } from './fixtures/drey';
+import { ScriptedModel } from './fixtures/scripted-model';
+import { workerPort } from './fixtures/worker-port';
 
 /** *From Lariscus* over the user's Git, against a repository this test serves itself (ADR-0233). */
 const manifest = (id: string, name: string, version: string, more: object = {}): Record<string, unknown> => ({ id, name, version, requires: { sdk: `${PLUGIN_API_VERSION.major}.0` }, main: 'main/index.js', ...more });
@@ -78,6 +81,16 @@ test.describe('Settings', () => {
       await picture(page, 'page');
     });
 
+    await test.step('the search of Settings finds one that is not installed, and the hit leads to its row', async () => {
+      await page.locator('app-settings input.search').fill('pictures');
+      await expect(page.locator('app-settings .found')).toHaveText('1 found');
+      await expect(page.locator('app-settings .result')).toHaveText(/All plugins ›\s*Pictures\s*Not installed · View pictures and find duplicates/);
+      await picture(page, 'search');
+      await page.locator('app-settings .result').click();
+      await expect(row(page, 'Pictures')).toHaveClass(/setting-found/);
+      await expect(button(page, 'Pictures')).toBeInViewport();
+    });
+
     await test.step('Cancel ends the download and leaves nothing', async () => {
       list.bytesPerSecond = 400_000;
       await button(page, 'Pictures').click();
@@ -130,6 +143,55 @@ test.describe('Settings', () => {
     } finally {
       await again.app.close();
     }
+  });
+});
+
+test.describe('Pia', () => {
+  const PORT = workerPort(29871);
+  const model = new ScriptedModel([
+    { name: 'title', when: { noTools: true }, reply: { content: 'Duplicate photos' } },
+    { name: 'waits', when: { toolResult: /has not run yet/ }, reply: { content: 'I cannot compare pictures myself. The plugin **Pictures** can: it shows the photos of a folder and finds those you have twice.' } },
+    { name: 'install', when: { user: /twice/, offers: 'drey_install' }, reply: { toolCalls: [{ name: 'drey_install', args: { plugin: 'Pictures' } }] } },
+    { name: 'guide', when: { user: /twice/ }, reply: { toolCalls: [{ name: 'guide_read', args: { id: 'start' } }] } },
+    { name: 'thanks', when: { user: /Thank you/ }, reply: { content: 'You are welcome.' } },
+  ]);
+  const installed = (id: string, name: string, version: string) => ({ 'plugin.json': JSON.stringify(manifest(id, name, version)), 'main/index.js': MAIN });
+  test.use({
+    seedVault: { 'harbour festival.md': '# Harbour festival\n\nPhotos of Saturday lie in `photos/2026-08`.\n\n- [ ] Choose ten for the poster\n- [ ] Ask Ines for hers\n' },
+    launchArgs: ['--force-device-scale-factor=1'],
+    userDataPlugins: { crew: installed('crew', 'Crew', '0.4.0'), larchitect: installed('larchitect', 'Larchitect', '0.3.0') },
+    appConfig: { appearance: { theme: 'light' }, spellcheck: { enabled: false }, llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' } },
+  });
+  test.beforeAll(() => model.start(PORT));
+  test.afterAll(() => model.stop());
+
+  test('knows the plugin that is not installed, and the press on her card installs it', async ({ page, userDataDir }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const ask = async (question: string): Promise<void> => {
+      await page.locator('.assistant-panel .assistant-composer .composer-input .cm-content').first().click();
+      await page.keyboard.type(question);
+      await page.keyboard.press('Enter');
+    };
+    const LINE = '- Pictures: View pictures and find duplicates';
+    await page.evaluate(() => window.dreyApi.lookForOfferedPlugins());
+    await page.getByText('harbour festival.md').first().click();
+    await openAssistant(page);
+    await ask('Which photos of the harbour festival do I have twice?');
+    const offer = page.locator('.assistant-panel .ability-card');
+    await expect(offer).toHaveText(/^Install Pictures\s*View pictures and find duplicates · 0\.2\.0 · 2 MB\s*Discard\s*Install$/, { timeout: 30_000 });
+    expect(JSON.stringify(model.answersOf('guide')[0]!.messages)).toContain(LINE);
+    expect(JSON.stringify(model.answersOf('guide')[0]!.messages)).not.toContain('- Crew:');
+    await page.screenshot({ path: testInfo.outputPath('pia-card.png') });
+    expect(fs.existsSync(path.join(userDataDir, 'plugins', 'pictures'))).toBe(false);
+
+    await offer.getByRole('button', { name: 'Install' }).click();
+    await expect(offer).toContainText('Runs after a restart', { timeout: 30_000 });
+    await page.screenshot({ path: testInfo.outputPath('pia-installed.png') });
+    expect(fs.existsSync(path.join(userDataDir, 'plugins', 'pictures', 'plugin.json'))).toBe(true);
+
+    await ask('Thank you.');
+    await expect.poll(() => model.answersOf('thanks').length).toBe(1);
+    expect(JSON.stringify(model.answersOf('thanks')[0]!.messages)).not.toContain('plugins are not installed');
   });
 });
 

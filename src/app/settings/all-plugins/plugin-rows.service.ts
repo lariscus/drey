@@ -6,6 +6,7 @@ import { I18nService } from '../../i18n';
 import { OfferedPluginsService } from '../../services/offered-plugins.service';
 import { PluginCatalogService } from '../../services/plugin-catalog.service';
 import { SettingsService } from '../../services/settings.service';
+import type { SettingsSearchEntry } from '../settings-model';
 import { offerLine, type OfferPress } from './offer-line';
 
 /** The states the switch cannot show, and the catalog key of their mark. */
@@ -50,6 +51,8 @@ export interface PluginRow {
   readonly offer?: { readonly press: OfferPress | null; readonly bar: number | null; readonly failed: boolean };
 }
 
+const entryOf = ({ id, name, description }: Pick<PluginRow, 'id' | 'name' | 'description'>): SettingsSearchEntry => ({ key: id, label: name, description, keyUnsearched: true });
+
 /** The rows of Settings → All plugins: those of the publisher's list, and all others. */
 @Injectable({ providedIn: 'root' })
 export class PluginRowsService {
@@ -69,6 +72,12 @@ export class PluginRowsService {
     const listed = new Set(this.offered().map(({ id }) => id));
     return [...this.discovered().values()].filter(({ id }) => !listed.has(id));
   });
+
+  /** The rows as the search of Settings finds them. */
+  readonly searchEntries = computed<readonly SettingsSearchEntry[]>(() => [
+    ...this.offers.view().plugins.map(({ id, name, description, installed }) => entryOf({ id, name, description: installed === null ? this.i18n.t('settings.offered.not_installed', { description }) : description })),
+    ...this.others().map(entryOf),
+  ]);
 
   private rowOf(plugin: PluginListing, part: PluginInService | undefined): PluginRow {
     const enabled = this.isOn(plugin.manifest);

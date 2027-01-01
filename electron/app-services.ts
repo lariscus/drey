@@ -761,6 +761,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
       workspaces,
       plugins: pluginProjects,
       updates: updateService,
+      offered: offeredPlugins.plugins,
       changed: async () => {
         vaultAnnouncer.announceFullRefresh();
         await vaultWatcher.syncFromConfig();
