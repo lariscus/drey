@@ -1,0 +1,59 @@
+/* The files of a skill under its line: their names, and the text of the one that is open. */
+:host {
+  display: block;
+  margin: 0 var(--space-3) 0 var(--path-inset, var(--space-4));
+  font: 400 var(--fs-text) / 20px var(--font-sans);
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--divider-faint);
+}
+
+.head,
+.mark {
+  color: var(--text-4);
+}
+
+.file {
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+
+.file:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.file:active:not(:disabled),
+.file[aria-expanded='true'] {
+  background: var(--fill);
+}
+
+.file:disabled {
+  color: var(--text-4);
+}
+
+pre {
+  max-height: 40vh;
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+  color: var(--text-primary);
+  font: 400 var(--fs-text) / 20px var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

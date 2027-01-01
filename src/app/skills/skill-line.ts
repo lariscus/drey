@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { I18nPipe, I18nService } from '../i18n';
 import { Icon } from '../icons/icon';
 import { onlyFromTheWeb, pressDay, pressMoment } from '../skill-list';
+import { SkillFiles } from './skill-files';
 import { SkillsService } from './skills.service';
 
 /**
@@ -11,7 +12,7 @@ import { SkillsService } from './skills.service';
 @Component({
   selector: 'app-skill-line',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, Icon],
+  imports: [I18nPipe, Icon, SkillFiles],
   templateUrl: './skill-line.html',
   styleUrl: './skill-line.css',
 })

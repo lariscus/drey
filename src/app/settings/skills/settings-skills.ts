@@ -5,6 +5,8 @@ import type { SkillLeftOut, SkillView } from '../../../../shared/ipc/skills';
 import { I18nPipe, I18nService } from '../../i18n';
 import { Icon } from '../../icons/icon';
 import { pressDay, skillKey, SkillListService, SkillRemover } from '../../skill-list';
+import { piaOn } from '../../../../shared/pia-switch';
+import { SettingsService } from '../../services/settings.service';
 import { SettingsCard } from '../settings-card/settings-card';
 
 const LEFT: Readonly<Record<SkillLeftOut, MessageKey>> = {
@@ -23,11 +25,13 @@ interface SkillRow {
   readonly version: string;
   /** Why it does not go along with a message although it is switched on, or cannot be put into use. */
   readonly left: string;
+  /** The profiles of agents that have it. */
+  readonly agents: string;
 }
 
 /**
- * Settings, Assistant, *Skills*: every text of the prompts folders and every skill of a plugin folder he agreed to, whether a version is in use, and whether the
- * Assistant may take it by itself. A version is put into use above the open text only, never here.
+ * Settings, Pia, *Skills*: every text of the prompts folders and every skill of a plugin folder he agreed to, whether a version is in use, and whether
+ * Pia may take it by itself, and, while a plugin says so, which agents have it (ADR-0235). A version is put into use above the open text only, never here.
  */
 @Component({
   selector: 'app-settings-skills',
@@ -40,6 +44,9 @@ export class SettingsSkills {
   protected readonly list = inject(SkillListService);
   private readonly files = inject(SkillRemover);
   private readonly i18n = inject(I18nService);
+  private readonly settings = inject(SettingsService);
+  /** Her column; without her the list is there for the agents alone. */
+  protected readonly pia = computed(() => piaOn(this.settings.draft()));
 
   protected readonly rows = computed(() =>
     this.list.skills().map((skill): SkillRow => ({
@@ -49,6 +56,7 @@ export class SettingsSkills {
       inUse: skill.state !== 'draft',
       version: this.versionOf(skill),
       left: [skill.left === undefined ? '' : this.i18n.t(LEFT[skill.left]), skill.tooLong === true ? this.i18n.t('settings.skills.version.too_long') : ''].filter((one) => one !== '').join(' '),
+      agents: this.agentsOf(skill),
     })),
   );
 
@@ -60,6 +68,10 @@ export class SettingsSkills {
   protected async remove({ vaultId, path, kind }: SkillView): Promise<void> {
     const relativePath = kind === 'skill' ? path.slice(0, path.lastIndexOf('/')) : path;
     await this.files.deleteEntries([{ vaultId, entry: { name: relativePath.split('/').pop()!, relativePath, type: kind === 'skill' ? 'directory' : 'file' } }]);
+  }
+
+  private agentsOf({ kind, path, from }: SkillView): string {
+    return kind === 'skill' && from === undefined ? (this.list.users()?.[path.split('/').at(-2)!.toLowerCase()] ?? []).join(', ') : '';
   }
 
   private versionOf({ kind, state, pressedAt, from }: SkillView): string {

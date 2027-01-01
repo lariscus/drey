@@ -1,5 +1,5 @@
 // i18n: catalog
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { I18nPipe } from '../i18n';
 import { SettingsDefaultPrompts } from './default-prompts/settings-default-prompts';
 import { MemoryPage } from './memory/memory-page';
@@ -8,6 +8,7 @@ import { SettingsMemory } from './memory/settings-memory';
 import { SettingsPiaCard } from './pia/settings-pia-card';
 import { SettingsPiaOff } from './pia/settings-pia-off';
 import { piaOn } from '../../../shared/pia-switch';
+import { SkillListService } from '../skill-list';
 import { SettingsService } from '../services/settings.service';
 import { PluginFolderPage } from './plugin-folders/plugin-folder-page';
 import { PluginFolders } from './plugin-folders/plugin-folders.service';
@@ -37,4 +38,14 @@ export class SettingsAssistant {
   private readonly settings = inject(SettingsService);
   /** The switch as he set it, a moment before it is saved. */
   protected readonly on = computed(() => piaOn(this.settings.draft()));
+  /** Without Pia the skills are on the page while agents may have them (ADR-0235). */
+  protected readonly skills = inject(SkillListService);
+
+  constructor() {
+    effect(() => {
+      if (!this.on()) {
+        untracked(() => void this.skills.load());
+      }
+    });
+  }
 }

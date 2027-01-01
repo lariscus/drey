@@ -103,7 +103,7 @@ describe('what the search finds beside settings', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: OfferedPluginsService, useValue: { view: signal({ plugins: [offer], run: null, failed: null }) } },
-        { provide: SkillListService, useValue: { read: () => true, skills: signal([{ vaultId: 'v1', path: 'prompts/minutes/SKILL.md', name: 'minutes', line: 'Who does what' }]) } },
+        { provide: SkillListService, useValue: { read: () => true, users: () => null, skills: signal([{ vaultId: 'v1', path: 'prompts/minutes/SKILL.md', name: 'minutes', line: 'Who does what' }]) } },
         { provide: PiaPresence, useValue: { on } },
       ],
     });
