@@ -8,6 +8,10 @@ shows them under Settings, About).
 A build also carries the TypeScript compiler (Apache-2.0, Microsoft Corporation),
 which reads code for the architecture facts. Its `LICENSE.txt` and
 `ThirdPartyNoticeText.txt` lie beside it in `dist-electron/code-facts/typescript/`.
+It carries the type checker of Go with the declarations of its standard library
+(BSD-3-Clause, The Go Authors) in `dist-electron/code-facts/go/`, and the compiler Roslyn with the
+runtime and the reference assemblies of .NET (MIT, .NET Foundation and Contributors) in
+`dist-electron/code-facts/csharp/`; their licences and notices lie in the same folders.
 It carries PDF.js (Apache-2.0, Mozilla Foundation) inside
 `dist-electron/electron/pdf-text/pdf-program.js` and beside the page that draws the pages of a
 PDF, in `dist-electron/picture-desk/`, with its decoders OpenJPEG, PDFium JBIG2 and qcms; the

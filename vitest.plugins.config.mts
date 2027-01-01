@@ -11,6 +11,7 @@
  */
 import { availableParallelism } from 'node:os';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { builtReaders } from './scripts/code-readers.mjs';
 import { UNIT_TIME_MS } from './test-support/unit-time.mts';
 
 /**
@@ -54,6 +55,13 @@ const processWorkers = Math.max(1, maxWorkers - 1);
  */
 const REAL_DK_EXCLUDE = process.env['DREY_TEST_REAL_DK'] === '1' ? [] : ['**/*.dk.spec.ts'];
 
+/**
+ * The specs that read Go and C# (`*.readers.spec.ts`) need readers that only Go and the .NET SDK build (`npm run
+ * build:code-readers`). Whoever has not built them goes without; where `DREY_CODE_READERS` says that they are there, as in CI, they run.
+ */
+const readers = builtReaders();
+const READERS_EXCLUDE = readers === null && process.env['DREY_CODE_READERS'] === undefined ? ['**/*.readers.spec.ts'] : [];
+
 const PROCESS_SPECS =['packages/**/*.spec.ts', 'plugins/git/**/*.spec.ts', 'electron/**/*.process.spec.ts', 'plugins/**/*.process.spec.ts', 'e2e/fixtures/engine-sweep.spec.ts', 'scripts/**/*.process.spec.mjs'];
 
 export default defineConfig({
@@ -72,7 +80,8 @@ export default defineConfig({
           environment: 'node',
           include: PROCESS_SPECS,
           // Setting `exclude` replaces vitest's defaults; keep them.
-          exclude: [...configDefaults.exclude, ...REAL_DK_EXCLUDE],
+          exclude: [...configDefaults.exclude, ...REAL_DK_EXCLUDE, ...READERS_EXCLUDE],
+          env: { DREY_TEST_CODE_READERS: readers ?? '' },
           testTimeout: 60_000,
           hookTimeout: 60_000,
         },

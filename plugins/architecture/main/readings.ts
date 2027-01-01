@@ -58,7 +58,7 @@ export class Readings {
       hasCode: listing?.hasCode ?? head !== null,
       files: listing?.files.length ?? 0,
       took: code?.facts.cost.ms ?? null,
-      read: code === null ? null : { commit: code.commit, at: code.at, gaps: [...new Set([...code.unread, ...code.facts.gaps.files, ...code.facts.gaps.imports.map(({ file, name }) => `${file} > ${name}`)])].sort(), edited: await this.edited(root, code.commit) },
+      read: code === null ? null : { commit: code.commit, at: code.at, gaps: [...new Set([...code.unread, ...code.facts.gaps.files, ...code.facts.gaps.imports.map(({ file, name }) => `${file} > ${name}`)])].sort(), notSought: Object.keys(code.facts.gaps.notSought), edited: await this.edited(root, code.commit) },
     };
   }
 
@@ -151,14 +151,18 @@ export class Readings {
     return dated.sort((a, b) => b.ms - a.ms).map(({ commit, ms }) => ({ commit, at: new Date(ms).toISOString() }));
   }
 
-  /** Facts of another form, or damaged ones, go: they are read anew. */
+  /** Facts of another form, damaged ones and those that lack a language go: they are read anew. */
   private async load(root: string, commit: string, at: string): Promise<ReadCode | null> {
     const file = this.fileOf(root, commit);
     try {
       const facts = JSON.parse(await readFile(file, 'utf8')) as TreeFacts;
       if (facts.format === FACTS_FORMAT) {
-        const unread = await this.program.listingOf(root, commit).then((listing) => listing.unread, () => [UNLISTED]);
-        return { commit, at, facts, map: new CodeMap(facts), unread };
+        const listing = await this.program.listingOf(root, commit).catch(() => null);
+        // Code that can be read now and could not when the facts were made, for want of a reader of its language.
+        const isWhole = listing === null || listing.files.map((line) => line.slice(line.indexOf(' ') + 1).trimEnd()).every((name) => !isProductFile(name) || facts.files[name] !== undefined);
+        if (isWhole) {
+          return { commit, at, facts, map: new CodeMap(facts), unread: listing?.unread ?? [UNLISTED] };
+        }
       }
     } catch (error) {
       this.log(`architecture: kept facts of ${commit} do not read: ${error instanceof Error ? error.message : String(error)}`);

@@ -1,4 +1,4 @@
-import type { ChannelEnd, MemberRef, MemberUse, TreeFacts } from '../../../packages/code-facts/src/facts';
+import { keyOfPlace, type ChannelEnd, type MemberRef, type MemberUse, type TreeFacts } from '../../../packages/code-facts/src/facts';
 import { PartMap } from '../../../packages/code-facts/src/part-map';
 import { foldText } from '../../../shared/section-search/fold';
 import { folderOf, type How, type Way } from './picture';
@@ -26,9 +26,9 @@ export interface FoundLink {
   readonly ways: readonly FoundWay[];
 }
 
-type Place = Pick<MemberUse, 'file' | 'line' | 'name'>;
+type Place = Pick<MemberUse, 'file' | 'home' | 'line' | 'name'>;
 
-const placeId = ({ file, name }: Place): string => (name === null ? file : `${file}::${name}`);
+const placeId = (place: Place): string => keyOfPlace(place) ?? place.file;
 const spot = ({ file, line }: Place, member: string, through: string): string => `${file}:${line}|${member}|${through}`;
 const call = (file: string, line: number, to: string, member: string): string => `${file}:${line}|${to}|${member}`;
 const nameIn = (id: string): string => id.slice(id.lastIndexOf('::') + 2);
@@ -83,9 +83,12 @@ export class CodeMap {
     return part === null || others.length === 0 || others.some((other) => this.parts.nameOf(this.get(other).file) === part) ? name : part;
   }
 
-  /** The components of a name; `place` is a file or a folder where the name alone could mean several. */
+  /** The components of a name; `place` is a file or a folder where the name alone could mean several, `.` the top of the project. */
   named(name: string, place = ''): readonly string[] {
     const all = this.byName.get(name) ?? [];
+    if (place === '.') {
+      return all.filter((id) => !this.get(id).file.includes('/'));
+    }
     return place === '' ? all : all.filter((id) => `${this.get(id).file}/`.startsWith(`${place.replace(/\/$/, '')}/`));
   }
 

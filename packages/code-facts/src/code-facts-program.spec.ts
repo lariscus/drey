@@ -73,8 +73,8 @@ describe('the program that reads code', () => {
   it('knows a project without code before anything starts', async () => {
     // Where the file system knows the right to execute, the file the test before made executable in the index only counts as changed.
     git('switch', '-qf', '--orphan', 'empty');
-    const id = commit({ 'main.go': 'package main' });
-    expect(await new CodeFactsProgram({ script, typescript, reads: [] }).listingOf(repo, id)).toEqual({ commit: id, files: [], hasCode: false, unread: ['main.go'], excluded: [] });
+    const id = commit({ 'AbTest/a.cs': '', 'bin/b.cs': '', 'main.go': 'package main', 'main_test.go': '', 'OLD.CS': '', 'Shop.Tests/c.cs': '', 'vendor/d.go': '' });
+    expect(await new CodeFactsProgram({ script, typescript, reads: [] }).listingOf(repo, id)).toEqual({ commit: id, files: [], hasCode: false, unread: ['AbTest/a.cs', 'OLD.CS', 'bin/b.cs', 'main.go'], excluded: [] });
     git('switch', '-qf', 'main');
   });
 

@@ -92,8 +92,8 @@ function membersOf(acts: Acts, { kind, members, at }: Block): readonly HTMLEleme
     return [];
   }
   const methods = members.filter(({ isMethod, isHidden }) => isMethod && !isHidden);
-  const rows = methods.map(({ name, shape, line }) => {
-    const row = el('div', 'function-row', code(`${name}()`), placeLink(acts, { file: at.file, line }, true));
+  const rows = methods.map(({ name, shape, file, line }) => {
+    const row = el('div', 'function-row', code(`${name}()`), placeLink(acts, { file: file ?? at.file, line }, true));
     row.title = shape;
     return row;
   });

@@ -1,4 +1,4 @@
-import type { ChannelEnd, CodePlace, MemberUse, TreeFacts } from '../../../../packages/code-facts/src/facts';
+import { keyOfPlace, type ChannelEnd, type CodePlace, type MemberUse, type TreeFacts } from '../../../../packages/code-facts/src/facts';
 import type { Caller, Connection, Reach } from '../../shared/functions/function-picture';
 
 /** `save` of `?save`, `constructor` of `constructor()`: the name of a member as a person writes it. */
@@ -173,12 +173,14 @@ export class Connections {
 
   private targetOf(key: string, member: string): Connection['target'] {
     const place = this.facts.places[key];
-    return place === undefined ? null : { file: fileIn(key), line: place.members?.[member]?.line ?? place.members?.[plain(member)]?.line ?? place.line };
+    const own = place?.members?.[member] ?? place?.members?.[plain(member)];
+    return place === undefined ? null : { file: own?.file ?? fileIn(key), line: own?.line ?? place.line };
   }
 
   /** The component of the picture a place belongs to. */
-  private ownerOf({ file, name }: CodePlace): string | null {
-    return (name === null ? this.aloneIn.get(file) : this.nameOf.get(`${file}::${name}`)) ?? null;
+  private ownerOf(place: CodePlace): string | null {
+    const key = keyOfPlace(place);
+    return (key === null ? this.aloneIn.get(place.file) : this.nameOf.get(key)) ?? null;
   }
 
   /** A function is called by its own name. */

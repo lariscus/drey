@@ -20,7 +20,7 @@ export function changeFactsOf(facts: TreeFacts, unread: readonly string[]): Code
   return {
     names: Object.keys(facts.declarations).map((key) => exportedName(facts, key, parts)),
     decisions: Object.entries(facts.documents.decisions).flatMap(([path, { status }]) => decision(path, status)),
-    leftOut: [...new Set([...unread, ...gaps.files, ...gaps.imports.map(({ file, name }) => `${file} > ${name}`), ...gaps.names])].sort(),
+    leftOut: [...new Set([...unread, ...gaps.files, ...gaps.imports.map(({ file, name }) => `${file} > ${name}`), ...gaps.names, ...Object.entries(gaps.notSought).map(([language, facts]) => `${language}: ${facts.join(', ')}`)])].sort(),
     unsure: Object.fromEntries(Object.entries(gaps.calls).map(([member, places]) => [member, places.map(({ file, line, name }) => ({ file, line, name }))])),
   };
 }

@@ -66,6 +66,31 @@ A \`Till\` scans, and a \`Basket\` adds up. A \`PriceMemory\` keeps the prices.
 <!-- end of pages -->
 `;
 
+/** A counter in Go and a stock in C#, and no TypeScript. */
+const OTHER_LANGUAGES = {
+  'counter/go.mod': 'module example.org/counter\n',
+  'counter/till.go': 'package counter\n\ntype Prices interface{ PriceOf(name string) int }\n\ntype Till struct{ prices Prices }\n\nfunc (t *Till) Scan(name string) int {\n\treturn t.prices.PriceOf(name)\n}\n',
+  'counter/price_list.go': 'package counter\n\ntype PriceList struct{}\n\nfunc (PriceList) PriceOf(name string) int { return len(name) }\n',
+  'stock/Stock.csproj': '<Project Sdk="Microsoft.NET.Sdk" />',
+  'stock/Orders.cs': 'public class Orders(Shelf shelf)\n{\n    public void Take(string name)\n    {\n        shelf.Remove(name);\n    }\n}\n',
+  'stock/Shelf.cs': 'public class Shelf\n{\n    public void Remove(string name) { }\n}\n',
+  'docs/shop.pictures.json': JSON.stringify({ group: 'Selling', pictures: ['sell'] }),
+  'docs/sell.picture.json': JSON.stringify({
+    name: 'Sell something',
+    page: 'selling.md',
+    sentence: 'It is scanned, and taken from the shelf.',
+    way: [
+      { does: 'Its price is looked up.', from: 'Till', in: 'Scan', to: 'PriceList', name: 'PriceOf' },
+      { does: 'It is taken from the shelf.', from: 'Orders', in: 'Take', to: 'Shelf', name: 'Remove' },
+    ],
+    lanes: [
+      { title: 'Counter', folder: 'counter', column: 0, blocks: ['Till', 'PriceList'] },
+      { title: 'Stock', folder: 'stock', column: 1, blocks: ['Orders', 'Shelf'] },
+    ],
+  }),
+  'docs/selling.md': '# Selling\n',
+};
+
 /** What it touches is in no picture of a function. */
 const UNCOVERED = `# The bell rings twice
 
@@ -93,10 +118,7 @@ test('sleeps until its setting is ticked, and then draws what the project does, 
   await expect(page.locator('app-rail')).toBeVisible();
   await expect(icon(page)).toHaveCount(0);
 
-  await page.keyboard.press('Control+,');
-  await page.locator('app-settings .category', { hasText: 'Architecture' }).click();
-  await page.getByRole('switch', { name: 'Show the architecture of a project' }).click();
-  await page.keyboard.press('Escape');
+  await switchOn(page);
   await expect(icon(page)).toHaveCount(1);
   expect(fs.existsSync(path.join(userDataDir, 'architecture', 'data')), 'nothing is read before the view is opened').toBe(false);
 
@@ -181,6 +203,36 @@ test.describe('with files of changes', () => {
     await expect(functionBox(page, 'PriceMemory')).toBeVisible({ timeout: 60_000 });
   });
 });
+
+test.describe('with Go and C#', () => {
+  test.use({ seedVault: OTHER_LANGUAGES });
+
+  test('draws both like TypeScript, and a click leads to the line', async ({ page, vaultDir }) => {
+    test.setTimeout(120_000);
+    expect(fs.existsSync(path.resolve('dist-electron', 'code-facts', 'csharp')), 'the readers are built: npm run build:code-readers, then build Drey').toBe(true);
+    commitAll(vaultDir);
+    await switchOn(page);
+    await icon(page).click();
+    const steps = page.locator('.function-step');
+    await expect(steps).toHaveCount(2, { timeout: 90_000 });
+    await expect(page.locator('.function-box')).toHaveCount(4);
+    await expect(page.locator('.function-label', { hasText: 'PriceOf' })).toBeVisible();
+    await expect(page.locator('.architecture-status')).toHaveAttribute('title', /Go, C#: what an event or a handed-over function calls is not followed\./);
+
+    await steps.nth(0).getByRole('button', { name: ':8' }).click();
+    await expect(page.locator('app-editor .cm-revealedLine')).toHaveText('return t.prices.PriceOf(name)');
+    await icon(page).click();
+    await steps.nth(1).getByRole('button', { name: ':5' }).click();
+    await expect(page.locator('app-editor .cm-revealedLine')).toHaveText('shelf.Remove(name);');
+  });
+});
+
+async function switchOn(page: Page): Promise<void> {
+  await page.keyboard.press('Control+,');
+  await page.locator('app-settings .category', { hasText: 'Architecture' }).click();
+  await page.getByRole('switch', { name: 'Show the architecture of a project' }).click();
+  await page.keyboard.press('Escape');
+}
 
 function commitAll(folder: string): void {
   const git = (...args: string[]): void => void execFileSync('git', args, { cwd: folder, stdio: 'ignore' });

@@ -94,3 +94,8 @@ Thumbs.db
 
 # Design drafts: variants, screenshot series, exports (docs/agents/ui.md)
 docs/design/_drafts/
+
+# What the readers of Go and C# are built from, when one is built in its folder instead of by npm run build:code-readers
+/packages/code-facts/readers/go/std.zip
+/packages/code-facts/readers/csharp/obj/
+/packages/code-facts/readers/csharp/bin/

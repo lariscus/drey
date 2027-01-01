@@ -6,7 +6,7 @@ import { copyRuntimeModules } from './runtime-modules.mjs';
 
 const NG = 'node_modules/@angular/cli/bin/ng.js';
 
-/** The steps of `npm run build` without Crew's page; draw.io's web app (63 MB) stays out, its plugin says so itself. */
+/** The steps of `npm run build` without Crew's page; draw.io's web app (63 MB) stays out, its plugin says so itself, and so do the readers of Go and C# (the kit lies inside the installer, which has them). */
 const STEPS = [
   ['scripts/sync-manual.mjs'],
   [NG, 'build'],
@@ -35,7 +35,7 @@ export function buildApp(stage, into, info, gitDir) {
 
 function runStep(stage, args, gitDir) {
   // The manual's date is the one of its last commit; the copy has no history of its own.
-  const env = { ...process.env, GIT_DIR: gitDir, GIT_OPTIONAL_LOCKS: '0', DREY_BUILD_WITHOUT_DRAWIO: '1', NG_CLI_ANALYTICS: 'false', CI: '1' };
+  const env = { ...process.env, GIT_DIR: gitDir, GIT_OPTIONAL_LOCKS: '0', DREY_BUILD_WITHOUT_DRAWIO: '1', DREY_BUILD_WITHOUT_CODE_READERS: '1', NG_CLI_ANALYTICS: 'false', CI: '1' };
   delete env['DREY_BUILD_SAMPLE_PLUGINS'];
   const run = spawnSync(process.execPath, args, { cwd: stage, env, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (run.status !== 0) throw new Error(`building Drey for the kit failed at \`node ${args.join(' ')}\`:\n${`${run.stdout}${run.stderr}`.slice(-4000)}`);
