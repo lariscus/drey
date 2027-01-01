@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { VaultFileEntry } from '../../../shared/ipc-api';
+import { I18nService } from '../i18n';
 import { formatChord, KeybindingService } from '../keybindings';
 import { DocHistoryService } from '../services/doc-history.service';
 import { DayDraftsService } from '../services/day-drafts.service';
@@ -58,6 +59,7 @@ export class PaletteService {
   private readonly dayDrafts = inject(DayDraftsService);
   private readonly history = inject(DocHistoryService);
   private readonly missing = inject(MissingNoteService);
+  private readonly i18n = inject(I18nService);
 
   readonly open = signal(false);
   readonly query = signal('');
@@ -172,7 +174,7 @@ export class PaletteService {
     if (items.length === 0 && query !== '' && this.vault.activeVaultId() !== null) {
       items.push({
         id: 'palette:create',
-        label: `Create note "${query}"`,
+        label: this.i18n.t('palette.create', { name: query }),
         detail: '',
         hint: '',
         run: () => void this.createNote(query),
