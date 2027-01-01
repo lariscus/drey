@@ -8,8 +8,9 @@ import type { WorkspaceView } from '../../../../shared/ipc-api';
 import { Icon } from '../../icons/icon';
 import { I18nPipe, I18nService } from '../../i18n';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
-import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
+import { SettingsCard, SettingsRow, type SettingsRowData } from '../settings-card/settings-card';
 import { SettingsPane } from '../settings-pane/settings-pane';
+import { linkFallbackRows } from './link-fallback-rows';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceSettingsNav } from './workspace-settings-nav';
 
@@ -50,16 +51,64 @@ import { WorkspaceSettingsNav } from './workspace-settings-nav';
   `,
 })
 export class SettingsVault {
-  protected readonly settings = inject(SettingsService);
-  protected readonly vault = computed(() => this.settings.draft()?.vault ?? null);
-  /** req-527: the templates and prompts folders of a device without workspaces. */
-  protected readonly templates = computed(() => this.settings.draft()?.templates ?? null);
-  private readonly vaultService = inject(VaultService);
-  protected readonly vaults = this.vaultService.vaults;
+  private readonly settings = inject(SettingsService);
+  private readonly vaults = inject(VaultService).vaults;
   protected readonly ws = inject(WorkspaceService);
   protected readonly nav = inject(WorkspaceSettingsNav);
   private readonly i18n = inject(I18nService);
   private readonly dialogs = inject(ConfirmDialogService);
+  private readonly t = this.i18n.facade.t;
+
+  protected readonly watchRows = computed<readonly SettingsRowData[]>(() => [{
+    key: 'vault.watch', id: 'vault-watch', label: this.t('settings.vault.watch'),
+    description: this.t('settings.vault.watch_desc'),
+    toggle: { value: this.settings.draft()?.vault.watch ?? false, onChange: (watch) => this.settings.patchVault({ watch }) },
+  }]);
+
+  protected readonly linkRows = computed<readonly SettingsRowData[]>(() => [
+    {
+      key: 'vault.links', id: 'vault-update-links', label: this.t('settings.vault.update_links'),
+      description: this.t('settings.vault.update_links_desc'),
+      select: {
+        value: this.settings.draft()?.vault.updateLinksOnRename ?? '',
+        options: UPDATE_LINKS_MODES.map((mode) => ({ value: mode, label: this.t(`settings.vault.update_links.${mode}`) })),
+        onChange: (mode) => this.settings.patchVault({ updateLinksOnRename: mode as UpdateLinksMode }),
+      },
+    },
+    // Plain vaults have no workspace page: their link fallbacks stay here (req-602).
+    ...(this.ws.enabled() ? [] : linkFallbackRows(this.vaults(), this.settings, this.t)),
+  ]);
+
+  protected readonly historyRows = computed<readonly SettingsRowData[]>(() => {
+    const history = this.settings.draft()?.vault.history;
+    return history === undefined ? [] : [
+      {
+        key: 'vault.history', id: 'vault-history', label: this.t('settings.vault.history'),
+        description: this.t('settings.vault.history_desc'),
+        toggle: { value: history.enabled, onChange: (enabled) => this.settings.patchVault({ history: { ...history, enabled } }) },
+      },
+      {
+        key: 'vault.historyDays', id: 'vault-history-days', sub: true, label: this.t('settings.vault.history_days'),
+        description: this.t('settings.vault.history_days_desc', { n: history.maxPerFile }),
+        number: { value: history.keepDays, min: 1, max: 365, disabled: !history.enabled, onChange: (raw) => this.keepDays(Math.round(raw)) },
+      },
+    ];
+  });
+
+  /** req-527, req-600: without a workspace the note folders stay this device's. As typed: `normalizeAppConfig` cleans them on save. */
+  protected readonly folderRows = computed<readonly SettingsRowData[]>(() => {
+    const templates = this.settings.draft()?.templates;
+    return templates === undefined ? [] : [
+      {
+        key: 'templates.dir', id: 'templates-dir', label: this.t('settings.vault.templates_dir'),
+        text: { value: templates.dir, live: true, onChange: (dir) => this.settings.patchTemplates({ dir }) },
+      },
+      {
+        key: 'templates.promptsDir', id: 'prompts-dir', label: this.t('settings.vault.prompts_dir'),
+        text: { value: templates.promptsDir, live: true, onChange: (promptsDir) => this.settings.patchTemplates({ promptsDir }) },
+      },
+    ];
+  });
 
   /** The workspace Add workspace… found already listed (req-771): its row stays marked. */
   protected readonly shown = signal<string | null>(null);
@@ -129,42 +178,9 @@ export class SettingsVault {
     }
   }
 
-  protected onLinkFallbackChange(vaultId: string, on: boolean): void {
-    const current = this.vault()?.linkFallbackVaults ?? [];
-    const without = current.filter((id) => id !== vaultId);
-    this.settings.patchVault({ linkFallbackVaults: on ? [...without, vaultId] : without });
-  }
-
-  // Untrimmed into the draft (as Daily notes' folder): normalizeAppConfig cleans it on save.
-  protected onTemplatesDirChange(dir: string): void {
-    this.settings.patchTemplates({ dir });
-  }
-
-  protected onPromptsDirChange(promptsDir: string): void {
-    this.settings.patchTemplates({ promptsDir });
-  }
-
-  protected onWatchChange(on: boolean): void {
-    this.settings.patchVault({ watch: on });
-  }
-
-  protected onUpdateLinksChange(mode: string): void {
-    if (UPDATE_LINKS_MODES.includes(mode as UpdateLinksMode)) {
-      this.settings.patchVault({ updateLinksOnRename: mode as UpdateLinksMode });
-    }
-  }
-
-  protected onHistoryEnabledChange(on: boolean): void {
-    const history = this.vault()?.history;
-    if (history) {
-      this.settings.patchVault({ history: { ...history, enabled: on } });
-    }
-  }
-
-  protected onHistoryDaysChange(raw: string): void {
-    const history = this.vault()?.history;
-    const days = Math.round(Number(raw));
-    if (history && Number.isFinite(days) && days >= 1) {
+  private keepDays(days: number): void {
+    const history = this.settings.draft()?.vault.history;
+    if (history && days >= 1) {
       this.settings.patchVault({ history: { ...history, keepDays: Math.min(365, days) } });
     }
   }

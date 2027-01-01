@@ -12,6 +12,7 @@ import { Icon } from '../../icons/icon';
 import { I18nPipe, I18nService } from '../../i18n';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
 import { SettingsPane } from '../settings-pane/settings-pane';
+import { linkFallbackRows } from './link-fallback-rows';
 import { WorkspacePluginCards } from './workspace-plugin-cards';
 import { WorkspaceAccess } from './workspace-access';
 import { WorkspaceForeign } from './workspace-foreign';
@@ -65,6 +66,7 @@ export class WorkspacePage {
   private readonly settings = inject(SettingsService);
   private readonly emoji = inject(EmojiPickerService);
   private readonly i18n = inject(I18nService);
+  private readonly t = this.i18n.facade.t;
   protected readonly colors = WORKSPACE_COLORS;
 
   /** Pia's access (req-814) as the workspace holds it. */
@@ -93,9 +95,11 @@ export class WorkspacePage {
     };
   });
 
-  /** The sources a link may fall back to (req-602, 4A): this workspace's folders on this device. */
-  protected readonly linkSources = computed(() => this.workspace().sources.filter((source) => source.exists));
-  protected readonly fallbacks = computed(() => this.settings.draft()?.vault.linkFallbackVaults ?? []);
+  /** A link may fall back to this workspace's folders on this device (req-602, 4A). */
+  protected readonly linkRows = computed(() => {
+    const folders = this.workspace().sources.filter((source) => source.exists).map(({ vaultId, name }) => ({ id: vaultId, name }));
+    return linkFallbackRows(folders, this.settings, this.t);
+  });
 
   protected colorOf(view: WorkspaceView): string {
     return view.color === '' ? DEFAULT_WORKSPACE_COLOR : view.color;
@@ -177,10 +181,5 @@ export class WorkspacePage {
     if (key !== null) {
       await this.setForeign({ key, on: true });
     }
-  }
-
-  protected onLinkFallbackChange(vaultId: string, on: boolean): void {
-    const without = this.fallbacks().filter((id) => id !== vaultId);
-    this.settings.patchVault({ linkFallbackVaults: on ? [...without, vaultId] : without });
   }
 }
