@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { NewWorkspaceRequest, WorkspaceFolderInfo } from '../../shared/ipc/workspace';
 import type { AbilityCall } from '../../shared/plugin-api';
 import { workspaceTool } from './workspace-tool';
+
+// The folders below are those of Windows, wherever this runs.
+vi.mock('node:path', async (load) => ({ default: (await load<typeof import('node:path')>()).win32 }));
 
 const HOME = 'C:\\Drey';
 const CALL = { signal: new AbortController().signal } as AbilityCall;
@@ -29,7 +32,7 @@ function toolOver({ there = [] as string[], held = '', enabled = true } = {}) {
   return { tool, made, lookedAt };
 }
 
-describe.runIf(process.platform === 'win32')('the card of a new workspace', () => {
+describe('the card of a new workspace', () => {
   it('says the folder that is made, and his click makes what the dialog makes, the repository cloned into it', async () => {
     const { tool, made, lookedAt } = toolOver();
     const args = { name: 'Training', repository: URL, about: 'The spring training.' };

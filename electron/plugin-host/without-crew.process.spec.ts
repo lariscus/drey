@@ -94,6 +94,7 @@ describe('Drey without Crew', () => {
       vaultManager: quiet({ listVaults: () => [], listAllVaults: () => [], listWorkspaces: () => [] }),
       managedVaults: quiet({ clearPlugin }),
       documentRoutes: quiet({ clearPlugin }),
+      dreyService: quiet({ register: () => quiet({}) }),
       getMainWindow: () => null, pluginsFor: () => ({}),
       limits: undefined,
       baseParts: undefined,
