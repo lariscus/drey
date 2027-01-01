@@ -1,0 +1,52 @@
+<!--
+  The reader of C#: Roslyn and the runtime of .NET as WebAssembly, compiled ahead of time; interpreted it takes four times as long.
+  `framework.zip` beside it has the reference assemblies of .NET, so that no SDK is needed where it runs.
+-->
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>csharp</AssemblyName>
+    <RootNamespace>CodeFacts</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Roslyn is not written for trimming; what the reader needs of it is compared in the specs. -->
+    <WarningsNotAsErrors>IL2104</WarningsNotAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <InvariantTimezone>true</InvariantTimezone>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <CompressionEnabled>false</CompressionEnabled>
+    <!-- 3 GB, as for the program around it (`code-facts-program.ts`): Node's own limit does not hold WebAssembly. -->
+    <EmccMaximumHeapSize>3221225472</EmccMaximumHeapSize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="[5.0.0]" />
+  </ItemGroup>
+
+  <Target Name="PackFramework" AfterTargets="Publish">
+    <PropertyGroup>
+      <PackFolder>$(MSBuildProjectDirectory)/obj/framework</PackFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <BasicReference Include="$(NetCoreTargetingPackRoot)/Microsoft.NETCore.App.Ref/$(BundledNETCoreAppPackageVersion)/ref/net10.0/*.dll" />
+      <WebReference Include="$(NetCoreTargetingPackRoot)/Microsoft.AspNetCore.App.Ref/$(BundledNETCoreAppPackageVersion)/ref/net10.0/*.dll" />
+    </ItemGroup>
+    <Error Condition="'@(BasicReference)' == '' or '@(WebReference)' == ''" Text="The reference assemblies of .NET $(BundledNETCoreAppPackageVersion) are not in $(NetCoreTargetingPackRoot)." />
+    <RemoveDir Directories="$(PackFolder)" />
+    <Copy SourceFiles="@(BasicReference)" DestinationFolder="$(PackFolder)/basic" />
+    <Copy SourceFiles="@(WebReference)" DestinationFolder="$(PackFolder)/web" />
+    <!-- The licences of .NET and of what it carries ship beside it. -->
+    <Copy SourceFiles="@(ResolvedRuntimePack->'%(PackageDirectory)/LICENSE.TXT');@(ResolvedRuntimePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" DestinationFolder="$(PublishDir)" />
+    <ZipDirectory SourceDirectory="$(PackFolder)" DestinationFile="$(PublishDir)framework.zip" Overwrite="true" />
+  </Target>
+</Project>

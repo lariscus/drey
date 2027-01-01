@@ -22,6 +22,8 @@ export interface ReadCommit {
   readonly at: string;
   /** What took part and could not be read in full. */
   readonly gaps: readonly string[];
+  /** The languages in which nobody looks for callbacks. */
+  readonly notSought: readonly string[];
   /** Code and choice files that lie in the folder in another state than this commit has them; null = git did not say. */
   readonly edited: readonly string[] | null;
 }

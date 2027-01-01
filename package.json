@@ -33,6 +33,7 @@
     "build:renderer": "ng build",
     "build:electron": "tsc -p electron/tsconfig.json && node scripts/bundle-preload.mjs && node scripts/bundle-service.mjs && node scripts/bundle-code-facts.mjs && node scripts/bundle-pdf-program.mjs && node scripts/bundle-office-program.mjs",
     "build:plugins": "node scripts/build-plugins.mjs",
+    "build:code-readers": "node scripts/build-code-readers.mjs",
     "build:packages": "node scripts/build-packages.mjs",
     "check:packages": "node scripts/check-packages.mjs",
     "build:dev-kit": "node scripts/build-dev-kit.mjs",

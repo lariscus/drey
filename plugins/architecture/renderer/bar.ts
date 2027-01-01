@@ -137,7 +137,7 @@ export class Bar {
     }
   }
 
-  private drawRead({ head }: ProjectState, { gaps, at, edited: known, commit: whole }: ReadCommit, isBehind: boolean): void {
+  private drawRead({ head }: ProjectState, { gaps, notSought, at, edited: known, commit: whole }: ReadCommit, isBehind: boolean): void {
     const { t } = this.api.i18n;
     const commit = whole.slice(0, 7);
     const edited = known ?? [];
@@ -158,6 +158,7 @@ export class Bar {
       ...(edited.length === 0 ? [] : [t('architecture.bar.edited_hint', { names: named(edited) })]),
       ...(here.length === 0 ? [] : [t('architecture.bar.gaps_here_hint', { names: named(here) })]),
       ...(gaps.length === 0 ? [] : [`${t('architecture.bar.gaps', { n: gaps.length })}. ${t('architecture.bar.gaps_hint', { names: named(gaps) })}`]),
+      ...(notSought.length === 0 ? [] : [t('architecture.bar.not_sought', { languages: notSought.join(', ') })]),
     ].join('\n');
   }
 

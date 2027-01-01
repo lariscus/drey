@@ -5,6 +5,7 @@ import { decisionChanges, formatChanges, gonePackages, newPackages } from './doc
 import { newEdges } from './edge-changes';
 import { own, type Ability, type ImportGap, type TreeFacts } from './facts';
 import { PartMap } from './part-map';
+import { isForeignFile } from './foreign-files';
 import { isExcludedCode, isProductFile, isTestFile, isUnreadCode } from './tree-files';
 
 /** A file under its old and its new name, as git saw it. */
@@ -64,7 +65,8 @@ function unreadOf(before: TreeFacts, after: TreeFacts, paths: readonly string[],
   const changed = new Set(changedFiles(before, after));
   const isTaken = takenTests(after);
   const { fresh, known } = importGaps(before, after);
-  const files = [...paths.filter((file) => isUnreadCode(file) || isTaken(file) || (isProductFile(file) && !changed.has(file))), ...after.gaps.files.filter((file) => changed.has(file))];
+  // Of Go and C# nobody looks at what a file can do (`gaps.notSought`), so none of it was read whole.
+  const files = [...paths.filter((file) => isUnreadCode(file) || isTaken(file) || isForeignFile(file) || (isProductFile(file) && !changed.has(file))), ...after.gaps.files.filter((file) => changed.has(file))];
   // Whoever uses a loader hands it what it loads: a gap of a file that did not change counts for those as well.
   const isNear = ({ file, computed }: ImportGap): boolean => changed.has(file) || (computed === true && [...changed].some((user) => own(after.edges, `${user}>${file}`) !== undefined));
   return { imports: fresh, known: known.filter(isNear), files: [...new Set(files)].sort(), names: [...new Set([...after.gaps.names, ...shapes])].sort() };

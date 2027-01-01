@@ -16,7 +16,7 @@ export function drawMember(acts: Acts, { picture }: Shown, block: Block, member:
   const section = (title: string, rows: readonly HTMLElement[]): readonly HTMLElement[] => (rows.length === 0 ? [] : [heading(title), ...rows]);
   return [
     titleOf(el('h2', 'is-code', memberName(member)), t(member.isHidden ? 'architecture.inside.private' : 'architecture.inside.public')),
-    el('div', 'function-row', placeLink(acts, { file: block.at!.file, line: member.line })),
+    el('div', 'function-row', placeLink(acts, { file: member.file ?? block.at!.file, line: member.line })),
     ...(member.says === '' ? [] : [el('p', '', member.says)]),
     ...(member.isMethod && !member.isHidden ? shapesOf(acts, member) : []),
     ...section(t('architecture.inside.calls'), [...own(Object.keys(member.calls)), ...across('to', outs)]),

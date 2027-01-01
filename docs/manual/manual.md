@@ -1620,7 +1620,7 @@ to the workspace as a folder of its own.
 Drey can show what a program does and how its parts work together, read from its
 code. Tick
 *Show the architecture of a project* under Settings → *Architecture*. A view *Architecture* then stands in the title bar and in the
-left rail. It needs a Git repository with TypeScript or JavaScript in the open
+left rail. It needs a Git repository with TypeScript, JavaScript, C# or Go in the open
 workspace.
 
 At the left, under *What it does*, stand the functions of the program, such as
@@ -1671,6 +1671,8 @@ that there are further ones.
   can be wrong there. The button beside it reads the code again.
 - **"Not read in full"** at the top means that something may be missing in this
   picture. All files with such a gap are listed below the functions at the left.
+  In C# and Go, Drey does not follow what an event or a function that is handed
+  over calls; hold the mouse over the commit to read which languages that concerns.
 
 **A planned change** is drawn into the picture of the function it touches. What
 is not built yet is hatched and dashed, what changes has a coloured frame, what
@@ -1691,8 +1693,8 @@ their neighbours instead.
 - ***Details*** beside *Page* shows the steps, or what you clicked.
 
 Drey reads the code when you open the view and the commit is a new one. For a
-large project this takes about ten seconds and a gigabyte of memory; the button
-at the top right stops it. The project itself is not changed.
+large project this takes about ten seconds and a gigabyte of memory, for a large
+one in C# up to a minute; the button at the top right stops it. The project itself is not changed.
 
 #### Say what your parts and components are
 

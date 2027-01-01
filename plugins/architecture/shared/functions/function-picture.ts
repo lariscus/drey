@@ -84,6 +84,8 @@ export interface Member {
   readonly isHidden: boolean;
   /** The types as they are written; empty for a hidden one. */
   readonly shape: string;
+  /** The file it lies in, where that is not the one of its component. */
+  readonly file?: string;
   readonly line: number;
   readonly lines: number;
   /** The first sentence of the comment above it. */

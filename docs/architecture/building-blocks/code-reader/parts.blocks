@@ -4,9 +4,12 @@ Drey / Code reader
   changeFactsOf: the facts as checkChange takes them
   --
   treeFacts [across] *2: a program of its own, reads one commit
+  withForeign [across]: adds the Go and the C# of it
   compareTrees [across]: what changed between two commits
   --
   DeclarationReader, UsageReader: exported names, who uses whom
   CallReader, StandIns, TypePairs: who calls which member, also through an interface
   ChannelReader: the channels between processes
-below: git: gives the files of a commit | TypeScript: ships beside the program
+  --
+  readGo, readCSharp: their compilers, as WebAssembly
+below: git: gives the files of a commit | TypeScript, go/types, Roslyn: ship beside the program

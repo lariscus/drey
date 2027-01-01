@@ -125,6 +125,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0233](09_architecture_decisions/0233-drey-offers-the-publishers-own-plugins-from-a-private-repository.md) | Drey offers the publisher's own plugins from a private repository | Proposed |
 | [0234](09_architecture_decisions/0234-from-the-phone-pia-adds-to-the-daily-note-and-reads-nothing.md) | From the phone Pia may add an entry to today's daily note, and nothing else of the notes | Proposed |
 | [0235](09_architecture_decisions/0235-drey-owns-the-skills-and-agents-read-the-version-in-use.md) | Drey owns the skills, and agents read the version in use | Proposed |
+| [0240](09_architecture_decisions/0240-go-and-csharp-are-read-by-their-own-compilers-as-webassembly.md) | Go and C# are read by their own compilers, as WebAssembly inside the locked-down program | Accepted |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

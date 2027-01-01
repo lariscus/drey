@@ -151,6 +151,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 
 - After text from others: no question when a folder is opened, no filter or model that judges the text, no "allow for this conversation", no end of the asking while the conversation lasts. What is asked: ADR-0152 and ADR-0225.
 - No planned architecture change as YAML or JSON, as a branch with changed pages, or as free text a model compares; no key in it that nothing checks, no list of its pages beside the page lines (ADR-0159).
+- C# and Go are not read by an indexer (`scip-*`: runs the project's build), by a parser without types (tree-sitter: guesses by name) or by a native program (stands outside Node's lock) (ADR-0240).
 
 ## Won't do (decided against, kept for the record)
 

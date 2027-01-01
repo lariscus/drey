@@ -1,4 +1,4 @@
-import type { TreeFacts } from '../../../../packages/code-facts/src/facts';
+import { keyOfPlace, type TreeFacts } from '../../../../packages/code-facts/src/facts';
 import type { CodeMap } from '../../shared/code-map';
 import { PLUGINS, type ChosenLane, type GroupChoice, type PictureChoice } from '../../shared/functions/choice';
 import { stepsOf, type Block, type Connection, type FunctionPicture, type Pair, type Place, type SideWay, type WayStep } from '../../shared/functions/function-picture';
@@ -109,7 +109,7 @@ function memberAt(facts: TreeFacts, key: string | undefined, member: string): Pl
   }
   const own = Object.entries(place.members ?? {}).find(([name]) => plain(name) === member);
   if (own !== undefined) {
-    return { file: fileIn(key), line: own[1].line };
+    return { file: own[1].file ?? fileIn(key), line: own[1].line };
   }
   const isThere = nameIn(key) === member || Object.keys(facts.declarations[key]!.members).some((name) => plain(name) === member);
   return isThere ? { file: fileIn(key), line: place.line } : null;
@@ -140,6 +140,6 @@ function leftOut(facts: TreeFacts, keys: ReadonlyMap<string, string>, steps: rea
   const members = new Set(steps.map(({ from, member }) => `${keys.get(from) ?? ''}.${member}`));
   const counts = Object.entries(facts.calls)
     .filter(([key]) => !inside.has(key) && facts.declarations[key]?.kind === 'class')
-    .map(([key, uses]) => ({ key, n: Object.values(uses).flat().filter((use) => use.how === 'call' && members.has(`${use.file}::${use.name}.${memberOf(use)}`)).length }));
+    .map(([key, uses]) => ({ key, n: Object.values(uses).flat().filter((use) => use.how === 'call' && members.has(`${keyOfPlace(use) ?? use.file}.${memberOf(use)}`)).length }));
   return counts.filter(({ n }) => n > 0).sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1)).map(({ key }) => nameIn(key));
 }

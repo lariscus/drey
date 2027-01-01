@@ -22,7 +22,7 @@ function mainSide(): { readonly requests: Requests; readonly end: (result: Readi
   };
   const requests = {
     projects: async () => [A, B],
-    state: async (root: string): Promise<ProjectState> => ({ head: 'c1', hasCode: true, files: 3, took: null, read: read.has(root) ? { commit: 'c1', at: '', gaps: [], edited: [] } : null }),
+    state: async (root: string): Promise<ProjectState> => ({ head: 'c1', hasCode: true, files: 3, took: null, read: read.has(root) ? { commit: 'c1', at: '', gaps: [], notSought: [], edited: [] } : null }),
     functions: async () => ({ system: null, wrong: [], groups: [{ file: 'g', name: 'g', wrong: [], rows: [row('broken', ['a fault']), row('save'), row('open')] }] }),
     read: (root: string) => (asked.push(root), new Promise<ReadingResult>((answer) => (running = { root, answer }))),
     stop: async () => end({ read: false, why: 'stopped' }),

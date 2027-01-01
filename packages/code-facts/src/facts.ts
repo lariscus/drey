@@ -1,7 +1,7 @@
 /** The facts of one source tree, as they are kept by commit. Plain data: it crosses a process and lies in a file. */
 
 /** Counts up with every change that makes kept facts unreadable or wrong. */
-export const FACTS_FORMAT = 12;
+export const FACTS_FORMAT = 13;
 
 /** What the program says of kept facts that do not read: they are to be made anew. */
 export const KEPT_FACTS_DAMAGED = 'the kept facts cannot be read';
@@ -36,6 +36,8 @@ export interface CodePlace {
   readonly member: string | null;
   /** Where `member` is null: the hidden member the line stands in, or for code of no exported name the function or class of its file. */
   readonly inside?: string;
+  /** The file `name` is declared in, where that is another one: a method in Go or a piece of a C# class can lie apart from its type. */
+  readonly home?: string;
 }
 
 /** A place that uses a member. */
@@ -58,6 +60,8 @@ export interface MemberUse extends CodePlace {
 
 /** Where a member of a class, or a helper of a function, is written. */
 export interface MemberPlace {
+  /** The file it lies in, where that is not the one of its class. */
+  readonly file?: string;
   readonly line: number;
   /** How many lines it has. */
   readonly lines: number;
@@ -183,7 +187,7 @@ export interface ImportGap {
 export interface ReadingGaps {
   /** One for each place, so that a second one of the same text counts. */
   readonly imports: readonly ImportGap[];
-  /** `<file>`: its text has mistakes the compiler works around. */
+  /** `<file>`: its text has mistakes the compiler works around, it is for another system than the one that is read, `#if` hides a part of it, or its reader did not get through. */
   readonly files: readonly string[];
   /** `<file>::<name>`: names whose shape could not be read. */
   readonly names: readonly string[];
@@ -194,11 +198,16 @@ export interface ReadingGaps {
   readonly calls: Readonly<Record<string, readonly CodePlace[]>>;
   /** `<file>::<name>`: classes with an HTML template, which may call any of their members. No template is read. */
   readonly templates: readonly string[];
+  /** By a language of the tree: the facts nobody looks for in it. That they say nothing of its files means nothing. */
+  readonly notSought: Readonly<Record<string, readonly NotSought[]>>;
 }
+
+/** Facts that only the reader of TypeScript gives. */
+export type NotSought = 'abilities' | 'channels' | 'hiddenCalls' | 'listening' | 'packages';
 
 export interface TreeFacts {
   readonly format: typeof FACTS_FORMAT;
-  /** The version of the TypeScript that read it. */
+  /** The version of the TypeScript that read its TypeScript and JavaScript. */
   readonly typescript: string;
   /** The product files, by the id of their content. */
   readonly files: Readonly<Record<string, string>>;
@@ -236,6 +245,9 @@ export interface TreeFacts {
 
 /** The entry of a record out of a project, whose names may be those of any object (`toString`). */
 export const own = <T>(record: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(record, key) ? record[key] : undefined);
+
+/** `<file>::<name>` of the exported name a place stands in; null = it stands in none. */
+export const keyOfPlace = ({ file, home, name }: Pick<CodePlace, 'file' | 'home' | 'name'>): string | null => (name === null ? null : `${home ?? file}::${name}`);
 
 /** The file of a key `<file>::<name>`, and the name. */
 export function splitKey(key: string): { readonly file: string; readonly name: string } {
