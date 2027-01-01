@@ -2084,8 +2084,9 @@ with hidden characters is not pasted there. The first time a program in a
 terminal wants to put something on the clipboard, Drey shows the text and asks;
 the answer holds until the shell ends. Programs can never read the clipboard.
 
-Hiding the panel or switching the workspace ends nothing. Closing a tab asks first
-if a program still runs.
+Hiding the panel or switching the workspace ends nothing. Closing a tab ends all that
+was started from it, and asks first if a program still runs. On Linux that includes what
+you started with `nohup` or `&`; what you start with `setsid` goes on.
 
 Your terminals go on when Drey crashes or is updated, with everything that runs in
 them. The next start shows them again in their tabs, with what they printed last.
@@ -2436,6 +2437,7 @@ to the model you chose, as if you had typed it.
 - On Windows, what runs in Drey Service, such as agents and terminals, goes on during the installation when the
   new version does not change the service. Otherwise agents pause and go on after it. If that is not
   possible at the moment, Drey says why and you choose: *Wait*, *Install anyway* or *Cancel*.
+  On Linux it always goes on.
 - **Skip this version** in the update message keeps it quiet until the next one.
 - The **portable** Windows file and the Linux **.deb** package do not update
   themselves; Drey opens the download page instead, and *Versions* is greyed. The installer version and

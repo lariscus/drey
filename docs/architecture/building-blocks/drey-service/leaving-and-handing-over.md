@@ -74,6 +74,8 @@ flowchart TD
 
 **A setup you start by hand** says the same to the service (`build/announce-update.ps1`). It does not know which service it brings. So one in its own folder always waits, and the new Drey has it hand over if it is another. One in Drey's folder is asked to hand over for up to a minute; if it still refuses, the installer ends it.
 
+**On Linux an update ends no program.** The service and what its parts started run from Drey's own files there and keep them: an AppImage stays mounted while a process it started runs, and a package puts each new file beside the old one. So the service always hears of the update and goes on, and nobody is asked. If it is another in the new Drey, that one has it hand over.
+
 [Updating Drey](../../capabilities/updating.md) shows the whole flow.
 
 ## The order of the end

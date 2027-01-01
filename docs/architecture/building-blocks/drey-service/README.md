@@ -92,7 +92,7 @@ A home from before this note belongs to the part that knows settings lying there
 
 ### `ServiceRuntime` and `RuntimeCleaning`: the service's own folder
 
-An installed Drey on Windows does not start the service from its own folder, because the installer of an update ends every program there and replaces the files. `ServiceRuntime`, in Drey, copies what the service needs into `runtime` in the home of the service, and the start uses the copies. A part that comes with Drey is copied too, with the native packages it names. `RuntimeCleaning`, in the service, removes the versions nobody uses any more. [What is written where](starting-and-finding.md#the-folder-the-service-runs-from) shows the folder. On Linux and in a checkout the service runs from Drey's files.
+An installed Drey on Windows does not start the service from its own folder, because the installer of an update ends every program there and replaces the files. `ServiceRuntime`, in Drey, copies what the service needs into `runtime` in the home of the service, and the start uses the copies. A part that comes with Drey is copied too, with the native packages it names. `RuntimeCleaning`, in the service, removes the versions nobody uses any more. [What is written where](starting-and-finding.md#the-folder-the-service-runs-from) shows the folder. On Linux, where an update ends no running program, and in a checkout the service runs from Drey's files.
 
 ### `WindowProcesses`: icon and window
 

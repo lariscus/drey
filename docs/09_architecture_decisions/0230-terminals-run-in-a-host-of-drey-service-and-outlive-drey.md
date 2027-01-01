@@ -98,7 +98,8 @@ Drey connects to the host directly.
 **Over an update**
 
 11. On Windows the host runs from the copies of Drey Service, and the service keeps them until it has ended (`keepFiles`). For
-    that a part of a plugin that Drey ships is copied as well, with the native packages it names.
+    that a part of a plugin that Drey ships is copied as well, with the native packages it names. On Linux no update ends a
+    running program or takes its files, so the host runs from Drey's files there.
 12. If the copies cannot be kept, or the service is off or does not come up in time, the terminals run in the host
     that Drey starts itself. A part whose copy failed stays out of the service for as long as that Drey runs. They end with Drey then, and the question at the quit is the plugin's own.
 
@@ -111,7 +112,10 @@ Drey connects to the host directly.
 - Drey can find a host from before the last update, so the messages between them carry a version. A change
   of that version breaks off the terminals that run: nobody connects to the old host any more, and it ends ten minutes later.
 - The service stays with Crew's agents too when Drey crashed while a terminal runs.
-- A window opened from a shell is ended with the terminal at a quit, as before. After a crash of the host itself nothing of this
-  helps: the shells are then lost, and the next start of Drey cleans up.
+- All that was started from a shell ends with its terminal, a window on Windows and a program behind `nohup` on Linux included,
+  and the questions count it. On Linux only what opened a session of its own and lost its parent (`setsid`) goes on: nothing
+  proves that it came from the shell.
+- After a crash of the host itself nothing of this helps: the shells are then lost. On Windows the next start of Drey cleans up,
+  on Linux they end with the host.
 - Another Drey of the same user with its own data folder uses the same host. Each ends its own terminals when it quits.
 - The terminal does not keep the start of the service with Windows: a part says so with `startsWithWindows`.

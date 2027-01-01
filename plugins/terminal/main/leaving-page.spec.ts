@@ -16,7 +16,7 @@ function harness(outlives = false) {
   const remembered: (readonly PlacedLayout[])[] = [];
   const front = { workspace: 'garden' as string | null };
   const kept = new KeptTerminals({ registry, host: { ack: () => undefined, resize: () => undefined }, runs: { isHeld: () => false, adopt: () => Promise.reject(new Error('none')) as never } });
-  const end = new SessionEnd({ registry, host: { kill: (id) => void ended.push(id) }, runs: { isLive: () => false, stop: async () => undefined } });
+  const end = new SessionEnd({ registry, host: { kill: (id) => void ended.push(id) }, runs: { isLive: () => false, stop: async () => undefined }, endTree: async () => undefined });
   const page = new LeavingPage({ registry, kept, end, unseen: (id) => registry.pidOf(id) === null, workspace: async () => front.workspace, outlives: () => outlives, remember: (layouts) => void remembered.push(layouts) });
   const back = (windowId: number, workspace: string): readonly string[] => kept.of(windowId, workspace, ['garden', 'studio']).sessions;
   return { page, end, ended, remembered, front, registry, kept, back };

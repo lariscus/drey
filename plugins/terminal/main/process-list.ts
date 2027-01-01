@@ -4,10 +4,11 @@ import type { ProcessInfo, ShellSweepPorts } from './leftover-shells';
 import type { LostShellPorts } from './lost-shells';
 import { endArgs, wasEnded } from './process-end';
 import { listArgs, type Listing } from './process-listing';
+import { createdAt, LinuxFamily, listProcesses } from './linux-processes';
 import { helperEnvironment } from './run-job/job-script';
 
 /**
- * The process facts the leftover proof needs (`leftover-shells.ts`), Windows only: a process's parent pid and
+ * The process facts the leftover proof needs (`leftover-shells.ts`), Windows only but for {@link familyOf}: a process's parent pid and
  * creation time (`process-listing.ts`), and the end of a listed process (`process-end.ts`). On Windows a process keeps its parent's pid after
  * that parent is gone, which is what lets "a child of the recorded host" be proven at all; elsewhere an orphan is
  * re-parented and the proof cannot be made, so every listing there is empty and nothing is ended.
@@ -69,10 +70,18 @@ export function childrenOf(parents: readonly number[], platform: NodeJS.Platform
 /** How long the listing before a question to the owner may take: he waits for it. */
 const ASK_TIMEOUT_MS = 10_000;
 
-/** These processes and their children; null when they could not be listed. Windows only. */
-export async function familyOf(parents: readonly number[]): Promise<ProcessInfo[] | null> {
-  const found = await list({ parents, also: 'themselves' }, ASK_TIMEOUT_MS);
+/** These shells and what ends with each, on Windows one level of it; null when they could not be listed. */
+export async function familyOf(shells: readonly number[], platform: NodeJS.Platform = process.platform): Promise<ProcessInfo[] | null> {
+  const found = platform === 'win32' ? await list({ parents: shells, also: 'themselves' }, ASK_TIMEOUT_MS) : linuxFamilies(shells);
   return found.length > 0 ? found : null;
+}
+
+/** What lost its parent ends with the shell all the same, so everything counts as the shell's own. */
+function linuxFamilies(shells: readonly number[]): ProcessInfo[] {
+  const all = listProcesses() ?? [];
+  return shells
+    .filter((shell) => all.some(({ pid }) => pid === shell))
+    .flatMap((shell) => new LinuxFamily(shell).among(all).map((one) => ({ pid: one.pid, parentPid: one.pid === shell ? one.parentPid : shell, name: one.name, createdAt: createdAt(one) })));
 }
 
 /**

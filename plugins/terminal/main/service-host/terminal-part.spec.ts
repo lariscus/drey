@@ -38,7 +38,7 @@ describe('the terminal part of Drey Service', () => {
   beforeEach(() => {
     folder = mkdtempSync(path.join(os.tmpdir(), 'drey-terminal-part-'));
     link = new Link();
-    record = { pid: process.pid, address: 'a', key: 'k', files: [] };
+    record = { pid: process.pid, address: path.join(folder, 'socket', 'pipe'), key: 'k', files: [] };
     ended = [];
   });
 

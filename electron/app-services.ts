@@ -570,7 +570,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     proposed: () => host.companion.layersProvider()?.proposed,
     log: (message) => consoleLog(message, 'warn'),
   });
-  // Only where an installer replaces the folder of a running Drey, and where it was tried: on Linux the service runs from Drey's files.
+  // Only the installer for Windows ends what runs from Drey's folder. On Linux a running program keeps its files: the old
+  // AppImage stays mounted while one runs from it, and a package puts new files beside the open ones.
   const installedOnWindows = app.isPackaged && process.platform === 'win32';
   const pluginsFolder = path.join(app.getPath('userData'), 'plugins');
   const extraPlugins = process.env['DREY_EXTRA_PLUGIN_DIR'] ?? '';
@@ -583,6 +584,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     newer: () => i18n.t('settings.service.newer'),
     nothing: () => i18n.t('settings.service.start_nothing'),
     packaged: app.isPackaged,
+    updateEndsNothing: app.isPackaged && process.platform === 'linux',
     installedIn: installedOnWindows ? path.dirname(process.execPath) : null,
     runtime: installedOnWindows ? { program: process.execPath, electronVersion: process.versions.electron, drey: app.getAppPath(), plugins: [pluginsFolder, ...(extraPlugins === '' ? [] : [extraPlugins])], ownPlugins: path.join(__dirname, '..', 'plugins') } : null,
     log: consoleLog,

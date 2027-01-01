@@ -11,8 +11,8 @@ export interface LostShellPorts {
 
 export interface LostShellsDeps {
   readonly platform: NodeJS.Platform;
-  /** Ends a process group (`killProcessTreeNow`), for the systems without a proof later. */
-  readonly endTreeNow: (pid: number) => void;
+  /** Ends a shell with what it started (`killProcessTree`), for the systems without a proof later. */
+  readonly endTree: (pid: number) => void;
   readonly ports: LostShellPorts;
   readonly now?: () => number;
 }
@@ -40,8 +40,8 @@ export function withDescendants(roots: readonly ProcessInfo[], processes: readon
  * On Windows they run on until Drey quits, so what the user started in one is not cut off by the crash. Then each one
  * is proven as the sweep at the next start proves it (parentage, creation time, program), and ended with what was
  * started from it, as every other shell at a quit. Each process is ended by its exact id, never by a walk through
- * parent ids alone. Elsewhere an orphan gets a new parent and nothing would prove it later, so its process group is
- * ended at the crash, while the pid is certain.
+ * parent ids alone. Elsewhere the crash closed their terminals and an orphan gets a new parent: nothing would prove
+ * it later, so each shell's family is ended at the crash, while the pid is certain.
  */
 export class LostShells {
   private readonly hosts = new Set<number>();
@@ -51,7 +51,7 @@ export class LostShells {
   lost(shells: readonly SpawnedShell[]): void {
     for (const { pid, hostPid } of shells) {
       if (this.deps.platform !== 'win32') {
-        this.deps.endTreeNow(pid);
+        this.deps.endTree(pid);
       } else if (hostPid !== undefined) {
         this.hosts.add(hostPid);
       }

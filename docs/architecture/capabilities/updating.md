@@ -99,7 +99,7 @@ sequenceDiagram
 
 **Cancel at the question about unsaved documents** and Drey stays open.
 
-**The service comes last.** It is asked after your documents and the plugins, so nothing is handed over for an update you cancel there. Then `UpdateHandover` keeps Drey from starting one. On Linux nothing ends the running service: it stays, and the new Drey asks it to hand over.
+**The service comes last.** It is asked after your documents and the plugins, so nothing is handed over for an update you cancel there. Then `UpdateHandover` keeps Drey from starting one. On Linux nothing ends the running service: it hears of the update and stays, and the new Drey asks it to hand over if it brings another one.
 
 **The installer is visible.** It is the same one that installed Drey, so Windows may warn that the publisher is unknown: the programs are not signed.
 

@@ -20,8 +20,8 @@ const LOOK_MS = 150;
 const [WAIT, ANYWAY, CANCEL] = [0, 1, 2];
 
 /**
- * What came of it: `gone`, no service runs from this installation; `stays`, it runs from its own folder, the update does
- * not change it, and it goes on; `other`, the one that runs is not this
+ * What came of it: `gone`, no service runs from this installation; `stays`, the update does not reach it or does not
+ * change it, and it goes on; `other`, the one that runs is not this
  * installation's and was left alone; `anyway`, the owner installs over a running one; `cancelled`, he does not install.
  */
 export type UpdateReadiness = 'gone' | 'stays' | 'other' | 'anyway' | 'cancelled';
@@ -42,6 +42,8 @@ export interface UpdateHandoverDeps {
   readonly home: ServiceHome;
   /** The folder whose programs the installer ends; null where it ends none (Linux, a development run). */
   readonly installedIn: string | null;
+  /** An update ends no program, and one that runs keeps its files: Linux. */
+  readonly endsNothing?: boolean;
   /** The service's own folder, which no installer touches. */
   readonly ownFolder: string;
   /** Whether the Drey that comes would go on with this service; `next`: the stamp of its service. */
@@ -72,7 +74,8 @@ export async function runsFromFolder(pid: number, folder: string, exec: ExecFn =
  * Makes Drey Service ready for an update, the one place that decides how. One that runs from its own folder and is the
  * same in the new Drey hears of the update and goes on: nothing it runs is interrupted. Any other hands its work over and
  * leaves first, because the installer ends every program of Drey's folder within seconds, or because the new Drey would
- * replace it anyway. The new Drey starts it again, and the work goes on there.
+ * replace it anyway. The new Drey starts it again, and the work goes on there. Where an update ends nothing, every service
+ * hears of it and goes on, and the new Drey replaces one that is another.
  */
 export class UpdateHandover {
   private holding = false;
@@ -95,12 +98,15 @@ export class UpdateHandover {
   async wouldStay(next: string | null): Promise<boolean> {
     const service = await this.deps.home.live();
     const runsFrom = this.deps.runsFrom ?? runsFromFolder;
-    return service !== null && (await runsFrom(service.pid, this.deps.ownFolder)) === true && this.deps.isSame(service, next);
+    return service !== null && (this.deps.endsNothing === true || (await runsFrom(service.pid, this.deps.ownFolder)) === true) && this.deps.isSame(service, next);
   }
 
   /** `next`: the stamp of the service in the release that is installed; null when the release does not say. */
   async makeReady(questions: UpdateQuestions, next: string | null = null): Promise<UpdateReadiness> {
     const folder = this.deps.installedIn;
+    if (this.deps.endsNothing === true) {
+      return this.announced();
+    }
     if (folder === null) {
       return 'other';
     }
@@ -116,6 +122,17 @@ export class UpdateHandover {
       void work.then((last) => this.goOn(last)).catch((error: unknown) => this.deps.log(`Drey Service was not started again: ${messageOf(error)}`, 'warn'));
     }
     return end;
+  }
+
+  /** The service waits for the new Drey, as after a crash of this one. */
+  private async announced(): Promise<UpdateReadiness> {
+    const service = await this.deps.home.live();
+    if (service === null) {
+      return 'gone';
+    }
+    const { ok, error } = await callService(service, '/update');
+    this.deps.log(ok ? 'Drey Service goes on over the update' : `Drey Service did not take in that an update comes: ${error}`, ok ? 'info' : 'warn');
+    return 'stays';
   }
 
   /** Waits for the service, and asks the owner once it refused or took its time. */

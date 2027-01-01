@@ -237,14 +237,6 @@ describe('CommandRuns (req-988)', () => {
     expect(h.host.order).toEqual(['shell-tree:88', 'pty:shell-1']);
   });
 
-  it('leaves the family to the hangup of the PTY where no tree end is given', async () => {
-    const h = harness();
-    h.registry.add('shell-1', 7, 'bash');
-    h.registry.started('shell-1', 88);
-    await new SessionEnd({ host: h.host, registry: h.registry, runs: h.runs }).end('shell-1');
-    expect(h.host.order).toEqual(['pty:shell-1']);
-  });
-
   it('ends a run whose window went while its shell was starting', async () => {
     const h = harness();
     let started: () => void = () => undefined;
