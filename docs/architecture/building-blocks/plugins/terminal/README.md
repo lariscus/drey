@@ -205,10 +205,11 @@ The plugin offers nothing to a model: no tool, no text for its context. Output g
 
 ## Risks and technical debt
 
-- On macOS and Linux nothing tells a busy shell from an idle one. A running program ends without a question, except commands of other plugins at quit.
+- On macOS, for which Drey is not shipped, nothing tells a busy shell from an idle one.
+- On Linux a program behind `nohup` or `disown` ends with its terminal, unlike in other terminals there. Drey asks before. `setsid` is the way to let one go on.
 - On Windows each busy check starts a helper process, every 1.5 seconds for each terminal while the panel can be seen. It sees only the terminal's console, so the dot stays away for a window opened from the shell. The questions look closer.
 - On Windows closing an idle terminal waits for PowerShell to list what its shell started, usually about a second.
-- After a crash of the PTY host, or a hard end of a Drey that runs the host itself, shells can live until the next start, and those with a running program longer. On macOS and Linux nothing looks for them.
+- After a crash of the PTY host, or a hard end of a Drey that runs the host itself, shells can live until the next start, and those with a running program longer. On Linux the shells end with the host, and only a program that does not listen to the hangup goes on.
 - Two Dreys of one user with separate data folders share the PTY host of one service. When one quits with nothing running and the other keeps the service, the idle shells of the first stay until its next start. They stand in the service window.
 - A change of the messages between Drey and the PTY host breaks off the terminals that run over that update.
 - At quit, ending the commands of other plugins may take six seconds, and five more for each one whose helper is missing or gone.

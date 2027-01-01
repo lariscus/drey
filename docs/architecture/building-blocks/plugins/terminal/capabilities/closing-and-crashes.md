@@ -77,15 +77,15 @@ sequenceDiagram
 
 *First your notes, then your programs. Nothing is ended before you have answered.*
 
-**The question** is the one of [Drey Service](../../../drey-service/leaving-and-handing-over.md#you-close-drey), together with what other parts have to say. It comes once, with the number of terminals something was started from that still runs (`RunningPrograms`). A terminal in which only the shell waits does not count. A program on the terminal's console counts, and on Windows also one with a window of its own, such as an editor started from the shell, because it ends too. The console does not know such a window, so Drey looks once at what the idle shells started, for all of them together. If that fails, or the whole count is not there after four seconds, they count: a question too many costs less than lost text. A terminal whose console cannot be asked does not count by its console. Commands of other plugins always count. What an ended command left running is named in the same question. The setting for the question on closing applies here as well. If it is off, terminals and running commands end without a question, but what ended commands left stays: nobody was asked, and nothing else would tell that it ends.
+**The question** is the one of [Drey Service](../../../drey-service/leaving-and-handing-over.md#you-close-drey), together with what other parts have to say. It comes once, with the number of terminals something was started from that still runs (`RunningPrograms`). A terminal in which only the shell waits does not count. A program that has the terminal counts, and so does one with a window of its own or in the background, such as an editor started from the shell, because it ends too. The terminal does not know such a program, so Drey looks once at what the idle shells started, for all of them together. If that fails, or the whole count is not there after four seconds, they count: a question too many costs less than lost text. A terminal whose console cannot be asked does not count by its console. Commands of other plugins always count. What an ended command left running is named in the same question. The setting for the question on closing applies here as well. If it is off, terminals and running commands end without a question, but what ended commands left stays: nobody was asked, and nothing else would tell that it ends.
 
 **Without the service's host** the plugin asks by itself, "Quit Drey and end the programs started from the terminal?", and Drey ends the commands, the PTY host and its shells, in this order.
 
 **The order matters.** A command may have opened a window of its own. This one does not hang on the terminal and would survive its end. So the whole family of processes is ended first, as long as the family can still be found. If Windows does not manage it, ten seconds at most when you close a terminal, the terminal ends anyway and the log says why.
 
-**On Windows such a Drey waits** until the shells are gone, five seconds at most. What it could not reach stays in the record, and the next start takes care of it. The step before, ending the commands of other plugins and what they left, has six seconds for all of them together, and five more for each command whose helper is missing or gone.
+**On Linux the family is more than parents and children** (`LinuxFamily`). A program that lost its parent, by `nohup` or `disown` for example, still is in the session the shell opened, and the number of a session is given to nobody else while one of it is left. So it is proven, counts in the question and ends with the terminal. What opened a session of its own and lost its parent, as with `setsid` or a program that runs as a service of the system, cannot be told from a stranger and goes on.
 
-**On macOS and Linux Drey does not wait.** The PTY host gets the message and ends its shells itself. It takes up to three seconds for that, but if Drey is gone earlier, the PTY host ends too.
+**Such a Drey waits** until the shells are gone, five seconds at most. On Windows what it could not reach stays in the record, and the next start takes care of it. The step before, ending the commands of other plugins and what they left, has six seconds for all of them together, and five more for each command whose helper is missing or gone.
 
 ## A terminal outlives Drey
 
@@ -116,7 +116,7 @@ sequenceDiagram
 
 **Who gets in:** the host listens on a named pipe with a random name, on Linux on a socket in a folder that only this user may enter. Only who says the key first is let in. A Drey gets the terminals of its own data folder and no others. There is no port and no way for the phone. A program with the rights of the user could read the key, but it could start a shell anyway.
 
-**Over an update** the host keeps its files, because on Windows it runs from the [copies of Drey Service](../../../drey-service/starting-and-finding.md#the-folder-the-service-runs-from). If they cannot be kept, no such host is used.
+**Over an update** the host keeps its files. On Windows it runs from the [copies of Drey Service](../../../drey-service/starting-and-finding.md#the-folder-the-service-runs-from); if they cannot be kept, no such host is used. On Linux a program that runs [keeps the files](../../../drey-service/leaving-and-handing-over.md#you-install-an-update) it was started from.
 
 **When the service ends for good,** by your answer at the quit, in its window or with *End terminals* in the menu of its icon, `TerminalPart` ends the host with everything started from the shells. If a new service cannot reach a host that still runs, it tries again every five seconds. If the service was killed, the host waits ten minutes for a service or a Drey. Then it ends its shells and itself, because nothing shows them any more.
 
@@ -184,7 +184,7 @@ stateDiagram-v2
 
 All sessions are reported as ended, so each pane shows its end and **Restart**. The first **Restart** starts a new PTY host. If that one crashes too, something is wrong, and the pane says that the terminal host stopped.
 
-The shells themselves may have survived. On Windows Drey does not end them at once. You may have a server in there, and it is not to blame. They are ended when Drey quits, after the same proof as below. The question before quitting does not count what runs in them, because nobody can ask their terminal any more. On macOS and Linux they could not be recognized later, so they are ended right away.
+The shells themselves may have survived. On Windows Drey does not end them at once. You may have a server in there, and it is not to blame. They are ended when Drey quits, after the same proof as below. The question before quitting does not count what runs in them, because nobody can ask their terminal any more. On Linux the system hangs up their terminals at the crash, and they could not be recognized later, so what is left of them is ended right away.
 
 ## The PTY host is gone with its Drey
 
@@ -214,7 +214,7 @@ flowchart TB
 
 If something in a record goes on running, the record is deleted after a week.
 
-On macOS and Linux there is no record and no sweep.
+On Linux there is no record and no sweep. When the PTY host is gone, the system hangs up its terminals, and the shells end by that. A program that does not listen to it, as behind `nohup`, goes on, as one in a shell that stays does on Windows.
 
 ## What is written where
 
@@ -231,6 +231,7 @@ On macOS and Linux there is no record and no sweep.
 | **Never end a process because of its number alone.** Go through `classifyLeftover`. | The number may belong to another program by now. | `leftover-shells.spec.ts`, `start-sweep.spec.ts`, `lost-shells.spec.ts` |
 | **Never read the record of a Drey that is running.** | A second Drey would end the shells you are working in. | `start-sweep.spec.ts` |
 | **End the commands and what they started before the PTY host.** | Their windows could not be found any more. | `command-runs.spec.ts` |
+| **On Linux end only what `LinuxFamily` finds.** | A process without a parent and outside the sessions of the shell may be anybody's. | `linux-end.spec.ts`, `host-core.process.spec.ts` |
 | **End what a command left only through an open handle.** | A number that was given out again belongs to somebody else. | `run-job.process.spec.ts` |
 | **A crash of the PTY host must reach every session.** | A pane would look alive and swallow your keys. | `pty-host-client.spec.ts` |
 | **A switch of the workspace ends nothing and loses no output.** | A build would die because you looked at another project. | `leaving-page.spec.ts`, `kept-terminals.spec.ts` |
@@ -243,7 +244,7 @@ On macOS and Linux there is no record and no sweep.
 
 ## Where a change goes
 
-**The question for running programs on macOS and Linux:** the PTY host answers whether a session is busy (`NodePtySpawner`). Today it always says no there. If it answers correctly, the question at closing and at quitting works without another change.
+**What counts as running:** `NodePtySpawner` says for the dot whether a program has the terminal, `familyOf` for the questions what would end with the shell. On macOS both know nothing yet: no dot, and a question for every terminal.
 
 **More evidence in the record:** add the field to `RecordedShell`, fill it in `InstanceShellRecord` and check it in `classifyLeftover`. An older record does not have it. It must then count as "not proven".
 

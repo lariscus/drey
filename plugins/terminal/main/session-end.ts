@@ -7,11 +7,10 @@ export interface SessionEndDeps {
   readonly registry: Pick<SessionRegistry, 'pidOf' | 'setEnding'>;
   readonly runs: Pick<CommandRuns, 'isLive' | 'stop'>;
   /**
-   * Ends a process and everything it started (`killProcessTree`), on Windows, where closing the console leaves a
-   * window opened from the shell running. Absent elsewhere: there the hangup of the PTY reaches the shell's jobs,
-   * and a killed shell could not pass it on.
+   * Ends a process and everything it started (`killProcessTree`): a closed terminal leaves running what does not hang on
+   * it, a window on Windows, a job of `sh` or one behind `nohup` on Linux.
    */
-  readonly endTree?: (pid: number) => Promise<void>;
+  readonly endTree: (pid: number) => Promise<void>;
 }
 
 /** Ends a session on the owner's word, with everything it started: the family of processes first, then its PTY. */
@@ -36,7 +35,7 @@ export class SessionEnd {
     const pid = this.deps.registry.pidOf(sessionId);
     try {
       if (pid !== null) {
-        await this.deps.endTree?.(pid);
+        await this.deps.endTree(pid);
       }
     } finally {
       this.deps.host.kill(sessionId);

@@ -58,6 +58,7 @@ export interface TerminalServiceDeps {
   readonly conptyBuild?: () => number | undefined;
   /** req-988: the command runs, asked first for a session's output and exit. */
   readonly runs?: {
+    isLive(sessionId: string): boolean;
     data(sessionId: string, chunk: string): boolean;
     exit(sessionId: string, exitCode: number): void;
   };
@@ -214,7 +215,8 @@ export class TerminalService {
     if (!this.live(payload.sessionId, ownerId)) {
       return { busy: false };
     }
-    return { busy: await this.deps.host.busy(payload.sessionId) };
+    // A command run is one while it lasts, also where its shell itself is the program.
+    return { busy: this.deps.runs?.isLive(payload.sessionId) === true || (await this.deps.host.busy(payload.sessionId)) };
   }
 
   hostData(sessionId: string, chunk: string): void {

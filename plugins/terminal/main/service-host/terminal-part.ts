@@ -4,7 +4,7 @@ import { TERMINALS } from './component-name';
 import type { HostLink } from './host-link';
 import { processAlive } from '../process-list';
 import { removeHostRecord, readHostRecord, type HostRecord } from './host-record';
-import type { StartedHost } from './host-starter';
+import { removeAddress, type StartedHost } from './host-starter';
 import type { ListedTerminal } from './wire';
 
 const END = 'end';
@@ -20,11 +20,8 @@ export interface TerminalPartDeps {
   readonly start: (folder: string, mayStay: (record: HostRecord) => Promise<string | null>) => Promise<StartedHost>;
   /** Connects to one that runs. */
   readonly meet: (record: HostRecord) => Promise<HostLink | null>;
-  /**
-   * Ends the process with all it started, on Windows, where a window opened from a shell does not hang on its console.
-   * Null elsewhere: there the host ends its shells, and each passes that on to its jobs.
-   */
-  readonly endTree: ((pid: number) => Promise<unknown>) | null;
+  /** Ends the process with all it started: not everything from a shell hangs on its terminal. */
+  readonly endTree: (pid: number) => Promise<unknown>;
   /** Whether an update replaces the files this service runs from. */
   readonly replaceable: boolean;
   readonly words: PartWords;
@@ -55,6 +52,7 @@ export class TerminalPart implements RunningServicePart {
       this.hold({ record, link });
       this.ctx.log(TERMINALS, `met the terminal host ${record.pid} again`);
     } else if (record !== null && !processAlive(record.pid)) {
+      removeAddress(record.address);
       await removeHostRecord(this.ctx.dataFolder);
     }
   }
@@ -166,6 +164,7 @@ export class TerminalPart implements RunningServicePart {
         this.host = null;
         this.terminals = [];
         this.ctx.log(TERMINALS, ordered ? 'the terminal host has ended' : 'the terminal host is gone', ordered ? 'info' : 'warn');
+        removeAddress(host.record.address); // one that was ended from outside leaves it
         void removeHostRecord(this.ctx.dataFolder).then(() => this.ctx.changed());
       }
     });
@@ -189,12 +188,11 @@ export class TerminalPart implements RunningServicePart {
       return;
     }
     const gone = new Promise<void>((resolve) => host.link.onClose(() => resolve()));
-    const { endTree } = this.deps;
-    if (endTree !== null && this.terminals.length > 0) {
+    if (this.terminals.length > 0) {
       const said = new Promise<void>((resolve) => (this.farewell = resolve));
       host.link.send({ type: 'farewell' });
       await within(said, FAREWELL_MS);
-      await endTree(host.record.pid);
+      await this.deps.endTree(host.record.pid);
     }
     host.link.send({ type: 'shutdown' }); // to one that is still there
     await within(gone, END_MS);

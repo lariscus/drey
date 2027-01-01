@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { meetHost, type HostLink } from './host-link';
@@ -21,7 +21,12 @@ function newAddress(): string {
 /** The folder of the socket goes with the host; on Windows there is none. */
 export function removeAddress(address: string): void {
   if (process.platform !== 'win32') {
-    rmSync(path.dirname(address), { recursive: true, force: true });
+    rmSync(address, { force: true });
+    try {
+      rmdirSync(path.dirname(address));
+    } catch {
+      // Gone already, or not empty and so not ours.
+    }
   }
 }
 

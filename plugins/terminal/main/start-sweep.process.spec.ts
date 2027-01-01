@@ -8,7 +8,7 @@ import type { RecordedShell } from './leftover-shells';
 import { LostShells } from './lost-shells';
 import { nodeAppSweepPorts, nodeLostShellPorts, processAlive } from './process-list';
 import { machineIdentity, sweepEarlierDreys } from './start-sweep';
-import { killProcessTreeNow } from './tree-kill';
+import { killProcessTree } from './tree-kill';
 
 /**
  * D-334 with real processes: a dummy "host" starts a dummy "shell" and is killed hard, as Electron's utility process
@@ -129,19 +129,18 @@ describe('the start sweep over real processes (D-334)', () => {
     expect(processAlive(childPid)).toBe(true);
   }, 60_000);
 
-  // Off Windows the shell's process group ends at the crash already; a program that left the group is not found.
-  it('by the quit of the same Drey ends the shell of a crashed host (on Windows with its program), and no other process', async () => {
+  it('by the quit of the same Drey ends the shell of a crashed host with its program, and no other process', async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-start-sweep-proc-'));
     const busy = await hostWithShell(true);
     const live = await hostWithShell();
     const childFile = path.join(dir, 'child.pid');
     await expect.poll(() => fs.existsSync(childFile) && fs.readFileSync(childFile, 'utf8') !== '', { timeout: 20_000 }).toBe(true);
     const childPid = Number(fs.readFileSync(childFile, 'utf8'));
-    const shells = new LostShells({ platform: process.platform, endTreeNow: killProcessTreeNow, ports: nodeLostShellPorts });
+    const shells = new LostShells({ platform: process.platform, endTree: (pid) => void killProcessTree(pid), ports: nodeLostShellPorts });
     await killHard(busy.host);
     shells.lost([{ sessionId: 'a', pid: busy.line.pid, hostPid: busy.line.hostPid, file: 'node.exe', requestedAt: busy.line.requestedAt!, hostStartedAt: busy.line.hostStartedAt }]);
     shells.endAll([busy.line, live.line], Date.now() + 30_000);
-    await expect.poll(() => processAlive(busy.line.pid) || (PROVABLE && processAlive(childPid)), { timeout: 10_000 }).toBe(false);
+    await expect.poll(() => processAlive(busy.line.pid) || processAlive(childPid), { timeout: 10_000 }).toBe(false);
     expect(processAlive(live.line.pid)).toBe(true);
   }, 60_000);
 
