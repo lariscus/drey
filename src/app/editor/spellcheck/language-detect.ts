@@ -8,14 +8,15 @@
  * that onto a dictionary the user actually has installed.
  *
  * Policy, deliberately conservative:
- * - Blocks below a word-count floor use the fallback language (the
- *   configured dictionary): a heading or a one-line list carries far too
- *   little signal for trigram statistics to be trustworthy.
- * - `franc`'s `und` (undetermined) falls back, too.
- * - A detected language with no installed dictionary falls back as well,
- *   so text in a language the user has no dictionary for stays checked
- *   against the configured one -- flagged, which is the pre-detection
- *   behaviour and what the owner asked the fallback to keep doing.
+ * - Blocks below a word-count floor are not judged by themselves: a
+ *   heading or a one-line list carries far too little signal for trigram
+ *   statistics to be trustworthy. Neither is `franc`'s `und`
+ *   (undetermined) or a language with no installed dictionary.
+ * - Such a block has the language most words of the document's judged
+ *   blocks are in. A document of short blocks only is judged as one text.
+ * - Where the document says nothing either, the fallback language (the
+ *   configured dictionary) is used, so text in a language the user has no
+ *   dictionary for is flagged.
  *
  * Everything here is pure and synchronous; the per-block verdict cache is
  * the caller's (the renderer `SpellcheckService`) concern and lives in
@@ -138,7 +139,7 @@ const ISO3_TO_ISO1: Readonly<Record<string, string>> = {
   zul: 'zu',
 };
 
-/** Blocks with fewer words than this go to the fallback language. */
+/** Blocks with fewer words than this are not judged by themselves. */
 const MIN_BLOCK_WORDS = 6;
 
 /** The detector's block cache clears once it holds this many entries. */
@@ -154,11 +155,11 @@ export interface DetectorOptions {
 
 export interface LanguageDetector {
   /**
-   * The dictionary id to check `block` with. Pure function of the block
-   * text plus the detector's options -- results are cached, so repeated
-   * checks of an unchanged paragraph pay one Map lookup.
+   * The dictionary id to check `block` with; `document` is the prose around
+   * it. What a block says by itself is cached, so repeated checks of an
+   * unchanged paragraph pay one Map lookup.
    */
-  languageFor(block: string): string;
+  languageFor(block: string, document?: string): string;
   /** Drops the block cache (config changed: language or dictionaries). */
   invalidate(): void;
 }
@@ -183,31 +184,55 @@ export function matchInstalled(
   return installed.find((id) => primarySubtag(id) === iso1) ?? null;
 }
 
+const wordCount = (text: string): number => text.match(/\p{L}+/gu)?.length ?? 0;
+
 export function createLanguageDetector(options: DetectorOptions): LanguageDetector {
-  const cache = new Map<string, string>();
-  return {
-    languageFor(block: string): string {
-      const cached = cache.get(block);
-      if (cached !== undefined) {
-        return cached;
-      }
-      let language = options.fallback();
-      const words = block.match(/\p{L}+/gu);
-      if (words !== null && words.length >= MIN_BLOCK_WORDS) {
-        const iso3 = franc(block);
-        const installed = matchInstalled(iso3, options.installed());
-        if (installed !== null) {
-          language = installed;
-        }
-      }
+  /** What a text says by itself; null: nothing certain. */
+  const cache = new Map<string, string | null>();
+  let around: { readonly document: string; readonly language: string | null } | null = null;
+
+  const judged = (text: string): string | null => {
+    let language = cache.get(text);
+    if (language === undefined) {
+      language = wordCount(text) < MIN_BLOCK_WORDS ? null : matchInstalled(franc(text), options.installed());
       if (cache.size >= CACHE_LIMIT) {
         cache.clear();
       }
-      cache.set(block, language);
-      return language;
+      cache.set(text, language);
+    }
+    return language;
+  };
+
+  /** The language more than half of the words in judged blocks are in; of a document without one, that of its whole text. */
+  const languageOf = (document: string): string | null => {
+    const words = new Map<string | null, number>();
+    let all = 0;
+    for (const { from, to } of paragraphRanges(document)) {
+      const block = document.slice(from, to);
+      const count = wordCount(block);
+      if (count >= MIN_BLOCK_WORDS) {
+        const language = judged(block);
+        words.set(language, (words.get(language) ?? 0) + count);
+        all += count;
+      }
+    }
+    return all === 0 ? judged(document) : ([...words].find(([, count]) => count > all / 2)?.[0] ?? null);
+  };
+
+  return {
+    languageFor(block: string, document = ''): string {
+      const own = judged(block);
+      if (own !== null) {
+        return own;
+      }
+      if (around?.document !== document) {
+        around = { document, language: languageOf(document) };
+      }
+      return around.language ?? options.fallback();
     },
     invalidate(): void {
       cache.clear();
+      around = null;
     },
   };
 }

@@ -180,6 +180,13 @@ describe('EditorService save conflicts', () => {
       expect(doc?.bufferContent).toBe('my edit');
     });
 
+    it('takes the name a plugin gives the changed file', async () => {
+      await service.openFile('a.md', 'v1');
+      window.dreyApi!.readVaultFile = () => Promise.resolve({ content: '# Seats', modifiedMs: 900, title: 'Seats' });
+      await service.reloadFromVaultChange('v1', ['a.md']);
+      expect(service.docFor(KEY)).toMatchObject({ name: 'Seats', bufferContent: '# Seats' });
+    });
+
     /** The next read of the file ends only after `during` has run. */
     function whileReading(during: () => void | Promise<void>): void {
       const read = window.dreyApi!.readVaultFile;

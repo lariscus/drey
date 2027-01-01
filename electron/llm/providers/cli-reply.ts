@@ -21,6 +21,8 @@ export interface CliEventSink {
   sessionRef(id: string): void;
   /** Token accounting, when the event carries it. */
   usage(usage: LlmUsage): void;
+  /** The context window of the model that answered. */
+  window(tokens: number): void;
   /** The answer ends early; `contextFull`: the context window ended it. */
   truncated(contextFull?: boolean): void;
   /** The event that ends an answer arrived. */
@@ -41,6 +43,7 @@ export class CliReply {
   private inPieces = false;
   private session: string | undefined;
   private counted: LlmUsage | undefined;
+  private windowTokens: number | undefined;
   private cut = false;
   private full = false;
   private over = false;
@@ -68,6 +71,7 @@ export class CliReply {
     setText: (text) => (this.text = text),
     sessionRef: (id) => (this.session = id),
     usage: (usage) => (this.counted = usage),
+    window: (tokens) => (this.windowTokens = tokens),
     truncated: (contextFull) => {
       this.cut = true;
       this.full ||= contextFull === true;
@@ -96,6 +100,7 @@ export class CliReply {
       ...(this.thinking.trim() !== '' ? { reasoning: this.thinking.trim() } : {}),
       ...(this.session !== undefined ? { sessionRef: this.session } : {}),
       ...(this.counted !== undefined ? { usage: this.counted } : {}),
+      ...(this.windowTokens !== undefined ? { contextWindow: this.windowTokens } : {}),
       ...(this.cut ? { truncated: true } : {}),
       ...(this.full ? { contextFull: true as const } : {}),
     };

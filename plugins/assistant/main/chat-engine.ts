@@ -22,10 +22,11 @@ import type {
   AssemblyManifest,
   ContextLayer,
   LlmUsage,
+  ProgramContext,
   TurnManifest,
 } from '../../../shared/llm';
 import { isUnasked } from '../../../shared/conversation';
-import { LearnedWindows, PICTURE_TOKENS, TOOL_RESULT_MAX_CHARS, againOf, calledToolsOf, capResult, manifestFor, manifestUsageOf, partialOf, windowExceeded } from '../../../shared/llm';
+import { LearnedWindows, PICTURE_TOKENS, TOOL_RESULT_MAX_CHARS, againOf, calledToolsOf, capResult, manifestFor, manifestUsageOf, partialOf, programContextOf, windowExceeded } from '../../../shared/llm';
 import { accessReach, CHANGING_TOOL_NAMES, nobodyToAsk, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
 import { connectionKey } from '../../../shared/config/connection-key';
 import { isLocalEndpoint } from '../../../shared/config/local-endpoint';
@@ -401,12 +402,13 @@ function toolRoomOf({ llm }: MainAppSettings, withTools: boolean): number {
 }
 
 /**
- * Whether the last answer came from a provider with sessions of its own. One that counted its tokens did not
- * (`turnUsageOf`): in a chat from before the session was cleared by such an answer, the session misses that turn.
+ * Whether the last answer came from a provider with sessions of its own. One that counted its tokens and
+ * named no window (`turnUsageOf`) did not: in a chat from before the session was cleared by such an answer, the session misses that turn.
  */
 function ownLastAnswer(turns: readonly ChatNoteTurn[]): boolean {
   const last = [...turns].reverse().find((turn) => turn.role === 'assistant' && turn.text !== '');
-  return last?.meta.usage === undefined && last?.meta.news === undefined; // a session knows nothing of what was said unasked since
+  const counted = last?.meta.usage;
+  return (counted === undefined || counted.contextWindow !== undefined) && last?.meta.news === undefined; // a session knows nothing of what was said unasked since
 }
 
 /**
@@ -510,7 +512,7 @@ function turnEffort(use: EffortUse | undefined, picked: string | null | undefine
 }
 
 /** The counters of a turn as the chat note keeps them; `undefined` when the provider reported none. */
-function turnUsageOf(usage: LlmChatResult['usage']): ChatTurnUsage | undefined {
+function turnUsageOf({ usage, contextWindow }: LlmChatResult): ChatTurnUsage | undefined {
   if (usage === undefined || (usage.inputTokens === undefined && usage.outputTokens === undefined)) {
     return undefined;
   }
@@ -520,6 +522,7 @@ function turnUsageOf(usage: LlmChatResult['usage']): ChatTurnUsage | undefined {
     ...(usage.cacheReadTokens !== undefined ? { cacheReadTokens: usage.cacheReadTokens } : {}),
     ...(usage.cacheCreationTokens !== undefined ? { cacheCreationTokens: usage.cacheCreationTokens } : {}),
     ...(usage.rounds !== undefined ? { rounds: usage.rounds } : {}),
+    ...(contextWindow !== undefined ? { contextWindow } : {}),
   };
 }
 
@@ -1284,9 +1287,9 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // 4 · One call (one full-replay retry when a resumed session went stale).
     const startedAt = Date.now();
     /** req-581: the turn's manifest — answered, failed or cancelled, once its prompt was built. */
-    const writeManifest = async (ended: Date, called: readonly string[], usage: LlmUsage | undefined): Promise<void> => {
+    const writeManifest = async (ended: Date, called: readonly string[], answer: LlmChatResult | undefined): Promise<void> => {
       // Written for a chat that was removed too: its cost counts.
-      await this.writeManifest(activeVaultId, chatPath, config, built, new Date(startedAt), ended, called, usage);
+      await this.writeManifest(activeVaultId, chatPath, config, built, new Date(startedAt), ended, called, { usage: answer?.usage, program: programContextOf(answer ?? {}, resumed ? view.turns.length : 0) });
       if (discarded && activeVaultId !== null) {
         await this.ports.discarded?.(chatPath, activeVaultId);
       }
@@ -1390,7 +1393,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     }
     if (result.text.trim() === '') {
       await dropAsked();
-      await writeManifest(new Date(), calledToolsOf(result.toolTrace), result.usage);
+      await writeManifest(new Date(), calledToolsOf(result.toolTrace), result);
       throw new Error('The model returned no message content.');
     }
 
@@ -1456,7 +1459,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       outcome,
     ).catch(async (error: unknown) => {
       await dropAsked();
-      await writeManifest(new Date(), calledToolsOf(result.toolTrace), result.usage);
+      await writeManifest(new Date(), calledToolsOf(result.toolTrace), result);
       throw error;
     });
     outcome = words.outcome;
@@ -1479,10 +1482,10 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(config.profile === undefined || this.isDefault(config.profile) ? {} : { profile: config.profile.name }),
         durationMs,
         ...clock.spans(),
-        // A provider with its own sessions (the Claude Code CLI) reports the counters of its own
-        // inner loop, per message and without its cache: not a turn's cost, so none is shown.
-        ...(!caps.sessions && turnUsageOf(result.usage) !== undefined
-          ? { usage: turnUsageOf(result.usage) }
+        // An agent program with its own sessions is counted where it says what one answer read and in which window:
+        // other counters may be those of its inner loop.
+        ...((!caps.sessions || result.contextWindow !== undefined) && turnUsageOf(result) !== undefined
+          ? { usage: turnUsageOf(result) }
           : {}),
         ...(result.truncated === true ? { truncated: true as const } : {}),
         ...(result.contextFull === true ? { contextFull: true as const } : {}),
@@ -1554,7 +1557,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     const lastChange = noteChanges().at(-1);
     const failedAfter = await afterWrite(
       [
-        ['manifest', () => writeManifest(endedAt, calledToolsOf(result.toolTrace), result.usage)],
+        ['manifest', () => writeManifest(endedAt, calledToolsOf(result.toolTrace), result)],
         // A turn whose tools changed the note persists the document as it stands afterwards as the turn's `edit`
         // entry (applied: true) — the next replay then shows the model its own result, as a confirmed proposal. A change
         // kept as a step or a record needs none: the calls say what it did, and the text before is with it.
@@ -1749,7 +1752,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     started: Date,
     ended: Date,
     called: readonly string[],
-    usage: LlmUsage | undefined,
+    { usage, program }: { readonly usage: LlmUsage | undefined; readonly program: ProgramContext | undefined },
   ): Promise<void> {
     if (built === undefined || this.ports.manifests === undefined || vaultId === null) {
       return;
@@ -1766,6 +1769,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         local: config.llm.local === true || isLocalEndpoint(config.llm.provider, config.llm.baseUrl, config.llm.model),
         contextWindow: this.windowOf(config),
         assembly: built.assembly,
+        ...(program === undefined ? {} : { program }),
         tools: { offered: built.offered, called },
         usage: manifestUsageOf(usage),
       }),

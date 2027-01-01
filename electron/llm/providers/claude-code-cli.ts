@@ -19,13 +19,21 @@
  *   Pia's harness writes): the program gets them on its input and needs no
  *   tool or file for them.
  */
-import { CONTEXT_FULL, flattenMessages, type ChatMessage, type LlmCapabilities, type LlmChatResult } from '../../../shared/llm';
+import { CONTEXT_FULL, anthropicCounters, flattenMessages, type ChatMessage, type LlmCapabilities, type LlmChatResult } from '../../../shared/llm';
 import type { AppConfig } from '../../../shared/app-config';
 import { modelOfCall } from '../call-target';
 import { LlmChatOptions } from '../llm-client';
 import { LlmError } from '../llm-errors';
 import { CliProviderBase, isValidCliToken } from './cli-base';
 import type { CliEventSink, CliLineHandler } from './cli-reply';
+
+/** What the program counted for one model. */
+interface ModelUsage {
+  inputTokens?: unknown;
+  cacheReadInputTokens?: unknown;
+  cacheCreationInputTokens?: unknown;
+  contextWindow?: unknown;
+}
 
 /** Loose shapes of the stream-json dialect; everything else is ignored. */
 interface StreamEvent {
@@ -43,9 +51,10 @@ interface StreamEvent {
   message?: {
     content?: Array<{ type?: unknown; text?: unknown; thinking?: unknown }>;
     stop_reason?: unknown;
-    usage?: { input_tokens?: unknown; output_tokens?: unknown };
+    usage?: unknown;
   };
-  usage?: { input_tokens?: unknown; output_tokens?: unknown };
+  usage?: unknown;
+  modelUsage?: Readonly<Record<string, ModelUsage | null>>;
 }
 
 /**
@@ -192,7 +201,7 @@ export class ClaudeCodeCliProvider extends CliProviderBase {
           sink.setText(text);
         }
         this.sinkEnd(event.message?.stop_reason, sink);
-        this.sinkUsage(event.message?.usage, sink);
+        this.sinkUsage(event.message, sink);
         break;
       }
       case 'result': {
@@ -207,7 +216,8 @@ export class ClaudeCodeCliProvider extends CliProviderBase {
           sink.sessionRef(event.session_id);
         }
         this.sinkEnd(event.stop_reason, sink);
-        this.sinkUsage(event.usage, sink);
+        this.sinkUsage(event, sink);
+        this.sinkWindow(event.modelUsage, sink);
         sink.ended();
         break;
       }
@@ -234,22 +244,26 @@ export class ClaudeCodeCliProvider extends CliProviderBase {
     }
   }
 
-  private sinkUsage(
-    usage: { input_tokens?: unknown; output_tokens?: unknown } | undefined,
-    sink: CliEventSink,
-  ): void {
-    if (!usage) {
-      return;
-    }
-    const out: { inputTokens?: number; outputTokens?: number } = {};
-    if (typeof usage.input_tokens === 'number') {
-      out.inputTokens = usage.input_tokens;
-    }
-    if (typeof usage.output_tokens === 'number') {
-      out.outputTokens = usage.output_tokens;
-    }
+  private sinkUsage(event: { usage?: unknown } | undefined, sink: CliEventSink): void {
+    const { input, output, cacheRead, cacheCreation } = anthropicCounters({ usage: event?.usage });
+    const out = {
+      ...(input === undefined ? {} : { inputTokens: input }),
+      ...(output === undefined ? {} : { outputTokens: output }),
+      ...(cacheRead === undefined ? {} : { cacheReadTokens: cacheRead }),
+      ...(cacheCreation === undefined ? {} : { cacheCreationTokens: cacheCreation }),
+    };
     if (Object.keys(out).length > 0) {
       sink.usage(out);
+    }
+  }
+
+  /** The window of the model that read the most: the program may ask a small one on the side. */
+  private sinkWindow(models: StreamEvent['modelUsage'], sink: CliEventSink): void {
+    const read = ({ inputTokens, cacheReadInputTokens, cacheCreationInputTokens }: ModelUsage): number =>
+      [inputTokens, cacheReadInputTokens, cacheCreationInputTokens].reduce<number>((sum, count) => sum + (typeof count === 'number' ? count : 0), 0);
+    const [main] = Object.values(models ?? {}).filter((entry) => entry !== null).sort((a, b) => read(b) - read(a));
+    if (typeof main?.contextWindow === 'number' && main.contextWindow > 0) {
+      sink.window(main.contextWindow);
     }
   }
 }

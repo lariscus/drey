@@ -170,8 +170,9 @@
  * 1.294: `TextMatchOptions.forms` finds other forms of a word; such a hit has `form`, its mark the kind `form`.
  * 1.295: `PluginManifest.manual` and `licenses`: the Help menu opens the manual a plugin brings, and Settings, *About* shows its licences.
  * 1.296 (ADR-0234): `vault.addDayEntry`: adds an entry at the end of today's daily note, as quick capture does.
+ * 1.297: `LlmChatResult.contextWindow`: the window an agent program names for the model that answered.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 296 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 297 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

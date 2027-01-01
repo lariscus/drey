@@ -108,6 +108,16 @@ describe('the Assistant on the Claude Code command line', () => {
     expect(provider().capabilities().imageAttachments).toBe(true);
   });
 
+  it('says what the answer read, its cache included, and the window of the model that answered', async () => {
+    const usage = { input_tokens: 4, cache_read_input_tokens: 60_000, cache_creation_input_tokens: 2_000, output_tokens: 300 };
+    const modelUsage = { small: { inputTokens: 900, contextWindow: 100_000 }, main: { inputTokens: 4, cacheReadInputTokens: 60_000, contextWindow: 200_000 } };
+    output.pieces = [`${JSON.stringify({ type: 'result', result: 'Hi.', usage, modelUsage })}\n`];
+    expect(await provider().chat([{ role: 'user', content: 'Hello' }])).toMatchObject({
+      usage: { inputTokens: 4, cacheReadTokens: 60_000, cacheCreationTokens: 2_000, outputTokens: 300 },
+      contextWindow: 200_000,
+    });
+  });
+
   it('says when the output limit cut the answer', async () => {
     output.pieces = ['{"type":"assistant","message":{"content":[{"type":"text","text":"Half"}],"stop_reason":"max_tokens"}}\n', '{"type":"result","result":"Half"}\n'];
     expect(await provider().chat([{ role: 'user', content: 'Hello' }])).toMatchObject({ text: 'Half', truncated: true });

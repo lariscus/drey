@@ -256,12 +256,33 @@ describe('SessionService', () => {
     await session.restore(); // nothing stored -- just arms persistence
     await session.flushNow();
     const stored = JSON.parse(localStorage.getItem('drey.session') ?? '{}') as SessionSnapshot;
-    expect(stored.tabs).toEqual([{ vaultId: null, path: '/store/t-1/ticket.md', kind: 'external', viewMode: 'view' }]);
+    expect(stored.tabs).toEqual([{ vaultId: null, path: '/store/t-1/ticket.md', kind: 'external', viewMode: 'view', name: 'T-0001 · Alpha' }]);
 
     await editor.closeTab('external:///store/t-1/ticket.md', { silent: true });
     localStorage.setItem('drey.session', JSON.stringify(stored));
     expect(await session.restore()).toBe(true);
     expect(editor.docFor('external:///store/t-1/ticket.md')).toMatchObject({ external: true, routed: true, name: 'T-0001 · Alpha', viewMode: 'view' });
+  });
+
+  it('keeps the name a plugin gave a note, also when the plugin cannot say it yet at the start', async () => {
+    const api = window.dreyApi as Partial<DreyApi>;
+    const KEY = `${VAULT_ID}::notes/a.md`;
+    api.readVaultFile = () => Promise.resolve({ content: '# Seat map', modifiedMs: 1, title: 'Seat map' });
+    await editor.openFile('notes/a.md', VAULT_ID);
+    await session.restore(); // nothing stored -- just arms persistence
+    await session.flushNow();
+    const stored = localStorage.getItem('drey.session')!;
+    const startAgain = async (): Promise<string | undefined> => {
+      await editor.closeTab(KEY, { silent: true });
+      localStorage.setItem('drey.session', stored);
+      await session.restore();
+      return editor.docFor(KEY)?.name;
+    };
+
+    api.readVaultFile = () => Promise.resolve({ content: '# Seat map', modifiedMs: 1 });
+    expect(await startAgain()).toBe('Seat map');
+    api.readVaultFile = () => Promise.resolve({ content: '# Seats', modifiedMs: 2, title: 'Seats' });
+    expect(await startAgain()).toBe('Seats');
   });
 
   it('brings every note back in the mode it was shown in, and leaves the mode of new notes alone', async () => {

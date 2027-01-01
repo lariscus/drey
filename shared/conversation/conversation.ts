@@ -16,6 +16,8 @@ export interface TurnUsage {
   cacheCreationTokens?: number;
   /** Requests the turn made (one per round of the tool loop). */
   rounds?: number;
+  /** The window of the model, where an agent program with a session of its own answered and named it. */
+  contextWindow?: number;
 }
 
 /** One conversation in a list: enough to name it, sort it and find the document it belongs to. */

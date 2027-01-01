@@ -137,6 +137,11 @@ export function baseName(relativePath: string): string {
   return parts[parts.length - 1] || relativePath;
 }
 
+/** The name of a document's file, which its tab has unless a plugin names the document. */
+export function fileNameOf({ path }: Pick<OpenDoc, 'path'>): string {
+  return baseName(path.replace(/\\/g, '/'));
+}
+
 /**
  * Whether `path` is a Markdown document (or a still-unnamed one). Only these
  * get Live Preview and the Markdown-only editor chrome; a `.cpp` / `.json` /

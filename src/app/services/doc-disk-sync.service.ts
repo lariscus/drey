@@ -139,7 +139,7 @@ export class DocDiskSyncService {
     }
     const follows = (doc: OpenDoc): boolean => always || !isDirty(doc);
     try {
-      const { content, modifiedMs, otherEncoding } = await this.readDisk(asked);
+      const { content, modifiedMs, title, otherEncoding } = await this.readDisk(asked);
       const doc = this.store.docFor(key);
       if (doc === null || (doc.modifiedMs !== asked.modifiedMs && modifiedMs < doc.modifiedMs)) {
         return; // Closed meanwhile, or saved meanwhile: what was read is older than what the tab holds.
@@ -159,6 +159,7 @@ export class DocDiskSyncService {
         this.captureHistory(doc, doc.savedContent, 'external');
       }
       this.store.patch(key, {
+        ...(title === undefined ? {} : { name: title }),
         savedContent: text,
         bufferContent: isDirty(doc) ? mergeTyped(doc.savedContent, text, doc.bufferContent) : text,
         eol,

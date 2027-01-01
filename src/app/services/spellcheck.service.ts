@@ -94,21 +94,21 @@ export class SpellcheckService {
         language: this.languageLabel(language ?? this.language()),
         personal: 'personal words',
       }),
-      blockLanguage: (block) => this.blockLanguage(block),
+      blockLanguage: (block, document) => this.blockLanguage(block, document),
     };
   }
 
   /**
    * The dictionary id for one paragraph: the detected language's
    * dictionary when auto-detect is on, otherwise the configured one.
-   * Detection and its cache are the detector's; the fallback inside it is
-   * the configured language.
+   * Detection and its cache are the detector's; `document` is the prose a
+   * short paragraph stands in, the last resort the configured language.
    */
-  blockLanguage(block: string): string {
+  blockLanguage(block: string, document: string): string {
     if (!this.autoDetect()) {
       return this.language();
     }
-    return this.detector.languageFor(block);
+    return this.detector.languageFor(block, document);
   }
 
   /**

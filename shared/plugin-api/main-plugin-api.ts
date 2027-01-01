@@ -1276,7 +1276,7 @@ export interface MainPluginContext {
      * disabled (ADR-0014: no timeout — cancel via the renderer's
      * `llm.cancelTask(taskId)`). Returns the result shape so a provider's
      * session handle / usage / tool trace can flow through; the text is
-     * `.text`.
+     * `.text`. SDK 1.297: `.contextWindow` where an agent program names the window of its model.
      */
     chat(messages: readonly ChatMessage[], options?: MainChatOptions): Promise<LlmChatResult>;
     /**

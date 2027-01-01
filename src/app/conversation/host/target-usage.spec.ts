@@ -171,8 +171,8 @@ describe('the card of an answer', () => {
       'Context',
       'Identity4,610',
       'Saved context1,380',
-      'Chat1,840 · 12 turns',
-      '6 older exchanges left out',
+      'Chat1,840 · 12 messages',
+      '6 older messages left out',
       'This turn1,310',
       'Window9,140 of 15,360 tokens',
       'Tools',
@@ -183,7 +183,7 @@ describe('the card of an answer', () => {
     expect([...bar.children].map((segment) => segment.className)).toEqual(['usage-seg s1', 'usage-seg s2', 'usage-seg s3', 'usage-seg s4']);
     expect(bar.children[0]!.getAttribute('style')).toBe('width: 30.01%;');
     expect(record.querySelector('.usage-value.quiet')?.textContent).toBe('9,140 of 15,360 tokens');
-    expect(record.querySelector('.usage-value.drop')?.textContent).toBe('6 older exchanges left out');
+    expect(record.querySelector('.usage-value.drop')?.textContent).toBe('6 older messages left out');
     expect(record.querySelector('.usage-swatch.s1')).not.toBeNull();
   });
 
@@ -222,7 +222,7 @@ describe('the card of an answer', () => {
     expect(markdown.split('\n').slice(0, 5)).toEqual(['### Turn', '', '- Model: claude-sonnet-5-5', '- Input tokens: 9,140', '- Output tokens: 212']);
     expect(markdown).toContain('- Cost: $0.004');
     expect(markdown).toContain('### Context\n\n- Identity: 4,610\n');
-    expect(markdown).toContain('\n- 6 older exchanges left out\n');
+    expect(markdown).toContain('\n- 6 older messages left out\n');
     expect(markdown).toContain('- Window: 9,140 of 15,360 tokens');
     expect(markdown.endsWith('### Tools\n\n- Called: ticket_read, vault_search\n- Offered: 6\n')).toBe(true);
 

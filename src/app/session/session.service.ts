@@ -12,7 +12,7 @@ import { SESSION_KEY, WorkspaceService, backupsNamedIn, copiesNamedOutside } fro
 import { ipcErrorMessage } from '../../../shared/ipc-error';
 import { externalDocKey } from '../../../shared/external-open';
 import { i18n } from '../../../shared/i18n';
-import { type OpenDoc, baseName, holdsUnsavedText, isDirty } from '../services/open-doc';
+import { type OpenDoc, baseName, fileNameOf, holdsUnsavedText, isDirty } from '../services/open-doc';
 import { DebouncedTask } from '../services/debounced-task';
 import { InputHold } from './input-hold';
 import { keptMeta, keptOver } from './kept-text';
@@ -424,6 +424,9 @@ export class SessionService {
     if (typeof opened === 'string' && tab.viewMode !== undefined) {
       this.editor.restoreViewMode(tab.viewMode, opened);
     }
+    if (typeof opened === 'string' && tab.name !== undefined) {
+      this.editor.restoreName(tab.name, opened);
+    }
     return opened;
   }
 
@@ -557,6 +560,7 @@ export class SessionService {
     const tabs: SessionTab[] = [];
     for (const key of keys) {
       const doc = this.editor.docFor(key);
+      const named = doc !== null && doc.name !== fileNameOf(doc) ? { name: doc.name } : {};
       // An external (out-of-vault) tab without unsaved text is not restored:
       // main's read allowlist only lives for one run, and the OS association
       // reopens it on demand (ADR-0054) -- unless a plugin's route claims the
@@ -566,7 +570,7 @@ export class SessionService {
         const backupId = this.backupIdOf(doc);
         if (doc.routed === true || backupId !== undefined) {
           const unsaved = backupId === undefined ? {} : { backupId };
-          tabs.push({ vaultId: null, path: doc.path, kind: 'external', viewMode: doc.viewMode, ...unsaved });
+          tabs.push({ vaultId: null, path: doc.path, kind: 'external', viewMode: doc.viewMode, ...unsaved, ...named });
         }
         continue;
       }
@@ -602,6 +606,7 @@ export class SessionService {
           backupId: this.backupIdOf(doc),
           ...draft,
           ...pin,
+          ...named,
         });
       }
     }
