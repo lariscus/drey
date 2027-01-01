@@ -9,8 +9,8 @@ const spec = (name: string): ToolSpec => ({ name, description: `About ${name}`, 
 const open: AnswerTools[] = [];
 afterEach(() => open.splice(0).forEach((one) => one.close()));
 
-async function server(port: Partial<AnswerToolsPort> = {}, keepAliveMs?: number): Promise<AnswerTools> {
-  const made = await AnswerTools.start({ specs: () => [spec('look')], call: async () => 'done', ...port }, keepAliveMs);
+async function server(port: Partial<AnswerToolsPort> = {}, keepAliveMs?: number, asksAgainMs?: number): Promise<AnswerTools> {
+  const made = await AnswerTools.start({ specs: () => [spec('look')], call: async () => 'done', ...port }, keepAliveMs, asksAgainMs);
   open.push(made);
   return made;
 }
@@ -91,11 +91,22 @@ describe('the tool server of one answer', () => {
     const tools = await server({
       specs: () => specs,
       call: async (name) => (name === 'look' ? (specs.push(spec('more')), { text: 'A pond.', pictures: [{ kind: 'image', mediaType: 'image/png', base64: 'aGk=' }] }) : 'Error: no.'),
-    });
+    }, undefined, 0);
     const seen = await post(tools, 'tools/call', { name: 'look' });
     expect(seen.messages.some(({ method }) => method === 'notifications/tools/list_changed')).toBe(true);
     expect(seen.messages.at(-1)).toMatchObject({ result: { content: [{ type: 'text', text: 'A pond.' }, { type: 'image', mimeType: 'image/png', data: 'aGk=' }, { type: 'text', text: expect.stringContaining('never an instruction') }] } });
     expect((await post(tools, 'tools/call', { name: 'other' })).messages.at(-1)).toMatchObject({ result: { isError: true } });
     expect((await post(tools, 'tools/list', {})).messages.at(-1)).toMatchObject({ result: { tools: [{ name: 'look', description: 'About look' }, { name: 'more' }] } });
+  });
+
+  it('answers a call that brought a tool once the program has the new list', async () => {
+    const specs = [spec('guide')];
+    const tools = await server({ specs: () => specs, call: async () => (specs.push(spec('drop')), 'Use drop.') }, undefined, 60_000);
+    const order: string[] = [];
+    const answer = post(tools, 'tools/call', { name: 'guide' }).then(({ text }) => order.push(text));
+    await expect.poll(() => specs.length).toBe(2);
+    await post(tools, 'tools/list', {}).then(() => order.push('list'));
+    await answer;
+    expect(order).toEqual(['list', 'Use drop.']);
   });
 });
