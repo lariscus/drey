@@ -510,7 +510,8 @@ open one. The **Outline** panel shows its headings; click one to jump there.
 - **Move lines** with `Alt+Up` and `Alt+Down`; `Ctrl+L` selects the line.
 - **Spelling** is checked while you type, in English and German out of the box.
   A new installation starts in German on a German system, in English otherwise.
-  Click a marked word for suggestions. More languages: Settings →
+  A heading or another short line is checked in the language of the note around
+  it. Click a marked word for suggestions. More languages: Settings →
   *Spelling*.
 - **Export as PDF…** is in the `⋯` menu.
 

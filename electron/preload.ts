@@ -112,6 +112,7 @@ import {
 } from '../shared/ipc-api';
 import type { OwnVersionsView } from '../shared/own-versions';
 import type { AppliedOps, SidecarOp } from '../shared/review';
+import { pushChannel } from './push-channel';
 
 /**
  * The only thing the renderer ever gets: this typed object. No
@@ -320,12 +321,7 @@ const dreyApi: DreyApi = {
     ipcRenderer.on(IPC_CHANNELS.llmDebugEntry, wrapped);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.llmDebugEntry, wrapped);
   },
-  onLlmCapabilitiesChanged: (listener: (capabilities: LlmCapabilities) => void): (() => void) => {
-    // Same rule as onLlmDebugEntry: payload only (ADR-0001).
-    const wrapped = (_event: IpcRendererEvent, caps: LlmCapabilities): void => listener(caps);
-    ipcRenderer.on(IPC_CHANNELS.llmCapabilitiesChanged, wrapped);
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.llmCapabilitiesChanged, wrapped);
-  },
+  onLlmCapabilitiesChanged: pushChannel<LlmCapabilities>(ipcRenderer, IPC_CHANNELS.llmCapabilitiesChanged),
   cancelLlmTask: (taskId: string): Promise<boolean> =>
     ipcRenderer.invoke(IPC_CHANNELS.llmCancel, taskId),
   checkSpelling: (words: string[], language?: string): Promise<SpellCheckResult> =>
@@ -345,11 +341,7 @@ const dreyApi: DreyApi = {
   openServiceLogs: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.serviceLogs),
   budgets: (): Promise<BudgetsView> => ipcRenderer.invoke(IPC_CHANNELS.budgetList),
   setBudget: (change: BudgetChange): Promise<BudgetsView> => ipcRenderer.invoke(IPC_CHANNELS.budgetSet, change),
-  onBudgetsChanged: (listener: () => void): (() => void) => {
-    const wrapped = (): void => listener();
-    ipcRenderer.on(IPC_CHANNELS.budgetChanged, wrapped);
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.budgetChanged, wrapped);
-  },
+  onBudgetsChanged: pushChannel<void>(ipcRenderer, IPC_CHANNELS.budgetChanged),
   renderPlantUml: (requestId: string, source: string): Promise<PlantUmlRender> =>
     ipcRenderer.invoke(IPC_CHANNELS.plantumlRender, requestId, source),
   cancelPlantUml: (requestId: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.plantumlCancel, requestId),
@@ -495,12 +487,7 @@ const dreyApi: DreyApi = {
   },
   replyOpenDocs: (id: number, reply: OpenDocsReply): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.openDocsReply, id, reply),
-  onVaultChanged: (listener: (push: VaultChangedPush) => void): (() => void) => {
-    // Forward only the payload, never the IpcRendererEvent (ADR-0001).
-    const wrapped = (_event: IpcRendererEvent, push: VaultChangedPush): void => listener(push);
-    ipcRenderer.on(IPC_CHANNELS.vaultChanged, wrapped);
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.vaultChanged, wrapped);
-  },
+  onVaultChanged: pushChannel<VaultChangedPush>(ipcRenderer, IPC_CHANNELS.vaultChanged),
   refreshVault: (force?: boolean): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.vaultRefresh, force === true),
   // Local note history (ADR-0060).
   listNoteHistory: (relativePath: string, vaultId?: string): Promise<NoteHistoryEntry[]> =>

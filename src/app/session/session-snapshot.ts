@@ -26,7 +26,7 @@ export type SessionTab =
  * A file outside every vault, `path` absolute: one a plugin's document route claims (D-328: a ticket of a store
  * checkout), which main reads in any run, or one with unsaved text (`backupId`), whose path main keeps beside the text.
  */
-export type ExternalTab = { vaultId: null; path: string; kind: 'external'; viewMode?: EditorViewMode; backupId?: string };
+export type ExternalTab = { vaultId: null; path: string; kind: 'external'; viewMode?: EditorViewMode; backupId?: string; name?: string };
 
 /** A text tab; with unsaved text (`backupId`) it is kept for the next start when it cannot come back at this one. */
 export type TextTab = {
@@ -39,6 +39,8 @@ export type TextTab = {
   backupId?: string;
   pinned?: boolean;
   dirty?: boolean;
+  /** What a plugin called the document, where that is not its file name: at the start the plugin may not know it yet. */
+  name?: string;
 };
 
 export interface SessionSnapshot {

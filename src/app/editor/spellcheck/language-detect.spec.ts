@@ -83,18 +83,8 @@ describe('createLanguageDetector', () => {
   function makeDetector(
     installed: string[],
     fallback = 'de',
-  ): LanguageDetector & { fallbackCalls(): number } {
-    let calls = 0;
-    return {
-      ...createLanguageDetector({
-        fallback: () => {
-          calls++;
-          return fallback;
-        },
-        installed: () => installed,
-      }),
-      fallbackCalls: () => calls,
-    };
+  ): LanguageDetector {
+    return createLanguageDetector({ fallback: () => fallback, installed: () => installed });
   }
 
   it('maps paragraphs onto the dictionary of their detected language', () => {
@@ -126,21 +116,33 @@ describe('createLanguageDetector', () => {
     ).toBe('de');
   });
 
-  it('caches verdicts per block text', () => {
-    const detector = makeDetector(['de']);
-    const block = 'Dies ist ein Satz mit genug Worten fuer die Erkennung, ganz sicher.';
-    expect(detector.languageFor(block)).toBe('de');
-    expect(detector.fallbackCalls()).toBe(1); // served from the cache now
-    expect(detector.languageFor(block)).toBe('de');
-    expect(detector.fallbackCalls()).toBe(1);
+  const english = 'Yesterday we reviewed the quarterly results and discussed the roadmap for next year.';
+  const german = 'Gestern habe ich den Arbeitsvertrag im Krankenhaus unterschrieben und danach mit allen besprochen.';
+
+  it('gives a short block the language of the document it stands in', () => {
+    const detector = makeDetector(['de', 'en']);
+    expect(detector.languageFor('# Seat map', `# Seat map\n\n${english}`)).toBe('en');
+    expect(detector.languageFor('# Sitzplan', `# Sitzplan\n\n${german}\n\n${german}\n\n${english}`)).toBe('de');
   });
 
-  it('invalidates the cache when the config changes', () => {
-    const detector = makeDetector(['de']);
-    const block = 'Dies ist ein Satz mit genug Worten fuer die Erkennung, ganz sicher.';
-    detector.languageFor(block);
+  it('judges a document of short blocks as one text', () => {
+    const detector = makeDetector(['de', 'en']);
+    expect(detector.languageFor('What is left', 'What is left\n\nThe tickets for the train\n\nA picture from every seat\n\nWhere we should eat')).toBe('en');
+  });
+
+  it('uses the fallback where no language has most of the document, or one without a dictionary', () => {
+    const detector = makeDetector(['de', 'en'], 'en');
+    const spanish = 'Ayer firmamos el contrato de trabajo en el hospital cerca de la estacion y luego comimos juntos en casa.';
+    expect(detector.languageFor('Titulo', `Titulo\n\n${spanish}`)).toBe('en');
+    expect(detector.languageFor('Status', 'Status')).toBe('en');
+  });
+
+  it('judges anew when the dictionaries change', () => {
+    const installed = ['de'];
+    const detector = makeDetector(installed);
+    expect(detector.languageFor('Seat map', english)).toBe('de');
+    installed.push('en');
     detector.invalidate();
-    detector.languageFor(block);
-    expect(detector.fallbackCalls()).toBe(2);
+    expect(detector.languageFor('Seat map', english)).toBe('en');
   });
 });
