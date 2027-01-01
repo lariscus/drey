@@ -7,6 +7,10 @@
  * {@link KEEP_ALIVE_MS} that the call still runs. The other half is the program's own limit, which the plugin sets
  * (`ModelTools.callTimeoutMs`).
  *
+ * A tool can come with the answer of a call, such as a guide's. Claude Code then asks for the list, but starts its next
+ * step as soon as the answer is there, without the new tool (2.1.346: it has to have the list a few milliseconds before). So
+ * the answer waits until the program has the list.
+ *
  * A program that gives up closes the connection of the call, or sends `notifications/cancelled` and leaves it open. Then
  * the call's signal aborts: the question to the owner goes, and nothing he presses afterwards does anything.
  */
@@ -20,6 +24,10 @@ import { isLocalHost, isLocalOrigin } from '../../shared/loopback-request';
 import { keySent, newAccessKey } from '../mcp';
 
 export const KEEP_ALIVE_MS = 20_000;
+/** For a program that never asks for the list again: then the answer goes without it. */
+const ASKS_AGAIN_MS = 2_000;
+/** What a program gets to take the list in; 10 were enough on an idle computer. */
+const TAKES_IN_MS = 250;
 
 const PATH = '/mcp';
 
@@ -42,18 +50,21 @@ export class AnswerTools {
   readonly key = newAccessKey();
   private portNumber = 0;
   private readonly open = new Set<OpenRequest>();
+  /** The calls that wait until the program has the new list. */
+  private readonly untilListed = new Set<() => void>();
   private readonly server = http.createServer((req, res) => void this.take(req, res));
 
   private constructor(
     private readonly port: AnswerToolsPort,
     private readonly keepAliveMs: number,
+    private readonly asksAgainMs: number,
   ) {
     // Node ends a request that takes longer than five minutes to arrive; the answers here have no limit.
     this.server.requestTimeout = 0;
   }
 
-  static async start(port: AnswerToolsPort, keepAliveMs = KEEP_ALIVE_MS): Promise<AnswerTools> {
-    const tools = new AnswerTools(port, keepAliveMs);
+  static async start(port: AnswerToolsPort, keepAliveMs = KEEP_ALIVE_MS, asksAgainMs = ASKS_AGAIN_MS): Promise<AnswerTools> {
+    const tools = new AnswerTools(port, keepAliveMs, asksAgainMs);
     await new Promise<void>((resolve, reject) => {
       tools.server.once('error', reject);
       tools.server.listen(0, '127.0.0.1', resolve);
@@ -121,7 +132,11 @@ export class AnswerTools {
 
   private serverOf({ res, gone, calls }: OpenRequest): Server {
     const mcp = new Server({ name: 'drey', version: '1' }, { capabilities: { tools: { listChanged: true } } });
-    mcp.setRequestHandler(ListToolsRequestSchema, () => ({ tools: this.port.specs().map(({ name, description, parameters }) => ({ name, description, inputSchema: { ...parameters } })) }));
+    mcp.setRequestHandler(ListToolsRequestSchema, () => {
+      const waiting = [...this.untilListed];
+      res.once('close', () => setTimeout(() => waiting.forEach((go) => go()), TAKES_IN_MS));
+      return { tools: this.port.specs().map(({ name, description, parameters }) => ({ name, description, inputSchema: { ...parameters } })) };
+    });
     mcp.setNotificationHandler(CancelledNotificationSchema, ({ params }) => this.givenUp(params.requestId));
     mcp.setRequestHandler(CallToolRequestSchema, async ({ params }, { requestId, sendNotification }) => {
       calls.add(requestId);
@@ -130,7 +145,9 @@ export class AnswerTools {
       try {
         const answer = await this.port.call(params.name, JSON.stringify(params.arguments ?? {}), gone.signal);
         if (this.port.specs().length !== before) {
+          const listed = this.nextList();
           await sendNotification({ method: 'notifications/tools/list_changed' });
+          await listed;
         }
         return resultOf(answer);
       } catch (error) {
@@ -142,6 +159,16 @@ export class AnswerTools {
       }
     });
     return mcp;
+  }
+
+  private async nextList(): Promise<void> {
+    let go: () => void = () => undefined;
+    const listed = new Promise<void>((resolve) => (go = resolve));
+    this.untilListed.add(go);
+    const timer = setTimeout(go, this.asksAgainMs);
+    await listed;
+    clearTimeout(timer);
+    this.untilListed.delete(go);
   }
 
   private keepAlive(res: http.ServerResponse, progressToken: string | number | undefined, send: (notification: ServerNotification) => Promise<void>): () => void {

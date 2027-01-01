@@ -287,7 +287,12 @@ export class ToolScope {
 
   /** Whether `path` is a chat this call may look into, once it is judged. */
   isChat(vaultId: string, path: string): boolean {
-    return this.options.chats !== undefined && vaultId === this.activeId && isChatNotePath(cleanPath(path), this.chatsDirOf(vaultId));
+    return this.options.chats !== undefined && vaultId === this.activeId && this.liesAmongChats(vaultId, path);
+  }
+
+  /** Whether `path` is a chat by where it lies, also in a vault whose chats this call does not look into. */
+  liesAmongChats(vaultId: string, path: string): boolean {
+    return isChatNotePath(cleanPath(path), this.chatsDirOf(vaultId));
   }
 
   /** The vault whose chats this call may look into; null: none. */

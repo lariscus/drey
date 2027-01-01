@@ -287,7 +287,7 @@ How the text before is kept, and how suggestions are stored and accepted, is des
 
 You ask: "What did we say about the ferry?" The model calls `vault_search` with `chats: true`, gets the chat, its title, who said it and when, and reads the passage with `vault_read`. The beginning of the present chat, which no longer fits into the window, is found the same way. An ordinary search leaves chats out, so that old answers do not stand beside your notes.
 
-Each chat is [judged by itself](../../../../capabilities/private-folders/judging-a-read.md#the-idea). The answer names the number of chats a model without your trust may not see, whatever the words were. A chat that had read text from others makes this one count as such too.
+Each chat is [judged by itself](../../../../capabilities/private-folders/judging-a-read.md#the-idea). The answer names the number of chats a model without your trust may not see, whatever the words were. It searches the chats of the open workspace, and names the other folders in reach that hold chats. A chat that had read text from others makes this one count as such too.
 
 ### After it has read something private
 
