@@ -4,6 +4,7 @@ import { _electron, type ElectronApplication, type Page } from '@playwright/test
 import { familyOf, processAlive } from '../plugins/terminal/main/process-list';
 import { expect, test } from './fixtures/drey';
 import { parseRecord, SHELL_RECORD_ENV } from './fixtures/shell-sweep';
+import { SHELL } from './fixtures/system-shell';
 import { ENABLED, PINNED, SEED, firstPrompt, panel, run, shellReady, showTerminal } from './fixtures/terminal-panel';
 
 /**
@@ -42,7 +43,6 @@ const answerQuit = (app: ElectronApplication): Promise<void> =>
   });
 
 test.describe('a terminal and the end of Drey', () => {
-  test.skip(process.platform !== 'win32', 'the built-in profiles are Windows shells');
   test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED });
 
   test('goes on through a crash, comes back with its output, and ends with Drey Service at the quit', async ({ electronApp, page, vaultDir, userDataDir }) => {
@@ -52,7 +52,7 @@ test.describe('a terminal and the end of Drey', () => {
     await showTerminal(page);
     const screen = await firstPrompt(page);
     await shellReady(page, screen, path.join(vaultDir, 'ready.txt'));
-    await run(page, screen, "Clear-Host; cmd /c 'for /L %i in (1,1,600) do @(echo step %i& ping -n 2 127.0.0.1 >nul)'");
+    await run(page, screen, SHELL.steps);
     await reaches(page, 2);
     await page.keyboard.press('Escape');
     await page.screenshot({ path: path.join(OUT, '1-before.png') });
