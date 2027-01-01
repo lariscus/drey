@@ -99,25 +99,10 @@
     <app-workspace-plugin-cards [workspace]="view" />
   }
 
-  @if (linkSources().length > 0) {
-    <app-set-card [title]="'settings.vault.section.links' | t" section="workspace-links">
-      @for (source of linkSources(); track source.vaultId) {
-        <app-set-row
-          [for]="'vault-fallback-' + source.vaultId"
-          [label]="'settings.vault.fallback' | t: { name: source.name }"
-          [description]="'settings.vault.fallback_desc' | t: { name: source.name }"
-        >
-          <input
-            [id]="'vault-fallback-' + source.vaultId"
-            type="checkbox"
-            role="switch"
-            class="sc-switch"
-            [checked]="fallbacks().includes(source.vaultId)"
-            (change)="onLinkFallbackChange(source.vaultId, $any($event.target).checked)"
-          />
-        </app-set-row>
-      }
-    </app-set-card>
+  @if (linkRows(); as rows) {
+    @if (rows.length > 0) {
+      <app-set-card [title]="'settings.vault.section.links' | t" section="workspace-links" [rows]="rows" />
+    }
   }
 
   <app-set-card [title]="'workspace.settings.definition' | t" section="definition">

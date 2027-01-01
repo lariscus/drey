@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { whenOf, type ShownVersion } from '../../../../shared/own-versions';
 import { I18nPipe, I18nService } from '../../i18n';
-import { Icon } from '../../icons/icon';
 import { SettingsService } from '../../services/settings.service';
 import { UpdateService } from '../../services/update.service';
 import { WorkspaceService } from '../../workspace';
-import { SettingsRow } from '../settings-card/settings-card';
+import { SettingsRow, type SettingsRowData, type SettingsRowLine } from '../settings-card/settings-card';
 
 /** Stands for the name of the command while the sentence around it is cut. */
 const COMMAND_MARK = '|';
@@ -14,27 +13,64 @@ const COMMAND_MARK = '|';
 @Component({
   selector: 'app-settings-own-versions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, Icon, SettingsRow],
+  imports: [I18nPipe, SettingsRow],
   host: { style: 'display: contents' }, // i18n-ignore: a style, not text
-  templateUrl: './settings-own-versions.html',
+  template: `
+    <app-set-row [row]="folderRow()">
+      <p sc-desc class="sc-desc">{{ folderLine[0] }}<strong>{{ 'settings.updates.folder_command' | t }}</strong>{{ folderLine[1] }}</p>
+    </app-set-row>
+    <app-set-row [row]="statusRow()" />
+    @if (workedRow(); as row) {
+      <app-set-row [row]="row" />
+    }
+  `,
 })
 export class SettingsOwnVersions {
   readonly folder = input.required<string>();
 
-  protected readonly update = inject(UpdateService);
+  private readonly update = inject(UpdateService);
   private readonly settings = inject(SettingsService);
   private readonly workspace = inject(WorkspaceService);
   private readonly i18n = inject(I18nService);
+  private readonly t = this.i18n.facade.t;
 
   /** The sentence before and after the name of the command. */
   protected readonly folderLine = this.i18n.t('settings.updates.folder_desc', { command: COMMAND_MARK }).split(COMMAND_MARK);
 
-  protected readonly view = this.update.own;
-  protected readonly phase = computed(() => this.update.status()?.phase ?? 'idle');
-  protected readonly busy = computed(() => this.phase() === 'checking' || this.phase() === 'downloading');
-  protected readonly installable = computed(() => this.phase() === 'available' || this.phase() === 'downloaded');
+  private readonly view = this.update.own;
+  private readonly phase = computed(() => this.update.status()?.phase ?? 'idle');
 
-  protected readonly runs = computed<string | null>(() => {
+  protected readonly folderRow = computed<SettingsRowData>(() => ({
+    key: 'updates.folder', id: 'updates-folder', label: this.t('settings.updates.folder'),
+    text: { value: this.folder(), wide: true, placeholder: this.t('settings.updates.folder_none'), onChange: (folder) => this.onFolder(folder) },
+    buttons: [{ icon: 'folder', label: this.t('settings.updates.folder_choose'), onClick: () => void this.onChoose() }],
+  }));
+
+  protected readonly statusRow = computed<SettingsRowData>(() => {
+    const phase = this.phase();
+    const installable = phase === 'available' || phase === 'downloaded';
+    return {
+      key: 'updates.status', label: this.t('settings.updates.status'),
+      lines: [...linesOf(this.runs(), this.contains()), ...linesOf(this.found()).map((line) => (phase === 'error' ? { ...line, status: 'error' as const } : line)), ...linesOf(this.heldBack())],
+      buttons: [
+        { label: this.t('settings.updates.check_now'), disabled: phase === 'checking' || phase === 'downloading' || this.folder() === '', onClick: () => this.onCheck() },
+        ...(installable ? [{ label: this.t('settings.updates.install'), kind: 'primary' as const, onClick: () => this.onInstall() }] : []),
+      ],
+    };
+  });
+
+  protected readonly workedRow = computed<SettingsRowData | null>(() => {
+    const worked = this.worked();
+    const view = this.view();
+    const canGoBack = Boolean(view?.worked) && !view?.noWayBack;
+    return !worked ? null : {
+      key: 'updates.worked', label: this.t('settings.updates.own.worked'),
+      lines: linesOf(worked, view?.noWayBack || (canGoBack ? this.t('settings.updates.own.stays') : null)),
+      buttons: canGoBack ? [{ label: this.t('settings.updates.own.go_back'), onClick: () => this.update.goBack() }] : [],
+    };
+  });
+
+  private readonly runs = computed<string | null>(() => {
     const running = this.view()?.running;
     if (running === undefined) {
       return null;
@@ -44,13 +80,13 @@ export class SettingsOwnVersions {
       : this.i18n.t('settings.updates.own.runs_since', { version: running.label, when: whenOf(this.i18n, running.since) });
   });
 
-  protected readonly contains = computed<string | null>(() => {
+  private readonly contains = computed<string | null>(() => {
     const running = this.view()?.running;
     return running === undefined || running.title === '' ? null : this.i18n.t('settings.updates.own.contains', { title: titleOf(running) });
   });
 
   /** What the last look found. */
-  protected readonly found = computed<string | null>(() => {
+  private readonly found = computed<string | null>(() => {
     if (this.folder() === '') {
       return this.i18n.t('settings.updates.own.no_folder');
     }
@@ -69,7 +105,7 @@ export class SettingsOwnVersions {
     }
   });
 
-  protected readonly heldBack = computed<string | null>(() => {
+  private readonly heldBack = computed<string | null>(() => {
     const held = this.view()?.heldBack ?? null;
     if (held === null || held.needsDrey) {
       return held === null ? null : this.i18n.t('settings.updates.own.needs_drey', { version: held.label });
@@ -77,7 +113,7 @@ export class SettingsOwnVersions {
     return this.i18n.t('settings.updates.own.held_back', { version: held.label, names: held.plugins.join(', '), count: held.plugins.length });
   });
 
-  protected readonly worked = computed<string | null>(() => {
+  private readonly worked = computed<string | null>(() => {
     const view = this.view();
     if (view === null) {
       return null;
@@ -94,11 +130,11 @@ export class SettingsOwnVersions {
     return plugins.length === 0 ? label : this.i18n.t('settings.updates.own.with', { version: label, plugins: plugins.join(', ') });
   }
 
-  protected onFolder(folder: string): void {
+  private onFolder(folder: string): void {
     this.settings.patchUpdates({ ownFolder: folder.trim() });
   }
 
-  protected async onChoose(): Promise<void> {
+  private async onChoose(): Promise<void> {
     const folder = await this.workspace.pickFolder(this.i18n.t('settings.updates.folder_choose'));
     if (folder !== null) {
       this.onFolder(folder);
@@ -106,18 +142,23 @@ export class SettingsOwnVersions {
   }
 
   /** A folder chosen just now is stored first: main reads it there. */
-  protected onCheck(): void {
+  private onCheck(): void {
     void this.settings.flush().then(() => this.update.checkNow());
   }
 
   /** Main shows the notice, for a version it has copied and for one it copies first. */
-  protected onInstall(): void {
+  private onInstall(): void {
     if (this.phase() === 'downloaded') {
       this.update.install();
     } else {
       this.update.download();
     }
   }
+}
+
+/** The lines that say something. */
+function linesOf(...texts: readonly (string | null)[]): SettingsRowLine[] {
+  return texts.flatMap((text) => (text ? [{ text }] : []));
 }
 
 /** `Comment on a plan at the passage (T-0412)`. */

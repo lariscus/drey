@@ -1,3 +1,4 @@
+import type { MessageKey } from '../../../../shared/i18n';
 import { DARK_THEME, LIGHT_THEME, SYSTEM_THEME, WASHI_THEME } from '../../../../shared/app-config';
 import { THEME_LOOKS, type ThemeLook } from '../../../../shared/theme-look';
 import type { ThemeMode } from '../../../../shared/theme-modes';
@@ -17,7 +18,7 @@ export interface ThemeCatalogEntry extends ThemeLook {
   /** Stored in `AppConfig.appearance.theme`. */
   id: string;
   /** The catalog key of the picker label. */
-  labelKey: string;
+  labelKey: MessageKey;
 }
 
 const SYSTEM: ThemeCatalogEntry = { id: SYSTEM_THEME, labelKey: 'settings.appearance.theme_system', ...THEME_LOOKS[SYSTEM_THEME] };

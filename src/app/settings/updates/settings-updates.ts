@@ -2,12 +2,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { UpdateChannel } from '../../../../shared/config/schema';
 import type { UpdateStatus } from '../../../../shared/ipc-api';
-import type { MessageKey } from '../../../../shared/i18n';
 import { isPrerelease } from '../../../../shared/updates';
 import { I18nPipe, I18nService } from '../../i18n';
 import { UpdateService } from '../../services/update.service';
 import { SettingsService } from '../../services/settings.service';
-import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
+import { SettingsCard, SettingsRow, type SettingsRowData } from '../settings-card/settings-card';
 import { SettingsKeptVersions } from './settings-kept-versions';
 import { SettingsOwnVersions } from './settings-own-versions';
 
@@ -27,26 +26,40 @@ import { SettingsOwnVersions } from './settings-own-versions';
   styleUrl: './settings-updates.css',
 })
 export class SettingsUpdates {
-  protected readonly settings = inject(SettingsService);
+  private readonly settings = inject(SettingsService);
   protected readonly update = inject(UpdateService);
   private readonly i18n = inject(I18nService);
+  private readonly t = this.i18n.facade.t;
 
   protected readonly updates = computed(() => this.settings.draft()?.updates ?? null);
 
-  /** *My versions* only where Drey can install one: an installed Drey on Windows. */
-  protected readonly channels = computed<ReadonlyArray<{ id: UpdateChannel; labelKey: MessageKey }>>(() => [
-    { id: 'stable', labelKey: 'settings.updates.channel.stable' },
-    { id: 'development', labelKey: 'settings.updates.channel.development' },
-    ...(this.update.status()?.ownVersions === true ? [{ id: 'own', labelKey: 'settings.updates.channel.own' } as const] : []),
-  ]);
+  protected readonly rows = computed<readonly SettingsRowData[]>(() => {
+    const updates = this.updates();
+    const choosable = this.update.status()?.updatesItself ?? true;
+    // *My versions* only where Drey can install one: an installed Drey on Windows.
+    const channels: readonly UpdateChannel[] = ['stable', 'development', ...(this.update.status()?.ownVersions === true ? (['own'] as const) : [])];
+    return updates === null ? [] : [
+      {
+        key: 'updates.check-on-start', id: 'updates-check-on-start', label: this.t('settings.updates.check_on_start'),
+        toggle: { value: updates.checkOnStartup, onChange: (checkOnStartup) => this.settings.patchUpdates({ checkOnStartup }) },
+      },
+      {
+        key: 'updates.channel', id: 'updates-channel', label: this.t('settings.updates.channel'),
+        description: this.channelLine(choosable),
+        select: {
+          value: updates.channel, disabled: !choosable, title: choosable ? '' : this.t('settings.updates.channel.unsupported'),
+          options: channels.map((id) => ({ value: id, label: this.t(`settings.updates.channel.${id}`) })),
+          onChange: (channel) => this.settings.patchUpdates({ channel: channel as UpdateChannel }),
+        },
+      },
+    ];
+  });
 
   protected readonly isOwn = computed(() => this.update.status()?.ownVersions === true && this.updates()?.channel === 'own');
 
-  protected readonly choosable = computed(() => this.update.status()?.updatesItself ?? true);
-
   /** One line under the choice: why it is greyed, that Stable does not go back, or what Development is. */
-  protected readonly channelLine = computed<string>(() => {
-    if (!this.choosable()) {
+  private channelLine(choosable: boolean): string {
+    if (!choosable) {
       return this.i18n.t('settings.updates.channel.unsupported');
     }
     if (this.isOwn()) {
@@ -55,7 +68,7 @@ export class SettingsUpdates {
     const current = this.update.status()?.currentVersion;
     const stays = this.updates()?.channel === 'stable' && current !== undefined && isPrerelease(current);
     return this.i18n.t(stays ? 'settings.updates.channel.stays' : 'settings.updates.channel.desc');
-  });
+  }
 
   /** The installed plugins the found version would stop, named before a download. */
   protected readonly stopsPlugins = computed<string | null>(() => {
@@ -89,10 +102,14 @@ export class SettingsUpdates {
     }
   });
 
-  /** An own version is named as it is called; any other one is Drey's. */
-  protected readonly skippedLine = computed<string>(() => {
-    const version = this.updates()?.skippedVersion ?? '';
-    return this.i18n.t(version.includes(' ') ? 'settings.updates.skipped_own' : 'settings.updates.skipped', { version });
+  protected readonly skippedRow = computed<SettingsRowData | null>(() => {
+    const version = this.updates()?.skippedVersion ?? null;
+    return version === null ? null : {
+      key: 'updates.skipped',
+      // An own version is named as it is called; any other one is Drey's.
+      label: this.t(version.includes(' ') ? 'settings.updates.skipped_own' : 'settings.updates.skipped', { version }),
+      buttons: [{ label: this.t('settings.updates.ask_again'), onClick: () => this.settings.patchUpdates({ skippedVersion: null }) }],
+    };
   });
 
   /** The bar's fill while a download runs; null otherwise (an object, so 0 % still draws the bar). */
@@ -113,20 +130,8 @@ export class SettingsUpdates {
     return this.update.status()?.phase === 'downloaded';
   }
 
-  protected onStartupChange(on: boolean): void {
-    this.settings.patchUpdates({ checkOnStartup: on });
-  }
-
-  protected onChannelChange(channel: UpdateChannel): void {
-    this.settings.patchUpdates({ channel });
-  }
-
   /** A choice made just now is stored first: the check runs in the main process and reads it there. */
   protected onCheck(): void {
     void this.settings.flush().then(() => this.update.checkNow());
-  }
-
-  protected onClearSkip(): void {
-    this.settings.patchUpdates({ skippedVersion: null });
   }
 }

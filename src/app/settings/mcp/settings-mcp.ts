@@ -15,7 +15,7 @@ import { McpStatus } from '../../../../shared/ipc-api';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SettingsService } from '../../services/settings.service';
 import { I18nPipe, I18nService } from '../../i18n';
-import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
+import { SettingsCard, type SettingsRowData } from '../settings-card/settings-card';
 import { SettingsPane } from '../settings-pane/settings-pane';
 import { SettingsMcpKeys } from './settings-mcp-keys';
 
@@ -35,18 +35,17 @@ const HIDDEN_KEY = '•'.repeat(12);
 @Component({
   selector: 'app-settings-mcp',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SettingsPane, SettingsCard, SettingsRow, SettingsMcpKeys, I18nPipe],
+  imports: [SettingsPane, SettingsCard, SettingsMcpKeys, I18nPipe],
   templateUrl: './settings-mcp.html',
   styleUrls: ['./settings-mcp.css'],
 })
 export class SettingsMcp {
-  protected readonly settings = inject(SettingsService);
+  private readonly settings = inject(SettingsService);
   private readonly dialogs = inject(ConfirmDialogService);
   private readonly i18n = inject(I18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  protected readonly portMin = MCP_PORT_MIN;
-  protected readonly portMax = MCP_PORT_MAX;
+  private readonly t = this.i18n.facade.t;
 
   protected readonly mcp = computed(() => this.settings.draft()?.mcp ?? null);
   protected readonly status = signal<McpStatus | null>(null);
@@ -64,6 +63,42 @@ export class SettingsMcp {
   protected readonly clientTitle = computed(() => {
     const name = this.chosenKey()?.name;
     return name === undefined ? this.i18n.t('settings.mcp.client') : this.i18n.t('settings.mcp.client_of', { name });
+  });
+
+  protected readonly rows = computed<readonly SettingsRowData[]>(() => {
+    const mcp = this.mcp();
+    const status = this.status();
+    if (mcp === null) {
+      return [];
+    }
+    const disabled = !mcp.enabled;
+    return [
+      {
+        key: 'mcp.enabled', id: 'mcp-enabled', label: this.t('settings.mcp.enabled'),
+        description: this.t('settings.mcp.enabled_desc'),
+        toggle: { value: mcp.enabled, onChange: (enabled) => this.settings.patchMcp({ enabled }) },
+      },
+      {
+        key: 'mcp.http', id: 'mcp-http', sub: true, label: this.t('settings.mcp.http'),
+        description: this.t('settings.mcp.http_desc'),
+        toggle: { value: mcp.httpEnabled, disabled, onChange: (httpEnabled) => this.settings.patchMcp({ httpEnabled }) },
+      },
+      {
+        key: 'mcp.port', id: 'mcp-port', sub: true, label: this.t('settings.mcp.port'),
+        description: status === null ? '' : status.httpListening ? this.t('settings.mcp.listening', { url: `http://127.0.0.1:${status.httpPort}/mcp` }) : this.t('settings.mcp.not_listening'),
+        number: { value: mcp.httpPort, min: MCP_PORT_MIN, max: MCP_PORT_MAX, live: true, disabled, onChange: (httpPort, { value }) => void (value !== '' && Number.isInteger(httpPort) && this.settings.patchMcp({ httpPort })) },
+      },
+      {
+        key: 'mcp.ask-key', id: 'mcp-ask-key', sub: true, label: this.t('settings.mcp.ask_key'),
+        description: this.t('settings.mcp.ask_key_desc'),
+        toggle: { value: mcp.askKey, disabled, title: disabled ? this.t('settings.mcp.ask_key_off_reason') : '', onChange: (askKey) => this.settings.patchMcp({ askKey }) },
+      },
+      {
+        key: 'mcp.yolo', id: 'mcp-yolo', danger: true, label: this.t('settings.mcp.yolo'),
+        description: this.t('settings.mcp.yolo_desc'),
+        toggle: { value: mcp.yolo, disabled, onChange: (_on, box) => void this.onYoloChange(box) },
+      },
+    ];
   });
 
   constructor() {
@@ -113,26 +148,7 @@ export class SettingsMcp {
     afterNextRender({ read: () => block()?.scrollIntoView?.({ block: 'nearest' }) }, { injector: this.injector });
   }
 
-  protected onEnabledChange(on: boolean): void {
-    this.settings.patchMcp({ enabled: on });
-  }
-
-  protected onHttpEnabledChange(on: boolean): void {
-    this.settings.patchMcp({ httpEnabled: on });
-  }
-
-  protected onPortChange(value: string): void {
-    const n = Number(value);
-    if (Number.isInteger(n)) {
-      this.settings.patchMcp({ httpPort: n });
-    }
-  }
-
-  protected onAskKeyChange(on: boolean): void {
-    this.settings.patchMcp({ askKey: on });
-  }
-
-  protected async onYoloChange(box: HTMLInputElement): Promise<void> {
+  private async onYoloChange(box: HTMLInputElement): Promise<void> {
     const on = box.checked;
     if (on) {
       const confirmed = await this.dialogs.confirm({

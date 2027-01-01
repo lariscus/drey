@@ -44,14 +44,3 @@
 .level-menu button.on {
   font-weight: 600;
 }
-
-.num {
-  width: 72px;
-}
-
-.path {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--font-sans);
-}

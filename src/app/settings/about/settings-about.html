@@ -1,46 +1,13 @@
 <!-- i18n: catalog -->
 <app-settings-pane [title]="'settings.about.title' | t">
   <app-set-card [title]="'settings.about.section.application' | t" section="application">
-    @if (about.appInfo(); as info) {
+    @if (about.appInfo()) {
       <div class="sc-block">
         <!-- i18n-ignore --><img class="app-mark" [src]="theme.markUrl()" alt="drey" />
       </div>
-      <app-set-row [label]="'settings.about.name' | t">
-        <!-- i18n-ignore --><span class="sc-value">drey</span>
-      </app-set-row>
-      <app-set-row [label]="'settings.about.app_version' | t">
-        <span class="sc-value">{{ info.appVersion }}</span>
-      </app-set-row>
-      @if (about.buildInfo(); as build) {
-        <app-set-row [label]="'settings.about.build' | t">
-          <span class="sc-value">{{ build.buildNumber }} · {{ build.commit }}</span>
-        </app-set-row>
-        @if (build.branch) {
-          <app-set-row [label]="'settings.about.branch' | t">
-            <span class="sc-value">{{ build.branch }}</span>
-          </app-set-row>
-        }
-        @if (build.checkoutPath) {
-          <app-set-row [label]="'settings.about.checkout' | t">
-            <span class="sc-value">{{ build.checkoutPath }}</span>
-          </app-set-row>
-        }
+      @for (fact of facts(); track fact.label) {
+        <app-set-row [row]="fact" />
       }
-      <app-set-row [label]="'settings.about.copyright' | t">
-        <span class="sc-value">{{ 'settings.about.copyright_value' | t }}</span>
-      </app-set-row>
-      <app-set-row [label]="'settings.about.electron' | t">
-        <span class="sc-value">{{ info.electronVersion }}</span>
-      </app-set-row>
-      <app-set-row [label]="'settings.about.chromium' | t">
-        <span class="sc-value">{{ info.chromeVersion }}</span>
-      </app-set-row>
-      <app-set-row [label]="'settings.about.node' | t">
-        <span class="sc-value">{{ info.nodeVersion }}</span>
-      </app-set-row>
-      <app-set-row [label]="'settings.about.platform' | t">
-        <span class="sc-value">{{ info.platform }}</span>
-      </app-set-row>
     } @else {
       <div class="sc-block">
         <p class="sc-desc">{{ 'settings.about.no_info' | t }}</p>
