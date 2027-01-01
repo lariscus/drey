@@ -23,6 +23,7 @@
   "include": [
     "./**/main/**/*.ts",
     "./**/shared/**/*.ts",
+    "./**/service/**/*.ts",
     "../shared/plugin-api/**/*.ts",
     "../shared/tag-grammar.ts",
     "../shared/tag-style.ts",

@@ -7,8 +7,9 @@ import type { LaunchTarget } from '../../packages/drey-service/src/launch';
 import type { NamedPart } from '../../packages/drey-service/src/load-parts';
 import { liesBelow, realPathOf } from '../../packages/drey-service/src/real-path';
 import { ELECTRON_FOLDER, runtimeFoldersOf } from '../../packages/drey-service/src/runtime/runtime-folders';
-import { contentHash, plainFilesBelow, putVersion } from './runtime-version';
-import type { DreyServicePart } from './service-types';
+import { nativeFiles } from './native-package';
+import { contentHash, filesOf, plainFilesBelow, putVersion, type VersionFiles } from './runtime-version';
+import { messageOf, type DreyServicePart, type Log } from './service-types';
 
 /** Not `drey…`: without PowerShell the installer ends programs by Drey's name. */
 const PROGRAM = 'drey-service.exe';
@@ -28,8 +29,11 @@ export interface ServiceRuntimeDeps {
   readonly entry: string;
   /** Drey's app folder. */
   readonly drey: string;
-  /** The folders a part's plugin may lie in; not Drey's own, whose parts use files all over the build. */
+  /** The folders a part's plugin may lie in. */
   readonly plugins: readonly string[];
+  /** The folder of Drey's own plugins, in its build: `scripts/plugin-service.mjs` puts what such a part uses into one folder. */
+  readonly ownPlugins: string;
+  readonly log: Log;
 }
 
 /** Everything a service is started from, copied. */
@@ -87,23 +91,47 @@ export class ServiceRuntime {
     if ((await requireClosure(entry)).length !== 1) {
       throw new Error(`${entry} needs files beside it`);
     }
-    return path.join(await this.copy(root, service, path.dirname(entry), [name]), name);
+    return path.join(await this.copy(root, service, filesOf(path.dirname(entry), [name])), name);
   }
 
-  private parts(parts: readonly DreyServicePart[]): Promise<readonly NamedPart[]> {
+  private async parts(parts: readonly DreyServicePart[]): Promise<readonly NamedPart[]> {
     const { root, parts: into } = runtimeFoldersOf(this.deps.home);
-    return Promise.all(
+    const own = realPathOf(this.deps.ownPlugins);
+    const copies = await Promise.all(
       parts.flatMap(({ id, entry, stamped = [] }) => (entry === null ? [] : [{ id, entry, stamped }])).map(async ({ id, entry, stamped }) => {
+        if (liesBelow(realPathOf(entry), own)) {
+          return this.ownPart(id, entry);
+        }
         const plugin = this.pluginOf(entry);
         const used = [...(await requireClosure(realPathOf(entry))), ...stamped.map(realPathOf)];
         const strange = used.find((file) => !liesBelow(file, plugin));
         if (strange !== undefined) {
           throw new Error(`the part "${id}" uses ${strange}, which is not in its plugin`);
         }
-        const folder = await this.copy(root, path.join(into, id), plugin, (await plainFilesBelow(plugin)).filter((file) => !isPluginSettings(file)));
-        return { id, entry: path.join(folder, path.relative(plugin, realPathOf(entry))), from: entry };
+        const folder = await this.copy(root, path.join(into, id), filesOf(plugin, (await plainFilesBelow(plugin)).filter((file) => !isPluginSettings(file))));
+        return [{ id, entry: path.join(folder, path.relative(plugin, realPathOf(entry))), from: entry }];
       }),
     );
+    return copies.flat();
+  }
+
+  /**
+   * A part of Drey's own: its folder and the native packages it names. Without a copy it stays out, and its plugin does
+   * without the service: from Drey's folder it would hold the files an installer replaces, for the other parts too.
+   */
+  private async ownPart(id: string, entry: string): Promise<readonly NamedPart[]> {
+    const { root, parts: into } = runtimeFoldersOf(this.deps.home);
+    try {
+      const from = path.dirname(realPathOf(entry));
+      const names = JSON.parse(await fsp.readFile(path.join(from, 'native.json'), 'utf8')) as readonly string[];
+      const native = await Promise.all(names.map((name) => nativeFiles(name, from)));
+      const own = [...filesOf(from, await plainFilesBelow(from))].map(([name, file]) => [path.join('service', name), file] as const);
+      const folder = await this.copy(root, path.join(into, id), new Map([...own, ...native.flatMap((files) => [...files])]));
+      return [{ id, entry: path.join(folder, 'service', path.basename(entry)), from: entry }];
+    } catch (error) {
+      this.deps.log(`the part "${id}" stays out of Drey Service, it could not be copied: ${messageOf(error)}`, 'warn');
+      return [];
+    }
   }
 
   /** The folder of the plugin a file belongs to. */
@@ -116,19 +144,19 @@ export class ServiceRuntime {
     return path.join(folder, path.relative(folder, file).split(path.sep)[0]!);
   }
 
-  /** These files of `from` as a version below `into`, named by what is in them. */
-  private async copy(root: string, into: string, from: string, files: readonly string[]): Promise<string> {
-    const hash = await contentHash(from, files);
+  /** These files as a version below `into`, named by what is in them. */
+  private async copy(root: string, into: string, files: VersionFiles): Promise<string> {
+    const hash = await contentHash(files);
     return putVersion({
       root,
       folder: path.join(into, hash),
       write: async (folder) => {
-        for (const below of new Set(files.map((file) => path.dirname(file)))) {
+        for (const below of new Set([...files.keys()].map((name) => path.dirname(name)))) {
           await fsp.mkdir(path.join(folder, below), { recursive: true });
         }
-        await copyAll(files.map((file) => [path.join(from, file), path.join(folder, file)]));
+        await copyAll([...files].map(([name, from]) => [from, path.join(folder, name)]));
       },
-      whole: async (folder) => (await contentHash(folder, await plainFilesBelow(folder))) === hash,
+      whole: async (folder) => (await contentHash(filesOf(folder, await plainFilesBelow(folder)))) === hash,
     });
   }
 }

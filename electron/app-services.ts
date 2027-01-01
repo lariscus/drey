@@ -580,7 +580,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     nothing: () => i18n.t('settings.service.start_nothing'),
     packaged: app.isPackaged,
     installedIn: installedOnWindows ? path.dirname(process.execPath) : null,
-    runtime: installedOnWindows ? { program: process.execPath, electronVersion: process.versions.electron, drey: app.getAppPath(), plugins: [pluginsFolder, ...(extraPlugins === '' ? [] : [extraPlugins])] } : null,
+    runtime: installedOnWindows ? { program: process.execPath, electronVersion: process.versions.electron, drey: app.getAppPath(), plugins: [pluginsFolder, ...(extraPlugins === '' ? [] : [extraPlugins])], ownPlugins: path.join(__dirname, '..', 'plugins') } : null,
     log: consoleLog,
   });
   let sectionIndex: SectionIndex | null = null;

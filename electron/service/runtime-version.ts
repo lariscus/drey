@@ -23,11 +23,17 @@ export async function plainFilesBelow(folder: string, below = ''): Promise<reado
   return found.flat().sort();
 }
 
-/** The hash over the names and the bytes of these files of `folder`: a version's name. */
-export async function contentHash(folder: string, files: readonly string[]): Promise<string> {
+/** Files by the name they have in a version, each with the path it is read from. */
+export type VersionFiles = ReadonlyMap<string, string>;
+
+/** These files of `from` under their own names. */
+export const filesOf = (from: string, names: readonly string[]): VersionFiles => new Map(names.map((name) => [name, path.join(from, name)]));
+
+/** The hash over the names and the bytes of these files: a version's name. */
+export async function contentHash(files: VersionFiles): Promise<string> {
   const hash = createHash('sha256');
-  for (const name of files) {
-    const bytes = await fsp.readFile(path.join(folder, name));
+  for (const [name, from] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const bytes = await fsp.readFile(from);
     hash.update(`${name.split(path.sep).join('/')}\0${bytes.length}\0`).update(bytes);
   }
   return hash.digest('hex').slice(0, 16);

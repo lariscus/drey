@@ -92,7 +92,7 @@ function install(): ServiceRuntime {
 
 function runtime(): ServiceRuntime {
   const app = at('Programs', 'drey', 'resources', 'app');
-  return new ServiceRuntime({ home: at('home'), program: at('Programs', 'drey', 'drey.exe'), electronVersion: '1.2.3', entry: path.join(app, 'service-entry.js'), drey: `${app}.asar`, plugins: [at('data', 'plugins')] });
+  return new ServiceRuntime({ home: at('home'), program: at('Programs', 'drey', 'drey.exe'), electronVersion: '1.2.3', entry: path.join(app, 'service-entry.js'), drey: `${app}.asar`, plugins: [at('data', 'plugins')], ownPlugins: path.join(app, 'plugins'), log: () => undefined });
 }
 
 describe.runIf(windows)('the service in its own folder', () => {

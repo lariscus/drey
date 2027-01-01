@@ -49,7 +49,7 @@ export interface DreyServiceDeps {
   /** The folder whose programs the installer of an update ends; null or absent where there is none. */
   readonly installedIn?: string | null;
   /** What a shipped service is copied from into its home; null or absent where it runs from Drey's build. */
-  readonly runtime?: Omit<ServiceRuntimeDeps, 'home' | 'entry'> | null;
+  readonly runtime?: Omit<ServiceRuntimeDeps, 'home' | 'entry' | 'log'> | null;
   readonly log: Log;
   readonly home?: string;
   readonly launch?: ServiceLaunch;
@@ -92,7 +92,7 @@ export class DreyService {
     this.build = new ServiceBuild(deps.entry, this.env);
     this.asks = new PartAsks(deps.partLimits);
     this.parts = new ConnectedParts(log, this.asks);
-    const launch = (this.launch = deps.launch ?? new ProcessLaunch(this.home.folder, deps.entry, deps.plugins, log, deps.runtime == null ? null : new ServiceRuntime({ ...deps.runtime, home: this.home.folder, entry: deps.entry })));
+    const launch = (this.launch = deps.launch ?? new ProcessLaunch(this.home.folder, deps.entry, deps.plugins, log, deps.runtime == null ? null : new ServiceRuntime({ ...deps.runtime, home: this.home.folder, entry: deps.entry, log })));
     this.starter = new ServiceStart({ home: this.home, build: this.build, launch, asks: this.asks, has: (part) => this.parts.has(part), newer: deps.newer, late: (part, service) => void this.connectedLate(part, service), settings: (parts) => this.settingsOf(parts), log, ...(deps.upWaitMs === undefined ? {} : { upWaitMs: deps.upWaitMs }) });
     this.preferences = new ServicePreferences({ home: this.home, autostart: async (on) => {
         await this.settleHome();

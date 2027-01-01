@@ -8,6 +8,7 @@
  *   plugins/<id>/shared/*.ts        -> dist-electron/plugins/<id>/shared/*.js  (tsc, CJS, for main/)
  *   plugins/<id>/renderer/index.ts  -> dist-electron/plugins/<id>/renderer/index.js (esbuild, one ES module)
  *   plugins/<id>/page/*.ts          -> dist-electron/plugins/<id>/page/*.js    (esbuild, one script each, for a foreign page)
+ *   plugins/<id>/service/*.ts       -> dist-electron/plugins/<id>/service/*.js (esbuild, one file each, for Drey Service)
  *   plugins/<id>/plugin.json        -> dist-electron/plugins/<id>/plugin.json
  *   plugins/<id>/renderer/**\/*.css  -> dist-electron/plugins/<id>/renderer/**\/*.css (every sheet plugin.json lists must land)
  *
@@ -47,6 +48,7 @@ import { fileURLToPath } from 'node:url';
 import { drawioCacheDir, ensureWebapp, installFromCache, pinnedWebappVersion, webappCopyNeeded, webappPaths, WEBAPP_STAMP, WITHOUT_DRAWIO } from './fetch-drawio-lib.mjs';
 import { pluginBuildFile } from './plugin-build-file.mjs';
 import { buildPluginPage, buildPluginRenderer, missingFiles } from './plugin-renderer.mjs';
+import { buildPluginService } from './plugin-service.mjs';
 import { pluginStringsText } from './plugin-strings.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -132,6 +134,7 @@ for (const entry of readdirSync(pluginsDir)) {
 
   await buildPluginRenderer(repoRoot, pluginDir, pluginOut);
   await buildPluginPage(repoRoot, pluginDir, pluginOut);
+  await buildPluginService(repoRoot, pluginDir, pluginOut);
   // Text files the plugin's main side reads at runtime: `plugins/<id>/prompts/*` lands beside the
   // compiled main as `<plugin>/prompts/`.
   const promptsSrc = path.join(pluginDir, 'prompts');
