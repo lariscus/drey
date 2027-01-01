@@ -53,6 +53,11 @@
   outline: none;
 }
 
+/* The bar around it shows the focus. */
+.search:focus {
+  box-shadow: none;
+}
+
 .search::-webkit-search-cancel-button {
   display: none;
 }
