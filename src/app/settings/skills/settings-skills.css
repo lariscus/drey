@@ -48,6 +48,14 @@
   overflow-wrap: anywhere;
 }
 
+/* A skill written for agents has a line as long as a page; its own page shows it whole. */
+.line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
 .switch {
   display: inline-flex;
 }

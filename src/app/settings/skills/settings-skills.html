@@ -42,7 +42,7 @@
             <th scope="row">
               <span class="name">{{ row.skill.name }}</span>
               @if (row.skill.line) {
-                <span class="line">{{ row.skill.line }}</span>
+                <span class="line" [title]="row.skill.line">{{ row.skill.line }}</span>
               }
             </th>
             <td class="version">
