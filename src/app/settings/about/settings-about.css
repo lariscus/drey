@@ -45,6 +45,8 @@
 }
 
 .dep-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-2);
 }
 
@@ -55,7 +57,7 @@
 .dep-license {
   margin-left: auto;
   color: var(--set-hint);
-  white-space: nowrap;
+  text-align: right;
 }
 
 .dep-repo {
