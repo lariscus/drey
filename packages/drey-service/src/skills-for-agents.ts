@@ -8,35 +8,36 @@ import * as path from 'node:path';
 import type { RegisteredSkills, RuledWorkspace } from '../../../packages/workspace/src/registered';
 import { currentLists } from '../../../packages/workspace/src/registered-lists';
 import { judgeOutside } from '../../../shared/node/outside-path';
-import type { AgentSkill, AgentSkills, AgentSkillView, SkillWithheld } from '../../../shared/plugin-api/skills';
-import { givenText, onOneLine, parseSkill, parseSkillRecords, sameSkillText, SKILL_FILE, type SkillVersion } from '../../../shared/skills';
+import type { AgentSkill, AgentSkills, AgentSkillView } from '../../../shared/plugin-api/skills';
+import { givenText, parseSkill, parseSkillRecords, sameSkillText, SKILL_FILE, type SkillVersion } from '../../../shared/skills';
+import { headOf, isGone, said, withheld, type Found, type ReadFile, type Withheld } from './agent-skill-text';
+import { PackagedForAgents } from './packaged-for-agents';
 
-type ReadFile = (file: string) => Promise<string>;
-type Withheld = Extract<AgentSkill, { given: false }>;
 /** A skill where it lies: the workspace, and the names its folder has. */
 type Home = { readonly workspace: RuledWorkspace; readonly main: string; readonly skills: RegisteredSkills };
-type Found = { readonly skill: AgentSkill; readonly view: AgentSkillView };
 
 const NO_WORKSPACE = 'there is no workspace yet, and agents get skills from a workspace';
 const NOT_SAID = 'Drey has not told Drey Service where the skills lie: open Drey once';
-const withheld = (why: SkillWithheld, detail?: string): Withheld => ({ given: false, withheld: why, ...(detail === undefined ? {} : { detail }) });
-const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-const isGone = (error: unknown): boolean => ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
 const isThere = (file: string): Promise<boolean> => fsp.access(file).then(() => true, () => false);
 /** One folder's name and no way out of the prompts folder. */
 const isFolderName = (name: string): boolean => name !== '' && !/^\.+$|[\\/:]/.test(name);
 
 export class SkillsForAgents implements AgentSkills {
+  private readonly packaged: PackagedForAgents;
+
   /** `sent`: the workspaces as Drey hands them over (`workspaces.registered`). */
   constructor(
     private readonly sent: () => Promise<unknown>,
     private readonly readFile: ReadFile = (file) => fsp.readFile(file, 'utf8'),
-  ) {}
+  ) {
+    this.packaged = new PackagedForAgents(readFile);
+  }
 
   async forAgents(): Promise<readonly AgentSkillView[]> {
     const { workspaces, homes } = await this.known();
     const views = await Promise.all(homes.map(async (home) => Promise.all((await foldersOf(home)).map((folder) => this.lookAt(workspaces, home, folder)))));
-    return views.flat().flatMap(({ skill, view }) => (!skill.given && skill.withheld === 'missing' ? [] : [view])).sort((a, b) => a.name.localeCompare(b.name));
+    const own = views.flat().flatMap(({ skill, view }) => (!skill.given && skill.withheld === 'missing' ? [] : [view]));
+    return [...own, ...(await this.packaged.all(workspaces, homes[0]!.skills))].sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async forAgent(folder: string, workspace: string | null): Promise<AgentSkill> {
@@ -47,7 +48,8 @@ export class SkillsForAgents implements AgentSkills {
       const look = async (some: readonly Home[]): Promise<readonly AgentSkill[]> => (isFolderName(folder) ? Promise.all(some.map(async (home) => (await this.lookAt(workspaces, home, folder)).skill)) : []);
       const isSkill = (skill: AgentSkill): boolean => skill.given || skill.withheld !== 'missing';
       const found = await look(near);
-      const there = found.find(({ given }) => given) ?? found.find(isSkill);
+      // His own one of a name is never replaced by one of others, also while no agent gets it.
+      const there = found.find(({ given }) => given) ?? found.find(isSkill) ?? (await this.packaged.one(workspaces, homes[0]!.skills, folder));
       return there ?? withheld((await look(homes.filter((home) => !near.includes(home)))).some(isSkill) ? 'elsewhere' : 'missing');
     } catch (error) {
       return withheld('unknown', said(error));
@@ -117,12 +119,6 @@ export class SkillsForAgents implements AgentSkills {
     const open = await Promise.all(files.map((file) => isOpen(folder + file.path)));
     return files.filter((_, i) => open[i]).map((file) => ({ path: file.path, text: givenText(file.text) }));
   }
-}
-
-/** Name and line as the list of the skills has them, without the signs no view shows. */
-function headOf(at: string, text: string): { readonly name: string; readonly line: string } {
-  const { name, line } = parseSkill(at, text);
-  return { name: onOneLine(givenText(name)), line: onOneLine(givenText(line)) };
 }
 
 /** The folders of a prompts folder; none while it cannot be reached. */

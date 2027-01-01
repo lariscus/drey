@@ -6,6 +6,9 @@ import { createMcpClientManager } from '../mcp-client';
 import { atomicWriteFile } from '../safe-file';
 import { AgentPlugins } from './agent-plugins';
 import { AgreedStore } from './agreed-store';
+import { BroughtSkills } from './brought-skills';
+import { GithubSkills } from './github';
+import { FakeGithub } from './github-client.fake';
 
 const root = mkdtempSync(path.join(os.tmpdir(), 'drey-agent-server-'));
 const PATH = process.env['PATH'];
@@ -19,6 +22,8 @@ it('starts the server of the sample folder with its two folders, and ends it whe
   const clients = createMcpClientManager('1', () => undefined);
   const plugins: AgentPlugins = new AgentPlugins({
     store: new AgreedStore({ root, replace: atomicWriteFile }),
+    github: new GithubSkills(new FakeGithub()),
+    brought: new BroughtSkills(() => []),
     judge: async () => ({ closed: null, private: false }),
     changed: () => clients.sync(plugins.servers()),
     news: () => undefined,

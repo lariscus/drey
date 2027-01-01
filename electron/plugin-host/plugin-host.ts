@@ -15,6 +15,7 @@ import type { JudgeChat } from '../conversation';
 import type { PrepareWorkspace } from '../../shared/plugin-api/workspace-types';
 import type { NoteHistoryPlace } from '../../packages/workspace/src/note-history/note-history-store';
 import { pathToFileURL } from 'node:url';
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { app, shell, webContents, type BrowserWindow } from 'electron';
 import { i18n, withOwnedNames, type Catalog } from '../../shared/i18n';
@@ -695,6 +696,11 @@ export class PluginHost {
       ...(plugin.development ? { development: { folder: plugin.rootDir, replacesBuiltin: plugin.replacesBuiltin } } : {}),
       ...(this.catalogs.has(plugin.manifest.id) ? { messages: this.catalogs.get(plugin.manifest.id) } : {}),
     }));
+  }
+
+  /** The folders with the skills that running plugins bring. */
+  skillFolders(): { readonly plugin: string; readonly title: string; readonly folder: string }[] {
+    return [...this.discovered.values()].filter(({ status }) => status === 'active').map(({ manifest, rootDir }) => ({ plugin: manifest.id, title: manifest.name, folder: path.join(rootDir, 'skills') })).filter(({ folder }) => existsSync(folder));
   }
 
   /** The plugins that add something to Pia, as the rights of a profile name them. */

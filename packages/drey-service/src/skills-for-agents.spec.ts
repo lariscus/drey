@@ -76,14 +76,54 @@ describe('a skill for an agent, read by a service without Drey', () => {
   });
 });
 
-describe('what no agent gets', () => {
-  const mark = (id: string, folder: string): void => {
-    const file = definition(id, PRIVATE(folder));
-    write(`${id}/.drey/workspace.md`, file);
-    const { pia } = parseWorkspace(file, { id, name: id }).definition;
-    settings['workspaces.registered'] = (settings['workspaces.registered'] as { id: string }[]).map((one) => (one.id === id ? { ...one, pia } : one));
-  };
+const mark = (id: string, folder: string): void => {
+  const file = definition(id, PRIVATE(folder));
+  write(`${id}/.drey/workspace.md`, file);
+  const { pia } = parseWorkspace(file, { id, name: id }).definition;
+  settings['workspaces.registered'] = (settings['workspaces.registered'] as { id: string }[]).map((one) => (one.id === id ? { ...one, pia } : one));
+};
 
+describe('a skill that is none of his own files', () => {
+  const agreed = (title: string, folders: readonly string[], more: object = {}): object => ({
+    name: title, title, folder: `github.com/${title}`, origin: { kind: 'github' }, agreedAt: 1, enabled: true, data: 'd', servers: [], allowed: [],
+    skills: folders.map((folder) => ({ path: `skills/${folder}/SKILL.md`, text: skillText(folder, `From ${title}.`), files: [{ path: 'run.sh', text: 'x\u200b' }] })), ...more,
+  });
+  const packages = (...all: object[]): void => write('userData/agreed.json', JSON.stringify(all));
+  const brought = (folder: string): void => write(`crew/skills/${folder}/SKILL.md`, skillText(folder, 'From Crew.'));
+
+  beforeEach(() => {
+    const skills = { folder: 'prompts', agreed: at('userData/agreed.json'), brought: [{ title: 'Crew', folder: at('crew/skills') }] };
+    settings['workspaces.registered'] = ['work', 'notes'].map((id) => workspace(id, { ...(id === 'notes' ? { notes: 'only' } : {}), skills: { ...skills, records: at('userData', `${id}.json`) } }));
+  });
+
+  it('comes from a plugin that brings it, then from what he agreed to; one of his own goes before, a draft too', async () => {
+    brought('adr');
+    packages(agreed('acme/skills', ['adr', 'go', 'reports', 'minutes']), agreed('zeta/skills', ['go']));
+    expect(await (await service()).forAgent('go', null)).toEqual({ given: true, folder: 'go', name: 'go', line: 'Line of go', text: '# go\n\nFrom acme/skills.', files: [{ path: 'run.sh', text: 'x' }] });
+    expect(await why('adr')).toContain('From Crew.');
+    expect(await why('reports')).toContain('One page.');
+    expect(await why('minutes')).toBe('draft');
+    const views = await (await service()).forAgents();
+    expect(views.flatMap(({ folder, from }) => (from === undefined ? [] : [[folder, from]]))).toEqual([['adr', 'Crew'], ['go', 'acme/skills'], ['minutes', 'acme/skills'], ['reports', 'acme/skills']]);
+  });
+
+  it('is not there while its package is switched off, and is unknown while what he agreed to does not read', async () => {
+    packages(agreed('acme/skills', ['go'], { enabled: false }), agreed('Crew', ['adr'], { origin: { kind: 'plugin', plugin: 'crew' } }));
+    expect(await Promise.all([why('go'), why('adr')])).toEqual(['missing', 'missing']);
+    write('userData/agreed.json', '[{}]');
+    expect(await Promise.all([why('go'), why('reports')])).toEqual(['unknown', expect.stringContaining('One page.')]);
+  });
+
+  it('is closed with the folder it was agreed to from, also when that has gone since', async () => {
+    packages(agreed('tides', ['tides'], { origin: undefined, folder: at('work/plugins/tides') }));
+    expect(await why('tides')).toContain('From tides.');
+    mark('work', 'plugins');
+    expect(await why('tides')).toBe('private');
+    expect(JSON.stringify(await (await service()).forAgents())).not.toContain('Line of tides');
+  });
+});
+
+describe('what no agent gets', () => {
   it('a skill whose folder was marked Private after he put it into use: neither its text nor its name and line', async () => {
     mark('work', 'prompts/reports');
     expect(await why('reports')).toBe('private');

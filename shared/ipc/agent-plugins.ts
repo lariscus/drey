@@ -1,11 +1,11 @@
 /**
- * IPC contract, the folders in the Agent Plugins form the owner connected (ADR-0204; `shared/ipc-api.ts` is the
- * barrel). His agreement is here and nowhere else: neither a tool nor the plugin SDK has one.
+ * IPC contract, the packages the owner agreed to (ADR-0204): folders in the Agent Plugins form, sources on GitHub, and
+ * skills that Drey's own plugins bring, given to Pia (`shared/ipc-api.ts` is the barrel). His agreement is here and nowhere else: neither a tool nor the plugin SDK has one.
  */
 import type { PackageContent, PackageFinding } from '../agent-plugins';
 import type { ToolApprovalMode } from '../config/schema';
 
-/** What a folder holds now, for the owner to look at before he agrees. */
+/** What lies at a place now, for the owner to look at before he agrees. `folder`: the place, a folder on the disk unless the content has an `origin`. */
 export interface AgentPluginLook {
   readonly folder: string;
   readonly content: PackageContent;
@@ -22,6 +22,8 @@ export interface AgentPluginAgreed extends PackageContent {
   readonly folder: string;
   readonly agreedAt: number;
   readonly enabled: boolean;
+  /** The skills, by their paths, that Pia does not take by herself. */
+  readonly off?: readonly string[];
   /** Per server: whether a call is asked for first, and its id among the tool servers. */
   readonly approvals: readonly { readonly server: string; readonly id: string; readonly approval: ToolApprovalMode }[];
 }
@@ -47,6 +49,10 @@ export type AgentPluginOutcome =
 export interface AgentPluginsIpc {
   /** The system's folder dialog, then what the folder holds. */
   pickAgentPlugin(title: string): Promise<AgentPluginPick>;
+  /** What lies at the address on GitHub he typed; or the skill at the place of a plugin that brings it. */
+  lookAtSkills(at: string): Promise<AgentPluginPick>;
+  /** Asks GitHub for what came after the versions he agreed to; {@link AgentPluginsIpc.onAgentPluginsChanged} tells when there is some. */
+  askForSkillNews(): Promise<void>;
   listAgentPlugins(): Promise<readonly AgentPluginView[]>;
   /** The owner's agreement to what `seen` names, for a new folder and for a changed one. */
   agreeToAgentPlugin(folder: string, seen: string): Promise<AgentPluginOutcome>;

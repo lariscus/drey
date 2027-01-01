@@ -1,11 +1,9 @@
 import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import { MANIFEST_FILE, readManifest, readServers, refused, SERVERS_FILE, type PackageFinding, type PackageReading, type PackageReason, type PackageServer, type PackageSkill } from '../../shared/agent-plugins';
-import { isTooLong, parseSkill, SKILL_FILE } from '../../shared/skills';
+import { filesBeside, FILE_MAX } from '../../shared/node/skill-folder';
+import { parseSkill, SKILL_FILE } from '../../shared/skills';
 import { isPathInside } from '../path-guard';
-
-/** Past this a text file of a package is no text anybody agrees to; it is not loaded into memory. */
-const FILE_MAX = 1024 * 1024;
 
 type Kind = 'file' | 'folder';
 type Place = { readonly real: string; readonly size: number } | { readonly reason: PackageReason };
@@ -36,7 +34,7 @@ async function textOf(root: string, rel: string): Promise<{ readonly text: strin
     return place;
   }
   if (place.size > FILE_MAX) {
-    return { reason: 'too-long' };
+    return { reason: 'large' };
   }
   try {
     return { text: new TextDecoder('utf-8', { fatal: true }).decode(await fsp.readFile(place.real)) };
@@ -99,14 +97,15 @@ async function skillsIn(root: string): Promise<Part<PackageSkill>> {
     if (read !== null && 'reason' in read) {
       findings.push(read);
     } else if (read !== null) {
-      found.push(read);
+      found.push(read.skill);
+      findings.push(...read.left);
     }
   }
   return { found, findings };
 }
 
-/** The skill in one folder of `skills/`; null: what lies there is no skill. */
-async function skillAt(root: string, name: string): Promise<PackageSkill | PackageFinding | null> {
+/** The skill in one folder of `skills/` with the files beside it, and those that are left out; null: what lies there is no skill. */
+async function skillAt(root: string, name: string): Promise<{ readonly skill: PackageSkill; readonly left: readonly PackageFinding[] } | PackageFinding | null> {
   const folder = await placeOf(root, `skills/${name}`, 'folder');
   if ('reason' in folder) {
     return folder.reason === 'form' ? null : { at: `skills/${name}`, reason: folder.reason };
@@ -116,9 +115,9 @@ async function skillAt(root: string, name: string): Promise<PackageSkill | Packa
   if ('reason' in file) {
     return file.reason === 'missing' ? null : { at, reason: file.reason };
   }
-  const { line, body } = parseSkill(at, file.text);
-  if (line === '') {
+  if (parseSkill(at, file.text).line === '') {
     return { at, reason: 'no-description' };
   }
-  return isTooLong(body) ? { at, reason: 'too-long' } : { path: at, text: file.text };
+  const { files, left } = await filesBeside(folder.real);
+  return { skill: { path: at, text: file.text, ...(files.length === 0 ? {} : { files }) }, left: left.map(({ path: rel, why }) => ({ at: `skills/${name}/${rel}`, reason: why === 'closed' ? 'unreadable' : why })) };
 }

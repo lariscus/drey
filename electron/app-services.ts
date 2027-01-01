@@ -15,7 +15,8 @@ import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
 import { DREY_ABILITY, folderUse } from '../shared/app-config';
-import { AgentPlugins, AgreedStore, folderJudge, packageOfPlace } from './agent-plugins';
+import { AgentPlugins, AgreedStore, BroughtSkills, folderJudge, GithubSkills, HttpGithubClient } from './agent-plugins';
+import { folderOfPlace } from '../shared/agent-plugins';
 import { SkillStore, createAgentSkills, createSkills, type SkillShelf, type SkillUsersRegistry } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
@@ -395,8 +396,12 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   });
   const mayUseFolder = (name: string | null): boolean => name === null || turnProfiles.mayUse(folderUse(name));
   const syncToolServers = (): Promise<void> => mcpClients.sync([...appConfig.get().tools.servers, ...agentPlugins.servers()]);
+  const agreedStore = new AgreedStore({ root: path.join(app.getPath('userData'), 'agent-plugins'), replace: atomicWriteFile, locks: noteLocks });
   const agentPlugins: AgentPlugins = new AgentPlugins({
-    store: new AgreedStore({ root: path.join(app.getPath('userData'), 'agent-plugins'), replace: atomicWriteFile, locks: noteLocks }),
+    store: agreedStore,
+    // The addresses of the tests' own server stand in the environment.
+    github: new GithubSkills(new HttpGithubClient({ apiBase: process.env['DREY_GITHUB_API_URL'], rawBase: process.env['DREY_GITHUB_RAW_URL'] })),
+    brought: new BroughtSkills(() => pluginHost?.skillFolders() ?? []),
     judge: folderJudge({ readPoint, vaultManager }),
     changed: async () => {
       deps.getMainWindow()?.webContents.send(IPC_CHANNELS.agentPluginsChanged);
@@ -414,7 +419,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const skills = createSkills({
     vault: vaultManager,
     readPoint,
-    packaged: async () => (await agentPlugins.skills()).filter(({ vaultId }) => mayUseFolder(packageOfPlace(vaultId))),
+    packaged: async () => (await agentPlugins.skills()).filter(({ vaultId }) => mayUseFolder(folderOfPlace(vaultId))),
     packagedSkill: (at, reader) => agentPlugins.judgeSkill(at, reader),
     vaults: () => turnProject.listVaults(),
     promptsDirOf,
@@ -423,7 +428,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     changed: skillsChanged,
     log: (message) => consoleLog(message, 'warn'),
   });
-  const agentSkills = createAgentSkills({ root: skillsRoot, listWorkspaces: () => vaultManager.listWorkspaces(), promptsDirOf, reader: skills.reader, changed: skillsChanged });
+  const agentSkills = createAgentSkills({ root: skillsRoot, agreed: agreedStore.file, brought: () => pluginHost?.skillFolders().map(({ title, folder }) => ({ title, folder })) ?? [], listWorkspaces: () => vaultManager.listWorkspaces(), promptsDirOf, reader: skills.reader, changed: skillsChanged });
   const repoTools = {
     tools: new RepoTools(new NodeRepoHost(gitProgram)),
     // req-676: each repository carries the workspace's deny list (built-in patterns + `deny:`), and the read point's
