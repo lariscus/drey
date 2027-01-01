@@ -65,7 +65,8 @@ In Drey: `docs/architecture/capabilities/saving/` and `docs/architecture/system.
 - **A call from one component to another:** `from` is the component that calls, `in` the member the call stands in, `to`
   the component that is reached, and `name` what is used.
 
-A component is an exported class or function, named as in the code. A member may be private. The member of a function is
+A component is an exported class or function, named as in the code; in Go every type and function of a package is one, and in C#
+every type, one inside another as `Outer.Inner`. A member may be private. The member of a function is
 the function itself: `"from": "readTabs", "in": "readTabs"`. A function that the file of a component keeps to itself
 belongs to the component, when it is the only class or exported function of the file.
 
@@ -85,7 +86,7 @@ belongs to the component, when it is the only class or exported function of the 
 | Field | Meaning |
 |---|---|
 | `title` | Where these components run: *Window*, *Main process*, *Package* |
-| `folder` | The folder of the code. It decides between two components of one name |
+| `folder` | The folder of the code. It decides between two components of one name. `.` stands for the files at the top of the project, without its folders |
 | `column` | From the left, beginning with 0, at most 4. Lanes in one column stand one above the other |
 | `blocks` | The components from the top; `null` leaves a row free |
 
@@ -114,7 +115,7 @@ connection, by its `name`. Both may be left out.
 ## The system
 
 `system.picture.json` has `name` (of the project), `page` and `parts`. A part has `name`, `does`, `column`, `row`,
-`folders` (from the root of the project, `*` stands for one name) and `page` (from the root of the project). May be left
+`folders` (from the root of the project, `*` stands for one name, `.` for the files at the top) and `page` (from the root of the project). May be left
 out: `ipc` with the parts at both sides of the channels (`window`, `main`); `sdk` with the `folder` of the plugin
 interface and `serves`, by the name of a part with plugins the part that serves it; `quiet` with connections that are
 only listed and not drawn, `"Window > Shared logic"`.

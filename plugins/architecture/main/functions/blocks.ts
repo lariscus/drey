@@ -52,6 +52,7 @@ export class Blocks {
         isMethod: member.does === 'method',
         isHidden: member.hidden === true,
         shape,
+        ...(member.file === undefined ? {} : { file: member.file }),
         line: member.line,
         lines: member.lines,
         says: member.says ?? '',

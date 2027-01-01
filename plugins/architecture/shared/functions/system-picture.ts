@@ -51,4 +51,6 @@ export interface SystemLink {
 export const NAMED = { files: 12, channels: 400 };
 
 /** A folder with `*` for one name, as a test of a path. Each star is one more thing to try at every letter: `readSystem` lets only one into a name. */
-export const inFolders = (folders: readonly string[]): RegExp => new RegExp(`^(?:${folders.map((folder) => folder.split(/\*+/).map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')).join('|')})/`);
+const folderPattern = (folder: string): string => (folder === '.' ? '[^/]+$' : `${folder.split(/\*+/).map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}/`);
+/** `.` stands for the files that lie at the top of the project itself: the main package of a Go project does. */
+export const inFolders = (folders: readonly string[]): RegExp => new RegExp(`^(?:${folders.map(folderPattern).join('|')})`);
