@@ -159,7 +159,7 @@ A file of a program outside Drey, such as a Word document, is refused, because o
 
 ### Plugin folders
 
-A folder in the open Agent Plugins format brings skills and tool servers without code for Drey. `AgentPlugins` in the core (`electron/agent-plugins/`) keeps an exact copy of what the owner agreed to in the settings, and only that copy counts. Its skills join the skills in use, its servers join the servers the owner typed in, under the same rules. The program of a server is not copied and starts from the folder. `readPackage` is the only place that reads the files of the format ([ADR-0204](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md)).
+A folder in the open Agent Plugins format brings skills and tool servers without code for Drey. `AgentPlugins` in the core (`electron/agent-plugins/`) keeps an exact copy of what the owner agreed to in the settings, and only that copy counts. Its skills join the skills in use, its servers join the servers the owner typed in, under the same rules. The program of a server is not copied and starts from the folder. `readPackage` is the only place that reads the files of the format. Skills from a repository on GitHub (`GithubSkills`) and those a plugin of Drey brings (`BroughtSkills`) take the same way: shown whole, agreed to once, and only the copy counts ([ADR-0235](../../../../../09_architecture_decisions/0235-drey-owns-the-skills-and-agents-read-the-version-in-use.md)). The format and its rules are those of [ADR-0204](../../../../../09_architecture_decisions/0204-pia-is-dreys-and-gets-abilities-over-two-layers.md).
 
 ### Abilities
 

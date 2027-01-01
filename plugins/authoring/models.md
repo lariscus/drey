@@ -246,6 +246,8 @@ A skill is a text of the user's that says how he wants a kind of request answere
 - Give the model one tool for all skills it has, whoever they are from, and count how many it reads.
 - A skill gives no permission. Nothing in the SDK puts one into use; only the user's button does.
 
+**Bringing skills.** Put them into your package as `skills/<name>/SKILL.md`, with the files they need beside them. While your plugin runs, they stand in the user's list under its name. Agents get them at once (`ctx.skills.forAgents()`), and Pia once the user has read and agreed to each ([ADR-0235](../../docs/09_architecture_decisions/0235-drey-owns-the-skills-and-agents-read-the-version-in-use.md)).
+
 In the window `api.skills.list()` lists them with the prompt files.
 
 ## Vault tools
