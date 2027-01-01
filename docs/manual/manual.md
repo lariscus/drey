@@ -2250,6 +2250,10 @@ row has *Update*; the settings and data of the plugin stay. The card is there if
 access to these plugins. Drey does not ask you to sign in. Without a connection it shows
 only the ones you have installed.
 
+Pia knows which of them you do not have yet. If you ask her for something one of them
+does, she says so and puts a card under her answer, with what the plugin does, its version
+and its size. **Install** on the card fetches and installs it.
+
 *From file…* adds a plugin from a file. A plugin is a program that runs with your
 rights: install only what you trust.
 
