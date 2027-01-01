@@ -85,7 +85,7 @@ export interface AgentSkillView {
 
 /** What an agent gets: the version in use with its files, or the reason why it gets nothing. */
 export type AgentSkill =
-  | { readonly given: true; readonly folder: string; readonly name: string; readonly line: string; readonly text: string; readonly files: readonly { readonly path: string; readonly text: string }[] }
+  | { readonly given: true; readonly folder: string; readonly name: string; readonly line: string; readonly text: string; readonly files: readonly { readonly path: string; readonly text: string }[]; /** Where it comes from, to compare alone: another one means that another skill has the name by now. */ readonly source: string }
   | { readonly given: false; readonly withheld: SkillWithheld; /** In words, where there is more to say. */ readonly detail?: string };
 
 /**
@@ -94,9 +94,9 @@ export type AgentSkill =
  * Each call looks at the copies and at the marks as they are now, so keep nothing.
  */
 export interface AgentSkills {
-  /** The skills of every project and of the notes folder, then those that are not his own files. Rejects while the projects are not known. */
+  /** The skills of every project and of the notes folder, and those that are not his own files and have a name of their own. Rejects while the projects are not known. */
   forAgents(): Promise<readonly AgentSkillView[]>;
-  /** One skill by its folder's name, for an agent that works in `workspace` (null: in none): that project's own, else that of the notes folder, else one a running plugin brings, else one of a package he agreed to. Never rejects. */
+  /** One skill by its folder's name, for an agent that works in `workspace` (null: in none): that project's own, else that of the notes folder; where he has none of this name in any project, one a running plugin brings, else one of a package he agreed to. Never rejects. */
   forAgent(folder: string, workspace: string | null): Promise<AgentSkill>;
 }
 

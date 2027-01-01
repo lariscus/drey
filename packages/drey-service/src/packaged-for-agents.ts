@@ -13,6 +13,8 @@ interface Packaged {
   readonly folder: string;
   readonly from: string;
   readonly skill: PackageSkill;
+  /** Which package it is of. */
+  readonly of: string;
   readonly source?: string;
 }
 
@@ -26,9 +28,10 @@ const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowe
 export class PackagedForAgents {
   constructor(private readonly readFile: ReadFile) {}
 
-  async all(workspaces: readonly RuledWorkspace[], skills: RegisteredSkills): Promise<readonly AgentSkillView[]> {
+  /** `own`: the names of his own skills, which none of these stands in for. */
+  async all(workspaces: readonly RuledWorkspace[], skills: RegisteredSkills, own: readonly string[]): Promise<readonly AgentSkillView[]> {
     const found = [...(await this.brought(skills)), ...((await this.agreed(skills)) ?? [])];
-    const first = found.filter((one, i) => found.findIndex((other) => sameName(other.folder, one.folder)) === i);
+    const first = found.filter((one, i) => !own.some((name) => sameName(name, one.folder)) && found.findIndex((other) => sameName(other.folder, one.folder)) === i);
     return Promise.all(first.map(async (one) => (await this.lookAt(workspaces, one)).view));
   }
 
@@ -50,7 +53,7 @@ export class PackagedForAgents {
         return Promise.all(
           names.sort().map(async (folder): Promise<readonly Packaged[]> => {
             const text = await this.readFile(path.join(root, folder, SKILL_FILE)).catch(() => null);
-            return text === null ? [] : [{ folder, from: title, skill: { path: `skills/${folder}/${SKILL_FILE}`, text, files: (await filesBeside(path.join(root, folder))).files } }];
+            return text === null ? [] : [{ folder, from: title, of: `plugin ${title}`, skill: { path: `skills/${folder}/${SKILL_FILE}`, text, files: (await filesBeside(path.join(root, folder))).files } }];
           }),
         );
       }),
@@ -62,10 +65,10 @@ export class PackagedForAgents {
   private async agreed({ agreed: file }: RegisteredSkills): Promise<readonly Packaged[] | null> {
     const text = file === undefined ? '[]' : await this.readFile(file).catch((error: unknown) => (isGone(error) ? '[]' : null));
     const packages = text === null ? null : parseAgreed(text);
-    return packages === null ? null : packages.filter(isForAgents).flatMap(({ title, folder, origin, skills }) => skills.map((skill) => ({ folder: folderOf(skill), from: title, skill, ...(origin === undefined ? { source: folder } : {}) })));
+    return packages === null ? null : packages.filter(isForAgents).flatMap(({ title, folder, origin, skills }) => skills.map((skill) => ({ folder: folderOf(skill), from: title, of: `package ${folder}`, skill, ...(origin === undefined ? { source: folder } : {}) })));
   }
 
-  private async lookAt(workspaces: readonly RuledWorkspace[], { folder, from, skill, source }: Packaged): Promise<Found> {
+  private async lookAt(workspaces: readonly RuledWorkspace[], { folder, from, skill, of, source }: Packaged): Promise<Found> {
     const view = { folder, from, name: folder, line: '' };
     /** Judged at each call by the folder it was agreed to from, whatever is there now. */
     const closedAt = async (at: string, mayReadPrivate = false): Promise<boolean> => source !== undefined && (await judgeOutside(workspaces, path.join(source, at), mayReadPrivate)).refusal !== null;
@@ -78,7 +81,7 @@ export class PackagedForAgents {
       const closed = await Promise.all((skill.files ?? []).map((file) => closedAt(beside + file.path)));
       const files = (skill.files ?? []).filter((_, i) => !closed[i]).map((file) => ({ path: file.path, text: givenText(file.text) }));
       const head = headOf(skill.path, skill.text);
-      return { skill: { given: true, folder, ...head, text: givenText(parseSkill(skill.path, skill.text).body), files }, view: { ...view, ...head } };
+      return { skill: { given: true, folder, ...head, text: givenText(parseSkill(skill.path, skill.text).body), files, source: of }, view: { ...view, ...head } };
     } catch (error) {
       return { skill: withheld('unknown', said(error)), view: { ...view, withheld: 'unknown' } };
     }

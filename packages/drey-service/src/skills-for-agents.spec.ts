@@ -56,7 +56,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('a skill for an agent, read by a service without Drey', () => {
   it('is the version in use with its files, never the files of now, and without the signs he could not see', async () => {
-    expect(await (await service()).forAgent('reports', 'work')).toEqual({ given: true, folder: 'reports', name: 'Reports', line: 'Line of Reports', text: '# Reports\n\nOne page.', files: [{ path: 'table.md', text: 'A | B' }] });
+    expect(await (await service()).forAgent('reports', 'work')).toEqual({ given: true, folder: 'reports', name: 'Reports', line: 'Line of Reports', text: '# Reports\n\nOne page.', files: [{ path: 'table.md', text: 'A | B' }], source: 'workspace work' });
   });
 
   it('comes from the project the agent works in or the notes folder, and is named with the reason otherwise', async () => {
@@ -99,19 +99,35 @@ describe('a skill that is none of his own files', () => {
   it('comes from a plugin that brings it, then from what he agreed to; one of his own goes before, a draft too', async () => {
     brought('adr');
     packages(agreed('acme/skills', ['adr', 'go', 'reports', 'minutes']), agreed('zeta/skills', ['go']));
-    expect(await (await service()).forAgent('go', null)).toEqual({ given: true, folder: 'go', name: 'go', line: 'Line of go', text: '# go\n\nFrom acme/skills.', files: [{ path: 'run.sh', text: 'x' }] });
+    expect(await (await service()).forAgent('go', null)).toEqual({ given: true, folder: 'go', name: 'go', line: 'Line of go', text: '# go\n\nFrom acme/skills.', files: [{ path: 'run.sh', text: 'x' }], source: 'package github.com/acme/skills' });
     expect(await why('adr')).toContain('From Crew.');
     expect(await why('reports')).toContain('One page.');
     expect(await why('minutes')).toBe('draft');
     const views = await (await service()).forAgents();
-    expect(views.flatMap(({ folder, from }) => (from === undefined ? [] : [[folder, from]]))).toEqual([['adr', 'Crew'], ['go', 'acme/skills'], ['minutes', 'acme/skills'], ['reports', 'acme/skills']]);
+    expect(views.flatMap(({ folder, from }) => (from === undefined ? [] : [[folder, from]]))).toEqual([['adr', 'Crew'], ['go', 'acme/skills']]);
+  });
+
+  it('never stands in for one of his own of another project, nor for one in use whose folder cannot be reached', async () => {
+    packages(agreed('acme/skills', ['go', 'reports', 'letters']));
+    const rows = async (): Promise<unknown> => (await (await service()).forAgents()).filter(({ folder }) => folder !== 'minutes').map(({ folder, from, withheld }) => [folder, from ?? withheld ?? 'his']);
+    expect(await why('reports', 'notes')).toBe('elsewhere');
+    expect(await why('letters')).toContain('Short ones.');
+    expect(await rows()).toEqual([['go', 'acme/skills'], ['letters', 'his'], ['reports', 'his']]);
+
+    renameSync(at('notes'), at('unplugged'));
+    expect(await (await service()).forAgent('letters', 'work')).toMatchObject({ withheld: 'unknown', detail: expect.stringContaining('cannot be reached') });
+    expect(await Promise.all([why('go'), why('none')])).toEqual([expect.stringContaining('From acme/skills.'), 'missing']);
+    expect(await rows()).toEqual([['go', 'acme/skills'], ['letters', 'unknown'], ['reports', 'his']]);
   });
 
   it('is not there while its package is switched off, and is unknown while what he agreed to does not read', async () => {
     packages(agreed('acme/skills', ['go'], { enabled: false }), agreed('Crew', ['adr'], { origin: { kind: 'plugin', plugin: 'crew' } }));
     expect(await Promise.all([why('go'), why('adr')])).toEqual(['missing', 'missing']);
-    write('userData/agreed.json', '[{}]');
-    expect(await Promise.all([why('go'), why('reports')])).toEqual(['unknown', expect.stringContaining('One page.')]);
+    for (const broken of [{}, { ...agreed('acme/skills', []), skills: [{}] }]) {
+      packages(broken);
+      expect(await Promise.all([why('go'), why('reports')])).toEqual(['unknown', expect.stringContaining('One page.')]);
+      expect(await (await service()).forAgents()).toMatchObject([{ folder: 'minutes' }, { folder: 'letters' }, { folder: 'reports' }].sort((a, b) => a.folder.localeCompare(b.folder)));
+    }
   });
 
   it('is closed with the folder it was agreed to from, also when that has gone since', async () => {

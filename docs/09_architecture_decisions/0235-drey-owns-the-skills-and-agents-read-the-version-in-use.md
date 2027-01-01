@@ -87,13 +87,14 @@ Drey owns the skills. A plugin reads them and says who uses them; it does not ke
 9. A reading of a repository is fixed to one commit. Drey keeps what it showed in memory, and the press takes that and fetches nothing. So a
    repository that changes between the page and the press changes nothing. No file of it is written to the disk as a file,
    so no path in it can leave a folder; a path that is unsafe or equal to another one but for its case leaves its skill out all the same.
-10. What does not count, such as a link, a picture or a file over 1 MB, is named on the page.
+   Agents read the names too. So the page shows the folder of each skill, and a folder or file whose name holds signs no view shows stays out.
+10. What does not count, such as a link, a picture or a file over 1 MB, is named on the page. Outside a skill a link is named when it may stand for one: a `SKILL.md`, or a name like a folder's.
 11. Drey asks GitHub when he adds a source, and, for the sources he has, when he opens his skills. A source at a version tag follows
     the tags, any other follows its branch. The version he agreed to counts until he agreed to the next one.
 12. A skill that a plugin brings is part of that plugin for its agents, like its code: they have it at once, in the version of the
     plugin that is installed. For Pia the press above is needed. When the plugin is off, neither gets it.
-13. Of two skills with one name agents get the owner's, then the one a plugin brings, then the one he agreed to. One of his own that is
-    a draft or private does not let another through.
+13. Of two skills with one name agents get the owner's, then the one a plugin brings, then the one he agreed to. One of his own does not let
+    another through while it is a draft, private, in another project, or in use in a folder that cannot be reached.
 
 **Where private is judged**
 
